@@ -83,6 +83,14 @@ export function isCounterService(c: Candidate): boolean {
     && !subtype.conflict && subtypeOf(c) === "counter_service";
 }
 
+/** An activity can run on fewer days than the venue. Use its local day on arrival. */
+export function hasOutingTipAt(c: Candidate, arrival: Date): boolean {
+  const tip = c.facts.outing_tip;
+  if (!tip) return false;
+  const days = (tip.value as { weekdays?: number[] } | null)?.weekdays;
+  return !days || days.includes(localClock(arrival, c.timezone).weekday);
+}
+
 /** The visit for an evaluated timing: its style, the minimum used, and the typical length. */
 export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visit {
   const min = t.minUsefulMinutes;
@@ -98,8 +106,9 @@ export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visi
   const dest = destinationOf(c);
   if (dest) return { style: WALK_DESTINATIONS.has(dest.kind) ? "walk" : "visit", minMinutes: min, typicalMinutes: Math.max(min, DESTINATION_TYPICAL_MINUTES[dest.kind]), isEstimate: true };
   // A sourced session length is more useful than the generic category duration.
-  const suggested = (c.facts.outing_tip?.value as { typical?: number } | undefined)?.typical;
-  if (c.facts.outing_tip && !t.minUsefulIsEstimate) {
+  const tip = hasOutingTipAt(c, t.arrival) ? c.facts.outing_tip : undefined;
+  const suggested = (tip?.value as { typical?: number } | undefined)?.typical;
+  if (tip && !t.minUsefulIsEstimate) {
     return { style: "visit", minMinutes: min, typicalMinutes: min, isEstimate: true };
   }
   const hour = localClock(t.arrival, ctx.timezone).hour;

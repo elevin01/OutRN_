@@ -2694,6 +2694,20 @@ describe("entry requirements for planned outings", () => {
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
 
+  it("offers a weekly idea and its bonus only on an arrival day when it runs", () => {
+    const store = venue({ category: "bookshop", hours: "Mo-Su 10:00-21:00" });
+    const tip = { ...store.facts.name!, value: { text: "Trade a book.", weekdays: [2, 3] } };
+    const listed = { ...store, facts: { ...store.facts, outing_tip: tip } };
+    const sunday = ctx("2026-12-20 13:00", 120);
+    const normal = one(listed, sunday);
+    expect(normal.class).not.toBe("ineligible");
+    expect(normal.scores.appeal).toBe(one(store, sunday).scores.appeal);
+    expect(explain(normal, TZ).sentence).not.toContain("Trade a book.");
+    // Wednesday in New York, already Thursday in UTC.
+    const trade = one(listed, ctx("2026-12-16 19:10", 100));
+    expect(explain(trade, TZ).sentence).toContain("Trade a book.");
+  });
+
   it("reserves solo suggestions for an explicit solo plan", () => {
     const c = venue({ category: "bowling" });
     c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play a team match.", solo: "Try for a personal best." } };

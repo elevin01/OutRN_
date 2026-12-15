@@ -25,6 +25,8 @@ export interface GuideVenue {
   through: string;
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
+  /** Local arrival weekdays for the idea only. Sunday = 0. */
+  tipDays?: number[];
   solo?: string;
   subtype?: string;
   minAge?: number;
@@ -72,7 +74,13 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
   add("indoor_outdoor", { value: v.category === "park" || v.category === "viewpoint" ? "outdoor" : "indoor" });
-  add("outing_tip", { text: v.tip, ...(v.solo && { solo: v.solo }), ...(v.typical ? { typical: v.typical } : {}), ...(v.session ? { session: v.session } : {}) }, true);
+  add("outing_tip", {
+    text: v.tip,
+    ...(v.tipDays && { weekdays: v.tipDays }),
+    ...(v.solo && { solo: v.solo }),
+    ...(v.typical && { typical: v.typical }),
+    ...(v.session && { session: v.session }),
+  }, true);
   // A listing is not proof that a business is operating. A reported closure wins.
   add("business_status", { status: "operating" }, true);
   if (v.subtype) add("subtype", { value: v.subtype });

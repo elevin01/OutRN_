@@ -9,6 +9,7 @@ import { AMENITIES, KID_FACILITY_REASON, kidFacilitiesFor, restroomOf, youngestU
 import { happyHourAt, OFFERS, outdoorSeatingWeather } from "./offers.js";
 import { TASTE, tasteMatch, tasteWeights } from "./taste.js";
 import { cuisinesOf } from "./cuisine.js";
+import { hasOutingTipAt } from "./visit.js";
 import { LIKELY_OPEN } from "./likely.js";
 
 /**
@@ -141,7 +142,7 @@ export function scoreCandidate(
   let appeal = 0.5;
   // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
   // general venue suggestions to a specific performance.
-  if (!adultForMinor && c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
+  if (!adultForMinor && hasOutingTipAt(c, t.arrival) && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
     // A concrete order helps on a short break. When friends have the evening
     // free, a snack should not outrank a full outing just because it has a menu tip.
