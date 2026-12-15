@@ -4,7 +4,7 @@ import pg from "pg";
 import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
 import { applyGuideClosures } from "../src/guide-closures.js";
-import { ingestGuide } from "../src/guide.js";
+import { expireGuideFacts, ingestGuide } from "../src/guide.js";
 import { GUIDE } from "../src/guide-data.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 import { seasonalEvents } from "../src/seasonal.js";
@@ -40,10 +40,40 @@ describe.skipIf(!available)("local guide replay", () => {
     expect((await db.query("select id from occurrences where recurrence_key like 'local_guide:%'")).rowCount).toBe(listing.length);
     expect((await db.query("select id from venues where publish_state='eligible' and facts_doc ? 'outing_tip'")).rowCount).toBe(n);
     expect((await getArea(db, "yonkers")).launch_state).toBe(before.launch_state);
+    // A server running past midnight must refresh the winners without another manual import.
+    const cutover = new Date("2026-12-21T05:00:00Z");
+    const expired = GUIDE.filter((v) => v.area === area && v.through < "2026-12-21").length;
+    expect(expired).toBeGreaterThan(0);
+    expect(await expireGuideFacts(db, new Date(+cutover - 1))).toBe(0);
+    expect(await expireGuideFacts(db, cutover)).toBe(expired);
+    expect(await expireGuideFacts(db, cutover)).toBe(0);
+    expect((await db.query("select id from venues where publish_state='eligible' and facts_doc ? 'outing_tip'")).rowCount).toBe(n - expired);
     const after = await ingestGuide(db, area, new Date("2027-02-01T18:00:00Z"));
     expect(after).toMatchObject({ venues: 0, events: 0, retired: initial.inserted });
     expect((await db.query("select id from venues where facts_doc ? 'outing_tip'")).rowCount).toBe(0);
   }, 30_000);
+
+  it("guards a separately listed venue without restoring expired guide details or restricting a replacement tenant", async () => {
+    const v = GUIDE.find((g) => g.requiresGroup)!;
+    const after = new Date("2027-02-01T18:00:00Z");
+    const { id } = (await db.query<{id: string}>(`select id from venues where canonical_name = $1`, [v.name])).rows[0]!;
+    const publish = async (name: string) => {
+      await writeFacts(db, [{
+        sourceId: "founder", subjectKind: "venue", subjectId: id, attribute: "name", value: { value: name },
+        evidenceClass: "published", evidence: "checked name on sign", fetchedAt: after, confidence: 1,
+      }]);
+      await withTx(db, (tx) => materializeSubjects(tx, "venue", [id], after));
+    };
+    const attrs = async () => (await db.query(
+      `select attribute, value from current_facts where subject_kind='venue' and subject_id=$1 and 'local_guide'=any(source_ids)`, [id],
+    )).rows;
+    await publish(v.name);
+    await ingestGuide(db, v.area, after);
+    expect(await attrs()).toMatchObject([{ attribute: "entry_rules", value: { requiresGroup: true } }]);
+    await publish("New tenant");
+    await ingestGuide(db, v.area, after);
+    expect(await attrs()).toEqual([]);
+  });
 
   it("dates closures by report, respects later checks, and withdraws unmatched or removed claims", async () => {
     const areaSlug = "bronxville";

@@ -6,7 +6,20 @@ const ZONE = "America/New_York";
 const GALLERY_EXCEPTIONS = new Set(["2026-11-26", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
 
 /** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
-export function seasonalEvents(now: Date): EventInput[] {
+export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
+  if (area === "yonkers") {
+    const start = fromLocal("2027-01-01", 630, ZONE);
+    const end = fromLocal("2027-01-01", 780, ZONE);
+    return now >= end ? [] : [{
+      id: "saw-mill-first-day:2027-01-01", title: "Follow the buried Saw Mill River on a New Year’s Day hike",
+      place: { name: "Philipse Manor Hall, 29 Warburton Ave", lat: 40.93556, lon: -73.89972 },
+      start: start.toISOString(), end: end.toISOString(), kinds: ["outdoors"], outdoors: true,
+      price: { free: true }, url: "https://www.philipsemanorhall.com/programs-and-events/2027-yonkers-first-day-hike-saw-mill-river-history",
+      tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
+      evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
+    }];
+  }
+  if (area !== "white_plains") return [];
   const events: EventInput[] = [];
   const today = localClock(now, ZONE).date;
   // UTC here is just a calendar counter. Resolve each opening and closing separately in New York.

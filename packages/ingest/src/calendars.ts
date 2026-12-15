@@ -10,10 +10,9 @@ import { ingestExtentFor } from "./pipeline.js";
 
 /**
  * Libraries', towns' and nature centers' own event calendars (`outrn ingest calendars`): storytimes,
- * concerts, book groups, nature walks, a town's parade. Each feed is one a survey of 104 calendars
- * around the launch areas found readable (robots.txt allows our agent) and useful; many are not
- * (LibraryMarket's calendars, Google Calendar's files and NYPL's site keep crawlers out), and those
- * are not here.
+ * concerts, book groups, nature walks, a town's parade. The list began with a survey of 104 calendars
+ * around the launch areas. Every live read checks robots.txt, including for newly listed town feeds.
+ * LibraryMarket's calendars, Google Calendar's files and NYPL's site keep crawlers out.
  *
  * A library's or a nature center's feed is all at that place: its events go to its venue. A town's
  * or the county's names a place for each event, matched by name to a venue near the town; an event
@@ -36,7 +35,7 @@ export interface CalendarFeed extends CalendarFeedRef {
 const libcal = (host: string, cid: number) => `https://${host}.libcal.com/ical_subscribe.php?src=p&cid=${cid}`;
 const civicplus = (host: string) => `https://${host}/RSSFeed.aspx?ModID=58&CID=All-calendar.xml`;
 
-/** Southern Westchester and Greenwich: the feeds within reach of the launch areas (survey of 18 Oct 2026). */
+/** Southern Westchester and Greenwich. Use one combined calendar from each town's RSS directory. */
 export const CALENDAR_FEEDS: readonly CalendarFeed[] = [
   { id: "greenburgh-library", name: "Greenburgh Public Library", format: "ical", url: libcal("greenburghlibrary", 7925), venue: { aliases: ["Greenburgh Public Library"], at: { lat: 41.0464, lon: -73.8068 } } },
   { id: "eastchester-library", name: "Eastchester Public Library", format: "ical", url: libcal("eastchesterlibrary", 19731), venue: { aliases: ["Eastchester Public Library"], at: { lat: 40.9572, lon: -73.8118 } } },
@@ -50,6 +49,9 @@ export const CALENDAR_FEEDS: readonly CalendarFeed[] = [
   { id: "read-sanctuary", name: "Friends of Read Wildlife Sanctuary", format: "ical", url: "https://friendsofreadwildlifesanctuary.org/events/?ical=1", venue: { aliases: ["Edith Read Wildlife Sanctuary", "Read Wildlife Sanctuary"], at: { lat: 40.9706, lon: -73.6645 } } },
   { id: "westchester-county-parks", name: "Westchester County Parks", format: "tec", url: "https://parksevents.westchestercountyny.gov/wp-json/tribe/events/v1/events", places: { at: { lat: 41.12, lon: -73.79 }, radiusM: 45_000 } },
   { id: "white-plains", name: "City of White Plains", format: "civicplus", url: civicplus("www.cityofwhiteplains.com"), places: { at: { lat: 41.034, lon: -73.763 }, radiusM: 6_000 } },
+  { id: "yonkers", name: "City of Yonkers", format: "civicplus", url: civicplus("www.yonkersny.gov"), places: { at: { lat: 40.936, lon: -73.878 }, radiusM: 8_000 } },
+  { id: "mount-vernon", name: "City of Mount Vernon", format: "civicplus", url: civicplus("www.mountvernonny.gov"), places: { at: { lat: 40.9126, lon: -73.8375 }, radiusM: 4_000 } },
+  { id: "port-chester", name: "Village of Port Chester", format: "civicplus", url: civicplus("www.portchesterny.gov"), places: { at: { lat: 41.002, lon: -73.6655 }, radiusM: 3_000 } },
   { id: "town-of-mamaroneck", name: "Town of Mamaroneck", format: "civicplus", url: civicplus("www.townofmamaroneckny.gov"), places: { at: { lat: 40.94, lon: -73.75 }, radiusM: 5_000 } },
   { id: "greenburgh", name: "Town of Greenburgh", format: "civicplus", url: civicplus("www.greenburghny.com"), places: { at: { lat: 41.03, lon: -73.83 }, radiusM: 9_000 } },
   { id: "bronxville", name: "Village of Bronxville", format: "civicplus", url: civicplus("www.villageofbronxville.gov"), places: { at: { lat: 40.938, lon: -73.832 }, radiusM: 2_500 } },
@@ -71,7 +73,8 @@ const VENUE_MATCH_M = 1_500;
 export const OFF_SITE_M = 3_000;
 
 /** Not something to go out to: a meeting, a closing, a service, a class of service, anything online. */
-const NOT_AN_OUTING = /\b(boards?(?! games?)|meetings?(?! room)|commission|committee|hearings?|(?:common|town|city|village|senior) council|council meeting|closed|closings?|closures?|court|work session|budget|elections?|voting|deadline|office hours|collection|pick-?up|drop-?off|recycl\w*|tax(?:es)?|filing|applications?|blood drive|vaccin\w*|flu shots?|medicare|citizenship|esl|english (?:as a (?:second|new) language|class(?:es)?)|tutoring|homework|test prep|jobs?|careers?|resumes?|interview|notary|passports?|orientation|volunteer\w*|volunteen\w*|info(?:rmation)? session|postponed|tech help|computer help|(?:safe|defensive) driving)\b/i;
+const NOT_AN_OUTING = /\b(boards?(?![ -]games?\b)|meetings?(?! room)|commission|committee|hearings?|(?:common|town|city|village|senior) council|council meeting|closed|closings?|closures?|court|work session|budget|elections?|voting|deadline|office hours|collection|pick-?up|drop-?off|recycl\w*|tax(?:es)?|filing|applications?|blood drive|vaccin\w*|flu shots?|medicare|citizenship|esl|english (?:as a (?:second|new) language|class(?:es)?)|tutoring|homework|test prep|jobs?|careers?|resumes?|interview|notary|passports?|orientation|volunteer\w*|volunteen\w*|info(?:rmation)? session|postponed|tech help|computer help|(?:safe|defensive) driving)\b/i;
+const PUBLIC_SERVICE = /\b(civil service exams?|public notices?|bid openings?|street sweeping|hydrant flushing|alternate side parking|sanitation schedules?|(?:health|vision|hearing|cancer|blood pressure|diabetes|dental) screenings?|blood pressure checks?)\b/i;
 const NOT_AN_OUTING_CATEGORY = /^(closings?|holidays?|language learning|computers?(?: & technology)?|college prep|business & jobs|civic engagement|meetings?|government|public meetings?)$/i;
 const ONLINE = /\b(online|virtual|zoom|webinar|live-?stream(?:ed)?)\b/i;
 const CANCELLED = /^\W*(?:cancell?ed|canceled)\b/i;
@@ -143,7 +146,7 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   if (ONLINE.test(e.title) || e.location.some((l) => ONLINE.test(l))) return { skip: "online" };
   const title = clip(e.title.replace(IN_PERSON_TAG, ""), 200);
   if (!title) return { skip: "not_an_outing" };
-  if (NOT_AN_OUTING.test(title) || e.categories.some((c) => NOT_AN_OUTING_CATEGORY.test(c.trim()))) return { skip: "not_an_outing" };
+  if (NOT_AN_OUTING.test(title) || PUBLIC_SERVICE.test(title) || e.categories.some((c) => NOT_AN_OUTING_CATEGORY.test(c.trim()))) return { skip: "not_an_outing" };
   const about = [...e.categories, ...(feed.venue ? e.location : [])].join(" · ");
   const kinds = [...new Set(KIND_WORDS.filter(([re]) => re.test(e.categories.join(" · "))).map(([, k]) => k))].slice(0, 4);
   // An age it states counts only as a limit (18+, 21+). "All ages" or a child's range ("7-9") is who
@@ -171,6 +174,18 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
     ...(admission ? { admission } : {}),
     ...(price ? { price } : {}),
   };
+}
+
+/** Keep only the admission and price signals extracted from publisher descriptions. */
+export function captureCalendarEvent(event: CalendarEvent): CalendarEvent {
+  if (!event.text) return event;
+  const at = new Date(event.start);
+  const fields = calendarEventInput({ id: "capture" }, event, at, at);
+  if ("skip" in fields) return { ...event, text: "" };
+  // Controlled labels understood by both current and older replay readers.
+  const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : "";
+  const cost = fields.price && "free" in fields.price ? "Free" : event.cost;
+  return { ...event, text, cost };
 }
 
 export interface Placed {
@@ -371,12 +386,15 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
     );
     reads.sort((a, b) => (a.feed < b.feed ? -1 : a.feed > b.feed ? 1 : 0));
     capture = { outrn_capture: "calendars", fetchedAt: now.toISOString(), reads };
-    if (opts.saveTo) await writeFile(opts.saveTo, JSON.stringify(capture), "utf8");
+    if (opts.saveTo) {
+      const saved = reads.map((read) => ({ ...read, events: read.events.map(captureCalendarEvent) }));
+      await writeFile(opts.saveTo, JSON.stringify({ ...capture, reads: saved }), "utf8");
+    }
   }
 
   const summary: CalendarsIngestSummary = { reads: [], skipped: { over: 0, later: 0, all_day: 0, long: 0, online: 0, not_an_outing: 0, no_place: 0, elsewhere: 0, duplicate: 0 }, areas: [] };
   const byArea = new Map<string, EventInput[]>();
-  const seen = new Set<string>();
+  const seen = new Map<string, EventInput>();
   const ok = new Set<string>();
   for (const r of capture.reads) {
     summary.reads.push({ feed: r.feed, status: r.status, events: r.events.length, ...(r.error ? { error: r.error } : {}) });
@@ -408,32 +426,52 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
         continue;
       }
       // The same event in two calendars (the library's and the town's) is one event.
-      const twin = `${place.venueId}|${matchKey(input.title)}|${input.start}`;
-      if (seen.has(twin)) {
+      const sameTitle = input.title.replace(CANCELLED, "").trim();
+      const twin = `${place.venueId}|${matchKey(sameTitle || input.title)}|${input.start}`;
+      const prior = seen.get(twin);
+      if (prior) {
+        // One explicit cancellation beats a syndicator still advertising the show.
+        if (input.status === "cancelled") prior.status = "cancelled";
         summary.skipped.duplicate++;
         continue;
       }
-      seen.add(twin);
+      const placedEvent: EventInput = { ...input, place: { venue: place.venueId } };
+      seen.set(twin, placedEvent);
       const list = byArea.get(place.area) ?? [];
-      list.push({ ...input, place: { venue: place.venueId } });
+      list.push(placedEvent);
       byArea.set(place.area, list);
     }
   }
   for (const s of scopes) {
-    // The read is the area's whole listing when every feed that reaches it was read to its end: then
-    // an event it no longer has is withdrawn (see ingestEvents). A feed that failed, or was read only
-    // in part, says nothing of the events it did not give.
-    const reaching = feeds.filter((f) => feedReaches(f, s));
-    let complete = reaching.length > 0 && reaching.every((f) => ok.has(f.id));
+    // A calendar can only withdraw its own missing events. A partial read still adds what it saw.
+    const complete = opts.fromFile ? [] : feeds.filter((f) => ok.has(f.id) && feedReaches(f, s)).map((f) => f.id);
     let events = byArea.get(s.area.slug) ?? [];
     // One file holds at most EVENTS_FILE_MAX: the soonest, and then the listing is not the whole of it.
     if (events.length > EVENTS_FILE_MAX) {
       log(`  ${s.area.slug}: ${events.length} events; the ${EVENTS_FILE_MAX} soonest are written and nothing is withdrawn`);
       events = [...events].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)).slice(0, EVENTS_FILE_MAX);
-      complete = false;
+      complete.length = 0;
     }
-    if (!events.length && !complete) continue;
-    summary.areas.push(await ingestEvents(db, { source: "calendars", events }, { areaSlug: s.area.slug, now, actor: "calendars", complete, replay: opts.fromFile !== undefined }));
+    if (!events.length && !complete.length) continue;
+    // A capture is a snapshot of what was published then. Never let it roll back a newer
+    // cancellation, restore a withdrawn event, or claim completeness for a different window.
+    const fetchedAt = new Date(capture.fetchedAt);
+    if (!Number.isFinite(+fetchedAt)) throw new Error("Invalid calendar capture time");
+    if (opts.fromFile) {
+      const newer = await db.query(
+        `select 1 from ingestion_runs where area_id=$1 and source_id='calendars' and status in ('succeeded','partial')
+          and coalesce((params->>'observedAt')::timestamptz, started_at) > $2 limit 1`,
+        [s.area.id, fetchedAt],
+      );
+      if (newer.rowCount) {
+        log(`  ${s.area.slug}: skipped an older calendar capture`);
+        continue;
+      }
+    }
+    summary.areas.push(await ingestEvents(db, { source: "calendars", events }, {
+      areaSlug: s.area.slug, now, actor: "calendars",
+      calendarCoverage: { feeds: complete, until, fetchedAt }, replay: opts.fromFile !== undefined,
+    }));
   }
   return summary;
 }

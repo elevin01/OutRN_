@@ -1,7 +1,7 @@
 import type { PlaceDetails, PlaceFact, Provenance, TravelMode } from "@outrn/contracts";
 import { AS_OF_SQL, isFreshConfirmation, SURVEYED_AT_SQL, VERIFIED_AT_SQL } from "@outrn/core";
 import type { Queryable } from "@outrn/db";
-import { describeFacts, hoursToday, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord } from "@outrn/engine";
+import { describeFacts, expiredGuideListing, hoursToday, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord, type ListingFacts } from "@outrn/engine";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import { labelOf } from "../config.js";
 import { ApiProblem, isUuid } from "../errors.js";
@@ -16,6 +16,7 @@ interface PlaceRow {
   lat: number;
   lon: number;
   timezone: string;
+  facts_doc: ListingFacts;
   facts: Record<string, { value: unknown; confidence: string; evidenceClass: FactRecord["evidenceClass"]; sources: string[] | null; conflict: boolean; asOf: string | null; fetchedAt: string | null; verifiedAt: string | null; surveyedAt: string | null }>;
   tags: Record<string, string> | null;
 }
@@ -37,7 +38,7 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
   const now = (opts.clock ?? (() => new Date()))();
   const row = (
     await q.query<PlaceRow>(
-      `select v.id, v.canonical_name, v.category,
+      `select v.id, v.canonical_name, v.category, v.facts_doc,
               ST_Y(v.geom::geometry) as lat, ST_X(v.geom::geometry) as lon, v.timezone,
               coalesce((select jsonb_object_agg(cf.attribute, jsonb_build_object(
                 'value', cf.value, 'confidence', cf.confidence,
@@ -50,12 +51,13 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
                 from current_facts cf where cf.subject_kind = 'venue' and cf.subject_id = v.id
                   and (cf.valid_until is null or cf.valid_until > $2)), '{}'::jsonb) facts,
               (select se.raw->'tags' from entity_links el join source_entities se on se.id = el.source_entity_id
-                where el.venue_id = v.id and el.superseded_by is null order by el.decided_at desc limit 1) tags
+                where el.venue_id = v.id and el.superseded_by is null and se.source_id <> 'local_guide'
+                order by el.decided_at desc limit 1) tags
          from venues v where v.id = $1 and v.publish_state = 'eligible'`,
       [id, now],
     )
   ).rows[0];
-  if (!row) throw new ApiProblem("NOT_FOUND", "No place with this id.");
+  if (!row || expiredGuideListing(row.facts_doc, now)) throw new ApiProblem("NOT_FOUND", "No place with this id.");
 
   const point = { lat: Number(row.lat), lon: Number(row.lon) };
   const tz = row.timezone;

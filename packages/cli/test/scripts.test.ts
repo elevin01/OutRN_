@@ -119,6 +119,7 @@ describe.each(SHELLS)("pnpm real (%s)", (shell) => {
     put("white_plains.json", '{"elements":[]}');
     const preview = real(env);
     expect(preview.status, preview.out).toBe(0);
+    expect(preview.log.match(/ingest guide --area yonkers/g)).toHaveLength(1);
     expect(preview.log).toContain("areas launch yonkers --state test");
     expect(preview.out).toContain("coverage is partial");
   });

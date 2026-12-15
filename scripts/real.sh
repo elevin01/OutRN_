@@ -134,7 +134,7 @@ for file in fixtures/live/*.json; do
 
   # The guide is offline. Load after ordinary identity resolution and before serving.
   case "$slug" in
-    white_plains|bronxville|les) pnpm -s outrn ingest guide --area "$slug" ;;
+    white_plains|bronxville|les|yonkers) pnpm -s outrn ingest guide --area "$slug" ;;
   esac
 
   # `areas launch` refuses an area with no eligible venues; any other failure is a real one.
@@ -154,6 +154,7 @@ done
 # The local preview can also test Yonkers against the two overlapping captures.
 # Keep live service areas unchanged, and prefer a dedicated capture when present.
 if [[ " $served " == *" bronxville "* && " $served " == *" white_plains "* && ! -f fixtures/live/yonkers.json ]]; then
+  pnpm -s outrn ingest guide --area yonkers
   if pnpm -s outrn areas launch yonkers --state test; then
     served="${served} yonkers"
     echo "   Yonkers preview uses nearby captures. Local coverage is partial."

@@ -6,7 +6,7 @@ import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
 import { FetchFailed } from "../../sources/src/fetch.js";
 import { refreshFilmPopularity } from "../src/films.js";
-import { nextDue, REFRESH_JOBS, RETRY_MINUTES, runRefresh, type RefreshJob } from "../src/refresh.js";
+import { calendarRefreshResult, nextDue, REFRESH_JOBS, RETRY_MINUTES, runRefresh, type RefreshJob } from "../src/refresh.js";
 import { ingestTicketedEvents } from "../src/ticketing.js";
 
 // Every request a live job would send: here, whatever the test says it answers.
@@ -34,6 +34,16 @@ describe("when a job is next due", () => {
     expect(nextDue(hourly, { lastSuccess: NOW, lastFailure: new Date(NOW.getTime() - minutes(5)) })).toEqual(new Date(NOW.getTime() + minutes(60)));
     // A failure right after a success waits for whichever comes later.
     expect(nextDue({ everyMinutes: 60 }, { lastSuccess: new Date(NOW.getTime() - minutes(50)), lastFailure: NOW })).toEqual(new Date(NOW.getTime() + minutes(RETRY_MINUTES)));
+  });
+  it("retries a complete outage, but honors explicit robots refusals and readable empty feeds", () => {
+    const feed = { feed: "town", events: 0 };
+    const outage = { ...feed, status: "failed" as const };
+    const robots = { ...feed, status: "robots" as const, error: "robots.txt disallows it" };
+    expect(() => calendarRefreshResult({ reads: [outage, robots], areas: [] })).toThrow("0 of 2 feeds");
+    expect(() => calendarRefreshResult({ reads: [{ ...robots, error: "robots.txt could not be read" }], areas: [] })).toThrow("0 of 1");
+    expect(calendarRefreshResult({ reads: [robots], areas: [] })).toBe("0 of 1 feeds · 0 events");
+    expect(calendarRefreshResult({ reads: [outage, { ...feed, status: "ok" }], areas: [] })).toBe("1 of 2 feeds · 0 events");
+    expect(calendarRefreshResult({ reads: [], areas: [] })).toBe("0 of 0 feeds · 0 events");
   });
   it("every job has a cadence and a source", () => {
     for (const j of REFRESH_JOBS) {

@@ -2,6 +2,28 @@ import type { GuideVenue } from "./guide.js";
 
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
+    key: "van_der_donck", area: "yonkers", name: "Van der Donck Park", category: "park",
+    lat: 40.9353765, lon: -73.901247, pin: "USGS Larkin Plaza, feature 2063148",
+    url: "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/van-der-donck-park-at-larkin-plaza/",
+    sources: [
+      "https://www.groundworkhv.org/wp-content/uploads/2020/08/Daylighting-Curriculum-Gr-3-8-compressed.pdf#page=4",
+      "https://www.waze.com/live-map/directions/us/ny/yonkers/van-der-donck-park?to=place.ChIJp-pkqXDywokRayOCsso9oPs",
+      "https://www.anyplaceamerica.com/directory/ny/westchester-county-36119/parks/larkin-plaza-2063148/",
+    ],
+    hours: "Mo-Su 06:00-19:00", through: "2027-01-10", admission: "walk_in",
+    minimum: 15, typical: 25,
+    tip: "Find the eel mosaic at Larkin Plaza, then follow the river to the tidal pool. This stretch used to be under pavement.",
+  },
+  {
+    key: "philipse_manor_hall", area: "yonkers", name: "Philipse Manor Hall", category: "museum",
+    lat: 40.93556, lon: -73.89972, pin: "29 Warburton Avenue, 40°56′08″N 73°53′59″W",
+    url: "https://www.philipsemanorhall.com/plan-your-visit",
+    sources: ["https://www.philipsemanorhall.com/programs-and-events/exhibit-molded-by-revolution"],
+    hours: "We-Su 10:00-17:00; 2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
+    through: "2027-01-10", admission: "ticket", minimum: 30, typical: 45, price: { min: 6, max: 6 },
+    tip: "See over 20 medallions in Molded by Revolution. Pick the one you’d mint. $6 adults, $3 students with ID and ages 62+.",
+  },
+  {
     key: "seward_park", area: "les", name: "Seward Park", category: "park",
     lat: 40.7148304, lon: -73.9891502, pin: "LES capture, OpenStreetMap way 108235836",
     url: "https://www.nycgovparks.org/parks/seward-park",

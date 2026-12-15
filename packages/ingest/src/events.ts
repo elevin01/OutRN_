@@ -183,6 +183,8 @@ export interface IngestEventsOptions {
    * one that has not ended and that no area lists any more is withdrawn.
    */
   complete?: boolean;
+  /** Calendar feeds share one source. Track all observations, retire only within a feed's complete read. */
+  calendarCoverage?: { feeds: string[]; until: Date; fetchedAt: Date };
   /**
    * Run in the same transaction once the events are written, with each one written (its venue,
    * title and start): what replaces an older record of the same events retires it here, so both
@@ -210,7 +212,10 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
   const area = await getArea(db, opts.areaSlug);
   const { radiusM } = ingestExtentFor(area, await loadParkingRule(db, area.slug));
   const center = { lat: Number(area.lat), lon: Number(area.lon) };
-  const runId = await startRun(db, { sourceId: source, areaId: area.id, kind: opts.replay ? "replay" : "events", params: { events: events.length } });
+  const coverage = source === "calendars" ? opts.calendarCoverage : undefined;
+  const observedAt = coverage?.fetchedAt ?? now;
+  const params = { events: events.length, ...(coverage && { observedAt: observedAt.toISOString() }) };
+  const runId = await startRun(db, { sourceId: source, areaId: area.id, kind: opts.replay ? "replay" : "events", params });
   const summary: EventsSummary = { runId, source, area: area.slug, events: events.length, written: 0, sitesCreated: 0, withdrawn: 0, rejected: [] };
   try {
     const checked: Checked[] = [];
@@ -261,7 +266,7 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         const occurrenceId = occ.rows[0]!.id;
         occurrences.push(occurrenceId);
         written.push({ occurrenceId, venueId: venueId!, title: e.title, start: c.start });
-        const facts = eventFacts(c, occurrenceId, atSite, source, runId, now);
+        const facts = eventFacts(c, occurrenceId, atSite, source, runId, observedAt);
         const w = await writeFacts(tx, facts);
         if (w.rejected.length) throw new Error(`event ${e.id}: facts rejected: ${w.rejected.map((r) => `${r.attribute}: ${r.reason}`).join("; ")}`);
         // This source's record replaces its previous claims, including derived age estimates.
@@ -271,14 +276,24 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         summary.written++;
       }
-      if (opts.complete) {
-        // This read is the area's listing now: its own rows, refreshed; the rest of its previous one gone.
+      if (opts.complete || coverage) {
+        // Track partial reads too, so a later full read can retire these observations.
         await tx.query(
           `insert into event_listings (source_id, area_id, occurrence_id, run_id, seen_at) select $1, $2, o, $4, $5 from unnest($3::uuid[]) o
            on conflict (source_id, area_id, occurrence_id) do update set run_id = excluded.run_id, seen_at = excluded.seen_at`,
-          [source, area.id, occurrences, runId, now],
+          [source, area.id, occurrences, runId, observedAt],
         );
-        const unlisted = (await tx.query<{ occurrence_id: string }>(`delete from event_listings where source_id = $1 and area_id = $2 and run_id <> $3 returning occurrence_id`, [source, area.id, runId])).rows.map((r) => r.occurrence_id);
+        // Calendar recurrence keys are calendars:<feed-id>/<hash>. A refusal or cap on another
+        // host must neither erase that host's shows nor keep a removed event here alive forever.
+        const rejected = new Set(summary.rejected.map((r) => r.id?.split("/")[0]));
+        const covered = coverage?.feeds.filter((id) => !rejected.has(undefined) && !rejected.has(id)).map((id) => `calendars:${id}`);
+        const unlisted = (await tx.query<{ occurrence_id: string }>(
+          `delete from event_listings l using occurrences o
+            where l.source_id = $1 and l.area_id = $2 and l.run_id <> $3 and o.id = l.occurrence_id
+              and ($4::text[] is null or (split_part(o.recurrence_key, '/', 1) = any($4) and o.start_at <= $5))
+            returning l.occurrence_id`,
+          [source, area.id, runId, covered ?? null, coverage?.until ?? null],
+        )).rows.map((r) => r.occurrence_id);
         // Withdrawn once no area lists it, unless it is already over (its record stands as it was).
         const withdrawn = await tx.query(
           `update occurrences o set status = 'withdrawn', updated_at = now()

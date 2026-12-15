@@ -632,6 +632,65 @@ describe("selection: diversity and fewer than three", () => {
     expect(s.relaxations[0]).toEqual({ code: "longer_travel", text: "allow a longer walk", admits: 2 });
   });
 
+  describe("walking instead of parking on a short drive", () => {
+    const request = (over: Partial<RequestContext> = {}) => ctx("2026-10-06 14:00", 60, {
+      mode: "drive", parkingBufferMinutes: 10, backBy: fromLocal("2026-10-06", 15 * 60, TZ), ...over,
+    });
+    const suggestion = (places: Candidate[], over: Partial<RequestContext> = {}) =>
+      recommend(places, request(over), POLICIES).relaxations.find((r) => r.code === "walk_instead");
+
+    it("proves a distinct ready option, keeps driving results intact and caps the suggestions at three", () => {
+      const places = [
+        venue({ id: "already", category: "dessert" }),
+        venue({ id: "new", name: "Elm Coffee" }),
+        venue({ id: "duplicate", name: "Elm Coffee" }),
+        venue({ id: "unknown", hours: null }),
+        venue({ id: "closed", hours: "Mo-Su 09:00-12:00" }),
+        venue({ id: "far", point: { lat: 41.2, lon: -73.9 } }),
+      ];
+      const search = request();
+      const result = recommend(places, search, POLICIES);
+      expect(result.items.map((e) => e.candidate.id)).toEqual(["already"]);
+      expect(result.items[0]!.timing!.travel.mode).toBe("drive");
+      expect(search.mode).toBe("drive");
+      expect(result.all.find((e) => e.candidate.id === "new")!.excludedBy).toBe("NOT_ENOUGH_TIME");
+      expect(result.relaxations).toHaveLength(3);
+      expect(result.relaxations[0]).toEqual({ code: "walk_instead", text: "try walking", admits: 1 });
+      const walk = recommend(places, { ...search, mode: "walk" }, POLICIES);
+      expect(walk.items.find((e) => e.candidate.name === "Elm Coffee")?.class).toBe("ready");
+      expect(walk.relaxations.map((r) => r.code)).not.toContain("walk_instead");
+    });
+
+    it("retains the exact origin, return trip, budget, category, age, accessibility and history", () => {
+      const stop = venue({ id: "stop", wheelchair: "yes", price: { min: 5, currency: "USD" } });
+      stop.facts.age_limit = { value: { minAge: 18 }, confidence: 0.9, evidenceClass: "published", validUntil: null, independentSources: 1 };
+      expect(suggestion([stop])).toMatchObject({ admits: 1 });
+      const constraints: Partial<RequestContext>[] = [
+        { origin: FAR }, { backBy: fromLocal("2026-10-06", 14 * 60 + 39, TZ) },
+        { budget: "free" }, { categories: ["museum"] }, { company: "family", youngestAge: 6 },
+        { requireWheelchair: true }, { seenIds: ["stop"] }, { dismissedIds: ["stop"] },
+        { features: ["wifi"] }, { diets: ["vegan"] }, { maxTravelMinutes: 1 },
+      ];
+      for (const over of constraints) expect(suggestion([stop], over), JSON.stringify(over)).toBeUndefined();
+    });
+
+    it("stays quiet for full pages, repeated venues, uncertain hours, bad weather and longer searches", () => {
+      const stop = venue({ id: "stop" });
+      const shown = venue({ id: "shown", category: "dessert" });
+      expect(suggestion([shown, { ...stop, venueId: shown.venueId }])).toBeUndefined();
+      expect(suggestion([stop, shown, venue({ category: "dessert" }), venue({ category: "dessert" })])).toBeUndefined();
+      expect(suggestion([venue({ hours: null })])).toBeUndefined();
+      expect(suggestion([stop], { mode: "transit" })).toBeUndefined();
+      for (const weather of [
+        { temperatureF: 62, precipProbability: 50 }, { temperatureF: 38, precipProbability: 0 },
+        { temperatureF: 70, highF: 90, precipProbability: null }, { temperatureF: 95, precipProbability: 0 },
+      ]) expect(suggestion([stop], { weather })).toBeUndefined();
+      const longDrive = { windowMinutes: 91, parkingBufferMinutes: 35, backBy: fromLocal("2026-10-06", 15 * 60 + 31, TZ) };
+      expect(suggestion([stop], longDrive)).toBeUndefined();
+      expect(suggestion([stop], { ...longDrive, endAt: fromLocal("2026-10-06", 15 * 60 + 30, TZ) })).toMatchObject({ admits: 1 });
+    });
+  });
+
   it("Ready outranks Check first regardless of appeal, and a child venue is not shown beside its parent", () => {
     const parent = venue({ id: "m", category: "museum", hours: "Mo-Su 10:00-21:00", admission: "walk_in" });
     const child = { ...venue({ id: "mc", category: "cafe", hours: "Mo-Su 10:00-20:00" }), parentVenueId: "m" };
@@ -2651,6 +2710,17 @@ describe("entry requirements for planned outings", () => {
     const after = one(c, later);
     expect(after.reasons).not.toContain("WAIT_FOR_OPENING");
     expect(+after.timing!.arrival - +later.now).toBe((after.timing!.travel.minutes + 15) * 60000);
+  });
+
+  it("does not interpret a lapsed guide as permission to ignore entry restrictions", () => {
+    const due = { reviewAfter: "2026-12-19T05:00:00Z" };
+    const group = rules(venue({ category: "activity", admission: "walk_in" }), { ...due, requiresGroup: true, leadMinutes: 15 });
+    expect(one(group, afternoon(150, { company: "alone" })).excludedBy).toBe("GROUP_REQUIRED");
+    expect(one(group, afternoon(150, { company: "friends" })).unresolved).toContain("ADMISSION_UNCONFIRMED");
+    const kids = rules(venue({ category: "museum" }), { ...due, familyOnly: true });
+    expect(one(kids, afternoon(150, { company: "date" })).excludedBy).toBe("AGE_RESTRICTED");
+    const age = rules(venue({ category: "activity" }), { ...due, ageFloor: 8 });
+    expect(one(age, afternoon(150, { company: "family", youngestAge: 5 })).excludedBy).toBe("AGE_RESTRICTED");
   });
 
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {

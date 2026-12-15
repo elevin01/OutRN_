@@ -3,7 +3,7 @@ import { CONFIRMATION_MAX_AGE_DAYS, PROGRAMME_CATEGORIES } from "@outrn/core";
 import { audit, getDb } from "@outrn/db";
 import { materializeSubjects } from "@outrn/facts";
 import { confirmSplit, mergeVenues } from "@outrn/identity";
-import { discoverSites, registerSite, runFirstParty } from "@outrn/ingest";
+import { discoverSites, guideReview, registerSite, runFirstParty } from "@outrn/ingest";
 
 /**
  * The two founder queues and the health strip, as commands. The web ops screens call the same
@@ -94,6 +94,19 @@ export function registerOps(program: Command): void {
       );
       console.log(`\ntop verification tasks (${tasks.rowCount} shown):`);
       for (const r of tasks.rows) console.log(`  ${r.priority}  ${r.name.padEnd(30)} ${r.attribute.padEnd(16)} ${r.question}`);
+    });
+
+  ops
+    .command("guide")
+    .description("List expired local guide entries and those ending in the next seven days, with sources (offline)")
+    .action(() => {
+      const { items, summary } = guideReview();
+      console.log(summary);
+      const clock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" });
+      for (const item of items) {
+        console.log(`${item.expired ? "Expired" : "Expires"} ${clock.format(item.expires)} ET  ${item.area}  ${item.name} (${item.kind})`);
+        for (const source of item.sources) console.log("  " + source);
+      }
     });
 
   ops

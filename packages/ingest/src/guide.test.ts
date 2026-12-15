@@ -19,7 +19,11 @@ describe("time-limited venue guide", () => {
         expect(f.evidence).toContain(v.url);
         expect(f.sourceId).toBe("local_guide");
         expect(f.sourceUpdatedAt).toBeUndefined();
-        expect(f.validUntil).toEqual(fromLocal(v.through, 1440, zone));
+        const expiry = fromLocal(v.through, 1440, zone);
+        if (f.attribute === "entry_rules") {
+          expect(f.validUntil).toBeNull();
+          expect(f.value).toMatchObject({ reviewAfter: expiry.toISOString() });
+        } else expect(f.validUntil).toEqual(expiry);
       }
       expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
     }

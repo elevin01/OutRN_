@@ -222,12 +222,16 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
-  const rules = fact<{ familyOnly?: true; requiresGroup?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
+  const pending = !!entry?.reviewAfter && Date.parse(entry.reviewAfter) <= +ctx.now;
+  if (pending && entry?.ageFloor && youngest !== undefined && (!limit || limit.isEstimate)) {
+    if (youngest === "minor" ? entry.ageFloor >= 18 : youngest < entry.ageFloor) return out("AGE_RESTRICTED");
+  }
   if (limit && limit.minAge > 0 && youngest !== undefined) {
     const tooYoung = youngest === "minor" ? limit.minAge >= 18 : youngest < limit.minAge;
     if (tooYoung) {
@@ -271,7 +275,8 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   // A destination may be farther when there is time for it (see maxTravelFor).
   if (travel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
   const departAt = ctx.now;
-  const buffer = Math.max(policy.admissionBufferMinutes, entry?.leadMinutes ?? 0);
+  const lead = pending ? 0 : entry?.leadMinutes ?? 0;
+  const buffer = Math.max(policy.admissionBufferMinutes, lead);
   let arrival = addMinutes(departAt, travel.minutes + buffer);
   // Waiting outside for an opening (the venue's or its kitchen's) is not a plan: when the visit starts
   // later than the trip would arrive, leave later so the trip arrives then. The time before is the user's.
@@ -416,7 +421,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (!ev.openNow && ev.interval.open <= arrival) return out("CLOSED_ON_ARRIVAL");
     // A published check-in must take place inside opening hours, even if the trip
     // would put the session just after opening. Travel can happen before opening.
-    const earliestStart = entry?.leadMinutes ? addMinutes(ev.interval.open, entry.leadMinutes) : ev.interval.open;
+    const earliestStart = lead ? addMinutes(ev.interval.open, lead) : ev.interval.open;
     if (earliestStart > arrival) {
       if (minutesBetween(ev.interval.open, deadline) < minUsefulMinutes) return out("CLOSED_ON_ARRIVAL");
       arrival = earliestStart;
@@ -523,6 +528,12 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   } else if (req === "unknown" || !adm) {
     cta = "check";
     unresolved.push("ADMISSION_UNKNOWN");
+  }
+
+  const reviewAfter = fact<{ reviewAfter?: string }>(c, "entry_rules")?.value.reviewAfter;
+  if (reviewAfter && Date.parse(reviewAfter) <= +timing.arrival && !unresolved.includes("ADMISSION_UNKNOWN") && !unresolved.includes("ADMISSION_UNCONFIRMED")) {
+    cta = "check";
+    unresolved.push("ADMISSION_UNCONFIRMED");
   }
 
   // Evidence on hours
