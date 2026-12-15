@@ -29,7 +29,7 @@ export interface GuideVenue {
   minimum?: number;
   typical?: number;
   /** An optional recommendation with a published schedule. Never a ticket guarantee. */
-  session?: { dates: string[]; start: number; minutes: number; text: string };
+  session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   /** Evening door rules can be stricter than afternoon family hours. */
   adultsFromHour?: number;
   familyOnly?: true;

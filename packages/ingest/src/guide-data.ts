@@ -72,7 +72,7 @@ export const GUIDE: GuideVenue[] = [
     tip: "Look for real butterflies and minerals in Exquisite Creatures. Planetarium shows cost extra. Museum entry is $8 ages 3–18.",
     session: {
       dates: ["2026-12-19", "2026-12-20", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"],
-      start: 14 * 60, minutes: 60,
+      start: 14 * 60, minutes: 60, extraPerPerson: 8,
       text: "See Exquisite Creatures, then The Sky Tonight’s holiday show from 2–3pm. Book separately (+$8 per adult). Best for 8+.",
     },
     price: { min: 15 },

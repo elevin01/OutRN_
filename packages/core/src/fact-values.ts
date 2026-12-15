@@ -119,6 +119,7 @@ export const FACT_VALUE_SCHEMAS = {
     text: z.string().trim().min(3).max(125),
     typical: z.number().int().min(1).max(480).optional(),
     session: z.object({
+      extraPerPerson: z.number().min(0).max(10000).optional(),
       dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(90),
       start: z.number().int().min(0).max(1439),
       minutes: z.number().int().min(1).max(480),

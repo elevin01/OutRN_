@@ -57,7 +57,7 @@ export interface CardCopy {
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
-export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"]): Note[] {
+export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
   if (!t) return [];
   const out: Note[] = [];
@@ -66,23 +66,27 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
   const idea = e.candidate.facts.outing_tip?.value as {
-    text?: string; session?: { dates: string[]; start: number; minutes: number; text: string };
+    text?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   } | undefined;
   if (has("OUTING_IDEA") && idea?.text) {
     const session = idea.session;
     const date = localClock(t.arrival, tz).date;
     const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
     // Leave time to enter and find the room. The regular visit remains the fallback.
-    const fits = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    const fitsTime = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
     const price = e.candidate.facts.price;
     const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
+    const extra = session?.extraPerPerson ?? 0;
+    const fits = fitsTime && (!extra || budget === undefined ||
+      (typeof budget === "number" && amount?.min !== undefined && amount.min + extra <= budget));
     // The budget is still per person. Price a pair only from an explicit
     // per-person rate, never a group price, inferred cost, or menu item.
     let pair = "";
     if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
         amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
-      const total = Math.round(amount.min * 100) * 2;
-      pair = ` From $${(total / 100).toFixed(total % 100 ? 2 : 0)} for two.`;
+      const total = Math.round((amount.min + (fits ? extra : 0)) * 100) * 2;
+      const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
+      pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
     add("OUTING_IDEA", (fits ? session.text : idea.text) + pair);
   }
@@ -163,7 +167,7 @@ export function caveatNotes(e: Evaluation): Note[] {
   }));
 }
 
-export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = [], company?: RequestContext["company"]): CardCopy {
+export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = [], company?: RequestContext["company"], budget?: RequestContext["budget"]): CardCopy {
   if (e.class === "ineligible" || !e.timing) {
     return { factLine: "", sentence: "", caveat: e.excludedBy ? `Excluded: ${e.excludedBy.toLowerCase().replace(/_/g, " ")}` : null, cta: null };
   }
@@ -192,7 +196,7 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);
   const factLine = parts.join(" · ");
 
-  const notes = reasonNotes(e, tz, company);
+  const notes = reasonNotes(e, tz, company, budget);
   const idea = notes.find((n) => n.code === "OUTING_IDEA")?.text;
   const s = notes.filter((n) => n.code !== "OUTING_IDEA").map((n) => n.text);
   const summary = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";

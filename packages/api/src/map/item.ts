@@ -17,7 +17,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
   const c = e.candidate;
   const t = e.timing;
   if (e.class === "ineligible" || !t) throw new Error(`toItem: ${c.id} is ineligible and must not be shown`);
-  const copy = explain(e, ctx.timezone, ctx.cuisines, ctx.company);
+  const copy = explain(e, ctx.timezone, ctx.cuisines, ctx.company, ctx.budget);
   const o = c.occurrence;
   const steps = planSteps(e, ctx);
   return {
@@ -62,7 +62,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
     conditions: t.conditions.map((x) => ({ kind: x.kind, level: x.level, basis: x.basis, isEstimate: x.isEstimate, minutes: x.minutes, reportedAt: x.reportedAt?.toISOString() ?? null, text: x.text })),
     price: priceOf(c.facts.price),
     ageLimit: ageLimitFrom(c.facts.age_limit),
-    reasons: reasonNotes(e, ctx.timezone, ctx.company).map((n) => ({ ...n, required: REQUIRED_REASONS.has(n.code) })),
+    reasons: reasonNotes(e, ctx.timezone, ctx.company, ctx.budget).map((n) => ({ ...n, required: REQUIRED_REASONS.has(n.code) })),
     caveats: caveatNotes(e).map((n) => ({ ...n, required: true })),
     copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: copy.cta ?? "Check first" },
     actions: {

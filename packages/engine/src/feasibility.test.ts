@@ -2574,12 +2574,14 @@ describe("entry requirements for planned outings", () => {
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
 
   it("offers a specific show only on the published day with enough time to see it", () => {
-    const c = venue({ category: "museum", admission: "ticket" });
+    const c = venue({ category: "museum", admission: "ticket", price: { min: 15, currency: "USD", basis: "per_person" } });
     c.facts.outing_tip = {
-      value: { text: "Explore the galleries.", session: { dates: ["2026-12-19"], start: 14 * 60, minutes: 60, text: "Book the holiday show." } },
+      value: { text: "Explore the galleries.", session: { dates: ["2026-12-19"], start: 14 * 60, minutes: 60, extraPerPerson: 8, text: "Book the holiday show." } },
       confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1,
     };
-    const idea = (x: RequestContext) => reasonNotes(one(c, x), TZ).find((n) => n.code === "OUTING_IDEA")?.text;
+    const idea = (x: RequestContext) => reasonNotes(one(c, x), TZ, x.company, x.budget).find((n) => n.code === "OUTING_IDEA")?.text;
+    expect(idea(afternoon(180, { company: "date", budget: 23 }))).toBe("Book the holiday show. From $46 for two with the show.");
+    expect(idea(afternoon(180, { company: "date", budget: 20 }))).toBe("Explore the galleries. From $30 for two.");
     expect(idea(afternoon(180))).toBe("Book the holiday show.");
     expect(idea(afternoon(110))).toBe("Explore the galleries.");
     expect(idea(ctx("2026-12-26 13:00", 180))).toBe("Explore the galleries.");
