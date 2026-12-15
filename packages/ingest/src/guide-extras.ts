@@ -15,7 +15,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     url: "https://www.icp.org/visit", sources: ["https://www.icp.org/exhibitions"],
     hours: "Mo-We,Fr-Su 10:30-18:30; Th 10:30-20:00",
     through: "2026-12-23", admission: "ticket", price: { min: 18 },
-    tip: "Explore I’m So Happy You Are Here. Pick a photo that reminds you of someone, then read the caption. $5 Thursdays from 5pm.",
+    tip: "Explore I’m So Happy You Are Here. Pick a photo that reminds you of someone. Tell the story before reading the caption.",
   },
   {
     key: "bitforms", area: "les", name: "bitforms gallery", category: "gallery",

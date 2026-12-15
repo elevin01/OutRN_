@@ -73,10 +73,10 @@ export const CURATED_DESTINATIONS: readonly CuratedDestination[] = [
   { name: "Glen Island Park", aliases: ["glen island park"], at: { lat: 40.887, lon: -73.785 }, kind: "waterfront", note: "lawns and a beach on Long Island Sound", categories: ["park"] },
   { name: "Westmoreland Sanctuary", aliases: ["westmoreland sanctuary"], at: { lat: 41.190, lon: -73.710 }, kind: "nature", note: "quiet woodland trails" },
   { name: "Mianus River Gorge Preserve", aliases: ["mianus river gorge preserve"], at: { lat: 41.180, lon: -73.620 }, kind: "nature", note: "an old-growth hemlock gorge" },
-  { name: "Twin Lakes County Park", aliases: ["twin lakes county park"], at: { lat: 40.940, lon: -73.800 }, kind: "nature", note: "walk the woodland paths along the lakes. Turn back after half an hour to leave time for the return" },
+  { name: "Twin Lakes County Park", aliases: ["twin lakes county park"], at: { lat: 40.940, lon: -73.800 }, kind: "nature", note: "follow the woodland path along the lakes and look for the reflections between the trees" },
   { name: "Graham Hills Park", aliases: ["graham hills park"], at: { lat: 41.150, lon: -73.780 }, kind: "nature", note: "wooded hills with hiking and mountain-bike trails" },
   { name: "Cranberry Lake Preserve", aliases: ["cranberry lake preserve"], at: { lat: 41.090, lon: -73.750 }, kind: "nature", note: "a quiet lake and trails past an old quarry" },
-  { name: "Sprain Ridge Park", aliases: ["sprain ridge park"], at: { lat: 40.980, lon: -73.830 }, kind: "park", note: "walk the wooded ridge on shared trails. Turn back after 30 minutes and watch for mountain bikes" },
+  { name: "Sprain Ridge Park", aliases: ["sprain ridge park"], at: { lat: 40.980, lon: -73.830 }, kind: "park", note: "walk the wooded ridge on shared trails and watch for mountain bikes" },
   { name: "Jay Heritage Center", aliases: ["jay heritage center"], at: { lat: 40.965, lon: -73.693 }, kind: "estate", note: "the Jay family estate and meadow by the Sound" },
 ];
 

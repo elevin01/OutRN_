@@ -2586,6 +2586,25 @@ describe("entry requirements for planned outings", () => {
     expect(idea(ctx("2026-12-19 13:50", 180))).toBe("Explore the galleries.");
   });
 
+  it("shows date pricing only from a published per-person rate", () => {
+    const play = (basis: string, company: RequestContext["company"]) => {
+      const c = venue({ category: "activity", price: { currency: "USD", min: 25.99, basis } });
+      c.facts.outing_tip = { value: { text: "Play together." }, confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+      return reasonNotes(one(c, afternoon(150)), TZ, company).find((r) => r.code === "OUTING_IDEA")?.text;
+    };
+    expect(play("per_person", "date")).toBe("Play together. From $51.98 for two.");
+    expect(play("per_group", "date")).toBe("Play together.");
+    expect(play("per_person", "friends")).toBe("Play together.");
+  });
+
+  it("gives a turnaround time only when the normal walk would run long", () => {
+    const c = venue({ category: "park" });
+    c.facts.destination = { value: { kind: "nature", note: "woodland trails" }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const note = (duration: number) => reasonNotes(one(c, afternoon(duration)), TZ).find((r) => r.code === "DESTINATION")?.text;
+    expect(note(75)).toContain("turn back by");
+    expect(note(180)).toBe("woodland trails");
+  });
+
   it("reserves a check-in before the booked session and excludes solo visitors from group games", () => {
     const c = rules(venue({ category: "activity", admission: "reservation" }), { leadMinutes: 15, requiresGroup: true });
     expect(one(c, afternoon(75)).excludedBy).toBe("NOT_ENOUGH_TIME");

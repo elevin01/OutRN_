@@ -57,7 +57,7 @@ export interface CardCopy {
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
-export function reasonNotes(e: Evaluation, tz: string): Note[] {
+export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"]): Note[] {
   const t = e.timing;
   if (!t) return [];
   const out: Note[] = [];
@@ -74,7 +74,17 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
     const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
     // Leave time to enter and find the room. The regular visit remains the fallback.
     const fits = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
-    add("OUTING_IDEA", fits ? session.text : idea.text);
+    const price = e.candidate.facts.price;
+    const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
+    // The budget is still per person. Price a pair only from an explicit
+    // per-person rate, never a group price, inferred cost, or menu item.
+    let pair = "";
+    if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
+        amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
+      const total = Math.round(amount.min * 100) * 2;
+      pair = ` From $${(total / 100).toFixed(total % 100 ? 2 : 0)} for two.`;
+    }
+    add("OUTING_IDEA", (fits ? session.text : idea.text) + pair);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
@@ -85,7 +95,13 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const dest = has("DESTINATION") ? destinationOf(e.candidate) : null;
   if (dest) {
     const beyond = t.travel.minutes > DEFAULT_MAX_TRAVEL_MINUTES[t.travel.mode];
-    const why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    let why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    if (t.visit.style === "walk" && t.usefulMinutes < t.visit.typicalMinutes && t.usefulMinutes >= 30) {
+      // Suggest a short out-and-back. Reserve ten minutes and round down,
+      // without implying the full trail fits in the available window.
+      const turn = Math.floor((t.usefulMinutes - 10) / 10) * 5;
+      why = `try a shorter walk and turn back by ${fmtTime(addMinutes(t.arrival, turn), tz)}. ${why.charAt(0).toUpperCase()}${why.slice(1)}`;
+    }
     add("DESTINATION", beyond ? `worth the ${t.travel.mode === "drive" ? "drive" : t.travel.mode === "walk" ? "walk" : "trip"}: ${why}` : why, { kind: dest.kind, note: dest.note, beyondEveryday: beyond });
   }
   if (has("SHORT_TRAVEL")) add("SHORT_TRAVEL", t.travel.mode === "walk" ? "a short walk" : t.travel.mode === "drive" ? "a short drive" : "a short trip", { mode: t.travel.mode, minutes: t.travel.minutes });
@@ -147,7 +163,7 @@ export function caveatNotes(e: Evaluation): Note[] {
   }));
 }
 
-export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = []): CardCopy {
+export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = [], company?: RequestContext["company"]): CardCopy {
   if (e.class === "ineligible" || !e.timing) {
     return { factLine: "", sentence: "", caveat: e.excludedBy ? `Excluded: ${e.excludedBy.toLowerCase().replace(/_/g, " ")}` : null, cta: null };
   }
@@ -176,7 +192,7 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);
   const factLine = parts.join(" · ");
 
-  const notes = reasonNotes(e, tz);
+  const notes = reasonNotes(e, tz, company);
   const idea = notes.find((n) => n.code === "OUTING_IDEA")?.text;
   const s = notes.filter((n) => n.code !== "OUTING_IDEA").map((n) => n.text);
   const summary = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
