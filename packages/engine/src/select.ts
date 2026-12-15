@@ -1,15 +1,17 @@
-import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, matchKey, ownValue, type LatLon } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, matchKey, ownValue, websiteUrl, type LatLon } from "@outrn/core";
 import type { Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
+import { subtypeOf } from "./daypart.js";
+import { minorInParty } from "./feasibility.js";
 import { TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
 
 /**
  * Diversity and the fewer-than-three rule.
  *
- * Standing beats diversity: a Ready option (or a likely-open one, see standing) is never displaced
- * by a Check-first one just because it would add a new activity type. Within a standing, a broad
- * request prefers distinct activity types first, then fills from the same standing, where a repeat
+ * Each standing prefers fresh options, then falls back to repeats. The first page can reserve
+ * space for a distinct favorite, a show starting soon, or a social activity with a site to check.
+ * Within a standing, a broad request prefers distinct activities, then fills gaps, where a repeat
  * of what was just shown (the same kind of place, the same cuisine) costs a little: a slightly
  * lower-scored Thai place comes before a third Italian one, but a much better Italian place still wins. Narrowed request (a category chip, or
  * a cuisine): respect it — three bars is a valid answer to "bars" — though cuisines still vary within it.
@@ -53,43 +55,73 @@ function repeatPenalty(e: Evaluation, kinds: Set<string>, recent: Evaluation[], 
 interface Pass {
   cls: Exclude<ResultClass, "ineligible"> | "any";
   diverse: boolean;
+  freshOnly?: boolean;
   /** Release children held back while their parent was eligible (the parent still must not be shown). */
   releaseChildren: boolean;
 }
 
-const PASSES: Pass[] = [
-  { cls: "ready", diverse: true, releaseChildren: false },
-  { cls: "ready", diverse: false, releaseChildren: false },
-  { cls: "check_first", diverse: true, releaseChildren: false },
-  { cls: "check_first", diverse: false, releaseChildren: false },
-  { cls: "any", diverse: false, releaseChildren: true },
-];
+// A refresh tries unseen, suitable options within each standing before it
+// repeats. Exhaust the Ready pool before moving on to Check first.
+function selectionPasses(refresh: boolean): Pass[] {
+  const passes: Pass[] = [];
+  for (const cls of ["ready", "check_first"] as const) {
+    for (const freshOnly of refresh ? [true, false] : [false]) {
+      passes.push({ cls, diverse: true, freshOnly, releaseChildren: false }, { cls, diverse: false, freshOnly, releaseChildren: false });
+    }
+  }
+  return [...passes, { cls: "any", diverse: false, releaseChildren: true }];
+}
 
-/** Options on the first page, where a love is guaranteed a place (see keepLovedOnFirstPage). */
+const likes = (e: Evaluation) => (e.scores.taste ?? 0.5) > 0.5;
+const loved = (e: Evaluation) => (e.scores.taste ?? 0) >= TASTE.loved;
+const goodFit = (e: Evaluation) => e.dayPart !== "off" && (e.scores.taste ?? 0.5) >= 0.5;
+const viewed = (e: Evaluation) => e.scores.novelty < 1;
+const kidsOnly = (e: Evaluation, ctx: RequestContext) =>
+  e.candidate.kind === "occurrence" && (e.candidate.facts.audience?.value as { kids?: boolean })?.kids === true && !minorInParty(ctx);
+
+// A bar with arcade games can sit alongside a wine bar. Distinguish a
+// full meal from a quick stop, without giving chains a guaranteed slot.
+function activity(e: Evaluation): string {
+  const c = e.candidate;
+  if (c.category === "bar" && subtypeOf(c) === "arcade_bar") return "entertainment";
+  if (c.category === "dessert") return "dessert";
+  return ACTIVITY_OF_CATEGORY[c.category];
+}
+
+// A library with a talk is a plan. Opening hours on their own shouldn't earn a
+// library or community building the culture slot ahead of somewhere to go out.
+function incidental(e: Evaluation, ctx: RequestContext): boolean {
+  const c = e.candidate;
+  if (c.kind === "occurrence" || likes(e) || ctx.budget === "free" || ctx.features?.includes("wifi") || ctx.company === "alone") return false;
+  // For variety alone, don't send someone on a longer round trip than the stop itself.
+  if (c.category === "dessert") return !!c.brand || !!(e.timing && 2 * e.timing.travel.minutes > e.timing.visit.typicalMinutes);
+  return c.category === "library" || c.category === "community" || (c.category === "bookshop" && !!c.brand);
+}
+
+/** Options on the first page. */
 export const FIRST_PAGE = 3;
 
 /**
- * Each thing this person loves is never left off the first page when there is one to show: for each
- * love the first page has nothing of (by what the option matches best), the best option of it takes
- * one of the page's last slots, the better of them the higher. Someone who loves comedy and games
- * sees a comedy club and the arcade bar, not three bars. The first slot stays the best option
- * overall, and a love already there keeps its slot. A promoted love keeps its class (Check first
- * stays Check first, with its caveat), and a poor idea for the hour is not promoted. The options it
- * displaces lead the next page; the rest keep their order.
+ * Keep the leader and cover distinct favorites with the remaining slots.
+ * Preserve the original labels, caveats and the order of the rest of the deck.
+ * On refresh, a favorite the person already saw can wait for its score.
  */
-function keepLovedOnFirstPage(ordered: Evaluation[]): void {
+function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void {
   if (ordered.length <= FIRST_PAGE) return;
-  const loved = (e: Evaluation) => (e.scores.taste ?? 0) >= TASTE.loved;
   const page = ordered.slice(0, FIRST_PAGE);
-  // The page's slots a love may take, top down: never the first, never one a love already holds.
-  const open = page.flatMap((e, i) => (i > 0 && !loved(e) ? [i] : []));
-  const shown = new Set(page.filter(loved).map((e) => e.tasteLead ?? null));
+  // Protect the leader and the first example of each interest, not three copies of it.
+  const shown = new Set<Evaluation["tasteLead"]>();
+  const open: number[] = [];
+  page.forEach((e, i) => {
+    if (loved(e) && !shown.has(e.tasteLead)) shown.add(e.tasteLead);
+    else if (i > 0) open.push(i);
+  });
   const promoted: Evaluation[] = [];
   for (const e of ordered.slice(FIRST_PAGE)) {
     if (promoted.length >= open.length) break;
     // Nor one the party may not be let into (a 16+ arcade, children's ages unknown): a love does not lift that.
-    if (!loved(e) || e.dayPart === "off" || hasAgeDoubt(e) || shown.has(e.tasteLead ?? null)) continue;
-    shown.add(e.tasteLead ?? null);
+    if (!loved(e) || viewed(e) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx) || shown.has(e.tasteLead)) continue;
+    shown.add(e.tasteLead);
     promoted.push(e);
   }
   if (!promoted.length) return;
@@ -100,6 +132,48 @@ function keepLovedOnFirstPage(ordered: Evaluation[]): void {
   const moved = new Set(promoted);
   const rest = ordered.slice(FIRST_PAGE).filter((e) => !moved.has(e));
   ordered.splice(0, ordered.length, ...page, ...displaced, ...rest);
+}
+
+/**
+ * If the first three are only stops for food, drinks or browsing, make room for
+ * something to do. A dated event starting soon can also earn the last slot if
+ * a ticket is the only question and the user has a link to check. A bare show
+ * venue with no programme never qualifies. No eligibility or card label changes.
+ */
+function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void {
+  if (ordered.length <= FIRST_PAGE || ctx.mood === "food") return;
+  const page = ordered.slice(0, FIRST_PAGE);
+  if (page.some((e) => e.candidate.kind === "occurrence")) return;
+  const hasActivity = page.some((e) => ["entertainment", "culture", "outdoors"].includes(activity(e)) && !incidental(e, ctx));
+  // Keep explicit matches. With a mood, the new activity must match it too.
+  let slot = FIRST_PAGE - 1;
+  while (slot > 0 && likes(page[slot]!)) slot--;
+  if (slot < 1) return;
+  const alreadyChecking = page.some((p) => p.class === "check_first");
+  const social = ctx.company === "friends" || ctx.company === "date" || ctx.company === "family";
+  const index = ordered.findIndex((e, i) => {
+    if (i < FIRST_PAGE || viewed(e) || !goodFit(e) || hasAgeDoubt(e) || (ctx.mood && !likes(e))) return false;
+    if (e.class === "check_first" && alreadyChecking) return false;
+    const c = e.candidate;
+    if (c.kind !== "occurrence" && (hasActivity || activity(e) !== "entertainment" || subtypeOf(c) === "casino")) return false;
+    const site = (c.facts.website?.value as { value?: unknown })?.value;
+    const canCheck = e.unresolved.length === 1 && typeof site === "string" && !!websiteUrl(site);
+    if (c.kind === "occurrence") {
+      if (!e.reasons.includes("EVENT_STARTS_SOON") || kidsOnly(e, ctx)) return false;
+      return e.class === "ready" || (canCheck && e.unresolved[0] === "ADMISSION_UNCONFIRMED");
+    }
+    if (e.class === "ready") return true;
+    // For a social outing, a nearby game with a site to check can be worth
+    // one slot. No unlisted shows, uncertain admission, price or age issues.
+    return (social || ctx.mood === "active") && e.dayPart === "prime" && e.timing !== null && e.timing.travel.minutes <= 20 &&
+      (c.category === "activity" || c.category === "arcade" || c.category === "bowling") &&
+      canCheck && e.unresolved[0] === "HOURS_UNKNOWN";
+  });
+  if (index < 0) return;
+  const [pick] = ordered.splice(index, 1);
+  const displaced = ordered[slot]!;
+  ordered[slot] = pick!;
+  ordered.splice(FIRST_PAGE, 0, displaced);
 }
 
 /**
@@ -146,11 +220,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (!k) kindCache.set(e, (k = kindsOf(e)));
     return k;
   };
-  // With a taste, variety is among what this person likes: one of each kind of outing they like
-  // first, then the rest by merit (which weighs the match). Without a like in that class, variety
-  // is across everything they don't skip, as without a taste.
-  const likes = (e: Evaluation) => (e.scores.taste ?? 0.5) > 0.5;
-  const likedIn = new Set(eligible.filter(likes).map(standing));
+  // A single save (+0.1) can nudge the order without turning All into food only.
+  const strongLike = (e: Evaluation) => (e.scores.taste ?? 0.5) >= 0.5 + TASTE.reasonFrom / 2;
+  const likedIn = new Set(eligible.filter((e) => !viewed(e) && strongLike(e) && !hasAgeDoubt(e) && !kidsOnly(e, ctx)).map(standing));
   const admissible = (e: Evaluation, pass: Pass): boolean => {
     if ((pass.cls !== "any" && standing(e) !== pass.cls) || taken.has(e)) return false;
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
@@ -159,12 +231,10 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     const parent = e.candidate.parentVenueId;
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
     if (parent && (usedVenues.has(parent) || (!pass.releaseChildren && eligibleVenueIds.has(parent)))) return false;
-    if (pass.diverse && usedActivities.has(ACTIVITY_OF_CATEGORY[e.candidate.category])) return false;
-    // Variety never promotes a poor idea for the hour (a park after dark, a bar at 10am), or what this
-    // person skips: it waits for its score.
-    if (pass.diverse && e.dayPart === "off") return false;
-    if (pass.diverse && (e.scores.taste ?? 0.5) < 0.5) return false;
-    if (pass.diverse && likedIn.has(standing(e)) && !likes(e)) return false;
+    if ((pass.freshOnly || pass.diverse) && (!goodFit(e) || kidsOnly(e, ctx))) return false;
+    if (pass.freshOnly && viewed(e)) return false;
+    if (pass.diverse && (incidental(e, ctx) || usedActivities.has(activity(e)))) return false;
+    if (pass.diverse && likedIn.has(standing(e)) && !strongLike(e)) return false;
     return true;
   };
   const take = (e: Evaluation) => {
@@ -172,12 +242,12 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     taken.add(e);
     usedVenues.add(e.candidate.venueId);
     if (e.candidate.parentVenueId) usedVenues.add(e.candidate.parentVenueId);
-    usedActivities.add(ACTIVITY_OF_CATEGORY[e.candidate.category]);
+    usedActivities.add(activity(e));
     const key = nameKey(e);
     if (key !== "") shownNames.set(key, [...(shownNames.get(key) ?? []), { point: e.candidate.point, within: sameWithin(e), ageDoubt: hasAgeDoubt(e) }]);
   };
 
-  for (const pass of PASSES) {
+  for (const pass of selectionPasses(eligible.some(viewed))) {
     if (narrowed && pass.diverse) continue;
     // One of each activity, best first; and the leftovers, in merit order.
     if (pass.diverse || pass.cls === "any") {
@@ -209,7 +279,8 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     }
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
-  keepLovedOnFirstPage(ordered);
+  keepLovedOnFirstPage(ordered, ctx);
+  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) keepActivityOnFirstPage(ordered, ctx);
   return ordered;
 }
 

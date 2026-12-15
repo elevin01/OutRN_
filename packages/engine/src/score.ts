@@ -1,4 +1,4 @@
-import { isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
+import { cuisineFromName, isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
 import { destinationOf, type DestinationView } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores } from "./types.js";
 import { waitFloorMinutes } from "./conditions.js";
@@ -23,7 +23,7 @@ const LATE_NIGHT = new Set(["bar", "nightclub", "restaurant"]);
  * An event is pushed: it happens now and not tomorrow, and it is what someone out tonight is looking
  * for. It competes with places on one list (a strong boost, not a lane); one starting soon a little more.
  */
-export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
+export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.05, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
 /**
  * An event is popular right now from this score up, as its source measures demand (0 to 1): a film
  * among TMDB's ten most popular, a SeatGeek event in its top band. Ranking only, never a gate.
@@ -63,6 +63,9 @@ export function suitsCompany(c: Candidate, company: NonNullable<RequestContext["
   const subtype = subtypeOf(c);
   if (c.category === "bar") return !(subtype !== null && NOT_A_DATE_BAR.has(subtype));
   if (c.category === "activity") return !(subtype !== null && NOT_A_DATE_ACTIVITY.has(subtype));
+  // Broad cuisine tags ("Italian") can hide a counter-service speciality.
+  // This is a ranking hint only, never a cuisine claim or a filter.
+  if (c.kind === "venue" && c.category === "restaurant" && cuisineFromName(c.name).some((x) => CASUAL_CUISINES.has(x))) return false;
   const cuisines = cuisinesOf(c);
   return !(cuisines.length > 0 && cuisines.every((x) => CASUAL_CUISINES.has(x)));
 }
@@ -112,9 +115,10 @@ export function scoreCandidate(
   // Never for one that is probably for adults (a wine tasting tagged for kids): what the source says
   // of its audience does not lift an age doubt.
   const forKids = c.kind === "occurrence" && (c.facts.audience?.value as { kids?: unknown } | undefined)?.kids === true && !adultForMinor;
+  const suitable = ctx.company && suitsCompany(c, ctx.company);
   if (ctx.company) {
     if (adultForMinor) chips -= 0.25;
-    else if (suitsCompany(c, ctx.company)) chips += 0.25;
+    else if (suitable) chips += 0.25;
   }
   if (forKids && minorInParty(ctx)) chips += 0.25;
   chips = Math.max(0, Math.min(1, chips));
@@ -155,12 +159,23 @@ export function scoreCandidate(
   const dest = c.kind === "venue" ? destinationOf(c) : null;
   if (dest) {
     appeal += destinationAppeal(dest, ctx);
+    // For a family, prefer an outing at a nature center over an otherwise
+    // comparable trail. This says nothing about hours of buildings on site.
+    if (minorInParty(ctx) && dest.kind === "nature" && /\bnature cent(?:er|re)\b/i.test(c.name)) appeal += APPEAL_WEIGHTS.familyNatureCenter;
     extra.push("DESTINATION");
   }
   if (forKids && !minorInParty(ctx)) appeal -= APPEAL_WEIGHTS.kidsEventForAdults;
   // A place of the company's kind that is no place for it (a pub, a casino floor, a pizza counter on a
   // date) sinks, so the wine bar and the dinner come first.
-  if (ctx.company && COMPANY_CATEGORY_BONUS[ctx.company].includes(c.category) && !suitsCompany(c, ctx.company)) appeal -= APPEAL_WEIGHTS.notForTheCompany;
+  if (ctx.company && COMPANY_CATEGORY_BONUS[ctx.company].includes(c.category) && !suitable) appeal -= APPEAL_WEIGHTS.notForTheCompany;
+  // Break close ties using the style the venue actually lists. This never
+  // overrides an age doubt or turns a bare listing into a scheduled event.
+  if (c.kind === "venue" && c.category === "bar" && !adultForMinor) {
+    const style = subtypeOf(c);
+    const forTwo = ctx.company === "date" && (style === "wine_bar" || style === "cocktail_bar");
+    const forFriends = ctx.company === "friends" && (style === "arcade_bar" || style === "sports_bar" || style === "pub");
+    if (forTwo || forFriends) appeal += APPEAL_WEIGHTS.socialVenue;
+  }
   // A franchise is the same everywhere; prefer the local place unless the user asked for that kind of place.
   if (c.brand && !ctx.categories?.includes(c.category)) appeal -= APPEAL_WEIGHTS.chainPenalty;
   const arrivalHour = localClock(t.arrival, ctx.timezone).hour;
@@ -215,7 +230,7 @@ export function scoreCandidate(
   appeal += c.boost;
   appeal = Math.max(0, Math.min(1, appeal));
 
-  // Novelty: recently shown or dismissed on this device
+  // Novelty: recently shown on this device. Dismissals have already been excluded.
   let novelty = 1;
   if (ctx.seenIds?.includes(c.id)) novelty -= 0.6;
   if (ctx.seenIds?.includes(c.venueId) && c.kind === "occurrence") novelty -= 0.3;

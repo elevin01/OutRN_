@@ -30,7 +30,9 @@ export function maxTravelFor(c: Candidate, ctx: RequestContext): number {
  * amusement park: they are behind a gate, and an amusement park's rides run in season only.
  */
 export function openDawnToDusk(c: Candidate): boolean {
-  if (c.category === "park") return true;
+  // A garden or estate can also be mapped as a public park. Its more
+  // specific kind takes precedence over the generic park assumption.
   const d = destinationOf(c);
-  return d !== null && d.kind !== "garden" && (WALK_DESTINATIONS.has(d.kind) || d.kind === "viewpoint");
+  if (!d) return c.category === "park";
+  return d.kind !== "garden" && (WALK_DESTINATIONS.has(d.kind) || d.kind === "viewpoint");
 }
