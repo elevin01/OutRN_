@@ -68,6 +68,25 @@ pnpm outrn ingest osm --area bronxville --save fixtures/live/bronxville.json
 pnpm outrn ingest photos --area les --save fixtures/live/les-photos.json
 ```
 
+### Add the local guide to an existing database
+
+Run these after the ordinary area imports. They use the configured database, keep existing
+data and leave launch settings unchanged. The fresh local setup below also loads the guide.
+
+```bash
+pnpm db:migrate
+pnpm outrn ingest guide --area white_plains
+pnpm outrn ingest guide --area bronxville
+pnpm outrn ingest guide --area les
+```
+
+The guide combines published hours, prices and entry rules with original ideas for an outing.
+Each entry links to the venue. Hours are local and availability still needs checking where
+indicated. Schedule coverage starts December 15, 2026. The first weekly schedules end
+December 20. Recheck each source before extending its dates in `packages/ingest/src`.
+Replaying a capture cannot renew it. The dated listings in `seasonal.ts` stop on their
+published dates. No external API key or network request is needed to replay them.
+
 ### Try it on real places
 
 ```bash
@@ -78,11 +97,13 @@ OUTRN_API_URL=http://localhost:4000 pnpm web:dev          # the web app, on real
 ```
 
 `pnpm real` starts the local database if it isn't running, builds a fresh `outrn_real` database
-from the OpenStreetMap captures in `fixtures/live` (the Lower East Side and Bronxville today),
+from the OpenStreetMap captures in `fixtures/live` (the Lower East Side, Bronxville and White Plains),
 checks their places against Overture Maps, adds the destinations around them, switches those areas
 on, fetches their weather from the National Weather Service and their NYC Parks events from NYC Open
 Data (both optional: without them, plans go without, and it says so), replays the library and town
 calendars when `fixtures/live/calendars.json` holds a read, and starts the API.
+The local preview also lets you test Yonkers with partial coverage from both neighboring
+captures. This does not launch a service area on an existing API database.
 
 **NYC Parks events** (`pnpm outrn ingest nyc-parks --area <slug>`): the next two weeks of public
 events in the city's parks, refreshed daily by NYC Parks (about a thousand: classes, tours,

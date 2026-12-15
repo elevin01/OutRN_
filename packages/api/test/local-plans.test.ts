@@ -1,0 +1,86 @@
+import { resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
+import { setLaunchState, testDatabaseAvailable } from "@outrn/db";
+import { ingestDestinations, ingestGuide, ingestOsmArea, ingestOverture } from "@outrn/ingest";
+import { seedGolden } from "../scripts/golden-lib.js";
+import { search } from "../src/service/recommendations.js";
+
+const ROOT = resolve(__dirname, "../../..");
+const BASE = process.env["DATABASE_URL"] ?? "postgres://outrn@127.0.0.1:54329/outrn";
+const TEST_URL = BASE.replace(/\/[^/]+$/, "/outrn_test");
+const available = await testDatabaseAvailable(BASE);
+let db: pg.Pool;
+
+beforeAll(async () => {
+  if (!available) return;
+  const admin = new pg.Pool({ connectionString: BASE });
+  try {
+    if (!(await admin.query("select 1 from pg_database where datname = 'outrn_test'")).rowCount) await admin.query("create database outrn_test");
+  } finally {
+    await admin.end();
+  }
+  db = new pg.Pool({ connectionString: TEST_URL });
+  await db.query("create extension if not exists postgis; create extension if not exists pgcrypto;");
+  await seedGolden(db, ROOT, "les_bronxville");
+  const wp = { areaSlug: "white_plains", clock: () => new Date("2026-10-19T12:00:00Z") };
+  await ingestOsmArea(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains.json") });
+  await ingestOverture(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains-overture.json") });
+  await ingestDestinations(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains-destinations.json") });
+  // The Yonkers origin is outside Bronxville's catchment. Use the real area with overlapping captures in outrn_test only.
+  for (const slug of ["white_plains", "yonkers"]) await setLaunchState(db, slug, "test");
+  for (const slug of ["les", "bronxville", "white_plains"]) await ingestGuide(db, slug, new Date("2026-12-15T19:00:00Z"));
+}, 600_000);
+
+afterAll(async () => {
+  if (db) await db.end();
+});
+
+const bronxville = { areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 } };
+const scenarios = [
+  { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "18T19:30", windowMinutes: 150, company: "date" },
+  { areaId: "yonkers", origin: { lat: 40.936, lon: -73.878 }, start: "18T19:30", windowMinutes: 180, company: "friends" },
+  { ...bronxville, start: "19T13:00", windowMinutes: 180 },
+  { ...bronxville, start: "20T12:00", windowMinutes: 180, company: "family", youngestAge: 6 },
+  { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "19T19:00", windowMinutes: 180, company: "friends" },
+  { ...bronxville, start: "15T18:00", windowMinutes: 90, company: "alone" },
+  { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "17T13:00", windowMinutes: 120, company: "alone", budget: { kind: "free" } },
+  { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "20T13:00", windowMinutes: 180, company: "date" },
+  { ...bronxville, start: "18T20:15", windowMinutes: 120, company: "date" },
+];
+
+describe.skipIf(!available)("December local plans with a round trip", () => {
+  for (const { start, ...input } of scenarios) {
+    const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
+    it(label, async () => {
+      const now = new Date(`2026-12-${start}:00-05:00`);
+      const backBy = new Date(now.getTime() + input.windowMinutes * 60_000).toISOString();
+      const request = RecommendationRequest.parse({ ...input, backBy, travelMode: input.areaId === "les" ? "walk" : "drive" });
+      const { items } = RecommendationResponse.parse(await search(db, request, { clock: () => now }));
+      console.log(label, items.map((item) => {
+        const reason = item.reasons.find((r) => ["OUTING_IDEA", "DESTINATION"].includes(r.code)) ?? item.reasons[0];
+        return `${item.name} [${item.status}, ${item.timing.travel.minutes}m] ${reason?.text ?? item.placeName}`;
+      }).join(" | "));
+
+      expect(items).toHaveLength(3);
+      expect(new Set(items.map((item) => item.placeId)).size).toBe(3);
+      expect(items.some((item) => item.actions.websiteUrl && (item.kind === "event" || item.reasons.some((r) => r.code === "OUTING_IDEA" && r.text.trim())))).toBe(true);
+      for (const item of items) {
+        const name = `${item.name} ${item.placeName}`;
+        expect(name).not.toMatch(/growlers|ernie.s wine bar/i);
+        expect(item.plan.find((p) => p.kind === "arrive")?.at).toBe(item.timing.arriveAt);
+        if (start === "20T13:00") expect(name).not.toMatch(/bitforms/i);
+        if (request.budget?.kind === "free") expect(item.price.kind).toBe("free");
+        if (start.slice(3) >= "18:00") expect(name).not.toMatch(/opus.*lobby lounge/i);
+        if (request.company !== "family") expect(name).not.toMatch(/legoland/i);
+        if (request.youngestAge !== undefined) {
+          expect(name).not.toMatch(/5th dimension vr/i);
+          expect(item.ageLimit?.minAge ?? 0).toBeLessThanOrEqual(request.youngestAge);
+        }
+        expect(Date.parse(item.timing.finishBy)).toBeLessThan(Date.parse(backBy));
+        expect(item.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: backBy }));
+      }
+    }, 30_000);
+  }
+});

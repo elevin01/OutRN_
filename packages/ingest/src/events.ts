@@ -55,6 +55,10 @@ const EventInput = z
     kinds: z.array(z.string()).min(1).max(4).optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
+    /** An open session where a shorter visit is meaningful. No permission for late entry. */
+    selfPaced: z.literal(true).optional(),
+    outdoors: z.literal(true).optional(),
+    tip: text(125).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
@@ -150,7 +154,9 @@ function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId:
     ingestionRunId: runId,
   });
   const out: FactInput[] = [];
-  if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds }, 0.8));
+  if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
+  if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip }, 0.6), evidenceClass: "estimate" });
+  if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forKids) out.push(pub("audience", { kids: true }, 0.8));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));

@@ -1,4 +1,4 @@
-import { addMinutes, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
+import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf } from "./destination.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
@@ -56,8 +56,16 @@ export interface CardCopy {
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
+/** For a booked activity, timing.arrival is the session start, after check-in. */
+function checkInFor(e: Evaluation) {
+  const rules = e.candidate.facts.entry_rules;
+  if (!e.timing || e.candidate.kind === "occurrence" || !rules || rules.evidenceClass === "estimate") return null;
+  const lead = (rules.value as { leadMinutes?: number }).leadMinutes;
+  return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
+}
+
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
-export function reasonNotes(e: Evaluation, tz: string): Note[] {
+export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
   if (!t) return [];
   const out: Note[] = [];
@@ -65,6 +73,31 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const add = (code: ReasonCode, text: string, params: Note["params"] = {}) => out.push({ code, text, params });
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
+  const idea = e.candidate.facts.outing_tip?.value as {
+    text?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
+  } | undefined;
+  if (has("OUTING_IDEA") && idea?.text) {
+    const session = idea.session;
+    const date = localClock(t.arrival, tz).date;
+    const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
+    // Leave time to enter and find the room. The regular visit remains the fallback.
+    const fitsTime = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    const price = e.candidate.facts.price;
+    const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
+    const extra = session?.extraPerPerson ?? 0;
+    const fits = fitsTime && (!extra || budget === undefined ||
+      (typeof budget === "number" && amount?.min !== undefined && amount.min + extra <= budget));
+    // The budget is still per person. Price a pair only from an explicit
+    // per-person rate, never a group price, inferred cost, or menu item.
+    let pair = "";
+    if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
+        amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
+      const total = Math.round((amount.min + (fits ? extra : 0)) * 100) * 2;
+      const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
+      pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
+    }
+    add("OUTING_IDEA", (fits ? session.text : idea.text) + pair);
+  }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
     const p = e.candidate.facts.popularity?.value as { source?: string; rank?: number } | undefined;
@@ -74,7 +107,13 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const dest = has("DESTINATION") ? destinationOf(e.candidate) : null;
   if (dest) {
     const beyond = t.travel.minutes > DEFAULT_MAX_TRAVEL_MINUTES[t.travel.mode];
-    const why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    let why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    if (t.visit.style === "walk" && t.usefulMinutes < t.visit.typicalMinutes && t.usefulMinutes >= 30) {
+      // Suggest a short out-and-back. Reserve ten minutes and round down,
+      // without implying the full trail fits in the available window.
+      const turn = Math.floor((t.usefulMinutes - 10) / 10) * 5;
+      why = `try a shorter walk and turn back by ${fmtTime(addMinutes(t.arrival, turn), tz)}. ${why.charAt(0).toUpperCase()}${why.slice(1)}`;
+    }
     add("DESTINATION", beyond ? `worth the ${t.travel.mode === "drive" ? "drive" : t.travel.mode === "walk" ? "walk" : "trip"}: ${why}` : why, { kind: dest.kind, note: dest.note, beyondEveryday: beyond });
   }
   if (has("SHORT_TRAVEL")) add("SHORT_TRAVEL", t.travel.mode === "walk" ? "a short walk" : t.travel.mode === "drive" ? "a short drive" : "a short trip", { mode: t.travel.mode, minutes: t.travel.minutes });
@@ -84,8 +123,9 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   // that say so, never a posted time.
   const dawnToDusk = has("DAWN_TO_DUSK");
   if (has("WAIT_FOR_OPENING")) {
+    const opensAt = checkInFor(e)?.at ?? t.arrival;
     if (dawnToDusk) add("WAIT_FOR_OPENING", `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
-    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(t.arrival, tz)}`, { opensAt: iso(t.arrival) });
+    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
   else if (has("CLOSES_SOON")) {
@@ -136,7 +176,7 @@ export function caveatNotes(e: Evaluation): Note[] {
   }));
 }
 
-export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = []): CardCopy {
+export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = [], company?: RequestContext["company"], budget?: RequestContext["budget"]): CardCopy {
   if (e.class === "ineligible" || !e.timing) {
     return { factLine: "", sentence: "", caveat: e.excludedBy ? `Excluded: ${e.excludedBy.toLowerCase().replace(/_/g, " ")}` : null, cta: null };
   }
@@ -165,8 +205,11 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);
   const factLine = parts.join(" · ");
 
-  const s = reasonNotes(e, tz).map((n) => n.text);
-  const sentence = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const notes = reasonNotes(e, tz, company, budget);
+  const idea = notes.find((n) => n.code === "OUTING_IDEA")?.text;
+  const s = notes.filter((n) => n.code !== "OUTING_IDEA").map((n) => n.text);
+  const summary = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const sentence = [idea, summary].filter(Boolean).join(" ");
 
   const caveats = caveatNotes(e).map((n) => n.text);
   const caveat = caveats.length ? `Check first: ${caveats.join("; ")}` : null;
@@ -205,7 +248,10 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const la = t.latestArrival && t.latestArrival >= t.arrival ? t.latestArrival : null;
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const note = startedBefore ? ` (it started at ${at(o!.start)}; joining late)` : missed === "last_entry" ? " (last entry may have passed)" : missed === "event_entry" ? " (the entry cutoff may have passed)" : "";
-  steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
+  const checkIn = checkInFor(e);
+  if (checkIn) {
+    steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
+  } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
   if (la && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });
