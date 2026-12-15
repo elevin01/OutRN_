@@ -1,5 +1,5 @@
 import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
-import { destinationOf } from "./destination.js";
+import { destinationOf, isStreetArt } from "./destination.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
 import { leadCuisine } from "./cuisine.js";
@@ -128,9 +128,10 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   // A park's dawn to dusk is inferred: its opening is sunrise and its close dusk, both estimates
   // that say so, never a posted time.
   const dawnToDusk = has("DAWN_TO_DUSK");
+  const art = dawnToDusk && isStreetArt(e.candidate);
   if (has("WAIT_FOR_OPENING")) {
     const opensAt = checkInFor(e)?.at ?? t.arrival;
-    if (dawnToDusk) add("WAIT_FOR_OPENING", `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
+    if (dawnToDusk) add("WAIT_FOR_OPENING", `${art ? "view from sunrise" : "opens around sunrise"} (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
     else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
@@ -139,7 +140,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
     else add("CLOSES_SOON", "closes soon", { closesAt: iso(t.closesAt) });
   }
   if (has("OPEN_LATE")) add("OPEN_LATE", "open late", { closesAt: iso(t.closesAt) });
-  if (dawnToDusk) add("DAWN_TO_DUSK", "usually open dawn to dusk", { duskAt: t.closesAtIsEstimate ? iso(t.closesAt) : null, isEstimate: true });
+  if (dawnToDusk) add("DAWN_TO_DUSK", art ? "view from the sidewalk in daylight" : "usually open dawn to dusk", { duskAt: t.closesAtIsEstimate ? iso(t.closesAt) : null, isEstimate: true });
   // Its own hours stay unknown (the caveat says so); this is why it is offered anyway.
   if (has("LIKELY_OPEN") && e.likelyOpen) add("LIKELY_OPEN", `most places like it nearby are open then (${e.likelyOpen.open} of ${e.likelyOpen.listed} that list hours)`, { open: e.likelyOpen.open, listed: e.likelyOpen.listed, isEstimate: true });
   if (has("HOURS_CONFIRMED")) add("HOURS_CONFIRMED", "hours confirmed", { verifiedAt: iso(e.candidate.facts.opening_hours?.verifiedAt) });

@@ -108,4 +108,13 @@ export const FOOD_GUIDE: GuideVenue[] = [
     through: "2026-12-23", admission: "walk_in",
     tip: "Try a frozen blended coffee or warm up with a chai. Take a pastry for a walk down Pondfield Road.",
   },
+  {
+    key: "nyce_gourmet", area: "yonkers", name: "NYCE Gourmet Deli", category: "restaurant", subtype: "counter_service",
+    lat: 40.939225, lon: -73.888563, pin: "196 Ashburton Avenue, Yonkers",
+    url: "https://www.ubereats.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
+    sources: ["https://postmates.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
+      "https://www.google.com/maps/search/?api=1&query=40.939225,-73.888563&query_place_id=ChIJAZS67rvtwokRdGikECssTU0"],
+    hours: "Mo-Su 06:00-24:00", through: "2026-12-23", admission: "walk_in",
+    tip: "Try a chopped cheese with The Bronx, a mango and kiwi smoothie. Call 914-410-4014 to check the grill before heading over.",
+  },
 ];

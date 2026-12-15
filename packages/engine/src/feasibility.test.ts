@@ -66,6 +66,22 @@ function ctx(date: string, minutes: number, over: Partial<RequestContext> = {}):
 const one = (c: Candidate, x: RequestContext) => evaluateAll([c], x, POLICIES)[0]!;
 
 describe("feasibility: opening hours", () => {
+  it("bounds a street-art visit by daylight without advertising building hours or a sunset lookout", () => {
+    const art = venue({ category: "viewpoint", subtype: "public_art", hours: null });
+    const policy = new Map(POLICIES);
+    policy.set("viewpoint", { ...POLICIES.get("park")!, category: "viewpoint", minUsefulMinutes: 25 });
+    const visit = (at: string) => evaluateAll([art], ctx("2026-12-18 " + at, 90, {
+      sunset: fromLocal("2026-12-18", 16 * 60 + 32, TZ),
+    }), policy)[0]!;
+    const day = visit("15:35");
+    expect(day.timing?.closesAtIsEstimate).toBe(true);
+    expect(day.timing?.visit).toEqual({ style: "walk", minMinutes: 15, typicalMinutes: 20, isEstimate: true });
+    expect(day.reasons).not.toContain("SUNSET_WINDOW");
+    expect(reasonNotes(day, TZ).find((r) => r.code === "DAWN_TO_DUSK")?.text).toContain("sidewalk");
+    expect(visit("16:20").class).toBe("ineligible");
+    expect(visit("20:00").class).toBe("ineligible");
+  });
+
   it("a close that looks mistyped for the kind of place is no close: Check first, never open all night", () => {
     // A gallery "10:00-06:00" (for 18:00) at 9pm on a Friday: not open till 6am, but Check first with the doubt named.
     const late = one(venue({ category: "gallery", hours: "Mo-Fr 10:00-06:00" }), ctx("2026-10-02 21:00", 120));

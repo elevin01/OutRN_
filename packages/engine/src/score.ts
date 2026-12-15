@@ -1,5 +1,5 @@
 import { cuisineFromName, isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
-import { destinationOf, type DestinationView } from "./destination.js";
+import { destinationOf, isStreetArt, type DestinationView } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores } from "./types.js";
 import { waitFloorMinutes } from "./conditions.js";
 import { isOutdoor, readWeather, WEATHER_LIMITS } from "./forecast.js";
@@ -205,7 +205,7 @@ export function scoreCandidate(
     extra.push("HOURS_CONFIRMED");
   }
   // Not once the place is dark for the day ("off": a park or waterfront after sunset), which the window would contradict.
-  if (ctx.sunset && outdoor && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
+  if (ctx.sunset && outdoor && !isStreetArt(c) && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
     const m = minutesBetween(t.arrival, ctx.sunset);
     // No forecast keeps the window as before; a forecast must say it is dry, not merely not say rain.
     const clear = !ctx.weather || dry;

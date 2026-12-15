@@ -1,5 +1,12 @@
 import { DEFAULT_MAX_TRAVEL_MINUTES, destinationMaxTravel, isDestinationKind, minutesBetween, WALK_DESTINATIONS, type DestinationKind } from "@outrn/core";
+import { subtypeOf } from "./daypart.js";
 import type { Candidate, RequestContext } from "./types.js";
+
+/** A public exterior seen from the sidewalk. A gallery or studio still needs its own hours. */
+export function isStreetArt(c: Candidate): boolean {
+  return c.kind === "venue" && c.category === "viewpoint" && c.facts.subtype?.evidenceClass === "published"
+    && !c.facts.subtype.conflict && subtypeOf(c) === "public_art";
+}
 
 /** What makes a place a destination, when it is one (its destination fact, see ingestDestinations). */
 export interface DestinationView {

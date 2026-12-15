@@ -2,7 +2,7 @@ import { dayPart, subtypeOf } from "./daypart.js";
 import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type OpenInterval, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
-import { maxTravelFor, openDawnToDusk } from "./destination.js";
+import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ExclusionCode, NearbyParking, ReasonCode, RequestContext, Timing, TimingBase } from "./types.js";
 import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
@@ -163,6 +163,8 @@ export function evaluateFeasibility(c: Candidate, ctx: RequestContext, policy: C
   if (isCounterService(c)) {
     policy = { ...policy, minUsefulMinutes: 20, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: 20 };
   }
+  // Allow for a short stop to see one work from the sidewalk.
+  if (isStreetArt(c)) policy = { ...policy, minUsefulMinutes: 15 };
   const r = evaluateWithParking(c, ctx, policy);
   // When a scheduled closure is what leaves no worthwhile visit, the place is closing for good, not
   // short of time: more time would not admit it. Decided exactly, by the same visit without it.
@@ -387,7 +389,11 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // names, and the visit ends by dusk. After dark, or with too little daylight left,
     // its hours stay unknown: a city park open till 1am is still an option to check. A garden is not
     // assumed open: a community garden opens on the days it posts.
-    const daylight = openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null;
+    // For a mural, daylight is when the artwork is visible. Do not fall
+    // through to a generic after-dark suggestion with unknown hours.
+    const art = isStreetArt(c);
+    const daylight = art || openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null;
+    if (art && !daylight) return out("NOT_ENOUGH_TIME");
     if (daylight) {
       if (daylight.opensAt) reasons.push("WAIT_FOR_OPENING");
       reasons.push("DAWN_TO_DUSK");
