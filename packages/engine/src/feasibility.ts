@@ -318,7 +318,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (arrival > cutoff) {
       // Joining late qualifies only if the source says late entry is allowed, or it is a walk-in
       // pop-up. The plan still says it has started.
-      if (o.lateEntry !== true && !walkInPopUp) return out("EVENT_STARTED");
+      if (o.lateEntry !== true && (o.entryCutoff || o.lateEntry === false || !walkInPopUp)) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
     const end = o.end ?? addMinutes(o.start, 120);
@@ -330,7 +330,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const effectiveStart = arrival < o.start ? o.start : arrival;
     latestFinish = end < deadline ? end : deadline;
     const useful = minutesBetween(effectiveStart, latestFinish);
-    const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(45, Math.max(20, minutesBetween(o.start, end) * 0.5));
+    // A long walk-in exhibition can be enjoyed for a half hour. Keep the full
+    // allowance for a timed performance, an unknown end or a posted cutoff.
+    const flexible = walkInPopUp && o.end && !o.entryCutoff && minutesBetween(o.start, end) >= 120;
+    const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, minutesBetween(o.start, end) * 0.5));
     if (useful < need) return out("NOT_ENOUGH_TIME");
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current

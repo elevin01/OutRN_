@@ -68,6 +68,25 @@ pnpm outrn ingest osm --area bronxville --save fixtures/live/bronxville.json
 pnpm outrn ingest photos --area les --save fixtures/live/les-photos.json
 ```
 
+### Add the local guide to an existing database
+
+Run these after the ordinary area imports. They use the configured database, keep existing
+data and leave launch settings unchanged. The fresh local setup below also loads the guide.
+
+```bash
+pnpm db:migrate
+pnpm outrn ingest guide --area white_plains
+pnpm outrn ingest guide --area bronxville
+pnpm outrn ingest guide --area les
+```
+
+The guide combines published hours, prices and entry rules with original ideas for an outing.
+Each entry links to the venue. Hours are local and availability still needs checking where
+indicated. Schedule coverage starts December 15, 2026. The first weekly schedules end
+December 20. Recheck each source before extending its dates in `packages/ingest/src`.
+Replaying a capture cannot renew it. The dated listings in `seasonal.ts` stop on their
+published dates. No external API key or network request is needed to replay them.
+
 ### Try it on real places
 
 ```bash

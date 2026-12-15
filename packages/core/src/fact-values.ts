@@ -109,6 +109,7 @@ export const FACT_VALUE_SCHEMAS = {
   age_limit: z.object({ minAge: z.number().int().min(0).max(25) }).strict(),
   event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4) }).strict(),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
+  outing_tip: z.object({ text: z.string().trim().min(3).max(125), typical: z.number().int().min(1).max(480).optional() }).strict(),
   destination: z.object({ kind: z.enum(DESTINATION_KINDS), note: z.string().min(3).max(120).optional() }).strict(),
   audience: z.object({ kids: z.literal(true) }).strict(),
   popularity: z.object({ score: z.number().min(0).max(1), source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), rank: z.number().int().min(1).max(1000).optional() }).strict(),

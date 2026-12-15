@@ -79,6 +79,7 @@ export const INTERESTS_OF_SUBTYPE: Readonly<Record<string, InterestStrengths>> =
   // A theatre whose shows are stand-up or improv, and bars whose evening is games or comedy.
   comedy_club: { comedy: 1, nightlife: 0.5 },
   comedy_bar: { comedy: 1, drinks: 0.5, nightlife: 0.5 },
+  bowling_bar: { games: 1, sports: 0.5, drinks: 0.5 },
   arcade_bar: { games: 1, drinks: 1, nightlife: 0.5 },
 };
 

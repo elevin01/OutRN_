@@ -65,6 +65,8 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const add = (code: ReasonCode, text: string, params: Note["params"] = {}) => out.push({ code, text, params });
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
+  const idea = (e.candidate.facts.outing_tip?.value as { text?: string } | undefined)?.text;
+  if (has("OUTING_IDEA") && idea) add("OUTING_IDEA", idea);
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
     const p = e.candidate.facts.popularity?.value as { source?: string; rank?: number } | undefined;

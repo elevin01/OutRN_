@@ -87,6 +87,12 @@ export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visi
   // A destination's visit is what it is for: a walk on its trails, an afternoon at the zoo.
   const dest = destinationOf(c);
   if (dest) return { style: WALK_DESTINATIONS.has(dest.kind) ? "walk" : "visit", minMinutes: min, typicalMinutes: Math.max(min, DESTINATION_TYPICAL_MINUTES[dest.kind]), isEstimate: true };
+  // A sourced session length is more useful than the generic category duration.
+  const suggested = (c.facts.outing_tip?.value as { typical?: number } | undefined)?.typical;
+  if (suggested) return { style: "visit", minMinutes: min, typicalMinutes: Math.max(min, suggested), isEstimate: true };
+  if (c.facts.outing_tip && !t.minUsefulIsEstimate) {
+    return { style: "visit", minMinutes: min, typicalMinutes: min, isEstimate: true };
+  }
   const hour = localClock(t.arrival, ctx.timezone).hour;
   const typical = c.category === "restaurant" ? restaurantTypical(hour) : TYPICAL_MINUTES[c.category];
   const style = c.category === "restaurant" ? "dine_in" : c.category === "cafe" || c.category === "dessert" ? "counter" : "visit";

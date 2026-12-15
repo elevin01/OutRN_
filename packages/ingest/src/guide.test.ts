@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { fromLocal, validateFactValue } from "@outrn/core";
+import { evaluateHours } from "@outrn/facts";
+import { GUIDE } from "./guide-data.js";
+import { guideFacts } from "./guide.js";
+
+const zone = "America/New_York";
+const now = fromLocal("2026-12-15", 12 * 60, zone);
+
+describe("time-limited venue guide", () => {
+  it("makes every recommendation traceable, parses its hours and expires without a new check", () => {
+    expect(new Set(GUIDE.map((v) => v.key)).size).toBe(GUIDE.length);
+    for (const v of GUIDE) {
+      const facts = guideFacts(v, "test", "replay", now);
+      expect(facts.length).toBeGreaterThan(5);
+      expect(evaluateHours({ osm: v.hours }, now, zone, v).parseError, v.key).toBeFalsy();
+      for (const f of facts) {
+        expect(validateFactValue(f.attribute, f.value), v.key + "/" + f.attribute).toBeNull();
+        expect(f.evidence).toContain(v.url);
+        expect(f.sourceId).toBe("local_guide");
+        expect(f.sourceUpdatedAt).toBeUndefined();
+        expect(f.validUntil).toEqual(fromLocal(v.through, 1440, zone));
+      }
+      expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
+    }
+  });
+
+  it("honors published exceptions and keeps the age floor separate from slot availability", () => {
+    const vr = GUIDE.find((v) => v.key === "5th_dimension_vr")!;
+    const facts = guideFacts(vr, "test", "run", now);
+    expect(facts.find((f) => f.attribute === "age_limit")?.value).toEqual({ minAge: 8 });
+    expect(facts.find((f) => f.attribute === "admission_status")).toBeUndefined();
+    const open = (day: string, hour: number) => evaluateHours({ osm: vr.hours }, fromLocal(day, hour * 60, zone), zone, vr).openNow;
+    expect(open("2026-12-18", 21)).toBe(true);
+    expect(open("2026-12-24", 19)).toBe(false);
+    expect(open("2026-12-25", 15)).toBe(false);
+  });
+});

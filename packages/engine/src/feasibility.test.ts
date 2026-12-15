@@ -2227,6 +2227,11 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(fair("ticket"), ctx("2026-10-24 13:30", 150)).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
     // Still only with enough of it left to be worth going: ten minutes is not an afternoon.
     expect(one(fair("walk_in"), ctx("2026-10-24 13:30", 40)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    expect(one(fair("walk_in"), ctx("2026-10-24 13:30", 59)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    expect(one(fair("walk_in"), ctx("2026-10-24 13:30", 60)).class).toBe("ready");
+    const gated = fair("walk_in");
+    gated.occurrence!.entryCutoff = fromLocal("2026-10-24", 15 * 60, TZ);
+    expect(one(gated, ctx("2026-10-24 15:01", 120)).excludedBy).toBe("EVENT_STARTED");
   });
 
   it("an event made for children leads for a family and sinks for grown-ups out on their own", () => {
@@ -2408,6 +2413,14 @@ describe("destinations worth the drive", () => {
       expect(e.unresolved, kind).toContain("HOURS_UNKNOWN");
       expect(e.reasons, kind).not.toContain("DAWN_TO_DUSK");
     }
+  });
+
+  it("does not infer a gated estate's hours from ordinary parks", () => {
+    const estate = destination({ id: "grounds", point: NEAR }, { kind: "estate" });
+    estate.facts.business_status!.evidenceClass = "published";
+    const parks = Array.from({ length: 10 }, (_, i) => venue({ id: "park" + i, category: "park", hours: "Mo-Su 09:00-18:00" }));
+    const s = recommend([estate, ...parks], ctx("2026-10-03 12:00", 180), POLICIES);
+    expect(s.all.find((e) => e.candidate.id === estate.id)!.reasons).not.toContain("LIKELY_OPEN");
   });
 
   it("an amusement park with no current hours is Check first, in season or out, never open dawn to dusk", () => {
@@ -2617,12 +2630,25 @@ describe("variety and refresh on Now", () => {
     const pick = (c: Candidate) => recommend([...meals(), c], evening(), POLICIES).items.find((e) => e.candidate.id === "Jazz");
     expect(pick(withSite(show()))).toMatchObject({ class: "check_first", unresolved: ["ADMISSION_UNCONFIRMED"], cta: "book" });
     expect(pick(show())).toBeUndefined();
+    const performance = withSite(show());
+    performance.venueId = "Hall";
+    const withHistory = (id: string) => ids(recommend([...meals(), performance], evening({ seenIds: [id] }), POLICIES).items);
+    expect(withHistory("Hall")).toContain("Jazz");
+    expect(withHistory("Jazz")).not.toContain("Jazz");
     const kids = withSite(show());
     kids.facts.audience = { value: { kids: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
     expect(pick(kids)).toBeUndefined();
     const sold = withSite(show());
     sold.occurrence!.status = "sold_out";
     expect(pick(sold)).toBeUndefined();
+  });
+
+  it("gives Culture a nearby gallery with a site and a clear caveat when the other choices are meals", () => {
+    const art = venue({ id: "Gallery", category: "gallery", hours: null });
+    const inMood = () => recommend([...meals(), art], afternoon({ mood: "culture" }), POLICIES).items;
+    expect(ids(inMood())).not.toContain("Gallery");
+    withSite(art);
+    expect(inMood()[2]).toMatchObject({ candidate: { id: "Gallery" }, class: "check_first", unresolved: ["HOURS_UNKNOWN"] });
   });
 
   it("recognizes a pizza shop under a broad Italian tag without changing cuisine filters", () => {

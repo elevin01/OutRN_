@@ -132,6 +132,11 @@ for file in fixtures/live/*.json; do
     summary "$out" "^sites" | sed 's/^/  websites   /'
   fi
 
+  # The guide is offline. Load after ordinary identity resolution and before serving.
+  case "$slug" in
+    white_plains|bronxville|les) pnpm -s outrn ingest guide --area "$slug" ;;
+  esac
+
   # `areas launch` refuses an area with no eligible venues; any other failure is a real one.
   if out="$(pnpm -s outrn areas launch "$slug" 2>&1)"; then
     served="${served:+${served} }${slug}"

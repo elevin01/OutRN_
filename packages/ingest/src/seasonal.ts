@@ -1,0 +1,69 @@
+import { fromLocal, localClock } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const ZONE = "America/New_York";
+// No gallery holiday hours confirmed for these dates. Leave them out rather than infer openings.
+const GALLERY_EXCEPTIONS = new Set(["2026-11-26", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
+
+/** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
+export function seasonalEvents(now: Date): EventInput[] {
+  const events: EventInput[] = [];
+  const today = localClock(now, ZONE).date;
+  // UTC here is just a calendar counter. Resolve each opening and closing separately in New York.
+  for (let day = Date.UTC(2026, 9, 17); day <= Date.UTC(2027, 0, 17); day += 86_400_000) {
+    const calendar = new Date(day);
+    const date = calendar.toISOString().slice(0, 10);
+    if (date < today) continue;
+    const weekday = calendar.getUTCDay();
+    function visit(key: string, open: number, close: number, listing: Omit<EventInput, "id" | "start" | "end">) {
+      const end = fromLocal(date, close, ZONE);
+      if (end <= now) return;
+      const start = fromLocal(date, open, ZONE);
+      events.push({ ...listing, id: `${key}:${date}`, start: start.toISOString(), end: end.toISOString() });
+    }
+
+    // World Builders runs Oct 17 through Jan 17. Include only the public gallery hours.
+    if ((weekday === 0 || weekday >= 3) && !GALLERY_EXCEPTIONS.has(date)) {
+      visit("world-builders", 12 * 60, 17 * 60, {
+        title: "Explore art about AI at World Builders",
+        place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
+        url: "https://artswestchester.org/gallery-exhibit/world-builders/",
+        kinds: ["art"],
+        admission: "walk_in",
+        price: { free: true },
+        evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/",
+      });
+    }
+
+    // Dec 11 had a separate opening ceremony. The dated schedule explicitly excludes Christmas Day.
+    if (date >= "2026-12-12" && date <= "2027-01-03" && date !== "2026-12-25") {
+      visit("untermyer-lights", 16 * 60 + 30, 20 * 60, {
+        title: "Walk the Walled Garden under 150,000 holiday lights",
+        place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
+        url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
+        kinds: ["festivals", "outdoors"],
+        admission: "walk_in",
+        price: { free: true },
+        evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
+      });
+    }
+
+    // Yonkers posts a weekly schedule, without a season end for public ice time. Only include
+    // the reviewed week, before school holidays. The longer lesson calendar does not apply.
+    if (date >= "2026-12-15" && date <= "2026-12-20") {
+      const skate = (session: string, open: number) => visit(`murray-${session}`, open, open + 120, {
+        title: "Join a public ice skating session ($7 skate rentals)",
+        place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
+        url: "https://www.yonkersny.gov/463/Public-Skating",
+        kinds: ["sports"],
+        price: { min: 14, currency: "USD" },
+        evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
+      });
+      if (weekday >= 2 && weekday <= 5) skate("morning", 10 * 60);
+      if (weekday === 6) skate("afternoon", 12 * 60);
+      if (weekday === 0) skate("afternoon", 13 * 60);
+      if (weekday === 5 || weekday === 6) skate("evening", 20 * 60 + 30);
+    }
+  }
+  return events.sort((a, b) => a.start.localeCompare(b.start));
+}

@@ -1,0 +1,57 @@
+import { haversineMetres, isInterest, localClock } from "@outrn/core";
+import { describe, expect, it } from "vitest";
+import { seasonalEvents } from "./seasonal.js";
+
+const visits = seasonalEvents(new Date("2026-12-15T05:00:00Z"));
+const on = (date: string) => visits.filter((e) => localClock(new Date(e.start), "America/New_York").date === date);
+
+describe("Westchester seasonal visits", () => {
+  it("gives each visit a stable identity, published source and site inside the White Plains capture", () => {
+    expect(new Set(visits.map((e) => e.id)).size).toBe(visits.length);
+    for (const e of visits) {
+      expect(e.url).toMatch(/^https:\/\//);
+      expect(e.evidence).toBeTruthy();
+      expect(e.kinds?.every(isInterest)).toBe(true);
+      if ("venue" in e.place) throw new Error("Expected an event site");
+      expect(haversineMetres(e.place, { lat: 41.034, lon: -73.764 })).toBeLessThan(13_800);
+    }
+    const later = new Date("2026-12-19T21:45:00Z");
+    expect(seasonalEvents(later)).toEqual(visits.filter((e) => new Date(e.end!) > later));
+  });
+
+  it("keeps the 4:30–5 pm overlap, then removes the exhibition exactly at closing", () => {
+    const active = (at: string) => seasonalEvents(new Date(at)).filter((e) => e.start <= at);
+    const overlap = active("2026-12-19T21:30:00.000Z");
+    expect(overlap).toMatchObject([
+      { id: "world-builders:2026-12-19", start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T22:00:00.000Z", admission: "walk_in", price: { free: true } },
+      { id: "untermyer-lights:2026-12-19", start: "2026-12-19T21:30:00.000Z", end: "2026-12-20T01:00:00.000Z", admission: "walk_in", price: { free: true } },
+    ]);
+    expect(active("2026-12-19T22:00:00.000Z")).toEqual([overlap[1]]);
+    expect(active("2026-12-20T00:30:00.000Z")).toEqual([overlap[1]]);
+  });
+
+  it("observes holiday exceptions and closes each season without repeating it next year", () => {
+    expect(on("2026-12-25")).toEqual([]);
+    for (const date of ["2026-12-21", "2026-12-22", "2026-12-24", "2026-12-31", "2027-01-01"]) {
+      expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
+    }
+    expect(on("2027-01-03")).toHaveLength(2);
+    expect(on("2027-01-04")).toEqual([]);
+    expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17"]);
+    expect(seasonalEvents(new Date("2027-01-17T22:00:00Z"))).toEqual([]);
+    expect(seasonalEvents(new Date("2027-12-15T12:00:00Z"))).toEqual([]);
+  });
+
+  it("splits the rink's day and night sessions and makes no claim that skaters can walk in", () => {
+    const skating = visits.filter((e) => e.kinds?.includes("sports"));
+    expect(skating).toHaveLength(8);
+    expect(skating.every((e) => e.admission === undefined)).toBe(true);
+    expect(skating.slice(3)).toMatchObject([
+      { start: "2026-12-18T15:00:00.000Z", end: "2026-12-18T17:00:00.000Z", price: { min: 14, currency: "USD" } },
+      { start: "2026-12-19T01:30:00.000Z", end: "2026-12-19T03:30:00.000Z" },
+      { start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T19:00:00.000Z" },
+      { start: "2026-12-20T01:30:00.000Z", end: "2026-12-20T03:30:00.000Z" },
+      { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z" },
+    ]);
+  });
+});

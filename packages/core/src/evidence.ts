@@ -79,6 +79,7 @@ export const ATTRIBUTES = [
   "age_limit",
   "event_kind",
   "destination",
+  "outing_tip",
   "audience",
   "popularity",
   "crowd_level",

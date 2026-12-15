@@ -2588,6 +2588,19 @@
     },
     {
      "rank": 5,
+     "name": "Greenburgh Nature Center",
+     "category": "park",
+     "status": "ready",
+     "reasons": [
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "DAWN_TO_DUSK",
+      "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
      "name": "Sprain Ridge Park",
      "category": "park",
      "status": "ready",
@@ -2595,19 +2608,6 @@
       "DESTINATION",
       "ENOUGH_TIME",
       "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "White Plains Public Library",
-     "category": "library",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "FREE",
-      "LANDMARK"
      ],
      "caveats": []
     }
