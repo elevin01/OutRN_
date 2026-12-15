@@ -16,6 +16,7 @@ import {
 } from "../../components/ui";
 import { ActivityExperience } from "../../components/ActivityExperience";
 import { HappeningPill } from "../../components/HappeningPill";
+import { deckSelection } from "../../lib/recent-picks";
 import { happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
@@ -34,6 +35,7 @@ export default function NowScreen() {
     dismissArrival,
     happening,
     hiddenNudges,
+    dismissedIds,
     hideNudge,
   } = useApp();
   const [backPage, setBackPage] = useState<string>();
@@ -58,7 +60,9 @@ export default function NowScreen() {
       ...happening,
       items: happening.items.filter(
         (i) =>
-          !hiddenNudges.has(i.id) && !result?.items.some((r) => r.id === i.id),
+          !hiddenNudges.has(i.id) &&
+          !dismissedIds.has(i.id) &&
+          !result?.items.some((r) => r.id === i.id),
       ),
     },
     happeningNow,
@@ -157,11 +161,9 @@ function ActivityDeck({
   refresh: () => void;
   banner?: ReactNode;
 }) {
-  const { firstArrival, dismissArrival, recordPick, seenPage } = useApp();
-  const [index, setIndex] = useState(
-    startAtEnd ? Math.max(0, result.items.length - 1) : 0,
-  );
-  const item = result.items[index];
+  const { firstArrival, dismissArrival, recordPick, seenPage, dismissedIds } = useApp();
+  const [selected, setSelected] = useState<string | null>();
+  const { items, index, item } = deckSelection(result.items, dismissedIds, selected, startAtEnd);
   // The deck can update behind another tab. Count only the card visible on Now.
   useFocusEffect(
     useCallback(() => {
@@ -170,15 +172,15 @@ function ActivityDeck({
   );
   const previous =
     index > 0
-      ? () => setIndex((i) => i - 1)
+      ? () => setSelected(items[index - 1]!.id)
       : result.page.prevCursor
         ? () => page(result.page.prevCursor!, true)
         : undefined;
   const next = () => {
     dismissArrival();
-    if (index < result.items.length - 1) setIndex((i) => i + 1);
+    if (index < items.length - 1) setSelected(items[index + 1]!.id);
     else if (result.page.nextCursor) page(result.page.nextCursor, false);
-    else setIndex(result.items.length);
+    else setSelected(null);
   };
   const more = result.page.nextCursor;
   const intro = seenPage
@@ -194,7 +196,7 @@ function ActivityDeck({
         introduction={index === 0 && result.page.offset === 0 ? intro : undefined}
         seenPage={seenPage}
         onMore={
-          seenPage && more && index < result.items.length - 1
+          seenPage && more && index < items.length - 1
             ? () => page(more, false)
             : undefined
         }
@@ -202,7 +204,7 @@ function ActivityDeck({
         placeId={item.placeId}
         item={item}
         response={result}
-        position={result.page.offset + index + 1}
+        position={result.page.offset + result.items.indexOf(item) + 1}
         onPrevious={previous}
         onNext={next}
         onRefresh={refresh}
@@ -212,15 +214,22 @@ function ActivityDeck({
   return (
     <Screen>
       <Heading>
-        {result.items.length
+        {items.length
           ? "That’s your shortlist"
-          : "Let’s try a little differently."}
+          : result.items.length
+            ? "You’ve passed on these picks."
+            : "Let’s try a little differently."}
       </Heading>
       <Copy>
-        {result.items.length && !seenPage
-          ? "Revisit an activity or find some fresh options."
-          : "Try a different time, budget, or kind of place."}
+        {!items.length && more
+          ? "There are more options in this search."
+          : items.length && !seenPage
+            ? "Revisit an activity or find some fresh options."
+            : "Try a different time, budget, or kind of place."}
       </Copy>
+      {!items.length && more && (
+        <Button label="See more options" onPress={() => page(more, false)} />
+      )}
       {previous && (
         <Button label="Previous activity" onPress={previous} secondary />
       )}

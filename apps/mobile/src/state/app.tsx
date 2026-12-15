@@ -26,6 +26,7 @@ import {
 import { deviceOrigin } from "../lib/device-location";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
+import { happeningRequest } from "../lib/happening";
 import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks";
 export type SavedPlace = { id: string; name: string; category: string };
 export type Outing = {
@@ -61,6 +62,7 @@ function useAppState() {
   // Keep the existing feedback behavior, with one shared preference writer.
   const learned = useRef(new Set<string>());
   const dismissed = useRef<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
   const [recent] = useState(createRecentPicks);
   function setTaste(taste: Taste) {
     // Explicit changes to interests start a new search. Passive feedback keeps the deck history.
@@ -75,19 +77,12 @@ function useAppState() {
   const happeningController = useRef<AbortController | null>(null);
   function refreshHappening(request: RecommendationRequest) {
     happeningController.current?.abort();
+    const events = happeningRequest(request);
+    if (!events) return;
     const controller = new AbortController();
     happeningController.current = controller;
-    // Who is going, when, how and for how much, and the taste; not the kind of place asked for.
-    const {
-      categories: _categories,
-      cuisines: _cuisines,
-      diets: _diets,
-      features: _features,
-      visitStyle: _visitStyle,
-      ...rest
-    } = request;
     api
-      .recommend(withTaste({ ...rest, eventsOnly: true }), controller.signal)
+      .recommend(withTaste(events), controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setHappening(data);
       })
@@ -120,8 +115,11 @@ function useAppState() {
       signal === "not_for_me" &&
       feedbackId(item.id) &&
       !dismissed.current.includes(item.id)
-    )
+    ) {
+      // A frozen cursor or an event response already in flight may still contain the card.
       dismissed.current = [...dismissed.current, item.id].slice(-MAX_DISMISSED);
+      setDismissedIds(new Set(dismissed.current));
+    }
     const key = `${signal === "unsave" ? "save" : signal}:${item.id}`;
     if (signal === "unsave") {
       if (!learned.current.delete(key)) return;
@@ -368,6 +366,7 @@ function useAppState() {
     dismissArrival: () => setFirstArrival(false),
     happening,
     hiddenNudges,
+    dismissedIds,
     hideNudge,
   };
 }

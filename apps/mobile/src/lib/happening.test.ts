@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scenarios } from "@outrn/contracts/fixtures";
 import type { RecommendationItem, RecommendationResponse } from "@outrn/contracts";
-import { happeningSoon, SOON_MINUTES } from "./happening";
+import { happeningRequest, happeningSoon, SOON_MINUTES } from "./happening";
 
 const events = scenarios.find((s) => s.id === "events")!.pages[0]!;
 const asOf = Date.parse(events.asOf);
@@ -38,5 +38,18 @@ describe("happening soon", () => {
     expect(happeningSoon(events, Date.parse(events.expiresAt))).toBeNull();
     const ended = { ...startingIn(show, -20), event: { ...show.event!, startsAt: new Date(asOf - 20 * 60_000).toISOString(), endsAt: new Date(asOf).toISOString() } };
     expect(happeningSoon(withItems([ended]), asOf)).toBeNull();
+  });
+});
+
+describe("event search requirements", () => {
+  const plan = { areaId: "les", windowMinutes: 120, features: ["wheelchair", "wifi"], youngestAge: 8 };
+  it("preserves accessibility, party and other requirements when dropping a category shortcut", () => {
+    expect(happeningRequest({ ...plan, categories: ["bar"], seenIds: [show.id] }))
+      .toEqual({ ...plan, eventsOnly: true });
+  });
+  it("does not send an unrelated event search for a specific food need", () => {
+    expect(happeningRequest({ ...plan, diets: ["vegan"] })).toBeNull();
+    expect(happeningRequest({ ...plan, cuisines: ["thai"] })).toBeNull();
+    expect(happeningRequest({ ...plan, visitStyle: "takeout" })).toBeNull();
   });
 });

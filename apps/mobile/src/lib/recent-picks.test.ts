@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
-import { allPicksSeen, createRecentPicks } from "./recent-picks";
+import { allPicksSeen, createRecentPicks, deckSelection } from "./recent-picks";
 
 const plan = { areaId: "bronxville", windowMinutes: 120 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -101,5 +101,24 @@ describe("a refresh that returns the same options", () => {
     expect(allPicksSeen(seen, [{ id: id(2) }, { id: id(5) }])).toBe(false);
     expect(allPicksSeen(seen, [])).toBe(false);
     expect(allPicksSeen({ cursor: "page" }, [{ id: id(2) }])).toBe(false);
+  });
+});
+
+describe("explicit dismissals on previously fetched pages", () => {
+  const page = [1, 2, 3].map((n) => ({ id: id(n) }));
+  const dismissed = new Set([id(2)]);
+
+  it("keeps the successor selected and skips a dismissed card on Previous", () => {
+    const { items, index, item } = deckSelection(page, dismissed, id(3));
+    expect(item?.id).toBe(id(3));
+    expect(items[index - 1]?.id).toBe(id(1));
+    expect(page).toHaveLength(3);
+  });
+
+  it("does not reopen a dismissed event from a stale link, empty page or previous cursor", () => {
+    expect(deckSelection(page, dismissed, id(2)).item?.id).toBe(id(1));
+    expect(deckSelection(page, new Set([id(3)]), undefined, true).item?.id).toBe(id(2));
+    expect(deckSelection(page, new Set(page.map((i) => i.id))).item).toBeUndefined();
+    expect(deckSelection(page, dismissed, null).item).toBeUndefined();
   });
 });

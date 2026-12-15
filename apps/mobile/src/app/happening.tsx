@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import type { RecommendationResponse } from "@outrn/contracts";
+import { deckSelection } from "../lib/recent-picks";
 import { useApp } from "../state/app";
 import { ActivityExperience } from "../components/ActivityExperience";
 import { Button, Copy, Heading, Screen } from "../components/ui";
@@ -13,10 +14,10 @@ export default function HappeningScreen() {
 }
 
 function HappeningDeck({ happening, selectedId }: { happening?: RecommendationResponse; selectedId?: string }) {
-  const items = happening?.items ?? [];
-  const [index, setIndex] = useState(() => Math.max(0, items.findIndex((item) => item.id === selectedId)));
+  const { dismissedIds } = useApp();
+  const [selected, setSelected] = useState(selectedId);
+  const { items, index, item } = deckSelection(happening?.items ?? [], dismissedIds, selected);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const item = items[index];
   if (!happening || !item)
     return (
       <Screen>
@@ -36,9 +37,9 @@ function HappeningDeck({ happening, selectedId }: { happening?: RecommendationRe
       response={happening}
       position={index + 1}
       onBack={back}
-      onPrevious={index > 0 ? () => setIndex((i) => i - 1) : undefined}
+      onPrevious={index > 0 ? () => setSelected(items[index - 1]!.id) : undefined}
       onNext={
-        index < items.length - 1 ? () => setIndex((i) => i + 1) : undefined
+        index < items.length - 1 ? () => setSelected(items[index + 1]!.id) : undefined
       }
     />
   );

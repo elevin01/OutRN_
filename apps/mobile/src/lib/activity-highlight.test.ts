@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Note, RecommendationItem } from "@outrn/contracts";
 import { scenarios } from "@outrn/contracts/fixtures";
 import { activityHighlight } from "./activity-highlight";
+import { actionLabel } from "./presentation";
 
 const zone = "America/New_York";
 const examples = scenarios.find((s) => s.id === "events")!.pages[0]!.items;
@@ -13,6 +14,38 @@ const highlight = (patch: Partial<RecommendationItem>) =>
   activityHighlight({ ...venue, ...patch }, zone);
 
 describe("Now card highlight", () => {
+  it("shows the scheduled departure and opening ahead of the venue pitch without hiding booking or checks", () => {
+    const waiting: RecommendationItem = {
+      ...venue, status: "ready", callToAction: "go",
+      reasons: [reason("DESTINATION", "a gallery"), reason("WAIT_FOR_OPENING", "opens at 11am")],
+      plan: [{ kind: "leave", text: "Leave at 10:50am", at: "2026-10-03T14:50:00Z", isEstimate: false }],
+    };
+    expect(highlight(waiting)).toBe("Opens at 11am");
+    expect(actionLabel(waiting)).toBe("Leave at 10:50am");
+    expect(actionLabel({ ...waiting, plan: [] })).toBe("Opens later");
+    expect(actionLabel({ ...waiting, callToAction: "book" })).toBe("Book first");
+    expect(actionLabel({ ...waiting, status: "check_first" })).toBe("Check first");
+    expect(actionLabel({ ...waiting, callToAction: "check" })).toBe("Check first");
+    expect(actionLabel({ ...waiting, reasons: [] })).toBe("Go now");
+  });
+
+  it("uses the supplied outing idea before subtypes, unless opening is delayed", () => {
+    const idea = reason("OUTING_IDEA", "Play glow-in-the-dark mini golf, then try the mini bowling lanes.");
+    const subtype = { id: "miniature_golf", label: "Miniature golf" };
+    expect(highlight({ subtype, reasons: [idea] })).toBe(idea.text);
+    expect(highlight({ subtype, reasons: [idea, reason("WAIT_FOR_OPENING", "opens at 11am")] })).toBe("Opens at 11am");
+    expect(highlight({ subtype, reasons: [{ ...idea, required: true }] })).toBe("Miniature golf");
+  });
+
+  it("keeps useful supporting reasons and uncertainty when there is no specific activity", () => {
+    expect(highlight({ reasons: [reason("LIKELY_OPEN", "most similar venues list these hours")] }))
+      .toBe("Most similar venues list these hours");
+    expect(highlight({ reasons: [reason("ACCESSIBLE_RESTROOM", "an accessible restroom")] }))
+      .toBe("An accessible restroom");
+    expect(highlight({ reasons: [reason("TASTE_MATCH", "matches your taste for live music")] }))
+      .toBe("Matches your taste for live music");
+  });
+
   it("keeps a concrete outing detail ahead of travel, fit and generic preference text", () => {
     expect(highlight({ reasons: [
       reason("SHORT_TRAVEL", "a short drive"),

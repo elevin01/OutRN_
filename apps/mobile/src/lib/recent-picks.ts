@@ -9,6 +9,23 @@ export function feedbackId(id: string): boolean {
   return RecommendationRequest.shape.seenIds.safeParse([id]).success;
 }
 
+/** Keep server order, skipping only explicit dismissals, even on a previously fetched page.
+ * Track the selected ID so removing one card never skips its immediate successor. */
+export function deckSelection<T extends { id: string }>(
+  page: readonly T[],
+  dismissed: ReadonlySet<string>,
+  selected?: string | null,
+  startAtEnd = false,
+) {
+  const items = page.filter(({ id }) => !dismissed.has(id));
+  const index = selected === null
+    ? items.length
+    : selected === undefined && startAtEnd
+      ? Math.max(0, items.length - 1)
+      : Math.max(0, items.findIndex(({ id }) => id === selected));
+  return { items, index, item: items[index] };
+}
+
 /** Compare to the outgoing search, before viewing any cards on this page. */
 export function allPicksSeen(
   request: RecommendationsBody,

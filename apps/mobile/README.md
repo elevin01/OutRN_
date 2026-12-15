@@ -61,7 +61,7 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
   (+0.2), saving it a little (+0.1, undone by
   unsaving), and "Not for me" down (-0.15), through what the card says it is (contract 1.9
   `interests`), once per option and action in a session. "Not for me" also leaves that option out of
-  fresh searches for the rest of the session.
+  fresh searches, previous pages and event suggestions for the rest of the session.
 - Pull down on Now or tap “Find fresh options” in the card details to refresh. The app remembers
   the last 12 distinct cards viewed on Now for up to 20 minutes in memory. If the whole page was
   recently viewed, Now offers a shortcut to the next page or suggests changing the plan.
@@ -72,8 +72,9 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
   with the paging snapshot. Its run records include the seen count, nearby results and per-item
   novelty scores, which can indicate which items were seen. Runs are eligible for cleanup after
   30 days.
-- Happening soon (contract 1.10 `eventsOnly`): beside each fresh search, the same search for events
-  only, without its kind-of-place filters. It sends your interests and is stored like any search. An
+- Happening soon (contract 1.10 `eventsOnly`): the parallel event search drops only category
+  choices, keeping must-haves such as wheelchair access. Cuisine, diet and takeout requests skip
+  the event search. It sends your interests and is stored like any search. An
   event starting within two hours (one you love first, not one already on the shortlist) shows as a
   pill under the category shortcuts; tapping it opens what's on, one event per screen, and the cross
   hides it for the session. A failure shows nothing.

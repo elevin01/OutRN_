@@ -6,11 +6,13 @@ import {
   conditionBriefs,
   isExpired,
   nowFacts,
+  planDetails,
   priceLabel,
   safeExternalUrl,
   tagLabels,
 } from "./presentation";
 import type { Condition } from "@outrn/contracts";
+import { scenarios } from "@outrn/contracts/fixtures";
 describe("truthful mobile presentation", () => {
   it("keeps booking and check-first cues on otherwise feasible activities", () => {
     expect(actionLabel({ status: "ready", callToAction: "book" })).toBe(
@@ -161,5 +163,43 @@ describe("what a card says the place offers, and what to expect there", () => {
         ],
       }),
     ).toEqual(["~15–30 min wait", "Thai", "Vegan options", "Outdoor seating"]);
+  });
+});
+
+describe("specific plans from the API", () => {
+  const drive = scenarios.find((s) => s.id === "bronxville")!.pages[0]!.items[0]!;
+  const show = scenarios.find((s) => s.id === "events")!.pages[0]!.items.find((i) => i.kind === "event")!;
+
+  it("uses the actual parking text and typical visit, never the hours left in the search", () => {
+    const plan = planDetails(drive, "drive", false, Date.parse(drive.timing.leaveAt));
+    expect(plan?.parking).toBe("Lot 60 m away (free), ~1 min walk");
+    expect(plan?.visit).toBe("Counter service · about 25 min");
+    expect(plan?.steps).toEqual(["Arrive around 7:44pm"]);
+    const short = { ...drive, timing: { ...drive.timing, usefulMinutes: 22 } };
+    expect(planDetails(short, "drive", false, 0)?.visit).toBeUndefined();
+  });
+
+  it("drops the old timing and parking for an expired search, closure or mode switch", () => {
+    expect(planDetails(drive, "drive", true, 0)).toBeNull();
+    expect(planDetails(drive, "walk", false, 0)).toBeNull();
+    expect(planDetails(undefined, "drive", false, 0)).toBeNull();
+  });
+
+  it("preserves order, entry and estimate cues and avoids an upcoming start once underway", () => {
+    const at = Date.parse(show.event!.startsAt);
+    const mode = show.timing.travel.mode;
+    expect(planDetails(show, mode, false, at - 1)?.steps).toContain("Starts at 7:30pm");
+    expect(planDetails(show, mode, false, at)?.steps).not.toContain("Starts at 7:30pm");
+    expect(planDetails(show, mode, false, at)?.visit).toBeUndefined();
+    const step = { at: show.event!.startsAt, isEstimate: false };
+    const custom = { ...show, plan: [
+      { ...step, kind: "last_entry", text: "Last entry 7pm", isEstimate: true },
+      { ...step, kind: "entry_by", text: "Get in by 7:10pm" },
+      { ...step, kind: "order_by", text: "Order by 7:20pm" },
+    ] };
+    const late = { ...custom, timing: { ...show.timing, finishBy: new Date(at - 60_000).toISOString() } };
+    expect(planDetails(late, mode, false, at)?.steps).toEqual([]);
+    expect(planDetails(custom, mode, false, at)?.steps)
+      .toEqual(["Est. Last entry 7pm", "Get in by 7:10pm", "Order by 7:20pm"]);
   });
 });

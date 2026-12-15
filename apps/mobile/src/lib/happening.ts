@@ -1,4 +1,11 @@
-import type { RecommendationItem, RecommendationResponse } from "@outrn/contracts";
+import type { RecommendationItem, RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
+
+/** Events cannot satisfy a cuisine, diet or takeout search. Preserve all must-haves. */
+export function happeningRequest(query: RecommendationRequest): RecommendationRequest | null {
+  if (query.cuisines?.length || query.diets?.length || query.visitStyle === "takeout") return null;
+  const { categories: _categories, seenIds: _seen, ...rest } = query;
+  return { ...rest, eventsOnly: true };
+}
 
 /** How soon an event must start to be "happening soon". */
 export const SOON_MINUTES = 120;

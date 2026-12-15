@@ -34,6 +34,8 @@ export function activityHighlight(
   const sunsetTime = sunset && item.plan.find((step) => step.kind === "sunset")?.text;
   const subtype = item.subtype?.label;
   const highlight = [
+    reason("WAIT_FOR_OPENING"),
+    reason("OUTING_IDEA"),
     sunsetTime,
     reason("DESTINATION"),
     reason("HAPPY_HOUR"),
@@ -41,6 +43,13 @@ export function activityHighlight(
     subtype && !key(item.name).includes(key(subtype)) ? subtype : undefined,
     reason("KIDS_AREA"),
     reason("OUTDOOR_SEATING"),
+    reason("CLOSES_SOON"),
+    reason("ACCESSIBLE_RESTROOM"),
+    reason("HIGH_CHAIRS"),
+    reason("CHANGING_TABLE"),
+    reason("LIKELY_OPEN"),
+    reason("LANDMARK"),
+    reason("TASTE_MATCH"),
   ].find(distinct)?.trim();
   return highlight && highlight.charAt(0).toUpperCase() + highlight.slice(1);
 }

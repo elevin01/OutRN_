@@ -33,6 +33,7 @@ import {
   ageLabel,
   clock,
   isExpired,
+  planDetails,
   priceLabel,
   safeExternalUrl,
   travelLabel,
@@ -191,6 +192,9 @@ export function ActivityExperience({
   const closed =
     place?.status === "closed_permanently" ||
     place?.status === "closed_temporarily";
+  const planNow = demoMode && response ? Date.parse(response.asOf) : now;
+  const plan = planDetails(item, mode, expired || closed, planNow);
+  const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
     (item?.timing.travel.mode === mode
@@ -387,7 +391,8 @@ export function ActivityExperience({
           )}
           {item?.event && (
             <Copy>
-              Starts {clock(item.event.startsAt, zone)}
+              {Date.parse(item.event.startsAt) <= planNow ? "Started" : "Starts"}{" "}
+              {clock(item.event.startsAt, zone)}
               {item.event.endsAt
                 ? ` · Ends ${clock(item.event.endsAt, zone)}`
                 : ""}
@@ -506,12 +511,11 @@ export function ActivityExperience({
               <View style={styles.fact}>
                 <FactValue
                   icon="map-pin"
-                  label="Parking"
-                  value="Not confirmed"
+                  label={plan?.parking ? "Nearby parking" : "Parking"}
+                  value={plan?.parking || "Not confirmed"}
                   detail={
-                    item?.timing.travel.mode === "drive" &&
-                    item.timing.travel.parkingMinutes !== null
-                      ? `Estimate includes ${item.timing.travel.parkingMinutes} min for parking, not a space guarantee.`
+                    plan?.parkingMinutes != null
+                      ? `Travel estimate includes ${plan.parkingMinutes} min for parking. Spaces aren’t guaranteed.`
                       : "Availability not reported"
                   }
                 />
@@ -530,24 +534,29 @@ export function ActivityExperience({
           <Copy accessibilityRole="header" style={styles.heading}>
             Your plan
           </Copy>
-          <View style={styles.step}>
-            <Copy style={styles.stepNumber}>1</Copy>
-            <View style={styles.stepCopy}>
-              <Copy style={styles.strong}>Head over when you’re ready</Copy>
+          {item && plan ? (
+            <>
               <Copy style={styles.sub}>
-                Check the hours and admission first.
+                Based on leaving at {clock(item.timing.leaveAt, zone)}.
               </Copy>
-            </View>
-          </View>
-          <View style={styles.step}>
-            <Copy style={styles.stepNumber}>2</Copy>
-            <View style={styles.stepCopy}>
-              <Copy style={styles.strong}>{name}</Copy>
-              <Copy style={styles.sub}>
-                Take your time. Keep the venue’s hours in mind.
-              </Copy>
-            </View>
-          </View>
+              {plan.steps.map((text, index) => (
+                <View key={index} style={styles.step}>
+                  <Copy style={styles.stepNumber}>{index + 1}</Copy>
+                  <View style={styles.stepCopy}>
+                    <Copy style={styles.strong}>{text}</Copy>
+                  </View>
+                </View>
+              ))}
+              {plan.visit && <Copy>{plan.visit}</Copy>}
+            </>
+          ) : (
+            <Copy style={styles.sub}>
+              {item && !closed && !expired
+                ? "Change the travel mode in Plans & preferences to update your timing."
+                : "Refresh your options for current timing."}
+            </Copy>
+          )}
+          <Copy style={styles.sub}>Check the hours and admission first.</Copy>
           {response?.request.backBy && (
             <Copy>
               Your return deadline: {clock(response.request.backBy, zone)}.
@@ -596,7 +605,7 @@ export function ActivityExperience({
               onPress={onNext}
             />
           )}
-          {onNext && item && (
+          {afterDismiss && item && (
             <Button
               secondary
               label="Not for me"
@@ -604,7 +613,7 @@ export function ActivityExperience({
               onPress={() => {
                 // Less of this kind of thing, and not this one again this session.
                 learn(item, "not_for_me");
-                onNext();
+                afterDismiss();
               }}
             />
           )}
