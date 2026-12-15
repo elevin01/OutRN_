@@ -45,8 +45,15 @@ describe("Now card highlight", () => {
     expect(highlight(item)).toBe("Opens at 11am");
     expect(outingIdea(item)).toBe(`OutRN idea · ${text}`);
     expect(highlight({ reasons: [idea] })).toBe(outingIdea(item));
-    expect(outingIdea({ ...show, reasons: [idea] })).toBeUndefined();
     expect(outingIdea({ ...venue, reasons: [{ ...idea, required: true }] })).toBeUndefined();
+  });
+
+  it("keeps the event time on the card and its entry reminder in the plan", () => {
+    const note = reason("OUTING_IDEA", "Check for weather closures. Last entry is 7:30pm.");
+    const event = { ...show, reasons: [note] };
+    expect(outingIdea(event)).toBe(`OutRN idea · ${note.text}`);
+    expect(activityHighlight(event, zone, 0)).toBe(activityHighlight(show, zone, 0));
+    expect(outingIdea()).toBeUndefined();
   });
 
   it("keeps useful supporting reasons and uncertainty when there is no specific activity", () => {

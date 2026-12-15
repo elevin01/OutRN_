@@ -5,7 +5,7 @@ const key = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, "");
 
 /** An editorial suggestion, separate from the venue’s hours, availability and admission. */
 export function outingIdea(item?: RecommendationItem): string | undefined {
-  if (item?.kind !== "venue") return;
+  if (!item) return;
   const text = item.reasons.find((r) => r.code === "OUTING_IDEA" && !r.required)?.text.trim();
   return text ? `OutRN idea · ${text}` : undefined;
 }
