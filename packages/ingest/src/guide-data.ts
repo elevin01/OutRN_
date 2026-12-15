@@ -21,6 +21,7 @@ export const GUIDE: GuideVenue[] = [
     url: "https://www.sourmousenyc.com/play",
     hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
+    solo: "Try to clear a rack of pool in 15 shots. Tables are first come, first served, $25/hour Sun–Thu. Expect 21+ after 8pm.",
     tip: "Play pool, then challenge the winners at ping pong. Tables are first come, first served. Expect 21+ after 8pm.",
   },
   {
@@ -37,6 +38,7 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 11:00-21:00; Fr-Sa 11:00-22:00; Su 11:00-20:00",
     through: "2026-12-23",
     admission: "walk_in",
+    solo: "Try to finish the 18 glow-in-the-dark holes with no more than three shots each. Find the course upstairs at Ridge Hill.",
     tip: "Play 18 glow-in-the-dark holes upstairs at Ridge Hill. Lowest score picks the arcade game. Bring ID for eligible discounts.",
     price: { min: 16 },
     typical: 60,
@@ -53,6 +55,7 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00",
     through: "2026-12-20",
     admission: "reservation_available",
+    solo: "Try to pick up three spares in a row. Check the lane wait before you leave.",
     tip: "Play a best-of-three frame challenge. Loser picks the arcade rematch. Reserve a lane or check the wait.",
   },
   {
@@ -91,6 +94,7 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 15:00-22:00; Fr 12:00-23:00; Sa 10:00-23:00; Su 10:00-22:00; 2026 Dec 21-23 12:00-22:00; 2026 Dec 24 12:00-18:00; 2026 Dec 25 off; 2026 Dec 28-31 12:00-22:00",
     through: "2026-12-31",
     admission: "reservation_available",
+    solo: "Ask for a solo arcade game when booking one VR station. Arrive 15 min early. Training takes 10 min. Ages 8+.",
     tip: "Run a sandwich shop together in Cook Out. Book one VR station each. Arrive 15 min early. Training takes 10 min. Ages 8+.",
     minAge: 8,
     price: { min: 25.99, max: 75.99 },

@@ -2,7 +2,7 @@ import { dayPart, subtypeOf } from "./daypart.js";
 import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type OpenInterval, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
-import { maxTravelFor, openDawnToDusk } from "./destination.js";
+import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ExclusionCode, NearbyParking, ReasonCode, RequestContext, Timing, TimingBase } from "./types.js";
 import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
@@ -163,6 +163,8 @@ export function evaluateFeasibility(c: Candidate, ctx: RequestContext, policy: C
   if (isCounterService(c)) {
     policy = { ...policy, minUsefulMinutes: 20, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: 20 };
   }
+  // Allow for a short stop to see one work from the sidewalk.
+  if (isStreetArt(c)) policy = { ...policy, minUsefulMinutes: 15 };
   const r = evaluateWithParking(c, ctx, policy);
   // When a scheduled closure is what leaves no worthwhile visit, the place is closing for good, not
   // short of time: more time would not admit it. Decided exactly, by the same visit without it.
@@ -380,6 +382,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     return arrival > k.lastOrder ? "KITCHEN_CLOSED" : { latestArrival: k.lastOrder };
   };
 
+  // Daylight limits viewing even if a second source supplies building hours.
+  const art = isStreetArt(c);
+  const viewing = art ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null;
+  if (art && !viewing) return out("NOT_ENOUGH_TIME");
   const hoursFact = fact(c, "opening_hours");
   if (!hoursFact || !isHoursValue(hoursFact.value)) {
     // A park with no listed hours is usually open dawn to dusk, and so is a destination one walks (a
@@ -387,7 +393,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // names, and the visit ends by dusk. After dark, or with too little daylight left,
     // its hours stay unknown: a city park open till 1am is still an option to check. A garden is not
     // assumed open: a community garden opens on the days it posts.
-    const daylight = openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null;
+    const daylight = viewing ?? (openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null);
     if (daylight) {
       if (daylight.opensAt) reasons.push("WAIT_FOR_OPENING");
       reasons.push("DAWN_TO_DUSK");
@@ -409,9 +415,19 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, 0);
   }
+  if (viewing) {
+    if (viewing.opensAt) {
+      arrival = viewing.opensAt;
+      reasons.push("WAIT_FOR_OPENING");
+    }
+    reasons.push("DAWN_TO_DUSK");
+    if (viewing.dusk < deadline) deadline = viewing.dusk;
+    latestFinish = deadline;
+  }
   hoursConfidence = hoursFact.confidence;
   const ev = evaluateHours(hoursFact.value, arrival, c.timezone, c.point);
   if (ev.parseError) {
+    if (viewing) return out("NOT_ENOUGH_TIME");
     unresolved.push("HOURS_UNKNOWN");
     const kitchen = kitchenGate();
     if (typeof kitchen === "string") return out(kitchen);
@@ -429,7 +445,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (earliestStart > arrival) {
       if (minutesBetween(ev.interval.open, deadline) < minUsefulMinutes) return out("CLOSED_ON_ARRIVAL");
       arrival = earliestStart;
-      reasons.push("WAIT_FOR_OPENING");
+      if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
     }
     // A close that looks mistyped (a gallery to 6am) is no close: the visit is bounded by the window
     // alone, Check first with the doubt named. The opening, and every other day, stand as listed.
@@ -466,10 +482,12 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
   // A binding closure is this visit's closing time, shown and reasoned about like one.
   if (closureBinds && (!closesAt || closureAt! < closesAt)) closesAt = closureAt;
+  const duskBinds = !!viewing && (!closesAt || viewing.dusk < closesAt);
+  if (duskBinds) closesAt = viewing!.dusk;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   // Only on hours read exactly: approximate ones (a 10:00-10:00 slip read as all night) claim no late close.
-  if (closesAt && !ev.approximate && closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
-  const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+  if (!viewing && closesAt && !ev.approximate && closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
+  const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
 }
 

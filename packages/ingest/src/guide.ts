@@ -19,11 +19,15 @@ export interface GuideVenue {
   pin: string;
   url: string;
   sources?: string[];
-  hours: string;
+  /** Sidewalk art has a daylight viewing window but no posted opening hours. */
+  hours: string | null;
   /** Inclusive local last day for the published schedule. A replay cannot extend this. */
   through: string;
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
+  /** Local arrival weekdays for the idea only. Sunday = 0. */
+  tipDays?: number[];
+  solo?: string;
   subtype?: string;
   minAge?: number;
   price?: { free: true } | { min: number; max?: number };
@@ -42,12 +46,17 @@ const SOURCE = "local_guide";
 const ZONE = "America/New_York";
 const readAt = fromLocal("2026-12-15", 0, ZONE);
 
+// An article about a mural is a useful card link. Its publisher does not own the viewing spot.
+function guideWebsite(v: GuideVenue) {
+  return v.subtype === "public_art" ? null : ownSiteUrl(v.url);
+}
+
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
 export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
-  const own = ownSiteUrl(v.url);
+  const own = guideWebsite(v);
   const facts: FactInput[] = [];
   const add = (attribute: FactInput["attribute"], value: unknown, estimate = false) => {
     facts.push({
@@ -61,10 +70,17 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("name", { value: v.name });
   add("category", { value: v.category });
   add("website", { value: v.url });
-  add("opening_hours", { osm: v.hours });
+  if (v.hours) add("opening_hours", { osm: v.hours });
+  else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
-  add("indoor_outdoor", { value: v.category === "park" ? "outdoor" : "indoor" });
-  add("outing_tip", { text: v.tip, ...(v.typical ? { typical: v.typical } : {}), ...(v.session ? { session: v.session } : {}) }, true);
+  add("indoor_outdoor", { value: v.category === "park" || v.category === "viewpoint" ? "outdoor" : "indoor" });
+  add("outing_tip", {
+    text: v.tip,
+    ...(v.tipDays && { weekdays: v.tipDays }),
+    ...(v.solo && { solo: v.solo }),
+    ...(v.typical && { typical: v.typical }),
+    ...(v.session && { session: v.session }),
+  }, true);
   // A listing is not proof that a business is operating. A reported closure wins.
   add("business_status", { status: "operating" }, true);
   if (v.subtype) add("subtype", { value: v.subtype });
@@ -127,7 +143,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
         const point = { lat: v.lat, lon: v.lon };
         // Retain the card link but never use a shared ordering platform to
         // match this venue, either now or when a later source reads its tags.
-        const website = ownSiteUrl(v.url);
+        const website = guideWebsite(v);
         const raw = { ...v, tags: { name: v.name, ...(website && { website }) } };
         const entity = await tx.query<{ id: string }>(
           `insert into source_entities (source_id, external_id, kind, raw, content_hash, geom, first_seen_run_id, last_seen_run_id, fetched_at)

@@ -66,6 +66,32 @@ function ctx(date: string, minutes: number, over: Partial<RequestContext> = {}):
 const one = (c: Candidate, x: RequestContext) => evaluateAll([c], x, POLICIES)[0]!;
 
 describe("feasibility: opening hours", () => {
+  it("bounds a street-art visit by daylight without advertising building hours or a sunset lookout", () => {
+    const art = venue({ category: "viewpoint", subtype: "public_art", hours: null });
+    const policy = new Map(POLICIES);
+    policy.set("viewpoint", { ...POLICIES.get("park")!, category: "viewpoint", minUsefulMinutes: 25 });
+    const visit = (at: string) => evaluateAll([art], ctx("2026-12-18 " + at, 90, {
+      sunset: fromLocal("2026-12-18", 16 * 60 + 32, TZ),
+    }), policy)[0]!;
+    const day = visit("15:35");
+    expect(day.timing?.closesAtIsEstimate).toBe(true);
+    expect(day.timing?.visit).toEqual({ style: "walk", minMinutes: 15, typicalMinutes: 20, isEstimate: true });
+    expect(day.reasons).not.toContain("SUNSET_WINDOW");
+    expect(reasonNotes(day, TZ).find((r) => r.code === "DAWN_TO_DUSK")?.text).toContain("sidewalk");
+    expect(visit("16:20").class).toBe("ineligible");
+    expect(visit("20:00").class).toBe("ineligible");
+    // A second source may know the building hours. The earlier cutoff wins.
+    for (const hours of ["24/7", "Mo-Su 11:00-22:00"]) {
+      art.facts.opening_hours = venue({ hours }).facts.opening_hours!;
+      expect(visit("20:00").class).toBe("ineligible");
+      expect(visit("15:35").timing?.latestFinish).toEqual(day.timing?.latestFinish);
+      expect(visit("15:35").timing?.closesAtIsEstimate).toBe(true);
+    }
+    art.facts.opening_hours = venue({ hours: "Mo-Su 10:00-16:00" }).facts.opening_hours!;
+    expect(visit("15:35").timing?.latestFinish).toEqual(fromLocal("2026-12-18", 16 * 60, TZ));
+    expect(visit("15:35").timing?.closesAtIsEstimate).toBe(false);
+  });
+
   it("a close that looks mistyped for the kind of place is no close: Check first, never open all night", () => {
     // A gallery "10:00-06:00" (for 18:00) at 9pm on a Friday: not open till 6am, but Check first with the doubt named.
     const late = one(venue({ category: "gallery", hours: "Mo-Fr 10:00-06:00" }), ctx("2026-10-02 21:00", 120));
@@ -2667,6 +2693,30 @@ describe("entry requirements for planned outings", () => {
     return c;
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
+
+  it("offers a weekly idea and its bonus only on an arrival day when it runs", () => {
+    const store = venue({ category: "bookshop", hours: "Mo-Su 10:00-21:00" });
+    const tip = { ...store.facts.name!, value: { text: "Trade a book.", weekdays: [2, 3] } };
+    const listed = { ...store, facts: { ...store.facts, outing_tip: tip } };
+    const sunday = ctx("2026-12-20 13:00", 120);
+    const normal = one(listed, sunday);
+    expect(normal.class).not.toBe("ineligible");
+    expect(normal.scores.appeal).toBe(one(store, sunday).scores.appeal);
+    expect(explain(normal, TZ).sentence).not.toContain("Trade a book.");
+    // Wednesday in New York, already Thursday in UTC.
+    const trade = one(listed, ctx("2026-12-16 19:10", 100));
+    expect(explain(trade, TZ).sentence).toContain("Trade a book.");
+  });
+
+  it("reserves solo suggestions for an explicit solo plan", () => {
+    const c = venue({ category: "bowling" });
+    c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play a team match.", solo: "Try for a personal best." } };
+    const idea = (company?: RequestContext["company"]) =>
+      reasonNotes(one(c, afternoon(150)), TZ, company).find((n) => n.code === "OUTING_IDEA")?.text;
+    expect(idea("alone")).toBe("Try for a personal best.");
+    expect(idea("friends")).toBe("Play a team match.");
+    expect(idea()).toBe("Play a team match.");
+  });
 
   it("offers a specific show only on the published day with enough time to see it", () => {
     const c = venue({ category: "museum", admission: "ticket", price: { min: 15, currency: "USD", basis: "per_person" } });

@@ -191,6 +191,8 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
           and (h.valid_until is null or h.valid_until > now())
         where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
           and (w.valid_until is null or w.valid_until > now())
+          -- A municipal news story about a mural cannot supply opening hours or events for the sidewalk.
+          and (p.id <> 'local_guide' or v.facts_doc #>> '{subtype,value,value}' is distinct from 'public_art')
           and (h.subject_id is null or h.evidence_class = 'estimate' or ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.id is not null)))
           and (g.id is null or rtrim(w.value->>'value', '/') <> rtrim(g.url, '/'))
           and not exists (select 1 from firstparty_sites f where f.venue_id = v.id and f.id is distinct from g.id)

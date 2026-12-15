@@ -141,6 +141,22 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(rows).toEqual([{ source_record: "closure:osm:node/3013650235" }]);
   }, 30_000);
 
+  it("offers a free exterior mural on a short daylight visit and removes it after dark", async () => {
+    const lookup = async (hour: number) => {
+      const now = new Date(`2026-12-18T${hour}:00:00-05:00`);
+      const request = RecommendationRequest.parse({
+        areaId: "yonkers", origin: { lat: 40.936, lon: -73.878 }, budget: { kind: "free" },
+        windowMinutes: 60, travelMode: "drive", backBy: new Date(+now + 60 * 60_000).toISOString(),
+      });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find((i) => i.name === "Carpet Mills murals");
+    };
+    const art = await lookup(11);
+    expect(art?.reasons.some((note) => note.code === "DAWN_TO_DUSK" && note.text.includes("sidewalk"))).toBe(true);
+    expect(art?.timing.visit.style).toBe("walk");
+    expect(await lookup(19)).toBeUndefined();
+  }, 30_000);
+
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
     it(label, async () => {

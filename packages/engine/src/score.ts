@@ -1,5 +1,5 @@
 import { cuisineFromName, isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
-import { destinationOf, type DestinationView } from "./destination.js";
+import { destinationOf, isStreetArt, type DestinationView } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores } from "./types.js";
 import { waitFloorMinutes } from "./conditions.js";
 import { isOutdoor, readWeather, WEATHER_LIMITS } from "./forecast.js";
@@ -9,6 +9,7 @@ import { AMENITIES, KID_FACILITY_REASON, kidFacilitiesFor, restroomOf, youngestU
 import { happyHourAt, OFFERS, outdoorSeatingWeather } from "./offers.js";
 import { TASTE, tasteMatch, tasteWeights } from "./taste.js";
 import { cuisinesOf } from "./cuisine.js";
+import { hasOutingTipAt } from "./visit.js";
 import { LIKELY_OPEN } from "./likely.js";
 
 /**
@@ -141,7 +142,7 @@ export function scoreCandidate(
   let appeal = 0.5;
   // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
   // general venue suggestions to a specific performance.
-  if (!adultForMinor && c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
+  if (!adultForMinor && hasOutingTipAt(c, t.arrival) && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
     // A concrete order helps on a short break. When friends have the evening
     // free, a snack should not outrank a full outing just because it has a menu tip.
@@ -205,7 +206,7 @@ export function scoreCandidate(
     extra.push("HOURS_CONFIRMED");
   }
   // Not once the place is dark for the day ("off": a park or waterfront after sunset), which the window would contradict.
-  if (ctx.sunset && outdoor && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
+  if (ctx.sunset && outdoor && !isStreetArt(c) && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
     const m = minutesBetween(t.arrival, ctx.sunset);
     // No forecast keeps the window as before; a forecast must say it is dry, not merely not say rain.
     const clear = !ctx.weather || dry;

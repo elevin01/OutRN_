@@ -29,6 +29,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
       "https://www.openstreetmap.org/node/13069249663"],
     hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
     through: "2026-12-23", admission: "walk_in",
+    solo: "Try the dan dan noodles. Stir from the bottom to pull the chili sauce through the whole bowl.",
     tip: "Go for dan dan noodles and wontons in chili garlic sauce. Share a bowl of each and compare which has more kick.",
   },
   {
@@ -67,6 +68,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     // The hotel now serves breakfast only in the lobby. Evening cocktails are upstairs at Bar XI.
     hours: "Mo-Fr 07:00-11:00; Sa-Su 07:00-13:00",
     through: "2026-12-23", admission: "unknown",
+    solo: "Take a slow breakfast in the hotel lobby. On weekends, check the gallery hours at Peckham before walking over.",
     tip: "Make it a breakfast date in the hotel lobby. On weekends, walk to World Builders at Peckham Gallery after noon.",
   },
   {
@@ -96,6 +98,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://www.jcfogartys.com/dinner-menu", "https://menusweb.com/restaurants/jc-fogartys-town-tavern-menu-village-of-bronxville"],
     hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-23:00",
     through: "2026-12-23", admission: "unknown",
+    solo: "Ask for the Irish lamb stew or the shepherd's pie. Check when the kitchen closes before heading over.",
     tip: "Order the Irish lamb stew and shepherd's pie for the table. Swap a few bites and pick your favorite.",
   },
   {
@@ -107,5 +110,14 @@ export const FOOD_GUIDE: GuideVenue[] = [
     hours: "Mo-Th 06:30-19:00; Fr-Sa 06:30-20:00; Su 07:00-20:00",
     through: "2026-12-23", admission: "walk_in",
     tip: "Try a frozen blended coffee or warm up with a chai. Take a pastry for a walk down Pondfield Road.",
+  },
+  {
+    key: "nyce_gourmet", area: "yonkers", name: "NYCE Gourmet Deli", category: "restaurant", subtype: "counter_service",
+    lat: 40.939225, lon: -73.888563, pin: "196 Ashburton Avenue, Yonkers",
+    url: "https://www.ubereats.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
+    sources: ["https://postmates.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
+      "https://www.google.com/maps/search/?api=1&query=40.939225,-73.888563&query_place_id=ChIJAZS67rvtwokRdGikECssTU0"],
+    hours: "Mo-Su 06:00-24:00", through: "2026-12-23", admission: "walk_in",
+    tip: "Try a chopped cheese with The Bronx, a mango and kiwi smoothie. Call 914-410-4014 to check the grill before heading over.",
   },
 ];

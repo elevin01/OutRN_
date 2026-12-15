@@ -13,7 +13,12 @@ describe("time-limited venue guide", () => {
     for (const v of GUIDE) {
       const facts = guideFacts(v, "test", "replay", now);
       expect(facts.length).toBeGreaterThan(5);
-      expect(evaluateHours({ osm: v.hours }, now, zone, v).parseError, v.key).toBeFalsy();
+      if (v.hours) expect(evaluateHours({ osm: v.hours }, now, zone, v).parseError, v.key).toBeFalsy();
+      else {
+        expect(v).toMatchObject({ category: "viewpoint", subtype: "public_art", price: { free: true } });
+        expect(facts.some((f) => f.attribute === "opening_hours")).toBe(false);
+        expect(facts.find((f) => f.attribute === "indoor_outdoor")?.value).toEqual({ value: "outdoor" });
+      }
       for (const f of facts) {
         expect(validateFactValue(f.attribute, f.value), v.key + "/" + f.attribute).toBeNull();
         expect(f.evidence).toContain(v.url);

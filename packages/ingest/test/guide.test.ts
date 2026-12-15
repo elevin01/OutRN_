@@ -5,6 +5,7 @@ import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
 import { resolveOne } from "@outrn/identity";
 import { startRun } from "@outrn/sources";
+import { discoverSites } from "../src/firstparty-job.js";
 import { applyGuideClosures } from "../src/guide-closures.js";
 import { expireGuideFacts, ingestGuide } from "../src/guide.js";
 import { GUIDE } from "../src/guide-data.js";
@@ -38,6 +39,14 @@ describe.skipIf(!available)("local guide replay", () => {
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
     expect(initial.inserted).toBeGreaterThan(0);
+    await discoverSites(db, { areaSlug: area });
+    const mural = await db.query(
+      `select s.raw->'tags'->>'website' as identity_url, fp.id as registered, v.facts_doc->'website'->'value'->>'value' as card_url
+         from source_entities s join entity_links l on l.source_entity_id = s.id and l.superseded_by is null
+         join venues v on v.id = l.venue_id left join firstparty_sites fp on fp.venue_id = v.id
+        where s.source_id = 'local_guide' and s.external_id = 'vash_church_street'`,
+    );
+    expect(mural.rows).toEqual([{ identity_url: null, registered: null, card_url: GUIDE.find((v) => v.key === "vash_church_street")!.url }]);
     expect(await ingestGuide(db, area, now)).toMatchObject({ inserted: 0, retired: 0 });
     expect((await db.query("select id from occurrences where recurrence_key like 'local_guide:%'")).rowCount).toBe(listing.length);
     expect((await db.query("select id from venues where publish_state='eligible' and facts_doc ? 'outing_tip'")).rowCount).toBe(n);
