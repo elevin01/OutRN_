@@ -140,3 +140,23 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
     throw e;
   }
 }
+
+/** Let independent evidence take over when guide claims expire, even on long-running servers.
+ * Never replay a guide, refresh its read date or fetch its URLs as part of this sweep. */
+export async function expireGuideFacts(db: Db, now: Date): Promise<number> {
+  await assertSourceAllowed(db, SOURCE, "derive");
+  return withTx(db, async (tx) => {
+    const due = await tx.query<{ id: string }>(
+      `select v.id from venues v
+        where v.id in (
+          select subject_id from current_facts
+           where subject_kind = 'venue' and valid_until <= $1 and $2 = any(source_ids)
+        )
+        order by v.id limit 100 for update of v skip locked`,
+      [now, SOURCE],
+    );
+    const ids = due.rows.map((r) => r.id);
+    if (ids.length) await materializeSubjects(tx, "venue", ids, now);
+    return ids.length;
+  });
+}

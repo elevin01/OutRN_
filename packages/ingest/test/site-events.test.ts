@@ -8,7 +8,7 @@ import { extractPage, FetchFailed, parseICalendar, type CalendarEvent, type Firs
 import { ingestEvents } from "../src/events.js";
 import { registerSite, runFirstParty, type SiteFetcher } from "../src/firstparty-job.js";
 import { ingestOsmArea } from "../src/pipeline.js";
-import { calendarEventsOf, writeSiteEvents } from "../src/site-events.js";
+import { calendarEventsOf, readSiteFeed, SITE_EVENTS_MAX, siteEventWindow, writeSiteEvents } from "../src/site-events.js";
 
 /** Venues' own event listings, read with their pages: against a real Postgres + PostGIS (outrn_test, reset per file). */
 
@@ -70,6 +70,57 @@ const VIENNA_ICS = [
 ].join("\r\n");
 
 const event = (over: Partial<CalendarEvent> & { title: string; start: string }): CalendarEvent => ({ uid: over.title, end: null, allDay: false, location: [], categories: [], url: null, cancelled: false, recurring: false, cost: null, text: "", ...over });
+
+describe("the first-party event window", () => {
+  const feed = { id: "site-playhouse.example" };
+  const until = new Date("2026-11-02T16:00:00Z");
+  const tonight = event({ title: "Jazz Quartet", start: "2026-10-03T23:00:00Z" });
+
+  it("uses a linked .ics download without withdrawing shows missing from a possible subset", async () => {
+    const home = "https://playhouse.example/";
+    const reader = { text: async () => VIENNA_ICS, page: async () => { throw new Error("expected iCalendar"); } };
+    for (const [html, complete] of [
+      ['<a href="/events.ics">Subscribe</a>', false],
+      ['<link rel="alternate" type="text/calendar" href="/events.ics">', true],
+    ] as const) {
+      const found = extractPage(html, home, NOW).eventsFeed!;
+      const { read } = await readSiteFeed(found, reader, { now: NOW, until, timeZone: "America/New_York" });
+      expect(read.status).toBe("ok");
+      expect(read.events.map((row) => row.title)).toContain("Poetry Night");
+      expect(read.complete).toBe(complete);
+    }
+  });
+
+  it("keeps ongoing shows and tonight's listings after a full archive of past dates", () => {
+    const archive = Array.from({ length: SITE_EVENTS_MAX }, (_, i) => event({ title: `Old gig ${i}`, start: "2026-09-30T18:00:00Z" }));
+    const running = event({ title: "Art Fair", start: "2026-10-03T12:00:00Z", end: "2026-10-03T20:00:00Z" });
+    const rows = [...archive, tonight, { ...tonight, title: "Online Concert" }, { ...tonight, start: "bad" }, running];
+    const selected = siteEventWindow(feed, rows, NOW, until);
+    expect(selected.soonest.map((s) => s.input.title)).toEqual(["Art Fair", "Jazz Quartet"]);
+    expect(selected.skipped).toEqual({ over: SITE_EVENTS_MAX, online: 1, no_place: 1 });
+    expect(selected.through).toEqual(until);
+  });
+
+  it("keeps a cancellation over duplicate versions in either order, even with a malformed link", () => {
+    const cancelled = { ...tonight, cancelled: true, url: "https://[" };
+    for (const rows of [[tonight, cancelled], [cancelled, tonight]]) {
+      const selected = siteEventWindow(feed, rows, NOW, until);
+      expect(selected.skipped.duplicate).toBe(1);
+      expect(selected.soonest).toHaveLength(1);
+      expect(selected.soonest[0]!.input.status).toBe("cancelled");
+      expect(selected.soonest[0]!.input).not.toHaveProperty("url");
+    }
+  });
+
+  it("caps place lookups and never withdraws a tied start beyond the cutoff", () => {
+    const rows = Array.from({ length: SITE_EVENTS_MAX + 1 }, (_, i) => ({ ...tonight, uid: String(i), title: `Set ${i}` }));
+    rows.push({ ...tonight, cancelled: true });
+    const selected = siteEventWindow(feed, rows, NOW, until);
+    expect(selected.soonest).toHaveLength(SITE_EVENTS_MAX);
+    expect(selected.soonest[0]!.input.status).toBe("cancelled");
+    expect(selected.through).toEqual(new Date(tonight.start));
+  });
+});
 
 describe.skipIf(!available)("a venue's own events", () => {
   it("are at the venue, or at another place one names nearby; not for children when about drink; once; never withdrawn for missing", async () => {

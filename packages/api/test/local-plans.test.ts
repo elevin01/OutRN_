@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
 import { setLaunchState, testDatabaseAvailable } from "@outrn/db";
+import { materializeSubjects, writeFacts } from "@outrn/facts";
 import { ingestDestinations, ingestGuide, ingestOsmArea, ingestOverture } from "@outrn/ingest";
 import { seedGolden } from "../scripts/golden-lib.js";
-import { search } from "../src/service/recommendations.js";
+import { placeDetails } from "../src/service/places.js";
+import { runEngine, search } from "../src/service/recommendations.js";
 
 const ROOT = resolve(__dirname, "../../..");
 const BASE = process.env["DATABASE_URL"] ?? "postgres://outrn@127.0.0.1:54329/outrn";
@@ -51,6 +53,44 @@ const scenarios = [
 ];
 
 describe.skipIf(!available)("December local plans with a round trip", () => {
+  it("does not show a guide-only escape room without its group rule while the expiry job is late", async () => {
+    const tx = await db.connect();
+    try {
+      await tx.query("begin");
+      const before = new Date("2026-12-23T21:00:00Z");
+      const expiry = new Date("2026-12-24T05:00:00Z");
+      const request = RecommendationRequest.parse({
+        areaId: "white_plains", origin: { lat: 41.029, lon: -73.766 }, travelMode: "walk", windowMinutes: 120, company: "alone",
+      });
+      const solo = (at: Date) => runEngine(tx, request, { clock: () => at, persist: false });
+      const listing = (await solo(before)).shortlist.all.find((e) => e.candidate.name === "The Puzzle Parlour")!;
+      expect(listing.excludedBy).toBe("GROUP_REQUIRED");
+      const id = listing.candidate.venueId;
+      expect((await placeDetails(tx, id, { clock: () => before })).contact.websiteUrl).toContain("thepuzzleparlour.com");
+      const expectGone = async () => {
+        expect((await solo(expiry)).candidates.some((c) => c.venueId === id)).toBe(false);
+        await expect(placeDetails(tx, id, { clock: () => expiry })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      };
+      await expectGone();
+      await materializeSubjects(tx, "venue", [id], expiry);
+      await expectGone();
+
+      // A separate, current check keeps the venue visible without reviving its expired guide URL or hours.
+      await writeFacts(tx, [{
+        subjectKind: "venue", subjectId: id, sourceId: "founder", attribute: "business_status",
+        value: { status: "operating" }, evidenceClass: "published", evidence: "visited", fetchedAt: before, confidence: 0.9,
+      }]);
+      await materializeSubjects(tx, "venue", [id], before);
+      const live = (await solo(expiry)).candidates.find((c) => c.venueId === id)!;
+      expect(live.facts.business_status?.sources).toEqual(["founder"]);
+      expect(live.facts.opening_hours).toBeUndefined();
+      expect((await placeDetails(tx, id, { clock: () => expiry })).contact.websiteUrl).toBeNull();
+    } finally {
+      await tx.query("rollback");
+      tx.release();
+    }
+  });
+
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
     it(label, async () => {

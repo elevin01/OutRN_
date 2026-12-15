@@ -167,8 +167,9 @@ hours while the key is set.
 
 **Library and town calendars** (`pnpm outrn ingest calendars [--area <slug>]`): the events in
 libraries', towns' and nature centers' own calendars around the launch areas, for the next 30 days:
-storytimes, LEGO clubs, author talks, concerts, nature walks, a town's parade. The feeds are a reviewed
-list (`packages/ingest/src/calendars.ts`) of the ones a survey of 104 calendars found readable:
+storytimes, LEGO clubs, author talks, concerts, nature walks and parades. The list in
+`packages/ingest/src/calendars.ts` began with a survey of 104 calendars. It now includes combined
+municipal feeds for Yonkers, Mount Vernon and Port Chester. Supported formats include
 LibCal and other iCalendar feeds, WordPress's The Events Calendar (Westchester County Parks, nature
 centers) and CivicPlus town calendars. Each host's robots.txt is asked first (a calendar that keeps
 crawlers out, like LibraryMarket's, Google Calendar's files and NYPL's site, is not read), its requests
@@ -180,6 +181,22 @@ services, classes of service and online events are left out. Kept: title, times,
 link, kinds from its categories, for children, registration and price only as stated. `pnpm capture`
 saves a read (`fixtures/live/calendars.json`) and `pnpm real` replays it. On 18 October 2026: 21 of 21
 feeds read, about 580 events in the next 30 days placed.
+
+Each feed can withdraw its own missing events only after a complete read within the requested window.
+A partial feed can add listings. A blocked town calendar leaves other towns' updates independent.
+If every readable source fails, the loop retries in 30 minutes. A robots denial is respected.
+Venue pages share each hourly batch between likely listings (including galleries, libraries, bookshops,
+markets and clubs) and missing hours. Neither queue can take the whole batch while both have work.
+A venue’s individual show or inferred calendar download cannot withdraw unrelated listings.
+
+**Local guide upkeep**. Run `pnpm outrn ops guide` offline for source links and New York deadlines
+for expired entries and entries ending within seven days. The hourly `guide` refresh job reports
+these counts and rebuilds expired venue facts from still-current evidence. If a venue loses all
+its evidence, it leaves search and place details. This job never extends hours, offers or tickets.
+Review the linked publisher before changing a guide deadline or adding sessions. The guide itself
+is offline. Eligible venue websites use the same registration, robots and rate limits as other
+first-party sites. The optional paid reader has no new venue categories.
+
 **Keeping it current** (`pnpm refresh`, or `pnpm outrn refresh`): one loop runs every live job on its
 own cadence, the forecast hourly, NYC Parks' events twice a day, the library and town calendars daily,
 and the venues' own websites (their hours, and what theatres, cinemas and music rooms list) hourly,

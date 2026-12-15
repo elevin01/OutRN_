@@ -36,6 +36,20 @@ interface OccRow {
   status: OccurrenceView["status"];
 }
 
+/**
+ * An overdue guide import can leave a venue eligible after its last fact expired. Do not let a
+ * listing reappear without its admission rules. Bare venues without guide history (event sites,
+ * for example) and venues still covered by a live fact retain their usual eligibility.
+ */
+export function expiredGuideListing(doc: Record<string, { sources: string[] | null; valid_until: string | null }>, now: Date): boolean {
+  let hasGuide = false;
+  for (const fact of Object.values(doc)) {
+    if (!fact.valid_until || new Date(fact.valid_until) > now) return false;
+    if (fact.sources?.includes("local_guide")) hasGuide = true;
+  }
+  return hasGuide;
+}
+
 function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, FactView>> {
   const out: Partial<Record<Attribute, FactView>> = {};
   for (const [k, v] of Object.entries(raw ?? {})) {
@@ -67,7 +81,7 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
           and (ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3) or v.facts_doc ? 'destination')`,
       [origin.lon, origin.lat, radius, now, destinationRadius],
     )
-  ).rows;
+  ).rows.filter((v) => !expiredGuideListing(v.facts, now));
   const byVenue = new Map(venues.map((v) => [v.id, v]));
   const candidates: Candidate[] = venues.map((v) => ({
     kind: "venue",

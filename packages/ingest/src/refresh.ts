@@ -1,7 +1,9 @@
 import { getSourcePolicy, isServedArea, listAreas, type Db } from "@outrn/db";
-import { ingestCalendars } from "./calendars.js";
+import { ingestCalendars, type CalendarsIngestSummary } from "./calendars.js";
 import { refreshFilmPopularity, TMDB_KEY } from "./films.js";
 import { discoverSites, runFirstParty } from "./firstparty-job.js";
+import { expireGuideFacts } from "./guide.js";
+import { guideReview } from "./guide-review.js";
 import { ingestNycParksEvents } from "./nyc-parks.js";
 import { AI_ENV, readEventsWithClaude, recheckEventsWithClaude } from "./site-ai.js";
 import { ingestTicketedEvents, TICKETING_KEYS } from "./ticketing.js";
@@ -33,7 +35,29 @@ export const RETRY_MINUTES = 30;
 
 const servedSlugs = async (db: Db): Promise<string[]> => (await listAreas(db)).filter(isServedArea).map((a) => a.slug);
 
+/** An empty but readable calendar is good news. A complete outage must use the retry cadence.
+ * A publisher deliberately disallowing our crawler is not a transient failure. */
+export function calendarRefreshResult(s: Pick<CalendarsIngestSummary, "areas" | "reads">): string {
+  const ok = s.reads.filter((r) => r.status === "ok").length;
+  const failed = s.reads.some((r) => r.status === "failed" || (r.status === "robots" && r.error === "robots.txt could not be read"));
+  const written = s.areas.reduce((n, a) => n + a.written, 0);
+  const summary = `${ok} of ${s.reads.length} feeds · ${written} events`;
+  if ((!ok && failed) || (!written && s.areas.some((a) => a.rejected.length))) throw new Error(summary);
+  return summary;
+}
+
 export const REFRESH_JOBS: readonly RefreshJob[] = [
+  {
+    id: "guide",
+    title: "retire expired local guide facts and flag upcoming reviews (offline)",
+    sourceId: "local_guide",
+    everyMinutes: 60,
+    run: async (db) => {
+      const now = new Date();
+      const refreshed = await expireGuideFacts(db, now);
+      return `${refreshed} venues updated · ${guideReview(now).summary}`;
+    },
+  },
   {
     id: "weather",
     title: "the National Weather Service's hourly forecast for each served area",
@@ -60,23 +84,20 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
     title: "libraries', towns' and nature centers' own calendars (the next 30 days)",
     sourceId: "calendars",
     everyMinutes: 24 * 60,
-    run: async (db, log) => {
-      const s = await ingestCalendars(db, { log });
-      const written = s.areas.reduce((n, a) => n + a.written, 0);
-      return `${s.reads.filter((r) => r.status === "ok").length} of ${s.reads.length} feeds · ${written} events`;
-    },
+    run: async (db, log) => calendarRefreshResult(await ingestCalendars(db, { log })),
   },
   {
     id: "venue_sites",
-    title: "the venues' own websites: hours, and what theatres, cinemas and music rooms list",
+    title: "hours and events on venues’ own websites, including libraries, galleries and bookshops",
     sourceId: "firstparty",
     // Each site keeps its own fetch interval (a day, more after a refusal): this only looks for due
-    // ones, theatres', cinemas' and music rooms' first, a few hundred an hour until all have been read.
+    // ones, sharing each hourly batch between likely event listings and other venues.
     everyMinutes: 60,
     run: async (db, log) => {
       let registered = 0;
       for (const slug of await servedSlugs(db)) registered += (await discoverSites(db, { areaSlug: slug })).registered;
       const s = await runFirstParty(db, { limit: 300, log });
+      if (s.outcome === "failed") throw new Error(`${s.failed} venue reads failed, none succeeded`);
       return `${registered} new sites · ${s.sites} due · ${s.ok} read · ${s.occurrences} events · ${s.hours} with hours`;
     },
   },

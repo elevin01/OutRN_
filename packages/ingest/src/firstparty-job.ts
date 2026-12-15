@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { websiteUrl, type Attribute, type FactInput } from "@outrn/core";
-import { assertSourceAllowed, getArea, withTx, type Db, type Queryable } from "@outrn/db";
+import { assertSourceAllowed, getArea, getSourcePolicy, withTx, type Db, type Queryable } from "@outrn/db";
 import { evaluateHours, materializeSubjects, writeFacts } from "@outrn/facts";
 import {
   currentUserAgent,
@@ -20,7 +20,7 @@ import {
   type RobotsPolicy,
 } from "@outrn/sources";
 import { CALENDAR_DAYS } from "./calendars.js";
-import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
+import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, VENUE_EVENTS_SOURCE, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
 
 /**
  * First-party extraction job: for every due site in firstparty_sites, fetch, extract (JSON-LD, and
@@ -106,9 +106,11 @@ const SITE_TIME_ZONE = "America/New_York";
 export const FIRSTPARTY_LIMITS = { hostsAtOnce: 8, minIntervalMs: 5000, perHostPerDay: 4, robotsMaxAgeH: 24, backoffH: 6, refusedRecheckH: 720 } as const;
 
 export async function registerSite(q: Queryable, venueId: string, url: string, reason: string, auto = false): Promise<void> {
+  // Discovery and capture replay must never re-enable a disabled site or replace a hand registration.
   await q.query(
     `insert into firstparty_sites (venue_id, url, reason, auto) values ($1, $2, $3, $4)
-     on conflict (venue_id, url) do update set reason = excluded.reason, enabled = true, auto = excluded.auto`,
+     on conflict (venue_id, url) do update set reason = excluded.reason, enabled = true, auto = excluded.auto
+       where not excluded.auto`,
     [venueId, url, reason, auto],
   );
 }
@@ -142,11 +144,22 @@ export interface DiscoverSummary {
 }
 
 /**
- * Rinks, arcades and bowling alleys can publish public sessions even when
- * their building hours are known. Read their structured listings through the
- * existing site gate without widening the optional paid extraction job.
+ * A reading, opening, market or public session is useful even with known building
+ * hours. These sites get structured extraction only. EVENT_VENUES also controls
+ * the optional paid extraction job and deliberately stays narrower.
  */
-const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling"];
+const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "gallery", "library", "bookshop", "market", "nightclub"];
+const GUIDE_SITE = "auto: local guide venue's own website for listings";
+
+async function sitePermissions(db: Db) {
+  await assertSourceAllowed(db, "firstparty", "fetch");
+  const found = await getSourcePolicy(db, "firstparty_found");
+  const listings = await getSourcePolicy(db, VENUE_EVENTS_SOURCE);
+  return {
+    automatic: found.enabled && !found.kill_switch && found.allowed_ops.includes("derive"),
+    readEvents: listings.enabled && !listings.kill_switch && listings.allowed_ops.includes("fetch") && listings.allowed_ops.includes("retain"),
+  };
+}
 
 /**
  * Register venues with missing hours and sites that may list events even when their hours are known.
@@ -155,17 +168,23 @@ const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling"];
  * site, whose hours then stand beside the others' (the materializer weighs them).
  */
 export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: number } = {}): Promise<DiscoverSummary> {
+  const { automatic, readEvents } = await sitePermissions(db);
+  if (!automatic) return { candidates: 0, registered: 0, notOwn: 0 };
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
   const rows = (
-    await db.query<{ id: string; website: string | null; listsEvents: boolean }>(
-      `select v.id, w.value->>'value' as website, v.category = any($3::text[]) as "listsEvents" from venues v
+    await db.query<{ id: string; website: string | null; listsEvents: boolean; guide: boolean }>(
+      `select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide,
+              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide')) as "listsEvents" from venues v
          join current_facts w on w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
+         join source_policies p on p.id = w.source_ids[1] and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
          left join current_facts h on h.subject_kind = 'venue' and h.subject_id = v.id and h.attribute = 'opening_hours'
-        where v.publish_state <> 'merged' and ($1::uuid is null or v.area_id = $1)
-          and (h.subject_id is null or h.evidence_class = 'estimate' or v.category = any($3::text[]))
+          and (h.valid_until is null or h.valid_until > now())
+        where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
+          and (w.valid_until is null or w.valid_until > now())
+          and (h.subject_id is null or h.evidence_class = 'estimate' or ($4 and (v.category = any($3::text[]) or p.id = 'local_guide')))
           and not exists (select 1 from firstparty_sites f where f.venue_id = v.id)
         order by "listsEvents" desc, v.id limit $2`,
-      [areaId, opts.limit ?? 100_000, LISTING_SITES],
+      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents],
     )
   ).rows;
   const s: DiscoverSummary = { candidates: rows.length, registered: 0, notOwn: 0 };
@@ -175,7 +194,8 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
       s.notOwn++;
       continue;
     }
-    await registerSite(db, r.id, url, r.listsEvents ? "auto: its own website lists its events" : "auto: its own website; no source publishes its hours", true);
+    const reason = r.guide ? GUIDE_SITE : r.listsEvents ? "auto: its own website lists its events" : "auto: its own website; no source publishes its hours";
+    await registerSite(db, r.id, url, reason, true);
     s.registered++;
   }
   return s;
@@ -411,22 +431,54 @@ export interface RunOptions {
   now?: () => Date;
 }
 
+/** Take two listing sites for each hours site, oldest first within each queue.
+ * The second slot goes to hours even on a two-site run. Either queue can fill spare slots. */
+export function dueBatch<T extends { lists_events: boolean }>(sites: T[], limit: number): T[] {
+  const listings = sites.filter((s) => s.lists_events);
+  const hours = sites.filter((s) => !s.lists_events);
+  const batch: T[] = [];
+  let nextListing = 0, nextHours = 0;
+  while (batch.length < limit && batch.length < sites.length) {
+    const takeHours = nextHours < hours.length && (batch.length % 3 === 1 || nextListing === listings.length);
+    batch.push(takeHours ? hours[nextHours++]! : listings[nextListing++]!);
+  }
+  return batch;
+}
+
 export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<FirstPartyRunSummary> {
   const log = opts.log ?? (() => undefined);
   if (opts.fromFile) return replayFirstParty(db, opts.fromFile, log, (opts.now ?? (() => new Date()))());
-  await assertSourceAllowed(db, "firstparty", "fetch");
+  const { automatic, readEvents } = await sitePermissions(db);
   const fetcher = opts.fetcher ?? liveSiteFetcher();
   const clock = opts.now ?? (() => new Date());
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
-  const due = (
+  const limit = opts.limit ?? 50;
+  // Bound each queue before mixing them. A guide URL is only a discovery hint
+  // while its website fact is current. All reads still go through firstparty.
+  const queues = (
     await db.query<SiteRow>(
-      `select f.id, f.venue_id, f.url, f.fetch_interval_h, f.auto, v.category = any($4::text[]) as lists_events from firstparty_sites f join venues v on v.id = f.venue_id
-        where f.enabled and ($3::uuid is null or v.area_id = $3)
-          and ($2 or f.last_fetched_at is null or f.last_fetched_at < now() - (f.fetch_interval_h || ' hours')::interval)
-        order by f.last_fetched_at nulls first, v.category = any($4::text[]) desc, f.id limit $1`,
-      [opts.limit ?? 50, opts.force ?? false, areaId, LISTING_SITES],
+      `with due as (
+         select f.id, f.venue_id, f.url, f.fetch_interval_h, f.auto, f.last_fetched_at,
+                ($7 and (v.category = any($4::text[]) or f.reason = $5)) as lists_events
+           from firstparty_sites f join venues v on v.id = f.venue_id
+          where f.enabled and (not f.auto or $6) and v.publish_state in ('candidate','eligible')
+            and ($3::uuid is null or v.area_id = $3)
+            and ($2 or f.last_fetched_at is null or f.last_fetched_at < now() - (f.fetch_interval_h || ' hours')::interval)
+            and (not f.auto or f.reason <> $5 or exists (
+              select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]
+               where w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
+                 and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
+                 and (w.valid_until is null or w.valid_until > now())
+                 and rtrim(w.value->>'value', '/') = rtrim(f.url, '/')
+            ))
+       ), ranked as (
+         select *, row_number() over (partition by lists_events order by last_fetched_at nulls first, id) as queue_position from due
+       )
+       select * from ranked where queue_position <= $1 order by queue_position`,
+      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents],
     )
   ).rows;
+  const due = dueBatch(queues, limit);
   // Hosts many venues share (a town's parks pages, a chain's store pages): only their structured data is read.
   const sharedHosts = new Set(
     (
@@ -511,7 +563,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
         let feedEvents: CalendarEvent[] = [];
         let feedComplete = false;
         const eventsFeed = async () => {
-          if (!page.eventsFeed) return;
+          if (!readEvents || !page.eventsFeed) return;
           // On a host many venues share, a feed is this venue's only under its own path (a host-wide
           // one lists every venue's), and its events are keyed by the host: it never withdraws.
           const shared = sharedHosts.has(new URL(page.eventsFeed.url).hostname.toLowerCase().replace(/^www\./, ""));
@@ -527,6 +579,9 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
           if (r.status !== "ok") log(`  ${site.url} events (${page.eventsFeed.format}) → ${r.status}${r.error ? `: ${oneLine(r.error)}` : ""}${waited}`);
         };
         for (const step of site.lists_events ? [eventsFeed, hoursPage] : [hoursPage, eventsFeed]) await step();
+        // A page read for hours can also embed events. Keep them out of the capture
+        // as well as the database when the listings source is switched off.
+        if (!readEvents) x = { ...x, events: [] };
         events = [...feedEvents, ...calendarEventsOf(x.events)];
         if (!x.blocks && !x.facts.length && !x.events.length) {
           status = status === "ok" ? "no_jsonld" : status;

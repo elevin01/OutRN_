@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
 import { readCalendar, type CalendarEvent, type CalendarRead, type CalendarReadOptions } from "@outrn/sources";
-import { calendarEventInput, ingestCalendars, namesAnotherPlace, type CalendarFeed } from "../src/calendars.js";
+import { CALENDAR_FEEDS, calendarEventInput, ingestCalendars, namesAnotherPlace, type CalendarFeed } from "../src/calendars.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 
 /** Library and town calendars, replayed from prepared reads, against a real Postgres + PostGIS (outrn_test, reset per file). */
@@ -79,8 +79,46 @@ const occurrences = async () =>
 const factsOf = async (title: string) =>
   Object.fromEntries((await db.query<{ attribute: string; value: unknown }>(`select f.attribute, f.value from current_facts f join occurrences o on o.id = f.subject_id where f.subject_kind = 'occurrence' and o.title = $1`, [title])).rows.map((r) => [r.attribute, r.value]));
 
+describe("combined municipal calendars", () => {
+  it("uses one feed per town, sharing CivicPlus pacing and respecting each origin's robots policy", async () => {
+    const towns = { yonkers: "www.yonkersny.gov", "mount-vernon": "www.mountvernonny.gov", "port-chester": "www.portchesterny.gov" };
+    const range = { timeZone: "America/New_York", from: NOW, until: new Date("2026-11-02T16:00:00Z") };
+    for (const [id, host] of Object.entries(towns)) {
+      const feeds = CALENDAR_FEEDS.filter((f) => new URL(f.url).host === host);
+      expect(feeds, host).toHaveLength(1);
+      const feed = feeds[0]!;
+      expect(feed).toMatchObject({ id, format: "civicplus", places: { at: expect.any(Object) } });
+      const requests: string[] = [];
+      const get: NonNullable<CalendarReadOptions["get"]> = async (url, o) => {
+        const pace = await o.gate(new URL(url));
+        expect(pace).toMatchObject({ throttleKey: "calendars:civicplus", minIntervalMs: 10_000 });
+        requests.push(url);
+        return "<rss><channel><title>Calendar</title></channel></rss>";
+      };
+      const refused = await readCalendar(feed, { ...range, robots: new Map(), get, robotsFor: async () => ({ status: "ok", rules: [{ allow: false, path: "/RSSFeed.aspx" }], crawlDelayS: null }) });
+      expect(refused).toMatchObject({ status: "robots", pages: 0, complete: false });
+      expect(requests).toEqual([]);
+      const allowed = await readCalendar(feed, { ...range, robots: new Map(), get, robotsFor: async () => ({ status: "ok", rules: [], crawlDelayS: null }) });
+      expect(allowed).toMatchObject({ status: "ok", pages: 1, complete: true });
+      expect(requests).toEqual(["https://" + host + "/RSSFeed.aspx?ModID=58&CID=All-calendar.xml"]);
+    }
+  });
+});
+
 describe("calendar events, one at a time", () => {
   const until = new Date(NOW.getTime() + 30 * 86_400_000);
+  it("keeps recreation, leaves out municipal notices, and stores only source categories as event kinds", () => {
+    const fromTown = (title: string) => calendarEventInput(FEEDS[1]!, event({ title, start: "2026-10-04T18:00:00.000Z" }), NOW, until);
+    for (const title of ["Board-Game Night", "Board Games", "Public Ice Skating", "Live Music", "Outdoor Film Screening"]) {
+      const input = fromTown(title);
+      expect(input).toMatchObject({ title });
+      expect(input).not.toHaveProperty("kinds");
+    }
+    for (const title of ["Planning Board", "Civil Service Exams", "Alternate Side Parking Suspended", "Street Sweeping", "Free Vision Screening"]) {
+      expect(fromTown(title), title).toEqual({ skip: "not_an_outing" });
+    }
+  });
+
   it("leave out what is not an outing, online, over, too far ahead or all day; read who it is for, kinds, registration and price", () => {
     const lib = FEEDS[0]!;
     const skips = LIBRARY.map((e) => {
@@ -201,26 +239,31 @@ describe.skipIf(!available)("calendars into an area", () => {
     expect(await occurrences()).toHaveLength(5);
   });
 
-  it("withdraws an event a complete read no longer lists, and nothing when a feed that reaches the area failed, was read in part, or answered with something not a feed", async () => {
+  it("only withdraws disappeared events from the feed that was read completely", async () => {
     const statusOf = async (title: string) => (await occurrences()).find((o) => o.title === title)!.status;
-    // Harvest Fair is gone from the town's read below; each time but the last, that says nothing.
+    // Failed, incomplete and unrecognized town reads tell us nothing about Harvest Fair.
     const dropped = reads({ town: { events: TOWN.filter((e) => e.uid !== "t-1") } });
     const keeps = async (read: unknown, why: string) => {
       const s = await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: read as never, now: NOW, log: () => {} });
       expect(s.areas[0], why).toMatchObject({ withdrawn: 0 });
       expect(await statusOf("Harvest Fair"), why).toBe("scheduled");
     };
-    await keeps(fake(new Map([...dropped, ["suffolk-library", { feed: "suffolk-library", url: FEEDS[0]!.url, status: "failed", error: "503", pages: 0, events: [], complete: false }]])), "the library's read failed");
     // Harvest Fair on a page not read: the page limit, a page robots.txt keeps us from, one on another site.
     await keeps(fake(reads({ town: { events: TOWN.filter((e) => e.uid !== "t-1"), pages: 12, complete: false, incomplete: "more than 12 pages" } })), "the town's read stopped at the page limit");
     // A read saved before reads said whether they were whole is not known to be whole.
     await keeps(fake(reads({ town: { events: TOWN.filter((e) => e.uid !== "t-1"), complete: undefined as never } })), "the town's read does not say it is whole");
     // A maintenance page or an error document is not an empty calendar.
     await keeps(answering({ town: "<error>Maintenance</error>" }, dropped), "the town's feed answered with an error document");
-    await keeps(answering({ "suffolk-library": "Temporarily unavailable" }, dropped), "the library's feed answered with text");
-    const complete = await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: fake(dropped) as never, now: NOW });
+    // A successful town read should take down Harvest Fair even when the library is unavailable.
+    const outage = reads({ "suffolk-library": { status: "failed", error: "503", events: [], complete: false },
+      town: { events: TOWN.filter((e) => e.uid !== "t-1" && e.uid !== "t-4") } });
+    const complete = await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: fake(outage) as never, now: NOW });
     expect(complete.areas[0]).toMatchObject({ withdrawn: 1 });
     expect(await statusOf("Harvest Fair")).toBe("withdrawn");
+    expect(await statusOf("Baby Lap Time")).toBe("scheduled");
+    // A shorter search horizon cannot make next month's events disappear.
+    await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: fake(dropped) as never, now: NOW, days: 5 });
+    expect(await statusOf("Halloween Crafts")).toBe("scheduled");
     // A calendar that is read whole and has nothing on it does withdraw what it had.
     const empty = await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: answering({ "suffolk-library": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n" }, dropped) as never, now: NOW });
     expect(empty.reads.find((r) => r.feed === "suffolk-library")).toMatchObject({ status: "ok", events: 0 });

@@ -183,6 +183,8 @@ export interface IngestEventsOptions {
    * one that has not ended and that no area lists any more is withdrawn.
    */
   complete?: boolean;
+  /** Calendar feeds share one source. Track all observations, retire only within a feed's complete read. */
+  calendarCoverage?: { feeds: string[]; until: Date };
   /**
    * Run in the same transaction once the events are written, with each one written (its venue,
    * title and start): what replaces an older record of the same events retires it here, so both
@@ -271,14 +273,23 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         summary.written++;
       }
-      if (opts.complete) {
-        // This read is the area's listing now: its own rows, refreshed; the rest of its previous one gone.
+      const coverage = source === "calendars" ? opts.calendarCoverage : undefined;
+      if (opts.complete || coverage) {
+        // Track partial reads too, so a later full read can retire these observations.
         await tx.query(
           `insert into event_listings (source_id, area_id, occurrence_id, run_id, seen_at) select $1, $2, o, $4, $5 from unnest($3::uuid[]) o
            on conflict (source_id, area_id, occurrence_id) do update set run_id = excluded.run_id, seen_at = excluded.seen_at`,
           [source, area.id, occurrences, runId, now],
         );
-        const unlisted = (await tx.query<{ occurrence_id: string }>(`delete from event_listings where source_id = $1 and area_id = $2 and run_id <> $3 returning occurrence_id`, [source, area.id, runId])).rows.map((r) => r.occurrence_id);
+        // Calendar recurrence keys are calendars:<feed-id>/<hash>. A refusal or cap on another
+        // host must neither erase that host's shows nor keep a removed event here alive forever.
+        const unlisted = (await tx.query<{ occurrence_id: string }>(
+          `delete from event_listings l using occurrences o
+            where l.source_id = $1 and l.area_id = $2 and l.run_id <> $3 and o.id = l.occurrence_id
+              and ($4::text[] is null or (split_part(o.recurrence_key, '/', 1) = any($4) and o.start_at <= $5))
+            returning l.occurrence_id`,
+          [source, area.id, runId, coverage ? coverage.feeds.map((id) => `calendars:${id}`) : null, coverage?.until ?? null],
+        )).rows.map((r) => r.occurrence_id);
         // Withdrawn once no area lists it, unless it is already over (its record stands as it was).
         const withdrawn = await tx.query(
           `update occurrences o set status = 'withdrawn', updated_at = now()
