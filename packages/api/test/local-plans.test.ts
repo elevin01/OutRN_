@@ -109,18 +109,36 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
   });
 
   it("fits the daylighted river into a one-hour Yonkers round trip, without claiming an evening visit", async () => {
-    const run = async (hour: string) => {
+    const run = async (hour: string, name: string) => {
       const now = new Date(`2026-12-18T${hour}:00:00-05:00`);
       const backBy = new Date(+now + 60 * 60_000).toISOString();
       const request = RecommendationRequest.parse({ areaId: "yonkers", windowMinutes: 60, company: "alone", travelMode: "drive", backBy });
       const { items } = await search(db, request, { clock: () => now });
-      return items.find((item) => item.name === "Van der Donck Park");
+      return items.find((item) => item.name === name);
     };
-    const park = await run("11");
+    const park = await run("11", "Van der Donck Park");
     expect(park?.reasons.some((r) => r.text.includes("eel mosaic"))).toBe(true);
     expect(park?.timing.usefulMinutes).toBeGreaterThanOrEqual(15);
     expect(park?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-18T17:00:00.000Z" }));
-    expect(await run("21")).toBeUndefined();
+    expect(await run("21", "Van der Donck Park")).toBeUndefined();
+    const counter = await run("21", "Capi's Pizza");
+    expect(counter?.timing.visit).toMatchObject({ style: "counter", isEstimate: true });
+    expect(counter?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-19T03:00:00.000Z" }));
+  }, 30_000);
+
+  it("keeps the closed City Center bookstore out of a downtown date without closing other branches", async () => {
+    const now = new Date("2026-12-19T00:00:00Z");
+    const request = RecommendationRequest.parse({
+      areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, company: "date",
+      windowMinutes: 60, travelMode: "walk", backBy: new Date(+now + 60 * 60_000).toISOString(),
+    });
+    const { items } = await search(db, request, { clock: () => now });
+    expect(items.some((i) => i.name === "T-swirl Crêpe")).toBe(true);
+    expect(items.some((i) => /barnes.*noble/i.test(i.name))).toBe(false);
+    const { rows } = await db.query(`select f.source_record from facts f join venues v on v.id = f.subject_id
+      where f.source_id = 'local_guide' and f.attribute = 'business_status' and f.superseded_at is null
+        and f.value->>'status' = 'closed_permanently' and lower(v.canonical_name) like 'barnes%noble%'`);
+    expect(rows).toEqual([{ source_record: "closure:osm:node/3013650235" }]);
   }, 30_000);
 
   for (const { start, ...input } of scenarios) {

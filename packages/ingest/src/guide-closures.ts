@@ -16,6 +16,12 @@ export interface GuideClosure {
 
 export const GUIDE_CLOSURES: readonly GuideClosure[] = [
   {
+    // The same capture includes two other branches. Match only the City Center node.
+    id: "node/3013650235", name: "barnes & noble", alias: "barnes and noble", reported: "2025-04-20",
+    evidence: "The company announced April 20, 2025 as the final day at 230 Main Street in White Plains. " +
+      "https://dailyvoice.com/article/barnes-noble-to-close-location-in-white-plains-heres-when/",
+  },
+  {
     id: "node/1705829296", name: "growlers", alias: "growlers beer bistro", reported: "2025-12-28",
     evidence: "Growlers closed on December 28, 2025. Closing announcement and subsequent tenant report. " +
       "https://www.bars10.com/US/Tuckahoe/160733317318009/Growlers-Beer-Bistro " +
@@ -30,7 +36,7 @@ export const GUIDE_CLOSURES: readonly GuideClosure[] = [
   },
 ];
 
-/** Both captures contain these nodes. Never close a replacement tenant based on the address. */
+/** Captures can overlap across areas. Never close a replacement tenant based on the address. */
 export async function applyGuideClosures(
   tx: Queryable, areaSlug: string, runId: string, now: Date, closures: readonly GuideClosure[] = GUIDE_CLOSURES,
 ): Promise<string[]> {

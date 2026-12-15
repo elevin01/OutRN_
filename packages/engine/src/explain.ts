@@ -7,12 +7,19 @@ import { ageLimitOf } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
-import type { Evaluation, ReasonCode, RequestContext } from "./types.js";
+import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
 
 /**
  * Explanations are rendered from reason codes and timing facts, never free text. A sentence
  * appears only when its inputs are valid. Estimates keep their tilde.
  */
+
+/** Minutes in each direction on a shorter walk. Allow ten minutes to get
+ * back to the entrance and round down to a five-minute turnaround. */
+function shortWalkLeg(t: Timing): number | null {
+  if (t.visit.style !== "walk" || t.usefulMinutes >= t.visit.typicalMinutes || t.usefulMinutes < 30) return null;
+  return Math.floor((t.usefulMinutes - 10) / 10) * 5;
+}
 
 export { fmtDuration, fmtTime } from "./format.js";
 
@@ -109,10 +116,8 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   if (dest) {
     const beyond = t.travel.minutes > DEFAULT_MAX_TRAVEL_MINUTES[t.travel.mode];
     let why = dest.note ?? DESTINATION_LABEL[dest.kind];
-    if (t.visit.style === "walk" && t.usefulMinutes < t.visit.typicalMinutes && t.usefulMinutes >= 30) {
-      // Suggest a short out-and-back. Reserve ten minutes and round down,
-      // without implying the full trail fits in the available window.
-      const turn = Math.floor((t.usefulMinutes - 10) / 10) * 5;
+    const turn = shortWalkLeg(t);
+    if (turn !== null) {
       why = `try a shorter walk and turn back by ${fmtTime(addMinutes(t.arrival, turn), tz)}. ${why.charAt(0).toUpperCase()}${why.slice(1)}`;
     }
     add("DESTINATION", beyond ? `worth the ${t.travel.mode === "drive" ? "drive" : t.travel.mode === "walk" ? "walk" : "trip"}: ${why}` : why, { kind: dest.kind, note: dest.note, beyondEveryday: beyond });
@@ -189,8 +194,14 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
     const o = e.candidate.occurrence;
     parts.push(`starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
   } else {
-    // What the visit takes, not how long the user may stay: their time is theirs.
-    parts.push(t.visit.style === "takeout" ? `to go, about ${fmtDuration(t.visit.typicalMinutes)}` : t.visit.style === "walk" ? `a walk, about ${fmtDuration(t.visit.typicalMinutes)}` : `takes about ${fmtDuration(t.visit.typicalMinutes)}`);
+    // Keep the duration consistent with the recommended turnaround. Typical
+    // length stays available as metadata even when this outing must be shorter.
+    const turn = shortWalkLeg(t);
+    if (turn !== null) parts.push(`short walk, about ${fmtDuration(turn * 2)} round trip`);
+    else if (t.visit.typicalMinutes <= t.usefulMinutes) {
+      const label = t.visit.style === "takeout" ? "to go, about" : t.visit.style === "walk" ? "a walk, about" : "takes about";
+      parts.push(`${label} ${fmtDuration(t.visit.typicalMinutes)}`);
+    } else parts.push(`up to ${fmtDuration(t.usefulMinutes)} here`);
     // A wait is time the visit costs on top: its usual range, or what a report saw.
     const wait = t.conditions.find((x) => x.kind === "wait");
     if (wait?.minutes) parts.push(`~${wait.minutes.min}–${wait.minutes.max} min wait`);

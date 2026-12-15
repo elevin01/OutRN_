@@ -4,6 +4,7 @@ import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outr
 import { matchKey, resolveOne } from "@outrn/identity";
 import { finishRun, startRun } from "@outrn/sources";
 import { ingestEvents } from "./events.js";
+import { ownSiteUrl } from "./firstparty-job.js";
 import { applyGuideClosures } from "./guide-closures.js";
 import { GUIDE } from "./guide-data.js";
 import { seasonalEvents } from "./seasonal.js";
@@ -46,13 +47,14 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
+  const own = ownSiteUrl(v.url);
   const facts: FactInput[] = [];
   const add = (attribute: FactInput["attribute"], value: unknown, estimate = false) => {
     facts.push({
       subjectKind: "venue", subjectId: venueId, sourceRecord: v.key, sourceId: SOURCE,
       attribute, value, evidenceClass: estimate ? "estimate" : "published",
       evidence: [v.url, ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
-      lineageGroup: "firstparty:" + new URL(v.url).hostname, ingestionRunId: runId,
+      lineageGroup: own ? "firstparty:" + new URL(own).hostname : SOURCE, ingestionRunId: runId,
       validUntil: attribute === "entry_rules" ? null : until, confidence: estimate ? 0.6 : 0.8,
     });
   };
@@ -123,7 +125,10 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
         }
         active.push(v.key);
         const point = { lat: v.lat, lon: v.lon };
-        const raw = { ...v, tags: { name: v.name, website: v.url } };
+        // Retain the card link but never use a shared ordering platform to
+        // match this venue, either now or when a later source reads its tags.
+        const website = ownSiteUrl(v.url);
+        const raw = { ...v, tags: { name: v.name, ...(website && { website }) } };
         const entity = await tx.query<{ id: string }>(
           `insert into source_entities (source_id, external_id, kind, raw, content_hash, geom, first_seen_run_id, last_seen_run_id, fetched_at)
            values ($1, $2, 'venue', $3, $4, ST_SetSRID(ST_MakePoint($5, $6),4326)::geography, $7, $7, $8)
@@ -134,7 +139,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
         );
         const resolved = await resolveOne(tx, {
           sourceEntityId: entity.rows[0]!.id, areaId: area.id, timezone: area.timezone,
-          record: { name: v.name, category: v.category, point, website: v.url, phone: null, housenumber: null, street: null, brand: null, xids: {} },
+          record: { name: v.name, category: v.category, point, website, phone: null, housenumber: null, street: null, brand: null, xids: {} },
         });
         const id = resolved.venueId;
         const facts = guideFacts(v, id, runId, now);

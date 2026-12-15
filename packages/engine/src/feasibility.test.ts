@@ -1224,6 +1224,37 @@ describe("feasibility: scheduled closure", () => {
 });
 
 describe("visit: what it takes, and takeout", () => {
+  it("fits a published counter stop into a short break without shrinking regular dinners or overriding kitchen hours", () => {
+    const at = ctx("2026-12-18 21:00", 50);
+    const stop = venue({ category: "restaurant", subtype: "counter_service" });
+    expect(one(stop, at).timing?.visit).toEqual({ style: "counter", minMinutes: 20, typicalMinutes: 25, isEstimate: true });
+    expect(one(stop, ctx("2026-12-18 21:30", 50)).class).toBe("ineligible");
+    expect(one(stop, { ...at, visitStyle: "takeout" }).timing?.visit.style).toBe("takeout");
+    expect(one(venue({ category: "restaurant", name: "Pizza by the slice" }), at).class).toBe("ineligible");
+    expect(one(venue({ category: "restaurant", subtype: "counter_service", kitchen: "Mo-Su 11:00-20:30" }), at).class).toBe("ineligible");
+    stop.facts.subtype!.conflict = true;
+    expect(one(stop, at).class).toBe("ineligible");
+    stop.facts.subtype!.conflict = false;
+    stop.facts.subtype!.evidenceClass = "estimate";
+    expect(one(stop, at).class).toBe("ineligible");
+  });
+
+  it("gives a quick order more weight during short breaks and explicit searches than on an open evening", () => {
+    const stop = venue({ category: "restaurant", subtype: "counter_service" });
+    const evening = ctx("2026-12-18 18:00", 180);
+    const lift = (query: RequestContext) => {
+      const plain = one(stop, query);
+      const tip = { ...stop.facts.name!, value: { text: "Ask which slice just came out." } };
+      const idea = one({ ...stop, facts: { ...stop.facts, outing_tip: tip } }, query);
+      expect(idea.reasons).toContain("OUTING_IDEA");
+      return idea.scores.appeal - plain.scores.appeal;
+    };
+    expect(lift(evening)).toBe(0);
+    expect(lift({ ...evening, categories: ["restaurant"] })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+    expect(lift({ ...evening, windowMinutes: 60 })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+    expect(lift({ ...evening, backBy: new Date(+evening.now + 60 * 60_000) })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+  });
+
   it("a sit-down dinner takes longer than lunch; the minimum is what feasibility used", () => {
     const r = venue({ category: "restaurant", hours: "Mo-Su 11:00-23:00" });
     expect(one(r, ctx("2026-10-03 19:00", 180)).timing!.visit).toEqual({ style: "dine_in", minMinutes: 60, typicalMinutes: 80, isEstimate: true });
@@ -1584,6 +1615,11 @@ describe("feasibility: who can go", () => {
     expect(e.class).toBe("check_first");
     expect(e.unresolved).toContain("KIDS_UNCERTAIN");
     expect(caveatNotes(e).map((n) => n.text)).toContain("a bar: check children are welcome");
+    pub.facts.outing_tip = { ...pub.facts.name!, value: { text: "Order the tasting flight." } };
+    const withTip = one(pub, x);
+    expect(withTip.scores.appeal).toBe(e.scores.appeal);
+    expect(withTip.reasons).not.toContain("OUTING_IDEA");
+    expect(one(pub, { ...x, company: "friends" }).reasons).toContain("OUTING_IDEA");
     const order = recommend([pub, park], x, POLICIES).items.map((i) => i.candidate.id);
     expect(order).toEqual(["park", "pub"]);
     // Adults only: no flag.
@@ -2663,6 +2699,10 @@ describe("entry requirements for planned outings", () => {
     c.facts.destination = { value: { kind: "nature", note: "woodland trails" }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
     const note = (duration: number) => reasonNotes(one(c, afternoon(duration)), TZ).find((r) => r.code === "DESTINATION")?.text;
     expect(note(75)).toContain("turn back by");
+    const brief = one(c, afternoon(75));
+    expect(explain(brief, TZ).factLine).toContain("short walk, about 50 min round trip");
+    expect(explain(brief, TZ).factLine).not.toContain("1h30");
+    expect(explain(one(c, afternoon(180)), TZ).factLine).toContain("a walk, about 1h30");
     expect(note(180)).toBe("woodland trails");
   });
 

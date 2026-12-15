@@ -1,4 +1,5 @@
 import { localClock, minutesBetween, WALK_DESTINATIONS, type Category, type DestinationKind } from "@outrn/core";
+import { subtypeOf } from "./daypart.js";
 import { destinationOf } from "./destination.js";
 import type { Candidate, RequestContext, TimingBase, Visit } from "./types.js";
 
@@ -75,6 +76,13 @@ export function isTakeout(c: Candidate, ctx: RequestContext): boolean {
   return FOOD_CATEGORIES.has(c.category) && (ctx.visitStyle === "takeout" || takeoutOf(c) === "only");
 }
 
+/** A slice counter has a different time budget than a sit-down dinner. A name or cuisine is insufficient. */
+export function isCounterService(c: Candidate): boolean {
+  const subtype = c.facts.subtype;
+  return c.kind === "venue" && c.category === "restaurant" && subtype?.evidenceClass === "published"
+    && !subtype.conflict && subtypeOf(c) === "counter_service";
+}
+
 /** The visit for an evaluated timing: its style, the minimum used, and the typical length. */
 export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visit {
   const min = t.minUsefulMinutes;
@@ -84,6 +92,7 @@ export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visi
     return { style: "event", minMinutes: min, typicalMinutes: Math.max(min, length), isEstimate: !o.end };
   }
   if (isTakeout(c, ctx)) return { style: "takeout", minMinutes: min, typicalMinutes: Math.max(min, TAKEOUT_TYPICAL_MINUTES), isEstimate: true };
+  if (isCounterService(c)) return { style: "counter", minMinutes: min, typicalMinutes: Math.max(min, 25), isEstimate: true };
   // A destination's visit is what it is for: a walk on its trails, an afternoon at the zoo.
   const dest = destinationOf(c);
   if (dest) return { style: WALK_DESTINATIONS.has(dest.kind) ? "walk" : "visit", minMinutes: min, typicalMinutes: Math.max(min, DESTINATION_TYPICAL_MINUTES[dest.kind]), isEstimate: true };

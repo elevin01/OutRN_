@@ -2,6 +2,26 @@ import type { GuideVenue } from "./guide.js";
 
 export const FOOD_GUIDE: GuideVenue[] = [
   {
+    key: "t_swirl_white_plains", area: "white_plains", name: "T-swirl Crêpe", category: "dessert",
+    lat: 41.0289985, lon: -73.7649754, pin: "North American Association listing for 151 Mamaroneck Avenue",
+    url: "https://t-swirlcrepe.com/order/",
+    sources: ["https://toast.app/r/tswirlcrepe-whiteplains/order",
+      "https://www.northamericanassociation.com/white-plains/biz/t-swirl-crepe-151-mamaroneck-ave/"],
+    hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45",
+    through: "2026-12-23", admission: "walk_in",
+    tip: "Pick the Lychee Romantic for rose custard and pistachio, or the Matcha Azuki Bean for green tea gelato.",
+  },
+  {
+    key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
+    lat: 40.935561, lon: -73.886514, pin: "Pizza Explorer map pin at 87 Yonkers Avenue",
+    url: "https://www.ubereats.com/store/capis-pizza-corp/juwOCVWHQRK89OpMAm5_iA",
+    sources: ["https://www.restaurantji.com/ny/yonkers/capis-pizza-/",
+      "https://www.restaurantpro.ai/r/capis-pizza-yonkers", "https://pizzaexplorer.com/us/ny/yonkers/capis-pizza"],
+    hours: "Mo-Sa 11:00-22:00; Su 12:00-20:00",
+    through: "2026-12-23", admission: "walk_in",
+    tip: "Call 914-751-7707 and ask which slices just came out. Try the chicken parm or Buffalo chicken at the counter.",
+  },
+  {
     key: "fan_szechuan", area: "les", name: "Fan Szechuan", category: "restaurant",
     lat: 40.7190765, lon: -73.9881143, pin: "LES capture, OpenStreetMap node 13069249663",
     url: "https://www.fanszechuan.com/",
