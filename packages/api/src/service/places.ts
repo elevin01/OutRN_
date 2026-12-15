@@ -1,7 +1,7 @@
 import type { PlaceDetails, PlaceFact, Provenance, TravelMode } from "@outrn/contracts";
 import { AS_OF_SQL, isFreshConfirmation, SURVEYED_AT_SQL, VERIFIED_AT_SQL } from "@outrn/core";
 import type { Queryable } from "@outrn/db";
-import { describeFacts, expiredGuideListing, hoursToday, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord } from "@outrn/engine";
+import { describeFacts, expiredGuideListing, hoursToday, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord, type ListingFacts } from "@outrn/engine";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import { labelOf } from "../config.js";
 import { ApiProblem, isUuid } from "../errors.js";
@@ -16,7 +16,7 @@ interface PlaceRow {
   lat: number;
   lon: number;
   timezone: string;
-  facts_doc: Record<string, { sources: string[] | null; valid_until: string | null }>;
+  facts_doc: ListingFacts;
   facts: Record<string, { value: unknown; confidence: string; evidenceClass: FactRecord["evidenceClass"]; sources: string[] | null; conflict: boolean; asOf: string | null; fetchedAt: string | null; verifiedAt: string | null; surveyedAt: string | null }>;
   tags: Record<string, string> | null;
 }

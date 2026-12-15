@@ -424,7 +424,7 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
   }
   for (const s of scopes) {
     // A calendar can only withdraw its own missing events. A partial read still adds what it saw.
-    const complete = feeds.filter((f) => ok.has(f.id) && feedReaches(f, s)).map((f) => f.id);
+    const complete = opts.fromFile ? [] : feeds.filter((f) => ok.has(f.id) && feedReaches(f, s)).map((f) => f.id);
     let events = byArea.get(s.area.slug) ?? [];
     // One file holds at most EVENTS_FILE_MAX: the soonest, and then the listing is not the whole of it.
     if (events.length > EVENTS_FILE_MAX) {
@@ -433,7 +433,25 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
       complete.length = 0;
     }
     if (!events.length && !complete.length) continue;
-    summary.areas.push(await ingestEvents(db, { source: "calendars", events }, { areaSlug: s.area.slug, now, actor: "calendars", calendarCoverage: { feeds: complete, until }, replay: opts.fromFile !== undefined }));
+    // A capture is a snapshot of what was published then. Never let it roll back a newer
+    // cancellation, restore a withdrawn event, or claim completeness for a different window.
+    const fetchedAt = new Date(capture.fetchedAt);
+    if (!Number.isFinite(+fetchedAt)) throw new Error("Invalid calendar capture time");
+    if (opts.fromFile) {
+      const newer = await db.query(
+        `select 1 from ingestion_runs where area_id=$1 and source_id='calendars' and status in ('succeeded','partial')
+          and coalesce((params->>'observedAt')::timestamptz, started_at) > $2 limit 1`,
+        [s.area.id, fetchedAt],
+      );
+      if (newer.rowCount) {
+        log(`  ${s.area.slug}: skipped an older calendar capture`);
+        continue;
+      }
+    }
+    summary.areas.push(await ingestEvents(db, { source: "calendars", events }, {
+      areaSlug: s.area.slug, now, actor: "calendars",
+      calendarCoverage: { feeds: complete, until, fetchedAt }, replay: opts.fromFile !== undefined,
+    }));
   }
   return summary;
 }

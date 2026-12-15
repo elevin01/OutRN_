@@ -271,6 +271,24 @@ describe.skipIf(!available)("calendars into an area", () => {
     expect(await statusOf("Baby Lap Time")).toBe("withdrawn");
   });
 
+  it("does not resurrect a cancellation or erase later listings by replaying an old capture", async () => {
+    const fromFile = join(mkdtempSync(join(tmpdir(), "outrn-cal-")), "initial.json");
+    const feed = FEEDS[0]!;
+    const show = event({ title: "Paper lantern workshop", start: "2026-10-05T20:00:00Z" });
+    const second = event({ title: "Ink painting", start: "2026-10-06T20:00:00Z" });
+    const read = (events: CalendarEvent[]) => fake(reads({ [feed.id]: { events } })) as never;
+    const opts = { areaSlug: "les", feeds: [feed] };
+    await ingestCalendars(db, { ...opts, now: NOW, read: read([show]), saveTo: fromFile });
+    await ingestCalendars(db, { ...opts, now: new Date(+NOW + 60_000), read: read([{ ...show, cancelled: true }, second]) });
+    await ingestCalendars(db, { ...opts, now: new Date(+NOW + 120_000), fromFile });
+    const rows = await occurrences();
+    expect(rows.find((o) => o.title === show.title)?.status).toBe("cancelled");
+    expect(rows.find((o) => o.title === second.title)?.status).toBe("scheduled");
+    // Invalid input from this feed does not prove the other listings are gone.
+    await ingestCalendars(db, { ...opts, now: new Date(+NOW + 180_000), read: read([{ ...show, url: "https://127.0.0.1/" }]) });
+    expect((await occurrences()).find((o) => o.title === second.title)?.status).toBe("scheduled");
+  });
+
   it("places by a name's own words, by the address an event gives, and a library's event held at another place it names", async () => {
     const r = new Map<string, CalendarRead>([
       ["suffolk-library", { feed: "suffolk-library", url: FEEDS[0]!.url, status: "ok", pages: 1, complete: true, events: [

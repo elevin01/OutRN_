@@ -1,9 +1,13 @@
 import { resolve } from "node:path";
+import { rejects } from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
 import type { ExtractedEvent, FirstPartyExtraction } from "@outrn/sources";
-import { discoverSites, dueBatch, EVENT_VENUES, registerSite, runFirstParty, type SiteFetcher } from "../src/firstparty-job.js";
+import { captureSite, discoverSites, dueBatch, EVENT_VENUES, registerSite, runFirstParty, type FirstPartyCapture, type SiteFetcher } from "../src/firstparty-job.js";
+import { calendarEventInput } from "../src/calendars.js";
 import { resolveVenueRef } from "../src/founder.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 
@@ -58,6 +62,32 @@ describe("due website batches", () => {
     const hours = sites.filter((s) => !s.lists_events);
     expect(dueBatch(hours, 3)).toEqual(hours);
   });
+
+  it("checks the correct source before a live request or an offline replay can register or write anything", async () => {
+    const policyDb = (automatic: boolean) => ({
+      query: async (sql: string, [id]: string[]) => {
+        if (!sql.includes("from source_policies")) throw new Error("unexpected database write");
+        return { rows: [{ enabled: true, kill_switch: id === "firstparty_found" && !automatic, allowed_ops: ["derive"] }] };
+      },
+    }) as unknown as pg.Pool;
+    await rejects(runFirstParty(policyDb(true)), /firstparty: operation 'fetch'/);
+    await rejects(runFirstParty(policyDb(false), { fromFile: "not-opened.json" }), /firstparty_found: kill switch/);
+  });
+
+  it("keeps registration and free admission without saving feed descriptions or disabled events", () => {
+    const site: FirstPartyCapture["sites"][number] = {
+      venue: "osm:node/1", url: URL_, status: "ok",
+      read: { url: URL_, fetchedAt: NOW, facts: [], events: [jazz(["MusicEvent"], ["live_music"])], blocks: 1, types: [] },
+      events: [{ uid: "concert", title: "Piano recital", start: NOW.toISOString(), end: null, location: [], categories: [],
+        cancelled: false, recurring: false, url: null, cost: null, allDay: false, text: "A description that should disappear. Please register. Free admission." }],
+    };
+    const saved = captureSite(site, true);
+    expect(JSON.stringify(saved)).not.toContain("description that should disappear");
+    expect(calendarEventInput({ id: "feed" }, saved.events![0]!, NOW, NOW)).toMatchObject({ admission: "reservation", price: { free: true } });
+    const disabled = captureSite(site, false);
+    expect(disabled.read?.events).toEqual([]);
+    expect(disabled.events).toBeUndefined();
+  });
 });
 
 describe.skipIf(!available)("events on a venue's own page", () => {
@@ -73,6 +103,27 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     page = { ...page, fetchedAt: NOW, events: [jazz(["Event"], [])], types: ["Event"] };
     expect((await run()).ok).toBe(1);
     expect(await kindsOf(occ.id)).toBeUndefined();
+  });
+
+  it("replays hours while skipping events whose source no longer allows derivation", async () => {
+    const venue = await resolveVenueRef(db, "Hester Lane Kitchen", { areaSlug: "les" });
+    await registerSite(db, venue.id, URL_, "test");
+    const dir = await mkdtemp(resolve(tmpdir(), "outrn-site-policy-"));
+    const path = resolve(dir, "capture.json");
+    const fetcher = stub(async () => ({
+      url: URL_, fetchedAt: NOW, blocks: 1, types: ["MusicEvent"], events: [jazz(["MusicEvent"], ["live_music"])],
+      facts: [{ attribute: "opening_hours", status: "stated", evidence: "weekly", value: { osm: "Mo-Su 09:00-18:00" } }],
+    }));
+    try {
+      const live = await runFirstParty(db, { force: true, areaSlug: "les", now: () => NOW, fetcher, saveTo: path });
+      expect(live.hours).toBe(1);
+      await db.query(`update source_policies set allowed_ops = array_remove(allowed_ops, 'derive') where id = 'venue_events'`);
+      const replay = await runFirstParty(db, { fromFile: path, now: () => NOW });
+      expect(replay).toMatchObject({ hours: 1, occurrences: 0 });
+    } finally {
+      await db.query(`update source_policies set allowed_ops = '{fetch,retain,derive,display}' where id = 'venue_events'`);
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("reads additional listing sites with current hours, skips expired URLs and honors opt-outs", async () => {
@@ -128,5 +179,27 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     expect(seen[1]).toBe(cafe.url);
     expect((await read(20)).sites).toBe(3);
     expect(seen.sort()).toEqual([...categories.map((key) => `https://${key}.example.org/`), cafe.url].sort());
+
+    // A newer OSM website takes over when the guide retires. A social
+    // profile, a disabled URL or a separate manual registration cannot.
+    const replaceWebsite = (url: string) => db.query(
+      `update current_facts set source_ids = '{osm}', valid_until = null, value = jsonb_build_object('value',$2::text)
+        where subject_id = $1 and attribute = 'website'`, [guide.id, url],
+    );
+    const refresh = () => discoverSites(db, { areaSlug });
+    await replaceWebsite("https://instagram.com/games");
+    expect((await refresh()).registered).toBe(0);
+    const next = "https://newgames.example.org/";
+    await replaceWebsite(next);
+    await db.query(`update firstparty_sites set enabled = false where venue_id = $1`, [guide.id]);
+    expect((await refresh()).registered).toBe(0);
+    await db.query(`update firstparty_sites set enabled = true where venue_id = $1`, [guide.id]);
+    await registerSite(db, guide.id, "https://manual.example.org/", "manual");
+    expect((await refresh()).registered).toBe(0);
+    await db.query(`delete from firstparty_sites where venue_id = $1 and not auto`, [guide.id]);
+    expect((await refresh()).registered).toBe(1);
+    expect((await db.query(`select url from firstparty_sites where venue_id = $1`, [guide.id])).rows).toEqual([{ url: next }]);
+    expect((await read(20)).sites).toBe(1);
+    expect(seen.at(-1)).toBe(next);
   });
 });

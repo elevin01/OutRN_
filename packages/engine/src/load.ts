@@ -1,6 +1,7 @@
 import SunCalc from "suncalc";
 import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
 import { loadCategoryPolicies, loadParkingRule, type Queryable } from "@outrn/db";
+import { identifiesVenue } from "@outrn/facts";
 import { loadNearbyParking } from "./parking.js";
 import type { Candidate, CategoryPolicy, FactView, NearbyParking, OccurrenceView, RequestContext, Shortlist } from "./types.js";
 
@@ -36,18 +37,18 @@ interface OccRow {
   status: OccurrenceView["status"];
 }
 
-/**
- * An overdue guide import can leave a venue eligible after its last fact expired. Do not let a
- * listing reappear without its admission rules. Bare venues without guide history (event sites,
- * for example) and venues still covered by a live fact retain their usual eligibility.
- */
-export function expiredGuideListing(doc: Record<string, { sources: string[] | null; valid_until: string | null }>, now: Date): boolean {
-  let hasGuide = false;
-  for (const fact of Object.values(doc)) {
-    if (!fact.valid_until || new Date(fact.valid_until) > now) return false;
-    if (fact.sources?.includes("local_guide")) hasGuide = true;
+export type ListingFacts = Record<string, Pick<VenueRow["facts"][string], "sources" | "valid_until" | "evidence_class" | "value">>;
+
+/** Until the expiry job runs, use the same identity check as materialization. A fresh report
+ * about an expired venue must not bring it back without its admission rules. */
+export function expiredGuideListing(doc: ListingFacts, now: Date): boolean {
+  let expired = false;
+  for (const [attribute, f] of Object.entries(doc)) {
+    if (f.valid_until && new Date(f.valid_until) <= now) {
+      if (f.sources?.includes("local_guide")) expired = true;
+    } else if (identifiesVenue(attribute, f.evidence_class, f.sources, f.value)) return false;
   }
-  return hasGuide;
+  return expired;
 }
 
 function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, FactView>> {

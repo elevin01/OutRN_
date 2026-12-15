@@ -1,4 +1,4 @@
-import { fromLocal } from "@outrn/core";
+import { fromLocal, localClock } from "@outrn/core";
 import { currentUserAgent, FetchBlocked, FetchFailed, guardedFetch, RequestRefused, type RequestGate } from "./fetch.js";
 import { fetchRobots, robotsAllows, type RobotsPolicy } from "./robots.js";
 
@@ -29,7 +29,7 @@ export interface CalendarEvent {
   categories: string[];
   url: string | null;
   cancelled: boolean;
-  /** Repeats by a rule the feed does not expand (RRULE): only its first time is known. */
+  /** From a rule (RRULE). A live read can resolve a bounded weekly schedule. */
   recurring: boolean;
   /** The price as written ("Free", "$10"), when the feed has a field for it. */
   cost: string | null;
@@ -191,13 +191,108 @@ function icsEvent(props: Map<string, IcsProperty[]>, timeZone: string): Calendar
   };
 }
 
+type LiveWindow = { from: Date; until: Date; incomplete: (why: string) => void };
+type Properties = Map<string, IcsProperty[]>;
+
+/** No fallback timezone or normalized dates for a series: an error would repeat every week. */
+function exactMinute(p: IcsProperty): Date | null {
+  const utc = p.value.endsWith("Z");
+  if (utc ? p.params["TZID"] !== undefined : p.params["TZID"] !== "America/New_York") return null;
+  if (Object.keys(p.params).some((k) => k !== "TZID" && !(k === "VALUE" && p.params[k] === "DATE-TIME"))) return null;
+  const m = /^(\d{4})(\d\d)(\d\d)T([01]\d|2[0-3])([0-5]\d)00Z?$/.exec(p.value);
+  if (!m) return null;
+  const date = `${m[1]}-${m[2]}-${m[3]}`;
+  const minutes = Number(m[4]) * 60 + Number(m[5]);
+  // Avoid ambiguous and nonexistent local hours on a clock change.
+  if (!utc && minutes < 180) return null;
+  const zone = utc ? "UTC" : "America/New_York";
+  const at = fromLocal(date, minutes, zone);
+  return localClock(at, zone).date === date ? at : null;
+}
+
+/** Only a single weekday with an explicit end. COUNT includes DTSTART and excluded instances.
+ * RFC 5545 uses the exact DTEND duration, and a TZID series repeats at the same local clock time. */
+function weekly(e: CalendarEvent, props: Properties, exceptions: IcsProperty[], window: LiveWindow): CalendarEvent[] | null {
+  const one = (key: string) => props.get(key)?.[0];
+  if (!e.end || e.allDay || !one("UID")?.value.trim() || one("UID")!.value.length > 500) return null;
+  if (["RDATE", "EXRULE", "RECURRENCE-ID"].some((k) => props.has(k))) return null;
+  if (["UID", "RRULE", "DTSTART", "DTEND", "DURATION", "STATUS"].some((k) => (props.get(k)?.length ?? 0) > 1)) return null;
+  if (props.has("STATUS") && !["CONFIRMED", "CANCELLED"].includes(one("STATUS")!.value.toUpperCase())) return null;
+  const start = one("DTSTART")!;
+  if (!exactMinute(start)) return null;
+  const end = one("DTEND");
+  if (end ? !exactMinute(end) || props.has("DURATION") : !/^PT(?:\d{1,2}H)?(?:\d{1,2}M)?$/.test(one("DURATION")?.value ?? "")) return null;
+  const duration = Date.parse(e.end) - Date.parse(e.start);
+  if (!(duration > 0 && duration <= 12 * 3_600_000)) return null;
+  const zone = start.value.endsWith("Z") ? "UTC" : "America/New_York";
+  const clock = localClock(new Date(e.start), zone);
+  const rule = one("RRULE")!;
+  if (rule.value.length > 128 || Object.keys(rule.params).length) return null;
+  const fields = new Map<string, string>();
+  for (const part of rule.value.toUpperCase().split(";")) {
+    const pair = /^(FREQ|COUNT|UNTIL|BYDAY|INTERVAL)=([A-Z0-9]+)$/.exec(part);
+    if (!pair || fields.has(pair[1]!)) return null;
+    fields.set(pair[1]!, pair[2]!);
+  }
+  if (fields.get("FREQ") !== "WEEKLY" || (fields.get("INTERVAL") ?? "1") !== "1") return null;
+  if (fields.has("BYDAY") && fields.get("BYDAY") !== ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][clock.weekday]) return null;
+  if (fields.has("COUNT") === fields.has("UNTIL")) return null;
+  const count = fields.get("COUNT");
+  if (count && !/^[1-9]\d{0,3}$/.test(count)) return null;
+  let until = window.until;
+  const limit = fields.get("UNTIL");
+  if (limit) {
+    // Generated starts have zero seconds. An inclusive UTC cutoff still includes that minute.
+    if (!/^\d{8}T\d{4}[0-5]\dZ$/.test(limit)) return null;
+    const last = exactMinute({ name: "UNTIL", params: {}, value: limit.slice(0, -3) + "00Z" });
+    if (!last) return null;
+    if (last < until) until = last;
+  }
+
+  const excluded = new Set<number>();
+  if ((props.get("EXDATE")?.length ?? 0) + exceptions.length > 128) return null;
+  for (const p of [...(props.get("EXDATE") ?? []), ...exceptions]) {
+    if (p.value.length > 1024 || (p.name === "RECURRENCE-ID" && p.value.includes(","))) return null;
+    for (const value of p.value.split(",")) {
+      const at = exactMinute({ ...p, value });
+      if (!at) return null;
+      excluded.add(+at);
+    }
+  }
+  const visits: CalendarEvent[] = [];
+  // Jump near the requested range instead of walking old calendars. Leave a week for ongoing
+  // sessions and clock changes. The ordinary 30-day window needs at most five starts.
+  const first = Math.max(0, Math.floor((+window.from - Date.parse(e.start)) / (7 * 86_400_000)) - 1);
+  let examined = 0;
+  for (let i = first; i < (count ? Number(count) : Infinity); i++) {
+    const at = fromLocal(clock.date, clock.minutes + i * 7 * 1440, zone);
+    if (at > until) break;
+    const close = new Date(+at + duration);
+    if (close <= window.from) continue;
+    if (++examined > 32) {
+      window.incomplete("more than 32 weekly occurrences in the requested window");
+      break;
+    }
+    if (!excluded.has(+at)) visits.push({ ...e, start: at.toISOString(), end: close.toISOString() });
+  }
+  return visits;
+}
+
 /** The events of an iCalendar feed (VEVENTs; anything nested in one, an alarm, is not the event), at most MAX_EVENTS. */
-export function parseICalendar(text: string, timeZone: string): CalendarEvent[] {
+export function parseICalendar(text: string, timeZone: string, window?: LiveWindow): CalendarEvent[] {
   const out: CalendarEvent[] = [];
+  const series = new Map<CalendarEvent, Properties>();
+  const exceptions = new Map<string, IcsProperty[]>();
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  const unfolded = text.replace(/\r?\n[ \t]/g, "");
+  const cancelled = !!window && /^METHOD:CANCEL[ \t]*\r?$/im.test(unfolded);
+  if (cancelled) window?.incomplete("cancellation message, not a full calendar");
+  let sawCancellation = false;
   let props: Map<string, IcsProperty[]> | null = null;
   let nested = 0;
   // Lines folded at 75 octets continue after a CRLF and a space or tab.
-  for (const line of text.replace(/\r?\n[ \t]/g, "").split(/\r\n|\n|\r/)) {
+  for (const line of unfolded.split(/\r\n|\n|\r/)) {
     const upper = line.toUpperCase();
     if (upper === "BEGIN:VEVENT" && !props) {
       props = new Map();
@@ -216,6 +311,24 @@ export function parseICalendar(text: string, timeZone: string): CalendarEvent[] 
       }
       if (upper === "END:VEVENT") {
         const e = icsEvent(props, timeZone);
+        if (window) {
+          const uid = props.get("UID")?.[0]?.value.trim();
+          if (uid) {
+            // A moved or cancelled instance supersedes its original time even without SUMMARY
+            // or DTSTART, and may precede its master. Keep a posted replacement as an ordinary row.
+            const ids = props.get("RECURRENCE-ID");
+            if (ids) {
+              const prior = exceptions.get(uid) ?? [];
+              for (const id of ids) prior.push(id);
+              exceptions.set(uid, prior);
+            } else if (seen.has(uid)) duplicates.add(uid);
+            else seen.add(uid);
+          }
+          if (e && cancelled) e.cancelled = true;
+          if (e?.recurring) series.set(e, props);
+          if (props.get("STATUS")?.[0]?.value.trim().toUpperCase() === "CANCELLED") sawCancellation = true;
+          if ((!e && props.has("RRULE")) || (!e?.recurring && props.has("RDATE"))) window.incomplete("unreadable recurring event");
+        }
         if (e) out.push(e);
         if (out.length >= MAX_EVENTS) break;
       }
@@ -229,7 +342,31 @@ export function parseICalendar(text: string, timeZone: string): CalendarEvent[] 
     list.push(p);
     props.set(p.name, list);
   }
-  return out;
+  if (!window) return out;
+  if (sawCancellation && out.every((e) => e.cancelled)) window.incomplete("calendar lists only cancellations");
+  if ([...exceptions.keys()].some((uid) => !seen.has(uid))) window.incomplete("instance override without its series");
+  if (duplicates.size) window.incomplete("ambiguous duplicate event identifiers");
+  if (!series.size) return out;
+  // Read all overrides before generating anything. Reserve space for every explicit event.
+  const results = out.filter((e) => !series.has(e));
+  if (out.length >= MAX_EVENTS) {
+    window.incomplete("calendar cut off before all weekly exceptions could be read");
+    return results;
+  }
+  for (const [e, p] of series) {
+    const overrides = exceptions.get(e.uid) ?? [];
+    if (duplicates.has(e.uid)) continue;
+    const visits = weekly(e, p, overrides, window);
+    if (visits) results.push(...visits);
+    else {
+      // An unrecognized rule cannot prove old visits disappeared. The posted start is still
+      // usable unless an exception or override might have moved or removed it.
+      window.incomplete("unsupported or ambiguous recurrence");
+      if (!overrides.length && !p.has("EXDATE") && !p.has("EXRULE")) results.push(e);
+    }
+    if (results.length >= MAX_EVENTS) return results.slice(0, MAX_EVENTS);
+  }
+  return results;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -506,7 +643,7 @@ export async function readCalendar(feed: CalendarFeedRef, opts: CalendarReadOpti
       read.pages++;
       if (feed.format === "ical") {
         if (!isICalendar(body)) throw new FeedInvalid("not an iCalendar feed (no VCALENDAR from BEGIN to END)");
-        const events = parseICalendar(body, opts.timeZone);
+        const events = parseICalendar(body, opts.timeZone, { from: opts.from, until: opts.until, incomplete });
         if (events.length >= MAX_EVENTS) incomplete(`more than ${MAX_EVENTS} events`);
         read.events.push(...events);
       } else if (feed.format === "civicplus") {

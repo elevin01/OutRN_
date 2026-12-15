@@ -19,7 +19,7 @@ import {
   type RequestGate,
   type RobotsPolicy,
 } from "@outrn/sources";
-import { CALENDAR_DAYS } from "./calendars.js";
+import { calendarEventInput, CALENDAR_DAYS } from "./calendars.js";
 import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, VENUE_EVENTS_SOURCE, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
 
 /**
@@ -151,40 +151,47 @@ export interface DiscoverSummary {
 const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "gallery", "library", "bookshop", "market", "nightclub"];
 const GUIDE_SITE = "auto: local guide venue's own website for listings";
 
-async function sitePermissions(db: Db) {
-  await assertSourceAllowed(db, "firstparty", "fetch");
-  const found = await getSourcePolicy(db, "firstparty_found");
+// The site policies grant derivation of facts with evidence, never storage of
+// raw pages (0002, 0024). Actual event records have a separate policy (0026).
+// A replay is offline and always writes at the automatically found trust level.
+async function sitePermissions(db: Db, replay = false) {
+  if (!replay) await assertSourceAllowed(db, "firstparty", "fetch");
+  await assertSourceAllowed(db, "firstparty", "derive");
+  const found = replay ? await assertSourceAllowed(db, "firstparty_found", "derive") : await getSourcePolicy(db, "firstparty_found");
   const listings = await getSourcePolicy(db, VENUE_EVENTS_SOURCE);
   return {
     automatic: found.enabled && !found.kill_switch && found.allowed_ops.includes("derive"),
-    readEvents: listings.enabled && !listings.kill_switch && listings.allowed_ops.includes("fetch") && listings.allowed_ops.includes("retain"),
+    readEvents: listings.enabled && !listings.kill_switch && (replay || listings.allowed_ops.includes("fetch"))
+      && listings.allowed_ops.includes("derive") && listings.allowed_ops.includes("retain"),
   };
 }
 
 /**
  * Register venues with missing hours and sites that may list events even when their hours are known.
  * In a limited batch, check listings before filling gaps in opening hours.
- * Already registered venues are left as they are; a venue that later gets published hours keeps its
- * site, whose hours then stand beside the others' (the materializer weighs them).
+ * An enabled automatic guide URL can follow a changed website fact. A manual
+ * registration or an opt-out at the venue always takes precedence.
  */
 export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: number } = {}): Promise<DiscoverSummary> {
   const { automatic, readEvents } = await sitePermissions(db);
   if (!automatic) return { candidates: 0, registered: 0, notOwn: 0 };
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
   const rows = (
-    await db.query<{ id: string; website: string | null; listsEvents: boolean; guide: boolean }>(
-      `select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide,
-              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide')) as "listsEvents" from venues v
+    await db.query<{ id: string; website: string | null; listsEvents: boolean; guide: boolean; previous: string | null }>(
+      `select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide, g.url as previous,
+              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.id is not null)) as "listsEvents" from venues v
          join current_facts w on w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
          join source_policies p on p.id = w.source_ids[1] and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
+         left join firstparty_sites g on g.venue_id = v.id and g.auto and g.enabled and g.reason = $5
          left join current_facts h on h.subject_kind = 'venue' and h.subject_id = v.id and h.attribute = 'opening_hours'
           and (h.valid_until is null or h.valid_until > now())
         where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
           and (w.valid_until is null or w.valid_until > now())
-          and (h.subject_id is null or h.evidence_class = 'estimate' or ($4 and (v.category = any($3::text[]) or p.id = 'local_guide')))
-          and not exists (select 1 from firstparty_sites f where f.venue_id = v.id)
+          and (h.subject_id is null or h.evidence_class = 'estimate' or ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.id is not null)))
+          and (g.id is null or rtrim(w.value->>'value', '/') <> rtrim(g.url, '/'))
+          and not exists (select 1 from firstparty_sites f where f.venue_id = v.id and f.id is distinct from g.id)
         order by "listsEvents" desc, v.id limit $2`,
-      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents],
+      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents, GUIDE_SITE],
     )
   ).rows;
   const s: DiscoverSummary = { candidates: rows.length, registered: 0, notOwn: 0 };
@@ -195,7 +202,18 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
       continue;
     }
     const reason = r.guide ? GUIDE_SITE : r.listsEvents ? "auto: its own website lists its events" : "auto: its own website; no source publishes its hours";
-    await registerSite(db, r.id, url, reason, true);
+    if (r.previous) {
+      if (url === r.previous) continue;
+      // Recheck the old URL and registration at write time. Never create a
+      // second registration or override a change made since discovery began.
+      const changed = await db.query(
+        `update firstparty_sites g set url = $3, reason = $4, last_fetched_at = null, last_status = null, last_types = null
+          where g.venue_id = $1 and g.url = $2 and g.auto and g.enabled and g.reason = $5
+            and not exists (select 1 from firstparty_sites f where f.venue_id = g.venue_id and f.id <> g.id)`,
+        [r.id, r.previous, url, reason, GUIDE_SITE],
+      );
+      if (!changed.rowCount) continue;
+    } else await registerSite(db, r.id, url, reason, true);
     s.registered++;
   }
   return s;
@@ -290,6 +308,30 @@ function revive(x: FirstPartyExtraction): FirstPartyExtraction {
   return { ...x, fetchedAt: new Date(x.fetchedAt), events: reviveExtractedEvents(x.events) };
 }
 
+/** Keep each event once. The feed's description may tell us about registration
+ * or price, but its prose and the original page's event evidence are not kept. */
+export function captureSite(site: CapturedSite, readEvents: boolean): CapturedSite {
+  const { venue, url, status, hoursUnread, read } = site;
+  const saved: CapturedSite = { venue, url, status: status.startsWith("error:") ? "error" : status, ...(hoursUnread ? { hoursUnread } : {}) };
+  if (!read) return saved;
+  const facts = read.facts.map(({ attribute, value, evidence, status, method }) => ({ attribute, value, evidence, status, ...(method ? { method } : {}) }));
+  saved.read = { url: read.url, fetchedAt: read.fetchedAt, facts, events: [], blocks: read.blocks, types: read.types };
+  if (readEvents) {
+    const events = reviveCalendarEvents(site.events) ?? calendarEventsOf(reviveExtractedEvents(read.events));
+    saved.events = events.map((event) => {
+      if (!event.text) return event;
+      const at = new Date(event.start);
+      const fields = calendarEventInput({ id: "capture" }, event, at, at);
+      if ("skip" in fields) return { ...event, text: "" };
+      // Controlled labels understood by both current and older replay readers.
+      const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : "";
+      const cost = fields.price && "free" in fields.price ? "Free" : event.cost;
+      return { ...event, text, cost };
+    });
+  }
+  return saved;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -304,8 +346,8 @@ async function writeExtraction(db: Db, runId: string, venueId: string, x: FirstP
     // the page that states them could not be read this time (it failed, or its host asked us to wait).
     if (!hoursUnread && !x.facts.some((f) => f.attribute === "opening_hours")) {
       await tx.query(
-        `update facts set superseded_at = now() where subject_kind = 'venue' and subject_id = $1 and source_id in ('firstparty', 'firstparty_found') and attribute = 'opening_hours' and superseded_at is null`,
-        [venueId],
+        `update facts set superseded_at = now() where subject_kind = 'venue' and subject_id = $1 and source_id = $2 and attribute = 'opening_hours' and superseded_at is null`,
+        [venueId, siteSource(auto)],
       );
     }
     await materializeSubjects(tx, "venue", [venueId]);
@@ -631,8 +673,11 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
   // Tried and none read: a failed run, and nothing it saw replaces a capture that holds reads.
   const read = s.ok + s.noJsonLd;
   s.outcome = s.failed && !read ? "failed" : s.failed ? "partial" : "succeeded";
-  if (opts.saveTo && s.outcome !== "failed") {
-    const capture: FirstPartyCapture = { outrn_capture: "firstparty-sites", area: opts.areaSlug ?? null, fetchedAt: clock().toISOString(), sites: opts.keep ? await keptWith(captured, opts.keep) : captured };
+  if (opts.saveTo && s.outcome !== "failed" && (automatic || read > 0)) {
+    // Older captures have no trust marker. They are governed by the same
+    // permissions as an automatic replay, including when merging --keep.
+    const sites = opts.keep && automatic ? await keptWith(captured, opts.keep) : captured;
+    const capture: FirstPartyCapture = { outrn_capture: "firstparty-sites", area: opts.areaSlug ?? null, fetchedAt: clock().toISOString(), sites: sites.map((site) => captureSite(site, readEvents)) };
     // Written whole, then moved into place: a reader never sees half a capture.
     await writeFile(`${opts.saveTo}.tmp`, JSON.stringify(capture), "utf8");
     await rename(`${opts.saveTo}.tmp`, opts.saveTo);
@@ -668,6 +713,7 @@ async function keptWith(captured: CapturedSite[], earlierPath: string): Promise<
 
 /** Replay a saved run: register each site for its venue (found by source record) and write what it stated. */
 async function replayFirstParty(db: Db, path: string, log: (l: string) => void, now: Date): Promise<FirstPartyRunSummary> {
+  const { readEvents } = await sitePermissions(db, true);
   const raw = JSON.parse(await readFile(path, "utf8")) as Partial<FirstPartyCapture>;
   if (raw.outrn_capture !== "firstparty-sites" || !Array.isArray(raw.sites)) throw new Error(`${path} is not a first-party sites capture (outrn firstparty run --save)`);
   const runId = await startRun(db, { sourceId: "firstparty", kind: "replay", params: { from_file: path, area: raw.area ?? null } });
@@ -681,13 +727,14 @@ async function replayFirstParty(db: Db, path: string, log: (l: string) => void, 
       continue;
     }
     await registerSite(db, venueId, url, "auto: its own website; no source publishes its hours", true);
-    await db.query(`update firstparty_sites set last_fetched_at = $3, last_status = $4 where venue_id = $1 and url = $2`, [venueId, url, raw.fetchedAt ?? new Date().toISOString(), `replay: ${site.status}`]);
+    const active = await db.query(`update firstparty_sites set last_fetched_at = $3, last_status = $4 where venue_id = $1 and url = $2 and enabled`, [venueId, url, raw.fetchedAt ?? new Date().toISOString(), `replay: ${site.status}`]);
+    if (!active.rowCount) continue;
     if (site.status === "robots") s.robots++;
     if (!site.read || typeof site.read.url !== "string" || !/^https?:\/\//.test(site.read.url)) continue;
-    const x = revive(site.read);
+    const x = revive(readEvents ? site.read : { ...site.read, events: [] });
     s.ok++;
     if (x.facts.some((f) => f.attribute === "opening_hours")) s.hours++;
-    const events = reviveCalendarEvents(site.events) ?? calendarEventsOf(x.events);
+    const events = readEvents ? reviveCalendarEvents(site.events) ?? calendarEventsOf(x.events) : [];
     // Never withdraws: a capture is a read from its day, and an older one must not take a newer
     // read's events away.
     await writeExtraction(db, runId, venueId, x, s, true, events, now, site.hoursUnread === true);
