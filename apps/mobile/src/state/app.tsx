@@ -26,7 +26,7 @@ import {
 import { deviceOrigin } from "../lib/device-location";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
-import { createRecentPicks, feedbackId } from "../lib/recent-picks";
+import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks";
 export type SavedPlace = { id: string; name: string; category: string };
 export type Outing = {
   item: RecommendationItem;
@@ -45,6 +45,7 @@ function useAppState() {
   const [setupNotice, setSetupNotice] = useState<string>();
   const [firstArrival, setFirstArrival] = useState(false);
   const [query, setQuery] = useState<RecommendationRequest>();
+  const [seenPage, setSeenPage] = useState(false);
   const [result, setResult] = useState<RecommendationResponse>();
   const [error, setError] = useState<RequestError>();
   const [busy, setBusy] = useState(true);
@@ -169,6 +170,7 @@ function useAppState() {
     try {
       const data = await api.recommend(request, controller.signal);
       if (!controller.signal.aborted) {
+        setSeenPage(allPicksSeen(request, data.items));
         setResult(data);
         if (plan) refreshHappening(plan);
       }
@@ -361,6 +363,7 @@ function useAppState() {
     setTaste,
     learn,
     recordPick: recent.record,
+    seenPage,
     firstArrival,
     dismissArrival: () => setFirstArrival(false),
     happening,

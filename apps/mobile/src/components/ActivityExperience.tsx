@@ -67,6 +67,8 @@ export function ActivityExperience({
   onNext,
   onPrevious,
   onRefresh,
+  seenPage,
+  onMore,
   onBack,
   introduction,
   banner,
@@ -78,6 +80,8 @@ export function ActivityExperience({
   onNext?: () => void;
   onPrevious?: () => void;
   onRefresh?: () => void;
+  seenPage?: boolean;
+  onMore?: () => void;
   onBack?: () => void;
   introduction?: string;
   /** Under the category shortcuts: "Happening soon" on the Now deck. */
@@ -607,8 +611,11 @@ export function ActivityExperience({
           {onPrevious && (
             <Button secondary label="Previous activity" onPress={onPrevious} />
           )}
-          {onRefresh && item && !expired && !closed && (
+          {onRefresh && item && !expired && !closed && !seenPage && (
             <Button secondary label="Find fresh options" onPress={onRefresh} />
+          )}
+          {onMore && !expired && !closed && (
+            <Button secondary label="See more options" onPress={onMore} />
           )}
           <Button
             secondary

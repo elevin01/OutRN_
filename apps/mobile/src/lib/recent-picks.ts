@@ -9,6 +9,17 @@ export function feedbackId(id: string): boolean {
   return RecommendationRequest.shape.seenIds.safeParse([id]).success;
 }
 
+/** Compare to the outgoing search, before viewing any cards on this page. */
+export function allPicksSeen(
+  request: RecommendationsBody,
+  items: readonly { id: string }[],
+): boolean {
+  if ("cursor" in request || !request.seenIds?.length || !items.length)
+    return false;
+  const seen = new Set(request.seenIds);
+  return items.every(({ id }) => seen.has(id));
+}
+
 // Compare what the person asked for, independent of filter order and automatic taste updates.
 function intent(q: RecommendationRequest) {
   const sorted = (ids?: string[]) => [...(ids ?? [])].sort();

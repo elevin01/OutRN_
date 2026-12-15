@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
-import { createRecentPicks } from "./recent-picks";
+import { allPicksSeen, createRecentPicks } from "./recent-picks";
 
 const plan = { areaId: "bronxville", windowMinutes: 120 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -85,5 +85,21 @@ describe("recent Now cards", () => {
       expect(recent.prepare(next).request).toEqual(next);
       expect(recent.prepare(plan).request).toEqual(plan);
     }
+  });
+});
+
+describe("a refresh that returns the same options", () => {
+  const seen = { ...plan, seenIds: [id(1), id(2), id(3), id(4)] };
+
+  it("recognizes an entirely familiar page even when reordered or short", () => {
+    expect(allPicksSeen(seen, [{ id: id(3) }, { id: id(1) }, { id: id(2) }])).toBe(true);
+    expect(allPicksSeen(seen, [{ id: id(2) }])).toBe(true);
+  });
+
+  it("leaves new, partly fresh, empty, and frozen pages alone", () => {
+    expect(allPicksSeen(plan, [{ id: id(1) }])).toBe(false);
+    expect(allPicksSeen(seen, [{ id: id(2) }, { id: id(5) }])).toBe(false);
+    expect(allPicksSeen(seen, [])).toBe(false);
+    expect(allPicksSeen({ cursor: "page" }, [{ id: id(2) }])).toBe(false);
   });
 });

@@ -63,7 +63,9 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
   `interests`), once per option and action in a session. "Not for me" also leaves that option out of
   fresh searches for the rest of the session.
 - Pull down on Now or tap “Find fresh options” in the card details to refresh. The app remembers
-  the last 12 distinct cards viewed on Now for up to 20 minutes in memory. Repeating the same search
+  the last 12 distinct cards viewed on Now for up to 20 minutes in memory. If the whole page was
+  recently viewed, Now offers a shortcut to the next page or suggests changing the plan.
+  Repeating the same search
   sends those item IDs as `seenIds` so the server can rank them lower. A different plan or a manual
   edit to interests clears this history. Cursor requests stay frozen and the parallel event search
   gets no seen IDs. The device never writes this list to disk. The API stores dismissals and interests

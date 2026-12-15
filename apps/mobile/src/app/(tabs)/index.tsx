@@ -157,7 +157,7 @@ function ActivityDeck({
   refresh: () => void;
   banner?: ReactNode;
 }) {
-  const { firstArrival, dismissArrival, recordPick } = useApp();
+  const { firstArrival, dismissArrival, recordPick, seenPage } = useApp();
   const [index, setIndex] = useState(
     startAtEnd ? Math.max(0, result.items.length - 1) : 0,
   );
@@ -180,12 +180,22 @@ function ActivityDeck({
     else if (result.page.nextCursor) page(result.page.nextCursor, false);
     else setIndex(result.items.length);
   };
+  const more = result.page.nextCursor;
+  const intro = seenPage
+    ? more
+      ? "You’ve seen these picks. See more options below."
+      : "You’ve seen these picks. Try a different time or area."
+    : firstArrival
+      ? "Here’s a good place to start."
+      : undefined;
   if (item)
     return (
       <ActivityExperience
-        introduction={
-          firstArrival && index === 0 && result.page.offset === 0
-            ? "Here’s a good place to start."
+        introduction={index === 0 && result.page.offset === 0 ? intro : undefined}
+        seenPage={seenPage}
+        onMore={
+          seenPage && more && index < result.items.length - 1
+            ? () => page(more, false)
             : undefined
         }
         key={item.id}
@@ -207,17 +217,17 @@ function ActivityDeck({
           : "Let’s try a little differently."}
       </Heading>
       <Copy>
-        {result.items.length
+        {result.items.length && !seenPage
           ? "Revisit an activity or find some fresh options."
           : "Try a different time, budget, or kind of place."}
       </Copy>
       {previous && (
         <Button label="Previous activity" onPress={previous} secondary />
       )}
-      <Button label="Find fresh options" onPress={refresh} />
+      {!seenPage && <Button label="Find fresh options" onPress={refresh} />}
       <Button
         label="Plans & preferences"
-        secondary
+        secondary={!seenPage}
         onPress={() => router.push("/filters")}
       />
       <Button
