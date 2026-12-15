@@ -1,4 +1,4 @@
-import { addMinutes, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
+import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf } from "./destination.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
@@ -65,8 +65,17 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const add = (code: ReasonCode, text: string, params: Note["params"] = {}) => out.push({ code, text, params });
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
-  const idea = (e.candidate.facts.outing_tip?.value as { text?: string } | undefined)?.text;
-  if (has("OUTING_IDEA") && idea) add("OUTING_IDEA", idea);
+  const idea = e.candidate.facts.outing_tip?.value as {
+    text?: string; session?: { dates: string[]; start: number; minutes: number; text: string };
+  } | undefined;
+  if (has("OUTING_IDEA") && idea?.text) {
+    const session = idea.session;
+    const date = localClock(t.arrival, tz).date;
+    const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
+    // Leave time to enter and find the room. The regular visit remains the fallback.
+    const fits = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    add("OUTING_IDEA", fits ? session.text : idea.text);
+  }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
     const p = e.candidate.facts.popularity?.value as { source?: string; rank?: number } | undefined;

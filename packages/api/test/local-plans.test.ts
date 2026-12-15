@@ -45,9 +45,12 @@ const scenarios = [
   { ...bronxville, start: "20T12:00", windowMinutes: 180, company: "family", youngestAge: 6 },
   { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "19T19:00", windowMinutes: 180, company: "friends" },
   { ...bronxville, start: "15T18:00", windowMinutes: 90, company: "alone" },
+  { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "17T13:00", windowMinutes: 120, company: "alone", budget: { kind: "free" } },
+  { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "20T13:00", windowMinutes: 180, company: "date" },
+  { ...bronxville, start: "18T20:15", windowMinutes: 120, company: "date" },
 ];
 
-describe.skipIf(!available)("December local plans with a round trip and no filters", () => {
+describe.skipIf(!available)("December local plans with a round trip", () => {
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
     it(label, async () => {
@@ -65,7 +68,10 @@ describe.skipIf(!available)("December local plans with a round trip and no filte
       expect(items.some((item) => item.actions.websiteUrl && (item.kind === "event" || item.reasons.some((r) => r.code === "OUTING_IDEA" && r.text.trim())))).toBe(true);
       for (const item of items) {
         const name = `${item.name} ${item.placeName}`;
-        expect(name).not.toMatch(/growlers/i);
+        expect(name).not.toMatch(/growlers|ernie.s wine bar/i);
+        expect(item.plan.find((p) => p.kind === "arrive")?.at).toBe(item.timing.arriveAt);
+        if (start === "20T13:00") expect(name).not.toMatch(/bitforms/i);
+        if (request.budget?.kind === "free") expect(item.price.kind).toBe("free");
         if (start.slice(3) >= "18:00") expect(name).not.toMatch(/opus.*lobby lounge/i);
         if (request.company !== "family") expect(name).not.toMatch(/legoland/i);
         if (request.youngestAge !== undefined) {

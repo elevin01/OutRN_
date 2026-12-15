@@ -2,6 +2,38 @@ import type { GuideVenue } from "./guide.js";
 
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
+    key: "seward_park", area: "les", name: "Seward Park", category: "park",
+    lat: 40.7148304, lon: -73.9891502, pin: "LES capture, OpenStreetMap way 108235836",
+    url: "https://www.nycgovparks.org/parks/seward-park",
+    sources: ["https://www.nypl.org/locations/seward-park", "https://www.openstreetmap.org/way/108235836"],
+    hours: "Mo-Su 06:00-22:00", through: "2026-12-23", admission: "walk_in", price: { free: true },
+    tip: "Walk a lap from the East Broadway library. Each take one picture and compare what caught your eye.",
+  },
+  {
+    key: "icp_ludlow", area: "les", name: "International Center of Photography", category: "museum",
+    lat: 40.7182002, lon: -73.9891854, pin: "LES capture, OpenStreetMap node 9371206934",
+    url: "https://www.icp.org/visit", sources: ["https://www.icp.org/exhibitions"],
+    hours: "Mo-We,Fr-Su 10:30-18:30; Th 10:30-20:00",
+    through: "2026-12-23", admission: "ticket", price: { min: 18 },
+    tip: "Explore I’m So Happy You Are Here. Pick a photo that reminds you of someone, then read the caption. $5 Thursdays from 5pm.",
+  },
+  {
+    key: "bitforms", area: "les", name: "bitforms gallery", category: "gallery",
+    lat: 40.7200826, lon: -73.990232, pin: "LES capture, OpenStreetMap node 6236928057",
+    url: "https://www.bitforms.art/about", sources: ["https://www.bitforms.art/"],
+    hours: "Tu-Sa 11:00-18:00",
+    through: "2026-12-23", admission: "walk_in",
+    tip: "Stop into the Allen Street gallery for digital art. Check the current show first, especially between installations.",
+  },
+  {
+    key: "white_plains_library", area: "white_plains", name: "White Plains Public Library", category: "library",
+    lat: 41.0303466, lon: -73.769955, pin: "White Plains capture, OpenStreetMap way 329212157",
+    url: "https://whiteplainslibrary.org/", sources: ["https://calendar.whiteplainslibrary.org/event/17784186"],
+    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-17:00; Su 13:00-17:00",
+    through: "2026-12-23", admission: "walk_in", price: { free: true },
+    tip: "Look in the Museum Gallery, then find a photography book on the same subject. Check gallery access at the desk.",
+  },
+  {
     key: "legoland_discovery_center_westchester",
     area: "white_plains",
     name: "LEGOLAND Discovery Center",

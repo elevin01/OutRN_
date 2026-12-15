@@ -2573,6 +2573,19 @@ describe("entry requirements for planned outings", () => {
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
 
+  it("offers a specific show only on the published day with enough time to see it", () => {
+    const c = venue({ category: "museum", admission: "ticket" });
+    c.facts.outing_tip = {
+      value: { text: "Explore the galleries.", session: { dates: ["2026-12-19"], start: 14 * 60, minutes: 60, text: "Book the holiday show." } },
+      confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1,
+    };
+    const idea = (x: RequestContext) => reasonNotes(one(c, x), TZ).find((n) => n.code === "OUTING_IDEA")?.text;
+    expect(idea(afternoon(180))).toBe("Book the holiday show.");
+    expect(idea(afternoon(110))).toBe("Explore the galleries.");
+    expect(idea(ctx("2026-12-26 13:00", 180))).toBe("Explore the galleries.");
+    expect(idea(ctx("2026-12-19 13:50", 180))).toBe("Explore the galleries.");
+  });
+
   it("reserves a check-in before the booked session and excludes solo visitors from group games", () => {
     const c = rules(venue({ category: "activity", admission: "reservation" }), { leadMinutes: 15, requiresGroup: true });
     expect(one(c, afternoon(75)).excludedBy).toBe("NOT_ENOUGH_TIME");

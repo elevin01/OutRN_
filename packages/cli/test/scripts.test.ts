@@ -96,6 +96,16 @@ describe.each(SHELLS)("pnpm real (%s)", (shell) => {
     expect(r.log).toMatch(/ingest photos --area les --from-file fixtures\/live\/les-photos\.json/);
   });
 
+  it("offers the local Yonkers preview only when both neighboring captures are served", () => {
+    const env = { STUB_AREAS: "les bronxville white_plains yonkers" };
+    expect(real(env).log).not.toContain("areas launch yonkers");
+    put("white_plains.json", '{"elements":[]}');
+    const preview = real(env);
+    expect(preview.status, preview.out).toBe(0);
+    expect(preview.log).toContain("areas launch yonkers --state test");
+    expect(preview.out).toContain("coverage is partial");
+  });
+
   it("fetches the served areas' weather after switching them on", () => {
     const r = real();
     expect(r.status, r.out).toBe(0);

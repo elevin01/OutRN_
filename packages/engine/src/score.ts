@@ -141,9 +141,9 @@ export function scoreCandidate(
   let appeal = 0.5;
   // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
   // general venue suggestions to a specific performance.
-  if (c.kind === "venue" && c.facts.outing_tip) {
+  if (c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
-    appeal += APPEAL_WEIGHTS.outingIdea;
+    if (c.kind === "venue") appeal += APPEAL_WEIGHTS.outingIdea;
   }
   if (c.hasLandmarkId) {
     appeal += 0.1;

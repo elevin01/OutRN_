@@ -29,6 +29,7 @@ export function seasonalEvents(now: Date): EventInput[] {
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
         url: "https://artswestchester.org/gallery-exhibit/world-builders/",
         kinds: ["art"],
+        tip: "Visit the former bank to see how artists portray AI and surveillance. Donations are optional.",
         admission: "walk_in",
         price: { free: true },
         evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/",
@@ -43,6 +44,7 @@ export function seasonalEvents(now: Date): EventInput[] {
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
         outdoors: true,
+        tip: "Head for the Walled Garden. Check for weather closures and allow time to park. Last entry is 7:30pm.",
         admission: "walk_in",
         price: { free: true },
         evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
@@ -58,6 +60,7 @@ export function seasonalEvents(now: Date): EventInput[] {
         url: "https://www.yonkersny.gov/463/Public-Skating",
         kinds: ["sports"],
         selfPaced: true,
+        tip: "Confirm the public session with the rink. Arrive early to rent skates and allow time to return them.",
         price: { min: 14, currency: "USD" },
         evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
       });

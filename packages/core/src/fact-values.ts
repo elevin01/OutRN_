@@ -115,7 +115,16 @@ export const FACT_VALUE_SCHEMAS = {
     requiresGroup: z.literal(true).optional(),
     adultsFromHour: z.number().int().min(12).max(23).optional(),
   }).strict(),
-  outing_tip: z.object({ text: z.string().trim().min(3).max(125), typical: z.number().int().min(1).max(480).optional() }).strict(),
+  outing_tip: z.object({
+    text: z.string().trim().min(3).max(125),
+    typical: z.number().int().min(1).max(480).optional(),
+    session: z.object({
+      dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(90),
+      start: z.number().int().min(0).max(1439),
+      minutes: z.number().int().min(1).max(480),
+      text: z.string().trim().min(3).max(125),
+    }).strict().optional(),
+  }).strict(),
   destination: z.object({ kind: z.enum(DESTINATION_KINDS), note: z.string().min(3).max(120).optional() }).strict(),
   audience: z.object({ kids: z.literal(true) }).strict(),
   popularity: z.object({ score: z.number().min(0).max(1), source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), rank: z.number().int().min(1).max(1000).optional() }).strict(),

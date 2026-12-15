@@ -45,6 +45,7 @@ save=""
 help=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --state) shift 2 ;;
     --area) area="$2"; shift 2 ;;
     --from-file) from="$2"; shift 2 ;;
     --save) save="$2"; shift 2 ;;

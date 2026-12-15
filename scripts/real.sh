@@ -151,6 +151,15 @@ for file in fixtures/live/*.json; do
   fi
 done
 
+# The local preview can also test Yonkers against the two overlapping captures.
+# Keep live service areas unchanged, and prefer a dedicated capture when present.
+if [[ " $served " == *" bronxville "* && " $served " == *" white_plains "* && ! -f fixtures/live/yonkers.json ]]; then
+  if pnpm -s outrn areas launch yonkers --state test; then
+    served="${served} yonkers"
+    echo "   Yonkers preview uses nearby captures. Local coverage is partial."
+  fi
+fi
+
 # Weather is optional: without a current forecast, recommendations ignore it. A forecast that can't be
 # fetched (no network, api.weather.gov down) is said plainly, and the areas are served without it.
 if [ -n "$served" ]; then

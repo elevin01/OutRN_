@@ -97,11 +97,13 @@ OUTRN_API_URL=http://localhost:4000 pnpm web:dev          # the web app, on real
 ```
 
 `pnpm real` starts the local database if it isn't running, builds a fresh `outrn_real` database
-from the OpenStreetMap captures in `fixtures/live` (the Lower East Side and Bronxville today),
+from the OpenStreetMap captures in `fixtures/live` (the Lower East Side, Bronxville and White Plains),
 checks their places against Overture Maps, adds the destinations around them, switches those areas
 on, fetches their weather from the National Weather Service and their NYC Parks events from NYC Open
 Data (both optional: without them, plans go without, and it says so), replays the library and town
 calendars when `fixtures/live/calendars.json` holds a read, and starts the API.
+The local preview also lets you test Yonkers with partial coverage from both neighboring
+captures. This does not launch a service area on an existing API database.
 
 **NYC Parks events** (`pnpm outrn ingest nyc-parks --area <slug>`): the next two weeks of public
 events in the city's parks, refreshed daily by NYC Parks (about a thousand: classes, tours,

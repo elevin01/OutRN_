@@ -223,7 +223,7 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
   const first = () => ordered.slice(0, FIRST_PAGE);
   // Dinner for one should not be two snacks when a real meal is close by.
   if (ctx.company === "alone" && first().filter(snack).length > 1) {
-    const slot = first().findIndex((e) => snack(e) && !specific(e));
+    const slot = first().findIndex((e) => category(e) === "dessert");
     replace(slot, (e) => category(e) === "restaurant" && e.class === "ready" && e.dayPart === "prime" &&
       e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= 60);
   }
@@ -243,15 +243,17 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
     first().some(game) && !first().some((e) => activity(e) === "culture");
   const slot = first().findIndex((e, i) => i > 0 && (minorInParty(ctx)
     ? e.candidate.kind === "occurrence" && !likes(e) && !(e.candidate.facts.audience?.value as { kids?: boolean })?.kids
-    : (!specific(e) || openAfternoon) && e.candidate.kind === "venue" && (category(e) === "restaurant" || snack(e))));
+    : (!specific(e) || openAfternoon) && e.candidate.kind === "venue" &&
+      (category(e) === "restaurant" || snack(e) || (ctx.company === "date" && category(e) === "gallery"))));
   replace(slot, (e) => {
     if (e.class !== "check_first" || e.unresolved.length !== 1 || e.unresolved[0] !== "ADMISSION_UNCONFIRMED" ||
         e.timing!.usefulMinutes < e.timing!.visit.typicalMinutes || e.dayPart !== "prime") return false;
     const site = (e.candidate.facts.website?.value as { value?: unknown })?.value;
     if (typeof site !== "string" || !websiteUrl(site)) return false;
     if (minorInParty(ctx)) return !!family(e) && !!e.candidate.facts.price;
-    return ctx.company === "date" && category(e) === "bar" && subtypeOf(e.candidate) === "cocktail_bar" ||
-      category(e) === "museum" && !!e.candidate.facts.price && e.timing!.visit.typicalMinutes >= 60;
+    if (category(e) === "bar") return ctx.company === "date" && subtypeOf(e.candidate) === "cocktail_bar" &&
+      !first().some((p) => category(p) === "bar");
+    return category(e) === "museum" && !!e.candidate.facts.price && e.timing!.visit.typicalMinutes >= 60;
   });
 }
 

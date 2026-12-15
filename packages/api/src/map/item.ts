@@ -19,6 +19,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
   if (e.class === "ineligible" || !t) throw new Error(`toItem: ${c.id} is ineligible and must not be shown`);
   const copy = explain(e, ctx.timezone, ctx.cuisines);
   const o = c.occurrence;
+  const steps = planSteps(e, ctx);
   return {
     id: c.id,
     kind: c.kind === "occurrence" ? "event" : "venue",
@@ -49,14 +50,14 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
         parkingMinutes: t.travel.mode === "drive" ? (t.parkingMinutes ?? ctx.parkingBufferMinutes ?? DEFAULT_PARKING_BUFFER_MINUTES) : null,
       },
       leaveAt: t.departAt.toISOString(),
-      arriveAt: t.arrival.toISOString(),
+      arriveAt: (steps.find((s) => s.kind === "arrive")?.at ?? t.arrival).toISOString(),
       usefulMinutes: t.usefulMinutes,
       finishBy: t.latestFinish.toISOString(),
       // A closing time only when it is known: an inferred dusk is finishBy, named by DAWN_TO_DUSK.
       closesAt: t.closesAt && !t.closesAtIsEstimate ? t.closesAt.toISOString() : null,
       visit: { style: t.visit.style, label: VISIT_LABEL[t.visit.style] ?? "Visit", minMinutes: t.visit.minMinutes, typicalMinutes: t.visit.typicalMinutes, isEstimate: t.visit.isEstimate },
     },
-    plan: planSteps(e, ctx).map((s) => ({ kind: s.kind, at: s.at.toISOString(), isEstimate: s.isEstimate, text: s.text })),
+    plan: steps.map((s) => ({ kind: s.kind, at: s.at.toISOString(), isEstimate: s.isEstimate, text: s.text })),
     parking: t.travel.mode === "drive" ? parkingFrom(t.parking) : null,
     conditions: t.conditions.map((x) => ({ kind: x.kind, level: x.level, basis: x.basis, isEstimate: x.isEstimate, minutes: x.minutes, reportedAt: x.reportedAt?.toISOString() ?? null, text: x.text })),
     price: priceOf(c.facts.price),

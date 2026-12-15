@@ -28,6 +28,8 @@ export interface GuideVenue {
   price?: { free: true } | { min: number; max?: number };
   minimum?: number;
   typical?: number;
+  /** An optional recommendation with a published schedule. Never a ticket guarantee. */
+  session?: { dates: string[]; start: number; minutes: number; text: string };
   /** Evening door rules can be stricter than afternoon family hours. */
   adultsFromHour?: number;
   familyOnly?: true;
@@ -59,8 +61,8 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("website", { value: v.url });
   add("opening_hours", { osm: v.hours });
   add("admission", { requirement: v.admission });
-  add("indoor_outdoor", { value: "indoor" });
-  add("outing_tip", { text: v.tip, ...(v.typical ? { typical: v.typical } : {}) }, true);
+  add("indoor_outdoor", { value: v.category === "park" ? "outdoor" : "indoor" });
+  add("outing_tip", { text: v.tip, ...(v.typical ? { typical: v.typical } : {}), ...(v.session ? { session: v.session } : {}) }, true);
   // A listing is not proof that a business is operating. A reported closure wins.
   add("business_status", { status: "operating" }, true);
   if (v.subtype) add("subtype", { value: v.subtype });

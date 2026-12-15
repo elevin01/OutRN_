@@ -2,6 +2,25 @@ import type { GuideVenue } from "./guide.js";
 
 export const FOOD_GUIDE: GuideVenue[] = [
   {
+    key: "fan_szechuan", area: "les", name: "Fan Szechuan", category: "restaurant",
+    lat: 40.7190765, lon: -73.9881143, pin: "LES capture, OpenStreetMap node 13069249663",
+    url: "https://www.fanszechuan.com/",
+    sources: ["https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
+      "https://www.openstreetmap.org/node/13069249663"],
+    hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
+    through: "2026-12-23", admission: "walk_in",
+    tip: "Go for dan dan noodles and wontons in chili garlic sauce. Share a bowl of each and compare which has more kick.",
+  },
+  {
+    key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",
+    lat: 40.9418385, lon: -73.8342424, pin: "Bronxville capture, OpenStreetMap node 14083494479",
+    url: "https://gelateriasorella.com/",
+    sources: ["https://www.openstreetmap.org/node/14083494479"],
+    hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-22:00; Su 12:00-21:00",
+    through: "2026-12-23", admission: "walk_in",
+    tip: "Try a seasonal sorbet alongside a chocolate gelato. Take your picks for a stroll along Pondfield Road.",
+  },
+  {
     key: "whistling_rail", area: "bronxville", name: "Whistling Rail", category: "bar", subtype: "cocktail_bar",
     lat: 40.9413164, lon: -73.8351202, pin: "Bronxville capture, OpenStreetMap node 12179324756",
     url: "https://www.bxvlcoffeehouse.com/whistling-rail.html",
