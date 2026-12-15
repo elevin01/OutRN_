@@ -151,7 +151,9 @@ function useAppState() {
     if (plan) {
       setQuery(plan);
       const setup = preferences.current.current.setup;
-      if (setup.completed && offered) {
+      // Only setup, area selection and applying filters explicitly commit a plan.
+      // Trying a walking alternative and refreshing it keep the saved driving preference.
+      if (nextQuery && setup.completed && offered) {
         void preferences.update({
           setup: {
             ...setup,

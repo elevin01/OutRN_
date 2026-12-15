@@ -71,6 +71,7 @@ export function ActivityExperience({
   onRefresh,
   seenPage,
   onMore,
+  walkAction,
   onBack,
   introduction,
   banner,
@@ -84,6 +85,7 @@ export function ActivityExperience({
   onRefresh?: () => void;
   seenPage?: boolean;
   onMore?: () => void;
+  walkAction?: ReactNode;
   onBack?: () => void;
   introduction?: string;
   /** Under the category shortcuts: "Happening soon" on the Now deck. */
@@ -645,11 +647,14 @@ export function ActivityExperience({
                   : "activities fit"}{" "}
                 this search.
               </Copy>
-              {response.insufficient.relaxations.map((r) => (
-                <Copy key={r.code} style={styles.sub}>
-                  {r.text} · {r.admits} more
-                </Copy>
-              ))}
+              {!expired && walkAction}
+              {response.insufficient.relaxations
+                .filter((r) => !walkAction || r.code !== "walk_instead")
+                .map((r) => (
+                  <Copy key={r.code} style={styles.sub}>
+                    {r.text} · {r.admits} more
+                  </Copy>
+                ))}
             </>
           )}
           <Copy style={styles.caption}>

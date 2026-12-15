@@ -16,7 +16,7 @@ import {
 } from "../../components/ui";
 import { ActivityExperience } from "../../components/ActivityExperience";
 import { HappeningPill } from "../../components/HappeningPill";
-import { deckSelection } from "../../lib/recent-picks";
+import { deckSelection, walkingAlternative } from "../../lib/recent-picks";
 import { happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
@@ -161,7 +161,9 @@ function ActivityDeck({
   refresh: () => void;
   banner?: ReactNode;
 }) {
-  const { firstArrival, dismissArrival, recordPick, seenPage, dismissedIds } = useApp();
+  const {
+    firstArrival, dismissArrival, recordPick, seenPage, dismissedIds, query, search,
+  } = useApp();
   const [selected, setSelected] = useState<string | null>();
   const { items, index, item } = deckSelection(result.items, dismissedIds, selected, startAtEnd);
   // The deck can update behind another tab. Count only the card visible on Now.
@@ -183,6 +185,16 @@ function ActivityDeck({
     else setSelected(null);
   };
   const more = result.page.nextCursor;
+  const walk = walkingAlternative(query, result);
+  const walkAction = walk ? (
+    <Button
+      label={walk.label}
+      onPress={() => {
+        dismissArrival();
+        void search(walk.request);
+      }}
+    />
+  ) : undefined;
   const intro = seenPage
     ? more
       ? "You’ve seen these picks. See more options below."
@@ -204,6 +216,7 @@ function ActivityDeck({
         placeId={item.placeId}
         item={item}
         response={result}
+        walkAction={walkAction}
         position={result.page.offset + result.items.indexOf(item) + 1}
         onPrevious={previous}
         onNext={next}
@@ -218,25 +231,32 @@ function ActivityDeck({
           ? "That’s your shortlist"
           : result.items.length
             ? "You’ve passed on these picks."
-            : "Let’s try a little differently."}
+            : walk
+              ? "Nothing fits by car"
+              : "Let’s try a little differently."}
       </Heading>
       <Copy>
-        {!items.length && more
-          ? "There are more options in this search."
-          : items.length && !seenPage
-            ? "Revisit an activity or find some fresh options."
-            : "Try a different time, budget, or kind of place."}
+        {walk
+          ? "Keep your time and filters. See what fits on foot."
+          : !items.length && more
+            ? "There are more options in this search."
+            : items.length && !seenPage
+              ? "Revisit an activity or find some fresh options."
+              : "Try a different time, budget, or kind of place."}
       </Copy>
+      {walkAction}
       {!items.length && more && (
         <Button label="See more options" onPress={() => page(more, false)} />
       )}
       {previous && (
         <Button label="Previous activity" onPress={previous} secondary />
       )}
-      {!seenPage && <Button label="Find fresh options" onPress={refresh} />}
+      {!seenPage && (
+        <Button label="Find fresh options" onPress={refresh} secondary={!!walk} />
+      )}
       <Button
         label="Plans & preferences"
-        secondary={!seenPage}
+        secondary={!seenPage || !!walk}
         onPress={() => router.push("/filters")}
       />
       <Button
@@ -244,11 +264,13 @@ function ActivityDeck({
         secondary
         onPress={() => router.push("/areas")}
       />
-      {result.insufficient?.relaxations.map((r) => (
-        <Copy key={r.code}>
-          {r.text} · {r.admits} more
-        </Copy>
-      ))}
+      {result.insufficient?.relaxations
+        .filter((r) => !walk || r.code !== "walk_instead")
+        .map((r) => (
+          <Copy key={r.code}>
+            {r.text} · {r.admits} more
+          </Copy>
+        ))}
       <Copy style={s.muted}>{result.attributions.join(" · ")}</Copy>
     </Screen>
   );

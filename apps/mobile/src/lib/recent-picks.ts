@@ -1,4 +1,4 @@
-import { RecommendationRequest, type RecommendationsBody } from "@outrn/contracts";
+import { RecommendationRequest, type RecommendationResponse, type RecommendationsBody } from "@outrn/contracts";
 
 // Four pages at most, for the lifetime of a typical search. Never write this to device storage.
 const LIMIT = 12;
@@ -35,6 +35,26 @@ export function allPicksSeen(
     return false;
   const seen = new Set(request.seenIds);
   return items.every(({ id }) => seen.has(id));
+}
+
+/** Only the server can say that a different travel mode produces a viable alternative.
+ * Keep the editable plan, including a precise device origin and an explicit return deadline. */
+export function walkingAlternative(
+  query: RecommendationRequest | undefined,
+  result: Pick<RecommendationResponse, "request" | "insufficient">,
+) {
+  const count = result.insufficient?.relaxations.find(
+    (r) => r.code === "walk_instead",
+  )?.admits;
+  if (
+    !count || !query || query.eventsOnly || result.request.eventsOnly ||
+    result.request.travelMode !== "drive" || query.areaId !== result.request.areaId ||
+    (query.travelMode && query.travelMode !== "drive")
+  ) return undefined;
+  return {
+    label: `Try walking · ${count} ${count === 1 ? "option" : "options"}`,
+    request: { ...query, travelMode: "walk" as const },
+  };
 }
 
 // Compare what the person asked for, independent of filter order and automatic taste updates.

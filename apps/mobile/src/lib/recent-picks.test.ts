@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
-import { allPicksSeen, createRecentPicks, deckSelection } from "./recent-picks";
+import { scenarios } from "@outrn/contracts/fixtures";
+import { allPicksSeen, createRecentPicks, deckSelection, walkingAlternative } from "./recent-picks";
 
 const plan = { areaId: "bronxville", windowMinutes: 120 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -120,5 +121,39 @@ describe("explicit dismissals on previously fetched pages", () => {
     expect(deckSelection(page, new Set([id(3)]), undefined, true).item?.id).toBe(id(2));
     expect(deckSelection(page, new Set(page.map((i) => i.id))).item).toBeUndefined();
     expect(deckSelection(page, dismissed, null).item).toBeUndefined();
+  });
+});
+
+describe("walking alternatives on Now", () => {
+  const { request } = scenarios.find((s) => s.id === "bronxville")!.pages[0]!;
+  const walk = { code: "walk_instead", text: "walk instead", admits: 1 };
+  const insufficient = { wanted: 3, found: 0, relaxations: [walk] };
+  const query: RecommendationRequest = {
+    ...plan, travelMode: "drive", windowMinutes: 60, company: "family", youngestAge: 7,
+    origin: { lat: 40.94003, lon: -73.8359 }, features: ["wheelchair"], diets: ["vegan"],
+    at: "2026-12-18T20:00:00Z", backBy: "2026-12-18T21:00:00Z", budget: { kind: "free" },
+    dismissedIds: [id(7)],
+  };
+
+  it("offers the verified alternative without editing the original plan", () => {
+    const offer = walkingAlternative(query, { request, insufficient });
+    expect(offer?.label).toBe("Try walking · 1 option");
+    expect(offer?.request).toEqual({ ...query, travelMode: "walk" });
+    expect(query.travelMode).toBe("drive");
+    expect(RecommendationRequest.safeParse(offer?.request).success).toBe(true);
+    const thin = { ...insufficient, found: 1, relaxations: [{ ...walk, admits: 2 }] };
+    expect(walkingAlternative(plan, { request, insufficient: thin })?.label).toBe("Try walking · 2 options");
+  });
+
+  it("never infers a walking route from an empty result or a different plan", () => {
+    const result = { request, insufficient };
+    expect(walkingAlternative(query, { request, insufficient: null })).toBeUndefined();
+    const generic = { ...insufficient, relaxations: [{ ...walk, code: "more_time" }] };
+    expect(walkingAlternative(query, { request, insufficient: generic })).toBeUndefined();
+    expect(walkingAlternative(undefined, result)).toBeUndefined();
+    expect(walkingAlternative({ ...query, areaId: "les" }, result)).toBeUndefined();
+    expect(walkingAlternative({ ...query, travelMode: "transit" }, result)).toBeUndefined();
+    expect(walkingAlternative(query, { ...result, request: { ...request, eventsOnly: true } })).toBeUndefined();
+    expect(walkingAlternative(query, { ...result, request: { ...request, travelMode: "walk" } })).toBeUndefined();
   });
 });
