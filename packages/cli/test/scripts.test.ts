@@ -89,11 +89,28 @@ describe.each(SHELLS)("pnpm real (%s)", (shell) => {
     expect(r.out).toMatch(/Serving bronxville les on http:\/\/127\.0\.0\.1:4000/);
     expect(r.out).toContain("API STARTED");
     expect(r.out).toMatch(/photos +3 for/);
-    for (const area of ["bronxville", "les"]) expect(r.log).toContain(`ingest guide --area ${area}`);
+    for (const area of ["bronxville", "les"]) {
+      const guide = r.log.indexOf(`ingest guide --area ${area}`);
+      expect(guide).toBeGreaterThan(r.log.indexOf(`ingest osm --area ${area}`));
+      expect(r.log.indexOf(`areas launch ${area}`)).toBeGreaterThan(guide);
+    }
     // Every command that reached a database reached the local outrn_real, whatever DATABASE_URL said.
     for (const call of r.pnpmCalls) expect(call).toContain(`DATABASE_URL=${LOCAL_DB}`);
     expect(r.log.match(/drop database[^|]*/g)).toEqual(["drop database if exists outrn_real -c create database outrn_real "]);
     expect(r.log).toMatch(/ingest photos --area les --from-file fixtures\/live\/les-photos\.json/);
+  });
+
+  it("only runs the guide in covered areas and stops before launch if loading fails", () => {
+    put("other.json", '{"elements":[]}');
+    const r = real({ STUB_AREAS: "bronxville les other", STUB_FAIL_GUIDE: "other" });
+    expect(r.status, r.out).toBe(0);
+    expect(r.log).toContain("areas launch other");
+    expect(r.log).not.toContain("ingest guide --area other");
+
+    const failed = real({ STUB_FAIL_GUIDE: "bronxville" });
+    expect(failed.status).not.toBe(0);
+    expect(failed.out).not.toContain("API STARTED");
+    expect(failed.pnpmCalls.at(-1)).toContain("ingest guide --area bronxville");
   });
 
   it("offers the local Yonkers preview only when both neighboring captures are served", () => {

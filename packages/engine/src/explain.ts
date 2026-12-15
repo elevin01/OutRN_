@@ -56,6 +56,14 @@ export interface CardCopy {
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
+/** For a booked activity, timing.arrival is the session start, after check-in. */
+function checkInFor(e: Evaluation) {
+  const rules = e.candidate.facts.entry_rules;
+  if (!e.timing || e.candidate.kind === "occurrence" || !rules || rules.evidenceClass === "estimate") return null;
+  const lead = (rules.value as { leadMinutes?: number }).leadMinutes;
+  return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
+}
+
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
 export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
@@ -115,8 +123,9 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   // that say so, never a posted time.
   const dawnToDusk = has("DAWN_TO_DUSK");
   if (has("WAIT_FOR_OPENING")) {
+    const opensAt = checkInFor(e)?.at ?? t.arrival;
     if (dawnToDusk) add("WAIT_FOR_OPENING", `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
-    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(t.arrival, tz)}`, { opensAt: iso(t.arrival) });
+    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
   else if (has("CLOSES_SOON")) {
@@ -239,10 +248,9 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const la = t.latestArrival && t.latestArrival >= t.arrival ? t.latestArrival : null;
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const note = startedBefore ? ` (it started at ${at(o!.start)}; joining late)` : missed === "last_entry" ? " (last entry may have passed)" : missed === "event_entry" ? " (the entry cutoff may have passed)" : "";
-  const lead = (e.candidate.facts.entry_rules?.value as { leadMinutes?: number } | undefined)?.leadMinutes;
-  if (lead && !o && !opensThen) {
-    const checkIn = addMinutes(t.arrival, -lead);
-    steps.push({ kind: "arrive", at: checkIn, isEstimate: true, text: `Arrive around ${at(checkIn)} for check-in. Allow ${lead} min before your session.` });
+  const checkIn = checkInFor(e);
+  if (checkIn) {
+    steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
   } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
   if (la && t.latestArrivalKind) {

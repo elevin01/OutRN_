@@ -2618,6 +2618,41 @@ describe("entry requirements for planned outings", () => {
     expect(+result.timing!.arrival - +step.at).toBe(15 * 60000);
   });
 
+  it("fits both Puzzle Parlour check-in and the full game after opening", () => {
+    const game = (hours: string) => rules(venue({ name: "Puzzle Parlour", category: "activity", admission: "reservation", hours }), { leadMinutes: 15 });
+    const search = (minutes: number) => ctx("2026-12-15 11:00", minutes, { company: "date" });
+    const c = game("Tu 12:00-18:00");
+    expect(one(c, search(120)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    expect(one(c, search(134)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    expect(one(game("Tu 12:00-13:00"), search(180)).excludedBy).toBe("NOT_ENOUGH_TIME");
+
+    const x = search(135);
+    const result = one(c, x);
+    const opening = fromLocal("2026-12-15", 12 * 60, TZ);
+    expect(result.class).toBe("check_first");
+    expect(result.timing!.usefulMinutes).toBe(60);
+    expect(result.timing!.arrival).toEqual(fromLocal("2026-12-15", 12 * 60 + 15, TZ));
+    expect(+result.timing!.departAt + result.timing!.travel.minutes * 60000).toBe(+opening);
+    expect(reasonNotes(result, TZ).find((r) => r.code === "WAIT_FOR_OPENING")?.params.opensAt).toBe(opening.toISOString());
+    const step = planSteps(result, x).find((s) => s.kind === "arrive")!;
+    expect(step.at).toEqual(opening);
+    expect(step.text).toContain("check-in");
+  });
+
+  it("does not start check-in before opening when travel plus the lead crosses opening", () => {
+    const c = rules(venue({ category: "activity", hours: "Tu 12:00-18:00" }), { leadMinutes: 15 });
+    const early = ctx("2026-12-15 11:50", 85);
+    const result = one(c, early);
+    expect(result.reasons).toContain("WAIT_FOR_OPENING");
+    expect(result.timing!.usefulMinutes).toBe(60);
+    expect(planSteps(result, early).find((s) => s.kind === "arrive")?.at).toEqual(fromLocal("2026-12-15", 12 * 60, TZ));
+    // Once the walk itself crosses opening, there is no wait or second buffer.
+    const later = ctx("2026-12-15 11:59", 90);
+    const after = one(c, later);
+    expect(after.reasons).not.toContain("WAIT_FOR_OPENING");
+    expect(+after.timing!.arrival - +later.now).toBe((after.timing!.travel.minutes + 15) * 60000);
+  });
+
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
     const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
     expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");

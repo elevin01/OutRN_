@@ -413,13 +413,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ev.approximate) unresolved.push("HOURS_APPROXIMATE");
   if (!ev.always) {
     if (!ev.interval) return out("CLOSED_ON_ARRIVAL");
-    if (!ev.openNow) {
-      // Closed at arrival: waiting for the next opening is fine if it still fits the window.
-      if (ev.interval.open > arrival) {
-        if (minutesBetween(ev.interval.open, deadline) < minUsefulMinutes) return out("CLOSED_ON_ARRIVAL");
-        arrival = ev.interval.open;
-        reasons.push("WAIT_FOR_OPENING");
-      } else return out("CLOSED_ON_ARRIVAL");
+    if (!ev.openNow && ev.interval.open <= arrival) return out("CLOSED_ON_ARRIVAL");
+    // A published check-in must take place inside opening hours, even if the trip
+    // would put the session just after opening. Travel can happen before opening.
+    const earliestStart = entry?.leadMinutes ? addMinutes(ev.interval.open, entry.leadMinutes) : ev.interval.open;
+    if (earliestStart > arrival) {
+      if (minutesBetween(ev.interval.open, deadline) < minUsefulMinutes) return out("CLOSED_ON_ARRIVAL");
+      arrival = earliestStart;
+      reasons.push("WAIT_FOR_OPENING");
     }
     // A close that looks mistyped (a gallery to 6am) is no close: the visit is bounded by the window
     // alone, Check first with the doubt named. The opening, and every other day, stand as listed.
