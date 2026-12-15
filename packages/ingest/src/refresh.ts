@@ -5,6 +5,7 @@ import { discoverSites, runFirstParty } from "./firstparty-job.js";
 import { expireGuideFacts } from "./guide.js";
 import { guideReview } from "./guide-review.js";
 import { ingestNycParksEvents } from "./nyc-parks.js";
+import { RETRY_MINUTES } from "./retry.js";
 import { AI_ENV, readEventsWithClaude, recheckEventsWithClaude } from "./site-ai.js";
 import { ingestTicketedEvents, TICKETING_KEYS } from "./ticketing.js";
 import { refreshWeather } from "./weather.js";
@@ -31,7 +32,7 @@ export interface RefreshJob {
   run: (db: Db, log: (line: string) => void, env: Readonly<Record<string, string | undefined>>) => Promise<string>;
 }
 
-export const RETRY_MINUTES = 30;
+export { RETRY_MINUTES };
 
 const servedSlugs = async (db: Db): Promise<string[]> => (await listAreas(db)).filter(isServedArea).map((a) => a.slug);
 

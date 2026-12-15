@@ -158,6 +158,31 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     }
   });
 
+  it("retries a timed-out page on the next normal job and restores the daily cadence after success", async () => {
+    const venue = await resolveVenueRef(db, "Hester Lane Kitchen", { areaSlug: "les" });
+    await registerSite(db, venue.id, URL_, "test");
+    await db.query(`update firstparty_sites set last_fetched_at = null, fetch_interval_h = 24 where venue_id = $1`, [venue.id]);
+    let attempts = 0;
+    const run = (elapsed: number) => {
+      const at = new Date(+NOW + elapsed * 60_000);
+      return runFirstParty(db, {
+        areaSlug: "les", now: () => at,
+        fetcher: stub(async (url) => {
+          if (++attempts === 1) throw new Error("temporary connection timeout");
+          return { url, fetchedAt: at, facts: [], blocks: 1, types: [], events: [] };
+        }),
+      });
+    };
+    expect(await run(0)).toMatchObject({ sites: 1, failed: 1, outcome: "failed" });
+    expect((await run(29)).sites).toBe(0);
+    expect(await run(31)).toMatchObject({ sites: 1, ok: 1, outcome: "succeeded" });
+    expect((await run(62)).sites).toBe(0);
+    expect((await run(24 * 60)).sites).toBe(0);
+    expect(attempts).toBe(2);
+    expect((await run(24 * 60 + 32)).ok).toBe(1);
+    expect(attempts).toBe(3);
+  });
+
   it("does not resurrect a cancellation from an older read kept in a newer capture", async () => {
     const venue = await resolveVenueRef(db, "Hester Lane Kitchen", { areaSlug: "les" });
     await registerSite(db, venue.id, URL_, "test");

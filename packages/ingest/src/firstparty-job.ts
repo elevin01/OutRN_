@@ -20,6 +20,7 @@ import {
   type RobotsPolicy,
 } from "@outrn/sources";
 import { captureCalendarEvent, CALENDAR_DAYS } from "./calendars.js";
+import { RETRY_MINUTES } from "./retry.js";
 import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, VENUE_EVENTS_SOURCE, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
 
 /**
@@ -149,6 +150,9 @@ export interface DiscoverSummary {
  * the optional paid extraction job and deliberately stays narrower.
  */
 const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "gallery", "library", "bookshop", "market", "nightclub"];
+// Persist this exact status only for temporary page failures. An ordinary success, a
+// refusal and a host backoff keep their own schedule, including across worker restarts.
+const TRANSIENT_FAILURE = "error: transient page failure";
 const GUIDE_SITE = "auto: local guide venue's own website for listings";
 
 // The site policies grant derivation of facts with evidence, never storage of
@@ -496,7 +500,9 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
            from firstparty_sites f join venues v on v.id = f.venue_id
           where f.enabled and (not f.auto or $6) and v.publish_state in ('candidate','eligible')
             and ($3::uuid is null or v.area_id = $3)
-            and ($2 or f.last_fetched_at is null or f.last_fetched_at < $8::timestamptz - (f.fetch_interval_h || ' hours')::interval)
+            and ($2 or f.last_fetched_at is null
+              or f.last_fetched_at <= $8::timestamptz - make_interval(hours => f.fetch_interval_h)
+              or (f.last_status = $9 and f.last_fetched_at <= $8::timestamptz - make_interval(mins => $10)))
             and (not f.auto or f.reason <> $5 or exists (
               select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]
                where w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
@@ -508,7 +514,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
          select *, row_number() over (partition by lists_events order by last_fetched_at nulls first, id) as queue_position from due
        )
        select * from ranked where queue_position <= $1 order by queue_position`,
-      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock()],
+      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock(), TRANSIENT_FAILURE, RETRY_MINUTES],
     )
   ).rows;
   const due = dueBatch(queues, limit);
@@ -645,7 +651,11 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
           recheck = FIRSTPARTY_LIMITS.refusedRecheckH;
           s.blocked++;
         } else {
-          status = `error: ${oneLine((e as Error).message)}`;
+          const http = e instanceof FetchFailed ? e.status : undefined;
+          const transient = !x && (!http || http === 408 || http >= 500);
+          const detail = oneLine((e as Error).message);
+          if (transient) log(`  ${site.url} → ${detail}`);
+          status = transient ? TRANSIENT_FAILURE : `error: ${detail}`;
           s.failed++;
         }
       }
