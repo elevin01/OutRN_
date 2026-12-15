@@ -120,6 +120,7 @@ export const FACT_VALUE_SCHEMAS = {
   }).strict(),
   outing_tip: z.object({
     text: z.string().trim().min(3).max(125),
+    solo: z.string().trim().min(3).max(125).optional(),
     typical: z.number().int().min(1).max(480).optional(),
     session: z.object({
       extraPerPerson: z.number().min(0).max(10000).optional(),

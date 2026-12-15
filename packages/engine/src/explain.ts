@@ -82,7 +82,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
   const idea = e.candidate.facts.outing_tip?.value as {
-    text?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
+    text?: string; solo?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   } | undefined;
   if (has("OUTING_IDEA") && idea?.text) {
     const session = idea.session;
@@ -104,7 +104,8 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
       const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
       pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
-    add("OUTING_IDEA", (fits ? session.text : idea.text) + pair);
+    const suggestion = company === "alone" && idea.solo ? idea.solo : idea.text;
+    add("OUTING_IDEA", (fits ? session.text : suggestion) + pair);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
@@ -131,7 +132,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   const art = dawnToDusk && isStreetArt(e.candidate);
   if (has("WAIT_FOR_OPENING")) {
     const opensAt = checkInFor(e)?.at ?? t.arrival;
-    if (dawnToDusk) add("WAIT_FOR_OPENING", `${art ? "view from sunrise" : "opens around sunrise"} (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
+    if (dawnToDusk) add("WAIT_FOR_OPENING", art ? `view from about ${fmtTime(t.arrival, tz)}` : `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
     else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
@@ -264,7 +265,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const checkIn = checkInFor(e);
   if (checkIn) {
     steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
-  } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
+  } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise && isStreetArt(e.candidate) ? `Arrive around ${at(t.arrival)}` : atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
   if (la && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });

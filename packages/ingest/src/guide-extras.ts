@@ -29,6 +29,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     url: "https://www.nycgovparks.org/parks/seward-park",
     sources: ["https://www.nypl.org/locations/seward-park", "https://www.openstreetmap.org/way/108235836"],
     hours: "Mo-Su 06:00-22:00", through: "2026-12-23", admission: "walk_in", price: { free: true },
+    solo: "Start at the East Broadway library and take a lap of Seward Park. Photograph one detail you missed on the way in.",
     tip: "Walk a lap from the East Broadway library. Each take one picture and compare what caught your eye.",
   },
   {
@@ -37,6 +38,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     url: "https://www.icp.org/visit", sources: ["https://www.icp.org/exhibitions"],
     hours: "Mo-We,Fr-Su 10:30-18:30; Th 10:30-20:00",
     through: "2026-12-23", admission: "ticket", price: { min: 18 },
+    solo: "Explore I’m So Happy You Are Here. Pick a portrait and write your own caption before reading the one on the wall.",
     tip: "Explore I’m So Happy You Are Here. Pick a photo that reminds you of someone. Tell the story before reading the caption.",
   },
   {
@@ -156,5 +158,13 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.google.com/maps/search/?api=1&query=40.9449,-73.8829&query_place_id=ChIJweHo03vtwokRXjQ8Il8QeFw"],
     hours: null, through: "2027-01-31", admission: "walk_in", price: { free: true },
     tip: "Start at 540 Nepperhan and walk toward 530. From the sidewalk, frame the painted mill walls against the red brick.",
+  },
+  {
+    key: "sweet_pickle_books", area: "les", name: "Sweet Pickle Books", category: "bookshop",
+    lat: 40.7164085, lon: -73.9912406, pin: "LES capture, OpenStreetMap node 13095285102",
+    url: "https://www.sweetpicklebooks.com/about/",
+    sources: ["https://www.openstreetmap.org/node/13095285102"],
+    hours: "Mo-Sa 10:00-21:00; Su 10:00-20:00", through: "2026-12-23", admission: "walk_in",
+    tip: "Browse the used shelves at 47 Orchard. On Tuesdays and Wednesdays, bring a book or record to trade for pickles.",
   },
 ];

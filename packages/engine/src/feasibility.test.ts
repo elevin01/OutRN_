@@ -80,6 +80,16 @@ describe("feasibility: opening hours", () => {
     expect(reasonNotes(day, TZ).find((r) => r.code === "DAWN_TO_DUSK")?.text).toContain("sidewalk");
     expect(visit("16:20").class).toBe("ineligible");
     expect(visit("20:00").class).toBe("ineligible");
+    // A second source may know the building hours. The earlier cutoff wins.
+    for (const hours of ["24/7", "Mo-Su 11:00-22:00"]) {
+      art.facts.opening_hours = venue({ hours }).facts.opening_hours!;
+      expect(visit("20:00").class).toBe("ineligible");
+      expect(visit("15:35").timing?.latestFinish).toEqual(day.timing?.latestFinish);
+      expect(visit("15:35").timing?.closesAtIsEstimate).toBe(true);
+    }
+    art.facts.opening_hours = venue({ hours: "Mo-Su 10:00-16:00" }).facts.opening_hours!;
+    expect(visit("15:35").timing?.latestFinish).toEqual(fromLocal("2026-12-18", 16 * 60, TZ));
+    expect(visit("15:35").timing?.closesAtIsEstimate).toBe(false);
   });
 
   it("a close that looks mistyped for the kind of place is no close: Check first, never open all night", () => {
@@ -2683,6 +2693,16 @@ describe("entry requirements for planned outings", () => {
     return c;
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
+
+  it("reserves solo suggestions for an explicit solo plan", () => {
+    const c = venue({ category: "bowling" });
+    c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play a team match.", solo: "Try for a personal best." } };
+    const idea = (company?: RequestContext["company"]) =>
+      reasonNotes(one(c, afternoon(150)), TZ, company).find((n) => n.code === "OUTING_IDEA")?.text;
+    expect(idea("alone")).toBe("Try for a personal best.");
+    expect(idea("friends")).toBe("Play a team match.");
+    expect(idea()).toBe("Play a team match.");
+  });
 
   it("offers a specific show only on the published day with enough time to see it", () => {
     const c = venue({ category: "museum", admission: "ticket", price: { min: 15, currency: "USD", basis: "per_person" } });
