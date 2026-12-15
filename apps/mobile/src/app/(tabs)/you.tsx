@@ -64,8 +64,10 @@ export default function YouScreen() {
         <Copy style={{ fontWeight: "700" }}>On this device</Copy>
         <Copy>
           No account needed. Saved places and your interests are saved on this
-          device. Searches send your interests to OutRN, which also stores them
-          with your search results. They aren’t linked to an account. Location
+          device. OutRN stores your interests and dismissals with search results.
+          This device keeps recent Now card IDs in memory only. Repeat searches
+          send those IDs for variety. OutRN records nearby results and novelty
+          scores, which can indicate which cards you saw. Location
           is optional and used for foreground searches. You can choose an area
           instead. If you use it, searches send it rounded to about 100 m, and
           OutRN stores it with your search results like your interests. Exact

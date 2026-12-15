@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { router } from "expo-router";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { router, useFocusEffect } from "expo-router";
 import type { RecommendationResponse } from "@outrn/contracts";
 import { useApp } from "../../state/app";
 import {
@@ -31,6 +31,7 @@ export default function NowScreen() {
     search,
     initialize,
     firstArrival,
+    dismissArrival,
     happening,
     hiddenNudges,
     hideNudge,
@@ -42,6 +43,7 @@ export default function NowScreen() {
     return () => clearInterval(timer);
   }, []);
   const refresh = () => {
+    dismissArrival();
     setBackPage(undefined);
     if (query) void search(query);
     else void initialize();
@@ -155,11 +157,17 @@ function ActivityDeck({
   refresh: () => void;
   banner?: ReactNode;
 }) {
-  const { firstArrival, dismissArrival } = useApp();
+  const { firstArrival, dismissArrival, recordPick } = useApp();
   const [index, setIndex] = useState(
     startAtEnd ? Math.max(0, result.items.length - 1) : 0,
   );
   const item = result.items[index];
+  // The deck can update behind another tab. Count only the card visible on Now.
+  useFocusEffect(
+    useCallback(() => {
+      if (item) recordPick(item.id);
+    }, [item, recordPick]),
+  );
   const previous =
     index > 0
       ? () => setIndex((i) => i - 1)

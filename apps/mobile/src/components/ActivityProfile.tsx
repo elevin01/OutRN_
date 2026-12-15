@@ -25,6 +25,7 @@ import {
 } from "../lib/presentation";
 import { demoMode } from "../lib/api";
 import { categoryIcon } from "../lib/categories";
+import { activityHighlight } from "../lib/activity-highlight";
 import { photosToShow, type ShownPhoto } from "../lib/photos";
 
 export function ActivityProfile({
@@ -102,20 +103,13 @@ export function ActivityProfile({
   // An event's admission price can differ from the venue's usual price.
   const price = item?.price ?? place?.price;
   const description =
-    item?.kind === "event"
-      ? `At ${item.placeName}`
-      : place?.address ||
-        item?.reasons
-          .filter(
-            (r) =>
-              !r.required &&
-              !["ENOUGH_TIME", "OPEN_LATE", "SHORT_TRAVEL", "FREE"].includes(
-                r.code,
-              ),
-          )
-          .slice(0, 2)
-          .map((r) => r.text)
-          .join(" · ");
+    (item &&
+      activityHighlight(
+        item,
+        timezone,
+        demoMode ? Date.parse(item.timing.leaveAt) : undefined,
+      )) ||
+    place?.address;
   return (
     <View
       testID="activity-hero"

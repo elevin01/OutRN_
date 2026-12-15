@@ -607,6 +607,9 @@ export function ActivityExperience({
           {onPrevious && (
             <Button secondary label="Previous activity" onPress={onPrevious} />
           )}
+          {onRefresh && item && !expired && !closed && (
+            <Button secondary label="Find fresh options" onPress={onRefresh} />
+          )}
           <Button
             secondary
             label="Plans & preferences"

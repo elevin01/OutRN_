@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { RecommendationRequest } from "@outrn/contracts";
+import { createRecentPicks } from "./recent-picks";
+
+const plan = { areaId: "bronxville", windowMinutes: 120 };
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+describe("recent Now cards", () => {
+  it("sends only viewed item IDs on refresh and keeps the editable plan and cursor clean", () => {
+    const recent = createRecentPicks();
+    expect(recent.prepare(plan).request).toEqual(plan);
+    recent.record(id(1));
+    const events = { ...plan, eventsOnly: true };
+    expect(recent.prepare(events).request).toEqual(events);
+    const cursor = { cursor: "next-page" };
+    expect(recent.prepare(cursor)).toEqual({ request: cursor, query: undefined });
+    recent.record(id(4));
+    const { request, query } = recent.prepare(plan);
+    expect(request).toEqual({ ...plan, seenIds: [id(1), id(4)] });
+    expect(query).toEqual(plan);
+    expect(RecommendationRequest.safeParse(request).success).toBe(true);
+  });
+
+  it("never restores stale seen IDs from a restart or treats a dismissal as a soft hint", () => {
+    const recent = createRecentPicks();
+    recent.prepare(plan);
+    recent.record(id(1));
+    recent.record(id(2));
+    recent.record("opaque-id");
+    recent.record("11111111-1111-1111-1111-111111111111");
+    const restart = { ...plan, dismissedIds: [id(1)], seenIds: [id(3)] };
+    const { request, query } = recent.prepare(restart);
+    expect(query).toEqual({ ...plan, dismissedIds: [id(1)] });
+    expect(request).toEqual({ ...query, seenIds: [id(2)] });
+    expect(RecommendationRequest.safeParse(request).success).toBe(true);
+  });
+
+  it("remembers the most recent view once, with a per-card cutoff and no cross-session history", () => {
+    const recent = createRecentPicks();
+    recent.prepare(plan, 0);
+    recent.record(id(1), 0);
+    recent.record(id(2), 10);
+    recent.record(id(1), 20);
+    const later = 20 * 60_000;
+    expect(recent.prepare(plan, later + 10).request).toEqual({ ...plan, seenIds: [id(1)] });
+    expect(recent.prepare(plan, later + 20).request).toEqual(plan);
+    recent.record(id(3), later + 30);
+    expect(createRecentPicks().prepare(plan, later + 31).request).toEqual(plan);
+  });
+
+  it("bounds each refresh to the 12 most recently viewed distinct options", () => {
+    const recent = createRecentPicks();
+    recent.prepare(plan);
+    for (let i = 1; i <= 12; i++) recent.record(id(i));
+    recent.record(id(1));
+    recent.record(id(13));
+    expect(recent.prepare(plan).request).toEqual({
+      ...plan,
+      seenIds: [...Array.from({ length: 10 }, (_, i) => id(i + 3)), id(1), id(13)],
+    });
+  });
+
+  it("ignores filter order and passive learning, but clears after explicit interest edits", () => {
+    const recent = createRecentPicks();
+    recent.prepare({ ...plan, categories: ["bar", "cafe"] });
+    recent.record(id(1));
+    const next = { ...plan, categories: ["cafe", "bar"], taste: [{ interest: "cafes", weight: 0.2 }] };
+    expect(recent.prepare(next).request).toEqual({ ...next, seenIds: [id(1)] });
+    recent.clear();
+    expect(recent.prepare(next).request).toEqual(next);
+  });
+
+  it("starts fresh when the area, origin, timing, travel, company, budget or filters change", () => {
+    for (const change of [
+      { areaId: "les" }, { origin: { lat: 40.94, lon: -73.85 } }, { windowMinutes: 90 },
+      { at: "2026-12-25T20:00:00Z" }, { backBy: "2026-12-25T22:00:00Z" },
+      { travelMode: "walk" }, { company: "date" }, { youngestAge: 7 },
+      { mood: "active" }, { budget: { kind: "free" } }, { visitStyle: "takeout" },
+      { categories: ["bar"] }, { cuisines: ["thai"] }, { features: ["wifi"] }, { diets: ["vegan"] },
+    ] satisfies Partial<RecommendationRequest>[]) {
+      const recent = createRecentPicks();
+      recent.prepare(plan);
+      recent.record(id(1));
+      const next = { ...plan, ...change };
+      expect(recent.prepare(next).request).toEqual(next);
+      expect(recent.prepare(plan).request).toEqual(plan);
+    }
+  });
+});

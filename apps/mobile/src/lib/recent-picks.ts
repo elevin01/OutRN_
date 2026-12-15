@@ -1,0 +1,55 @@
+import { RecommendationRequest, type RecommendationsBody } from "@outrn/contracts";
+
+// Four pages at most, for the lifetime of a typical search. Never write this to device storage.
+const LIMIT = 12;
+const LIFETIME_MS = 20 * 60_000;
+
+// A response id can be any opaque string. Only UUIDs may go back in either feedback list.
+export function feedbackId(id: string): boolean {
+  return RecommendationRequest.shape.seenIds.safeParse([id]).success;
+}
+
+// Compare what the person asked for, independent of filter order and automatic taste updates.
+function intent(q: RecommendationRequest) {
+  const sorted = (ids?: string[]) => [...(ids ?? [])].sort();
+  return JSON.stringify([
+    q.areaId, q.origin?.lat, q.origin?.lon, q.travelMode,
+    q.windowMinutes, q.at, q.backBy,
+    q.budget ?? { kind: "any" }, q.mood, q.company, q.youngestAge,
+    q.visitStyle ?? "dine_in",
+    sorted(q.categories), sorted(q.cuisines), sorted(q.diets), sorted(q.features),
+  ]);
+}
+
+export function createRecentPicks() {
+  const shown = new Map<string, number>();
+  let active: string | undefined;
+
+  function record(id: string, now = Date.now()) {
+    if (!feedbackId(id)) return;
+    shown.delete(id);
+    shown.set(id, now);
+    if (shown.size > LIMIT) shown.delete(shown.keys().next().value!);
+  }
+
+  // Keep seenIds out of the editable query and the parallel event request. A cursor restart
+  // may contain an old list from the server. Always rebuild it from the current session.
+  function prepare(body: RecommendationsBody, now = Date.now()) {
+    if ("cursor" in body) return { request: body, query: undefined };
+    const { seenIds: _old, ...query } = body;
+    if (query.eventsOnly) return { query, request: query };
+    const key = intent(query);
+    if (key !== active) {
+      shown.clear();
+      active = key;
+    }
+    for (const [id, at] of shown) {
+      if (now < at || now - at >= LIFETIME_MS || query.dismissedIds?.includes(id))
+        shown.delete(id);
+    }
+    const request = shown.size ? { ...query, seenIds: [...shown.keys()] } : query;
+    return { request, query };
+  }
+
+  return { prepare, record, clear: () => shown.clear() };
+}

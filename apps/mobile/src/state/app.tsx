@@ -26,6 +26,7 @@ import {
 import { deviceOrigin } from "../lib/device-location";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
+import { createRecentPicks, feedbackId } from "../lib/recent-picks";
 export type SavedPlace = { id: string; name: string; category: string };
 export type Outing = {
   item: RecommendationItem;
@@ -34,7 +35,6 @@ export type Outing = {
   arrived: boolean;
 };
 const KEY = "outrn.saved.v1";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DISMISSED = 200;
 function useAppState() {
   const preferences = usePreferences();
@@ -60,7 +60,10 @@ function useAppState() {
   // Keep the existing feedback behavior, with one shared preference writer.
   const learned = useRef(new Set<string>());
   const dismissed = useRef<string[]>([]);
+  const [recent] = useState(createRecentPicks);
   function setTaste(taste: Taste) {
+    // Explicit changes to interests start a new search. Passive feedback keeps the deck history.
+    if (taste.weights !== preferences.current.current.taste.weights) recent.clear();
     void preferences.update({ taste });
   }
   // Happening soon: the same search, events only, beside the main one. Optional: a failure shows nothing.
@@ -114,7 +117,7 @@ function useAppState() {
     if (!preferences.ready) return;
     if (
       signal === "not_for_me" &&
-      UUID.test(item.id) &&
+      feedbackId(item.id) &&
       !dismissed.current.includes(item.id)
     )
       dismissed.current = [...dismissed.current, item.id].slice(-MAX_DISMISSED);
@@ -127,7 +130,7 @@ function useAppState() {
     }
     const current = preferences.current.current.taste;
     const next = learnFrom(current, item.interests, signal);
-    if (next !== current) setTaste(next);
+    if (next !== current) void preferences.update({ taste: next });
   }
   async function search(
     body: RecommendationsBody,
@@ -145,20 +148,20 @@ function useAppState() {
     setError(undefined);
     setResult(undefined);
     const offered = areasRef.current;
-    const request = withTaste(body);
-    if ("areaId" in request) {
-      setQuery(request);
+    const { query: plan, request } = recent.prepare(withTaste(body));
+    if (plan) {
+      setQuery(plan);
       const setup = preferences.current.current.setup;
       if (setup.completed && offered) {
         void preferences.update({
           setup: {
             ...setup,
-            areaId: request.areaId,
+            areaId: plan.areaId,
             travelMode:
-              request.travelMode ||
-              offered.areas.find((area) => area.id === request.areaId)
+              plan.travelMode ||
+              offered.areas.find((area) => area.id === plan.areaId)
                 ?.defaultTravelMode,
-            originSource: request.origin ? "device" : "area",
+            originSource: plan.origin ? "device" : "area",
           },
         });
       }
@@ -167,7 +170,7 @@ function useAppState() {
       const data = await api.recommend(request, controller.signal);
       if (!controller.signal.aborted) {
         setResult(data);
-        if ("areaId" in request) refreshHappening(request);
+        if (plan) refreshHappening(plan);
       }
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -357,6 +360,7 @@ function useAppState() {
     tasteHydrated: preferences.ready,
     setTaste,
     learn,
+    recordPick: recent.record,
     firstArrival,
     dismissArrival: () => setFirstArrival(false),
     happening,
