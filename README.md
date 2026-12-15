@@ -32,6 +32,19 @@ sources ──▶ raw store ──▶ identity ──▶ facts (append-only) ─
 - **Fewer than three is a real answer.** The engine names the specific relaxation; it never widens a
   budget, accessibility or travel constraint silently.
 
+## How Now picks three
+
+A broad search balances the time available, company, interests and variety. For the same plan,
+send `seenIds` to prefer suitable unseen options within each standing. A new search can reuse
+a Ready option when alternatives run out. A dismissal removes the option. The stored order stays
+fixed while paging, and the paging snapshot omits the list of viewed IDs.
+
+A favorite, an imminent ticketed event or a nearby game can earn a first-page spot marked
+*Check first*. For the event and game promotion the venue must have a site to check and the only
+uncertainty must be ticket admission or opening hours respectively. This leaves eligibility,
+age checks and warnings intact. Travel estimates account for bridges across the lower Hudson
+and Long Island Sound. They still use estimated speeds and distances.
+
 ## Quick start
 
 Requirements: Node 22+, pnpm 10, PostgreSQL 16 with PostGIS (local), or a Supabase project.
@@ -243,7 +256,7 @@ reads, so a capture replays the same destinations.
 **Venues' own websites** fill in the hours no other source publishes (outside the city, four in five
 places list none), and list what is on at theatres, cinemas, music rooms and arts centers. `outrn firstparty
 discover --area <slug>` registers the website of each venue with no published hours, and of every
-theatre, cinema, music room, arts center, museum and community center whatever its hours, when it is the
+theatre, cinema, music room, arts center, museum, community center, bowling alley, arcade and activity venue regardless of its hours, when it is the
 venue's own: never a social network, review site, map, booking or ordering service. `outrn firstparty
 run --area <slug>` then reads them:
 - **robots.txt first** (RFC 9309), read once a day per site: a page it disallows for our agent, or a

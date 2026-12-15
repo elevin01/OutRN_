@@ -712,6 +712,7 @@ describe("selection: diversity and fewer than three", () => {
     expect(suitsCompany(venue({ id: "unknown", category: "restaurant", point: NEAR }), "date")).toBe(true);
     // Friends: the pub is theirs.
     expect(suitsCompany(pub, "friends")).toBe(true);
+    expect(ids([wine, pub], "friends")[0]).toBe("pub");
   });
 
   it("a much better place keeps its place: variety breaks near-ties, it doesn't bury the best option", () => {
@@ -2399,6 +2400,16 @@ describe("destinations worth the drive", () => {
     expect(garden.unresolved).toContain("HOURS_UNKNOWN");
   });
 
+  it("a generic park tag cannot override a destination that keeps its own hours", () => {
+    for (const kind of ["garden", "estate", "zoo", "amusement"]) {
+      const c = destination({ id: kind, category: "park", point: NEAR }, { kind });
+      const e = one(c, ctx("2026-10-03 12:00", 180));
+      expect(e.class, kind).toBe("check_first");
+      expect(e.unresolved, kind).toContain("HOURS_UNKNOWN");
+      expect(e.reasons, kind).not.toContain("DAWN_TO_DUSK");
+    }
+  });
+
   it("an amusement park with no current hours is Check first, in season or out, never open dawn to dusk", () => {
     const playland = destination({ id: "playland", category: "attraction", point: NEAR }, { kind: "amusement", note: "an Art Deco amusement park with a boardwalk on the Sound" });
     for (const at of ["2026-10-03 12:00", "2026-07-11 12:00"]) {
@@ -2539,5 +2550,85 @@ describe("likely open: no hours listed, where most places like it nearby are ope
     // Public-holiday rules on a holiday are read approximately: Monday 12 October 2026 is Columbus Day.
     const holiday = listed("restaurant", 9, 1).map((c) => venue({ id: c.id, category: "restaurant", hours: "Mo-Su 11:00-22:30; PH off", point: FAR }));
     expect(evaluateAll([unlisted, ...holiday], ctx("2026-10-12 19:30", 180), POLICIES).find((e) => e.candidate.id === "unlisted")!.likelyOpen).toBeUndefined();
+  });
+});
+
+describe("variety and refresh on Now", () => {
+  const meals = () => ["Thai", "Ethiopian", "Indian"].map((id) => venue({ id, category: "restaurant" }));
+  const ids = (items: Evaluation[]) => items.map((e) => e.candidate.id);
+  const withSite = (c: Candidate) => {
+    c.facts.website = { value: { value: "https://example.org/visit" }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    return c;
+  };
+  const afternoon = (over: Partial<RequestContext> = {}) => ctx("2026-10-03 14:00", 180, over);
+  const evening = (over: Partial<RequestContext> = {}) => ctx("2026-10-03 19:00", 240, { company: "friends", ...over });
+
+  it("tries unseen Ready options before repeating a different kind, with dismissals and closures still excluded", () => {
+    const seenIds = ["Books", "Park", "Sushi"];
+    const pool = [
+      venue({ id: "Books", category: "bookshop" }), venue({ id: "Park", category: "park" }),
+      venue({ id: "Sushi", category: "restaurant" }), venue({ id: "Gone", category: "museum" }),
+      venue({ id: "Closed", category: "gallery", hours: "Mo-Fr 09:00-17:00" }), ...meals(),
+    ];
+    const result = recommend(pool, afternoon({ seenIds, dismissedIds: ["Gone"] }), POLICIES);
+    expect(ids(result.items).sort()).toEqual(ids(result.ordered).filter((id) => !seenIds.includes(id)).sort());
+    expect(ids(result.items).sort()).toEqual(["Ethiopian", "Indian", "Thai"]);
+    expect(ids(result.ordered).slice(3).sort()).toEqual(seenIds);
+  });
+
+  it("keeps a useful repeat before an uncertain substitute once the fresh Ready choices run out", () => {
+    const pool = [...meals(), venue({ id: "Gallery", category: "gallery", hours: null })];
+    const result = recommend(pool, afternoon({ seenIds: ["Thai"] }), POLICIES);
+    expect(ids(result.items)[2]).toBe("Thai");
+    expect(result.items.every((e) => e.class === "ready")).toBe(true);
+  });
+
+  it("does not mistake one saved meal for an all-food search", () => {
+    const pool = [...meals(), venue({ id: "Park", category: "park" }), venue({ id: "Books", category: "bookshop" })];
+    const result = recommend(pool, afternoon({ taste: new Map([["food", 0.1]]) }), POLICIES);
+    expect(ids(result.items)).toContain("Park");
+    expect(ids(result.items)).toContain("Books");
+  });
+
+  it("makes room for a second favorite without repeatedly pinning it on refresh", () => {
+    const pool = [...meals(), withSite(venue({ id: "Gallery", category: "gallery", hours: null }))];
+    const search = (seenIds: string[]) => recommend(pool, afternoon({ taste: new Map([["food", 1], ["art", 1]]), seenIds }), POLICIES).items;
+    expect(ids(search([]))).toContain("Gallery");
+    expect(ids(search(["Gallery"]))).not.toContain("Gallery");
+  });
+
+  it("keeps a nearby game checkable for a group with the hours caveat intact", () => {
+    const rink = () => venue({ id: "Rink", category: "activity", subtype: "ice_rink", hours: null });
+    const pick = (r: Candidate, over: Partial<RequestContext> = {}) =>
+      recommend([...meals(), r], evening(over), POLICIES).items.find((e) => e.candidate.id === "Rink");
+    expect(pick(withSite(rink()))).toMatchObject({ class: "check_first", unresolved: ["HOURS_UNKNOWN"] });
+    expect(pick(rink())).toBeUndefined();
+    expect(pick(withSite(rink()), { seenIds: ["Rink"] })).toBeUndefined();
+    expect(pick(withSite(rink()), { company: "alone" })).toBeUndefined();
+    expect(pick(withSite(rink()), { categories: ["restaurant", "activity"] })).toBeUndefined();
+    expect(pick(withSite(rink()), { mood: "food" })).toBeUndefined();
+  });
+
+  it("offers an imminent show with a site to check, preserving ticket uncertainty and the audience", () => {
+    const show = () => venue({
+      id: "Jazz", kind: "occurrence", category: "live_music", hours: null, admission: "ticket",
+      occurrence: { id: "Jazz", title: "Jazz trio", start: fromLocal("2026-10-03", 20 * 60, TZ), end: fromLocal("2026-10-03", 22 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" },
+    });
+    const pick = (c: Candidate) => recommend([...meals(), c], evening(), POLICIES).items.find((e) => e.candidate.id === "Jazz");
+    expect(pick(withSite(show()))).toMatchObject({ class: "check_first", unresolved: ["ADMISSION_UNCONFIRMED"], cta: "book" });
+    expect(pick(show())).toBeUndefined();
+    const kids = withSite(show());
+    kids.facts.audience = { value: { kids: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    expect(pick(kids)).toBeUndefined();
+    const sold = withSite(show());
+    sold.occurrence!.status = "sold_out";
+    expect(pick(sold)).toBeUndefined();
+  });
+
+  it("recognizes a pizza shop under a broad Italian tag without changing cuisine filters", () => {
+    const place = venue({ name: "Central Pizza", category: "restaurant", cuisine: ["italian"] });
+    expect(suitsCompany(place, "date")).toBe(false);
+    expect(suitsCompany(place, "friends")).toBe(true);
+    expect(cuisinesOf(place)).toEqual(["italian"]);
   });
 });

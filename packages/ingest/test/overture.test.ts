@@ -32,7 +32,9 @@ beforeAll(async () => {
   db = new pg.Pool({ connectionString: TEST_URL });
   await db.query("create extension if not exists postgis; create extension if not exists pgcrypto;");
   await reset(db);
-  await ingestOsmArea(db, { areaSlug: "les", fromFile: FIXTURE });
+  // Evaluate OSM at capture time. On a wall clock two years after Hester's edit,
+  // a separate low-confidence verification task would predate the closure under test.
+  await ingestOsmArea(db, { areaSlug: "les", fromFile: FIXTURE, clock: () => new Date("2026-09-26T14:39:11Z") });
 });
 
 afterAll(async () => {

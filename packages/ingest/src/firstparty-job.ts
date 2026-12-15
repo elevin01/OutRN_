@@ -28,7 +28,7 @@ import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEv
  * class) and dated occurrences, then re-materialize the venue. Raw HTML is never stored.
  *
  * Sites are registered by hand (`firstparty add`) or found (`discoverSites`): a venue's own website,
- * when no source publishes its hours. Every request, whichever host it goes to (a redirect, a site
+ * when it may publish events or no source publishes its hours. Every request, whichever host it goes to (a redirect, a site
  * that moved, a retry), passes one gate first (hostGate): the host is not backing off, its
  * robots.txt (RFC 9309, read once a day per host) allows that very path, and one of the host's four
  * requests for the day is reserved for it, robots.txt reads included. Requests to a host are at least
@@ -62,7 +62,7 @@ interface SiteRow {
   url: string;
   fetch_interval_h: number;
   auto: boolean;
-  /** Its venue is a kind whose site is read for its events (EVENT_VENUES): they come before its hours page. */
+  /** Its venue is a kind whose site is read for its events (LISTING_SITES): they come before its hours page. */
   lists_events: boolean;
 }
 
@@ -134,7 +134,7 @@ export function ownSiteUrl(raw: string | null | undefined): string | null {
 export const EVENT_VENUES: ReadonlySet<string> = new Set(["theatre", "cinema", "live_music", "arts_centre", "museum", "community"]);
 
 export interface DiscoverSummary {
-  /** Venues with a website and no published hours. */
+  /** Venues with a website and either missing hours or potential event listings. */
   candidates: number;
   registered: number;
   /** Their website is not their own (social, review, ordering, booking). */
@@ -142,7 +142,15 @@ export interface DiscoverSummary {
 }
 
 /**
- * Register the own websites of venues (of one area, or all) that no source publishes hours for.
+ * Rinks, arcades and bowling alleys can publish public sessions even when
+ * their building hours are known. Read their structured listings through the
+ * existing site gate without widening the optional paid extraction job.
+ */
+const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling"];
+
+/**
+ * Register venues with missing hours and sites that may list events even when their hours are known.
+ * In a limited batch, check listings before filling gaps in opening hours.
  * Already registered venues are left as they are; a venue that later gets published hours keeps its
  * site, whose hours then stand beside the others' (the materializer weighs them).
  */
@@ -156,8 +164,8 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
         where v.publish_state <> 'merged' and ($1::uuid is null or v.area_id = $1)
           and (h.subject_id is null or h.evidence_class = 'estimate' or v.category = any($3::text[]))
           and not exists (select 1 from firstparty_sites f where f.venue_id = v.id)
-        order by v.id limit $2`,
-      [areaId, opts.limit ?? 100_000, [...EVENT_VENUES]],
+        order by "listsEvents" desc, v.id limit $2`,
+      [areaId, opts.limit ?? 100_000, LISTING_SITES],
     )
   ).rows;
   const s: DiscoverSummary = { candidates: rows.length, registered: 0, notOwn: 0 };
@@ -416,7 +424,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
         where f.enabled and ($3::uuid is null or v.area_id = $3)
           and ($2 or f.last_fetched_at is null or f.last_fetched_at < now() - (f.fetch_interval_h || ' hours')::interval)
         order by f.last_fetched_at nulls first, v.category = any($4::text[]) desc, f.id limit $1`,
-      [opts.limit ?? 50, opts.force ?? false, areaId, [...EVENT_VENUES]],
+      [opts.limit ?? 50, opts.force ?? false, areaId, LISTING_SITES],
     )
   ).rows;
   // Hosts many venues share (a town's parks pages, a chain's store pages): only their structured data is read.
