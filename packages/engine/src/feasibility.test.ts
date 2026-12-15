@@ -1224,6 +1224,37 @@ describe("feasibility: scheduled closure", () => {
 });
 
 describe("visit: what it takes, and takeout", () => {
+  it("fits a published counter stop into a short break without shrinking regular dinners or overriding kitchen hours", () => {
+    const at = ctx("2026-12-18 21:00", 50);
+    const stop = venue({ category: "restaurant", subtype: "counter_service" });
+    expect(one(stop, at).timing?.visit).toEqual({ style: "counter", minMinutes: 20, typicalMinutes: 25, isEstimate: true });
+    expect(one(stop, ctx("2026-12-18 21:30", 50)).class).toBe("ineligible");
+    expect(one(stop, { ...at, visitStyle: "takeout" }).timing?.visit.style).toBe("takeout");
+    expect(one(venue({ category: "restaurant", name: "Pizza by the slice" }), at).class).toBe("ineligible");
+    expect(one(venue({ category: "restaurant", subtype: "counter_service", kitchen: "Mo-Su 11:00-20:30" }), at).class).toBe("ineligible");
+    stop.facts.subtype!.conflict = true;
+    expect(one(stop, at).class).toBe("ineligible");
+    stop.facts.subtype!.conflict = false;
+    stop.facts.subtype!.evidenceClass = "estimate";
+    expect(one(stop, at).class).toBe("ineligible");
+  });
+
+  it("gives a quick order more weight during short breaks and explicit searches than on an open evening", () => {
+    const stop = venue({ category: "restaurant", subtype: "counter_service" });
+    const evening = ctx("2026-12-18 18:00", 180);
+    const lift = (query: RequestContext) => {
+      const plain = one(stop, query);
+      const tip = { ...stop.facts.name!, value: { text: "Ask which slice just came out." } };
+      const idea = one({ ...stop, facts: { ...stop.facts, outing_tip: tip } }, query);
+      expect(idea.reasons).toContain("OUTING_IDEA");
+      return idea.scores.appeal - plain.scores.appeal;
+    };
+    expect(lift(evening)).toBe(0);
+    expect(lift({ ...evening, categories: ["restaurant"] })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+    expect(lift({ ...evening, windowMinutes: 60 })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+    expect(lift({ ...evening, backBy: new Date(+evening.now + 60 * 60_000) })).toBeCloseTo(APPEAL_WEIGHTS.outingIdea);
+  });
+
   it("a sit-down dinner takes longer than lunch; the minimum is what feasibility used", () => {
     const r = venue({ category: "restaurant", hours: "Mo-Su 11:00-23:00" });
     expect(one(r, ctx("2026-10-03 19:00", 180)).timing!.visit).toEqual({ style: "dine_in", minMinutes: 60, typicalMinutes: 80, isEstimate: true });

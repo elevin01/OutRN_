@@ -143,7 +143,13 @@ export function scoreCandidate(
   // general venue suggestions to a specific performance.
   if (c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
-    if (c.kind === "venue") appeal += APPEAL_WEIGHTS.outingIdea;
+    // A concrete order helps on a short break. When friends have the evening
+    // free, a snack should not outrank a full outing just because it has a menu tip.
+    const quickStop = t.visit.style === "counter" && t.visit.typicalMinutes <= 30;
+    const broad = !ctx.categories?.length && !ctx.cuisines?.length && !ctx.diets?.length && !ctx.mood;
+    const minutes = ctx.backBy ? Math.min(windowMinutes, minutesBetween(ctx.now, ctx.backBy)) : windowMinutes;
+    const weight = quickStop && broad ? Math.max(0, Math.min(1, (150 - minutes) / 60)) : 1;
+    if (c.kind === "venue") appeal += APPEAL_WEIGHTS.outingIdea * weight;
   }
   if (c.hasLandmarkId) {
     appeal += 0.1;

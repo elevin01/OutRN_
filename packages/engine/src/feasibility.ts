@@ -8,7 +8,7 @@ import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
-import { FOOD_CATEGORIES, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import { FOOD_CATEGORIES, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -159,6 +159,10 @@ export function kitchenAt(c: Candidate, at: Date): { opensAt: Date | null; lastO
 const TIME_EXCLUSIONS: ReadonlySet<ExclusionCode> = new Set(["NOT_ENOUGH_TIME", "CLOSED_ON_ARRIVAL", "KITCHEN_CLOSED", "EVENT_ENDS_AFTER_DEADLINE"]);
 
 export function evaluateFeasibility(c: Candidate, ctx: RequestContext, policy: CategoryPolicy): FeasibilityOutcome {
+  // Only change category estimates. A published service duration, last order or lead time still wins.
+  if (isCounterService(c)) {
+    policy = { ...policy, minUsefulMinutes: 20, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: 20 };
+  }
   const r = evaluateWithParking(c, ctx, policy);
   // When a scheduled closure is what leaves no worthwhile visit, the place is closing for good, not
   // short of time: more time would not admit it. Decided exactly, by the same visit without it.
