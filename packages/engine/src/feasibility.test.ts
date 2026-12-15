@@ -2566,6 +2566,49 @@ describe("likely open: no hours listed, where most places like it nearby are ope
   });
 });
 
+describe("entry requirements for planned outings", () => {
+  const rules = (c: Candidate, value: object) => {
+    c.facts.entry_rules = { value, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    return c;
+  };
+  const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
+
+  it("reserves a check-in before the booked session and excludes solo visitors from group games", () => {
+    const c = rules(venue({ category: "activity", admission: "reservation" }), { leadMinutes: 15, requiresGroup: true });
+    expect(one(c, afternoon(75)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    expect(one(c, afternoon(120, { company: "alone" })).excludedBy).toBe("GROUP_REQUIRED");
+    const result = one(c, afternoon(100, { company: "date" }));
+    expect(result.class).toBe("check_first");
+    const step = planSteps(result, afternoon(100)).find((s) => s.kind === "arrive")!;
+    expect(step.text).toContain("check-in");
+    expect(+result.timing!.arrival - +step.at).toBe(15 * 60000);
+  });
+
+  it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
+    const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
+    expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(c, afternoon(180, { company: "family", youngestAge: 30 })).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(c, afternoon(180, { company: "family", youngestAge: 6 })).unresolved).toContain("ADMISSION_UNCONFIRMED");
+  });
+
+  it("allows an earlier visit to end at the age cutoff and rejects an evening or overnight visit", () => {
+    const c = rules(venue({ category: "bar", hours: "Mo-Su 12:00-03:00" }), { adultsFromHour: 19 });
+    const at = (time: string) => one(c, ctx("2026-12-19 " + time, 240, { youngestAge: 20 }));
+    expect(at("16:00").timing?.latestFinish).toEqual(fromLocal("2026-12-19", 19 * 60, TZ));
+    expect(at("20:00").excludedBy).toBe("AGE_RESTRICTED");
+    expect(at("01:00").excludedBy).toBe("AGE_RESTRICTED");
+  });
+
+  it("allows leaving public skate early without assuming walk-ins or permitting late arrivals", () => {
+    const c = venue({ kind: "occurrence", category: "event_site", admission: "unknown", hours: null,
+      occurrence: { id: "ice", title: "Public skate", start: fromLocal("2026-12-19", 14 * 60, TZ), end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
+    expect(one(c, afternoon(150)).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+    c.facts.event_kind = { value: { interests: ["sports"], selfPaced: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    expect(one(c, afternoon(150))).toMatchObject({ class: "check_first", unresolved: ["ADMISSION_UNKNOWN"], timing: { usefulMinutes: 90 } });
+    expect(one(c, ctx("2026-12-19 14:10", 120)).excludedBy).toBe("EVENT_STARTED");
+  });
+});
+
 describe("variety and refresh on Now", () => {
   const meals = () => ["Thai", "Ethiopian", "Indian"].map((id) => venue({ id, category: "restaurant" }));
   const ids = (items: Evaluation[]) => items.map((e) => e.candidate.id);

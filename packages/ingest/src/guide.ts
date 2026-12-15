@@ -4,6 +4,7 @@ import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outr
 import { resolveOne } from "@outrn/identity";
 import { finishRun, startRun } from "@outrn/sources";
 import { ingestEvents } from "./events.js";
+import { applyGuideClosures } from "./guide-closures.js";
 import { GUIDE } from "./guide-data.js";
 import { seasonalEvents } from "./seasonal.js";
 
@@ -28,7 +29,10 @@ export interface GuideVenue {
   minimum?: number;
   typical?: number;
   /** Evening door rules can be stricter than afternoon family hours. */
-  eveningAge?: number;
+  adultsFromHour?: number;
+  familyOnly?: true;
+  requiresGroup?: true;
+  leadMinutes?: number;
 }
 
 const SOURCE = "local_guide";
@@ -60,7 +64,13 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   // A listing is not proof that a business is operating. A reported closure wins.
   add("business_status", { status: "operating" }, true);
   if (v.subtype) add("subtype", { value: v.subtype });
-  if (v.eveningAge !== undefined) add("age_limit", { minAge: v.eveningAge }, true);
+  const { familyOnly, requiresGroup, leadMinutes, adultsFromHour } = v;
+  if (familyOnly || requiresGroup || leadMinutes || adultsFromHour) {
+    add("entry_rules", {
+      ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
+      ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
+    });
+  }
   if (v.minAge !== undefined) add("age_limit", { minAge: v.minAge });
   if (v.minimum) add("min_useful_minutes", { minutes: v.minimum });
   if (v.price) add("price", { ...v.price, currency: "USD", basis: "per_person" });
@@ -75,7 +85,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
   const runId = await startRun(db, { sourceId: SOURCE, areaId: area.id, kind: "replay", params: { areaSlug } });
   try {
     const counts = await withTx(db, async (tx) => {
-      const touched = new Set<string>();
+      const touched = new Set(await applyGuideClosures(tx, areaSlug, runId, now));
       const active: string[] = [];
       let inserted = 0;
       for (const v of entries) {
@@ -116,7 +126,9 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       return { venues: active.length, inserted, retired: retired.rows.length };
     });
     const events = areaSlug === "white_plains" ? seasonalEvents(now) : [];
-    const listing = events.length ? await ingestEvents(db, { source: SOURCE, events }, { areaSlug, replay: true, now }) : null;
+    const listing = areaSlug === "white_plains"
+      ? await ingestEvents(db, { source: SOURCE, events }, { areaSlug, replay: true, now, complete: true })
+      : null;
     if (listing?.rejected.length) throw new Error(JSON.stringify(listing.rejected));
     const result = { ...counts, events: listing?.written ?? 0 };
     await finishRun(db, runId, { status: "succeeded", counts: result });

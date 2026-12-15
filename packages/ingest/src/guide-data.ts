@@ -1,13 +1,18 @@
 import type { GuideVenue } from "./guide.js";
 
+import { FOOD_GUIDE } from "./guide-food.js";
+import { EXTRA_GUIDE } from "./guide-extras.js";
+
 export const GUIDE: GuideVenue[] = [
+  ...EXTRA_GUIDE,
+  ...FOOD_GUIDE,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",
     url: "https://gutterbarbowl.com/lower-east-side",
     sources: ["https://gutterbarbowl.com/gutter-faq", "https://gutterbarbowl.com/les-party-info"],
     hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00",
-    through: "2026-12-23", admission: "walk_in", eveningAge: 21,
+    through: "2026-12-23", admission: "walk_in", adultsFromHour: 19,
     tip: "Put your name down for a bowling lane, up to six players. Bring physical ID. Ages 21+ from 7pm.",
   },
   {
@@ -15,7 +20,7 @@ export const GUIDE: GuideVenue[] = [
     lat: 40.7188557, lon: -73.9883675, pin: "LES capture, OpenStreetMap node 11918630622",
     url: "https://www.sourmousenyc.com/play",
     hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
-    through: "2026-12-23", admission: "walk_in", eveningAge: 21,
+    through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
     tip: "Play pool, then challenge the winners at ping pong. Tables are first come, first served. Expect 21+ after 8pm.",
   },
   {
@@ -32,8 +37,8 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 11:00-21:00; Fr-Sa 11:00-22:00; Su 11:00-20:00",
     through: "2026-12-23",
     admission: "walk_in",
-    tip: "Play 18 glow-in-the-dark holes upstairs at Ridge Hill. Bring eligible ID for the $14 discount rate.",
-    price: { min: 14, max: 16 },
+    tip: "Play 18 glow-in-the-dark holes upstairs at Ridge Hill. Lowest score picks the arcade game. Bring ID for eligible discounts.",
+    price: { min: 16 },
     typical: 60,
   },
   {
@@ -48,7 +53,7 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00",
     through: "2026-12-20",
     admission: "reservation_available",
-    tip: "Reserve one of 56 lanes or try the arcade while you wait. Walk-ins depend on lane availability.",
+    tip: "Play a best-of-three frame challenge. Loser picks the arcade rematch. Reserve a lane or check the wait.",
   },
   {
     key: "hudson_river_museum",
@@ -63,8 +68,8 @@ export const GUIDE: GuideVenue[] = [
     hours: "We-Fr 12:00-17:00; Sa-Su 11:00-17:00; Fr[1] 12:00-20:00; Jan 01,Jun 19,Jul 04,Dec 25 off; Nov Th[4] off",
     through: "2027-01-31",
     admission: "ticket",
-    tip: "Visit the galleries ($15 adults, $8 ages 3–18). Book weekend planetarium shows separately for $8 extra per adult.",
-    price: { min: 8, max: 15 },
+    tip: "Pair the galleries with a planetarium show on weekends. Book it separately ($8 extra per adult). Ages 3–18 pay $8 to enter.",
+    price: { min: 15 },
   },
   {
     key: "5th_dimension_vr",
@@ -80,10 +85,10 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 15:00-22:00; Fr 12:00-23:00; Sa 10:00-23:00; Su 10:00-22:00; 2026 Dec 21-23 12:00-22:00; 2026 Dec 24 12:00-18:00; 2026 Dec 25 off; 2026 Dec 28-31 12:00-22:00",
     through: "2026-12-31",
     admission: "reservation_available",
-    tip: "Reserve a VR station and arrive 15 minutes early. The 30-minute slot includes 10 minutes of training. Ages 8+.",
+    tip: "Run a sandwich shop together in Cook Out. Book one VR station each. Arrive 15 min early. Training takes 10 min. Ages 8+.",
     minAge: 8,
     price: { min: 25.99, max: 75.99 },
-    minimum: 30,
+    minimum: 30, leadMinutes: 15,
   },
   {
     key: "puzzle_parlour_white_plains",
@@ -101,7 +106,7 @@ export const GUIDE: GuideVenue[] = [
     admission: "reservation",
     tip: "Book an hour-long escape for 2–8. Arrive 15 min early. Best for ages 10+. Kids 14 and under need a paying adult.",
     price: { min: 28.99, max: 49.99 },
-    minimum: 60,
+    minimum: 60, requiresGroup: true, leadMinutes: 15,
   },
   {
     key: "neuberger_museum_of_art",

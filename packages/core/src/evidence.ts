@@ -80,6 +80,7 @@ export const ATTRIBUTES = [
   "event_kind",
   "destination",
   "outing_tip",
+  "entry_rules",
   "audience",
   "popularity",
   "crowd_level",

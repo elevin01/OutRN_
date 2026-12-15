@@ -167,8 +167,11 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);
   const factLine = parts.join(" · ");
 
-  const s = reasonNotes(e, tz).map((n) => n.text);
-  const sentence = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const notes = reasonNotes(e, tz);
+  const idea = notes.find((n) => n.code === "OUTING_IDEA")?.text;
+  const s = notes.filter((n) => n.code !== "OUTING_IDEA").map((n) => n.text);
+  const summary = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const sentence = [idea, summary].filter(Boolean).join(" ");
 
   const caveats = caveatNotes(e).map((n) => n.text);
   const caveat = caveats.length ? `Check first: ${caveats.join("; ")}` : null;
@@ -207,7 +210,11 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const la = t.latestArrival && t.latestArrival >= t.arrival ? t.latestArrival : null;
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const note = startedBefore ? ` (it started at ${at(o!.start)}; joining late)` : missed === "last_entry" ? " (last entry may have passed)" : missed === "event_entry" ? " (the entry cutoff may have passed)" : "";
-  steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
+  const lead = (e.candidate.facts.entry_rules?.value as { leadMinutes?: number } | undefined)?.leadMinutes;
+  if (lead && !o && !opensThen) {
+    const checkIn = addMinutes(t.arrival, -lead);
+    steps.push({ kind: "arrive", at: checkIn, isEstimate: true, text: `Arrive around ${at(checkIn)} for check-in. Allow ${lead} min before your session.` });
+  } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
   if (la && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });

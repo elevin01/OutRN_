@@ -89,6 +89,7 @@ describe.each(SHELLS)("pnpm real (%s)", (shell) => {
     expect(r.out).toMatch(/Serving bronxville les on http:\/\/127\.0\.0\.1:4000/);
     expect(r.out).toContain("API STARTED");
     expect(r.out).toMatch(/photos +3 for/);
+    for (const area of ["bronxville", "les"]) expect(r.log).toContain(`ingest guide --area ${area}`);
     // Every command that reached a database reached the local outrn_real, whatever DATABASE_URL said.
     for (const call of r.pnpmCalls) expect(call).toContain(`DATABASE_URL=${LOCAL_DB}`);
     expect(r.log.match(/drop database[^|]*/g)).toEqual(["drop database if exists outrn_real -c create database outrn_real "]);

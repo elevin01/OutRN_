@@ -222,6 +222,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
+  const rules = fact<{ familyOnly?: true; requiresGroup?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const entry = rules && !rules.isEstimate ? rules.value : undefined;
+  if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
+  if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
   if (limit && limit.minAge > 0 && youngest !== undefined) {
@@ -267,11 +271,12 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   // A destination may be farther when there is time for it (see maxTravelFor).
   if (travel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
   const departAt = ctx.now;
-  let arrival = addMinutes(departAt, travel.minutes + policy.admissionBufferMinutes);
+  const buffer = Math.max(policy.admissionBufferMinutes, entry?.leadMinutes ?? 0);
+  let arrival = addMinutes(departAt, travel.minutes + buffer);
   // Waiting outside for an opening (the venue's or its kitchen's) is not a plan: when the visit starts
   // later than the trip would arrive, leave later so the trip arrives then. The time before is the user's.
   const naturalArrival = arrival;
-  const leaveFor = (arrivalAt: Date): Date => (arrivalAt > naturalArrival ? addMinutes(arrivalAt, -(travel.minutes + policy.admissionBufferMinutes)) : departAt);
+  const leaveFor = (arrivalAt: Date): Date => (arrivalAt > naturalArrival ? addMinutes(arrivalAt, -(travel.minutes + buffer)) : departAt);
 
   // Deadline, with return travel when the user must be back.
   let deadline = deadlineOf(ctx);
@@ -279,11 +284,20 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ctx.backBy) {
     const backHour = localClock(ctx.backBy, ctx.timezone).hour;
     returnTravel = estimateTravel(c.point, ctx.origin, ctx.mode, { hourLocal: backHour, ...parking });
+    if (returnTravel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
     const mustLeaveBy = addMinutes(ctx.backBy, -(returnTravel.minutes + 5));
     if (mustLeaveBy < deadline) deadline = mustLeaveBy;
   }
   // Nothing counts after a scheduled closure: it bounds every visit like the user's own deadline
   // (arrivals, waits, useful time, events). Timing still reports the user's deadline.
+  if (entry?.adultsFromHour && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
+    // The stricter hours last through the overnight service. A daytime visit
+    // can still fit if it wraps up before the change at the door.
+    const at = localClock(arrival, c.timezone);
+    if (at.hour < 6 || at.hour >= entry.adultsFromHour) return out("AGE_RESTRICTED");
+    const door = fromLocal(at.date, entry.adultsFromHour * 60, c.timezone);
+    if (door < deadline) deadline = door;
+  }
   const userDeadline = deadline;
   if (closureAt && closureAt < deadline) deadline = closureAt;
   const closureBinds = closureAt !== null && deadline === closureAt;
@@ -325,7 +339,8 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (!o.end) unresolved.push("HOURS_APPROXIMATE");
     // A small overrun of the user's own deadline is tolerated, and a walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
-    if ((end > addMinutes(userDeadline, 15) && !walkInPopUp) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
+    const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
+    if ((end > addMinutes(userDeadline, 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
     // Arriving early is waiting, not useful time: useful time starts at the event.
     const effectiveStart = arrival < o.start ? o.start : arrival;
     latestFinish = end < deadline ? end : deadline;

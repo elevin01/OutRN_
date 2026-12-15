@@ -200,6 +200,62 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
 }
 
 /**
+ * A nearby, specific outing can fill a gap in a broad search. Do not displace
+ * a personal match, reinsert something seen, or hide an admission question.
+ * These are swaps within the already eligible, deduplicated list.
+ */
+function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
+  if (ctx.mood || ordered.length <= FIRST_PAGE) return;
+  const category = (e: Evaluation) => e.candidate.category;
+  const game = (e: Evaluation) => ["activity", "bowling", "arcade"].includes(category(e));
+  const family = (e: Evaluation) => (e.candidate.facts.entry_rules?.value as { familyOnly?: boolean })?.familyOnly;
+  const specific = (e: Evaluation) => e.reasons.includes("OUTING_IDEA");
+  const snack = (e: Evaluation) => category(e) === "dessert" || category(e) === "cafe";
+  const replace = (slot: number, fits: (e: Evaluation) => boolean) => {
+    if (slot < 0 || likes(ordered[slot]!)) return;
+    const i = ordered.findIndex((e, i) => i >= FIRST_PAGE && !viewed(e, ctx) && !hasAgeDoubt(e) &&
+      goodFit(e) && specific(e) && e.timing && e.timing.travel.minutes <= 25 && fits(e));
+    if (i < 0) return;
+    const [pick] = ordered.splice(i, 1);
+    const [old] = ordered.splice(slot, 1, pick!);
+    ordered.splice(FIRST_PAGE, 0, old!);
+  };
+  const first = () => ordered.slice(0, FIRST_PAGE);
+  // Dinner for one should not be two snacks when a real meal is close by.
+  if (ctx.company === "alone" && first().filter(snack).length > 1) {
+    const slot = first().findIndex((e) => snack(e) && !specific(e));
+    replace(slot, (e) => category(e) === "restaurant" && e.class === "ready" && e.dayPart === "prime" &&
+      e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= 60);
+  }
+  // For an open afternoon, make room for a hands-on choice alongside a
+  // walk or a show. Protect the leading option and any express preferences.
+  if (!first().some(game) && first().some((e) => e.candidate.kind === "occurrence" || category(e) === "park")) {
+    const meal = first().findIndex((e, i) => i > 0 && (category(e) === "restaurant" || snack(e)));
+    const playable = (e: Evaluation) => game(e) && e.class === "ready" && e.timing!.usefulMinutes >= e.timing!.visit.typicalMinutes;
+    // A craft can be done independently even when the party size is unknown.
+    if (!ctx.company || ctx.company === "alone") replace(meal, (e) => playable(e) && subtypeOf(e.candidate) === "pottery_painting");
+    if (!first().some(game)) replace(meal, playable);
+  }
+  if (first().some((e) => e.class === "check_first")) return;
+  // One ticket or reservation is worth checking when it is the only
+  // uncertainty and there is time for the full visit. Keep every caveat.
+  const openAfternoon = !ctx.company && first().some((e) => category(e) === "park") &&
+    first().some(game) && !first().some((e) => activity(e) === "culture");
+  const slot = first().findIndex((e, i) => i > 0 && (minorInParty(ctx)
+    ? e.candidate.kind === "occurrence" && !likes(e) && !(e.candidate.facts.audience?.value as { kids?: boolean })?.kids
+    : (!specific(e) || openAfternoon) && e.candidate.kind === "venue" && (category(e) === "restaurant" || snack(e))));
+  replace(slot, (e) => {
+    if (e.class !== "check_first" || e.unresolved.length !== 1 || e.unresolved[0] !== "ADMISSION_UNCONFIRMED" ||
+        e.timing!.usefulMinutes < e.timing!.visit.typicalMinutes || e.dayPart !== "prime") return false;
+    const site = (e.candidate.facts.website?.value as { value?: unknown })?.value;
+    if (typeof site !== "string" || !websiteUrl(site)) return false;
+    if (minorInParty(ctx)) return !!family(e) && !!e.candidate.facts.price;
+    return ctx.company === "date" && category(e) === "bar" && subtypeOf(e.candidate) === "cocktail_bar" ||
+      category(e) === "museum" && !!e.candidate.facts.price && e.timing!.visit.typicalMinutes >= 60;
+  });
+}
+
+/**
  * Two places of one name this near are one place to whoever reads the list: OSM's point for a park
  * and its outline, two points for one shop, Overture's copy of a place OSM has under another
  * category, two branches of a chain across the street. The list shows it once. Grounds spread
@@ -303,7 +359,10 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
   keepLovedOnFirstPage(ordered, ctx);
-  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) keepActivityOnFirstPage(ordered, ctx);
+  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
+    keepActivityOnFirstPage(ordered, ctx);
+    roundOutPage(ordered, ctx);
+  }
   return ordered;
 }
 

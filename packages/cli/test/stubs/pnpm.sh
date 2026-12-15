@@ -116,6 +116,10 @@ case "$group $cmd" in
     echo "  places     10 Overture places · 4 of 5 venues matched"
     echo "  claims     4 operating · 0 closed · 1 websites · 1 phones"
     ;;
+  "ingest guide")
+    known
+    echo "guide loaded"
+    ;;
   "ingest destinations")
     known
     replay

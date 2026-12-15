@@ -42,6 +42,7 @@ export function seasonalEvents(now: Date): EventInput[] {
         place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
+        outdoors: true,
         admission: "walk_in",
         price: { free: true },
         evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
@@ -56,6 +57,7 @@ export function seasonalEvents(now: Date): EventInput[] {
         place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
         url: "https://www.yonkersny.gov/463/Public-Skating",
         kinds: ["sports"],
+        selfPaced: true,
         price: { min: 14, currency: "USD" },
         evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
       });

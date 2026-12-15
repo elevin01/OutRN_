@@ -221,6 +221,7 @@ export type ExclusionCode =
   | "CHILD_OF_SHOWN_PARENT"
   | "NO_PROGRAMME"
   | "AGE_RESTRICTED"
+  | "GROUP_REQUIRED"
   | "MEMBERS_ONLY";
 
 /** How a visit is done, what it needs at least, and how long it typically takes. */
