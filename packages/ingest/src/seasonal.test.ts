@@ -19,6 +19,17 @@ describe("Westchester seasonal visits", () => {
     expect(seasonalEvents(later)).toEqual(visits.filter((e) => new Date(e.end!) > later));
   });
 
+  it("only offers the Yonkers hike on its published route, with a fixed start and no implied walk-in", () => {
+    const hike = seasonalEvents(new Date("2026-12-15T15:00:00Z"), "yonkers");
+    expect(hike).toMatchObject([{
+      start: "2027-01-01T15:30:00.000Z", end: "2027-01-01T18:00:00.000Z",
+      outdoors: true, price: { free: true },
+    }]);
+    expect(hike[0]!.admission).toBeUndefined();
+    expect(seasonalEvents(new Date(hike[0]!.end!), "yonkers")).toEqual([]);
+    expect(seasonalEvents(new Date(hike[0]!.start), "les")).toEqual([]);
+  });
+
   it("keeps the 4:30–5 pm overlap, then removes the exhibition exactly at closing", () => {
     const active = (at: string) => seasonalEvents(new Date(at)).filter((e) => e.start <= at);
     const overlap = active("2026-12-19T21:30:00.000Z");

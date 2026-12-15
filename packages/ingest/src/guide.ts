@@ -10,7 +10,7 @@ import { seasonalEvents } from "./seasonal.js";
 
 export interface GuideVenue {
   key: string;
-  area: "white_plains" | "bronxville" | "les";
+  area: "white_plains" | "bronxville" | "les" | "yonkers";
   name: string;
   category: Category;
   lat: number;
@@ -163,8 +163,8 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       if (touched.size) await materializeSubjects(tx, "venue", [...touched], now);
       return { venues: active.length, inserted, retired: retired.rows.length };
     });
-    const events = areaSlug === "white_plains" ? seasonalEvents(now) : [];
-    const listing = areaSlug === "white_plains"
+    const events = seasonalEvents(now, areaSlug);
+    const listing = areaSlug === "white_plains" || areaSlug === "yonkers"
       ? await ingestEvents(db, { source: SOURCE, events }, { areaSlug, replay: true, now, complete: true })
       : null;
     if (listing?.rejected.length) throw new Error(JSON.stringify(listing.rejected));

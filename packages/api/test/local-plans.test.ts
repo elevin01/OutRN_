@@ -32,7 +32,7 @@ beforeAll(async () => {
   await ingestDestinations(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains-destinations.json") });
   // The Yonkers origin is outside Bronxville's catchment. Use the real area with overlapping captures in outrn_test only.
   for (const slug of ["white_plains", "yonkers"]) await setLaunchState(db, slug, "test");
-  for (const slug of ["les", "bronxville", "white_plains"]) await ingestGuide(db, slug, new Date("2026-12-15T19:00:00Z"));
+  for (const slug of ["les", "bronxville", "white_plains", "yonkers"]) await ingestGuide(db, slug, new Date("2026-12-15T19:00:00Z"));
 }, 600_000);
 
 afterAll(async () => {
@@ -107,6 +107,21 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
       tx.release();
     }
   });
+
+  it("fits the daylighted river into a one-hour Yonkers round trip, without claiming an evening visit", async () => {
+    const run = async (hour: string) => {
+      const now = new Date(`2026-12-18T${hour}:00:00-05:00`);
+      const backBy = new Date(+now + 60 * 60_000).toISOString();
+      const request = RecommendationRequest.parse({ areaId: "yonkers", windowMinutes: 60, company: "alone", travelMode: "drive", backBy });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find((item) => item.name === "Van der Donck Park");
+    };
+    const park = await run("11");
+    expect(park?.reasons.some((r) => r.text.includes("eel mosaic"))).toBe(true);
+    expect(park?.timing.usefulMinutes).toBeGreaterThanOrEqual(15);
+    expect(park?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-18T17:00:00.000Z" }));
+    expect(await run("21")).toBeUndefined();
+  }, 30_000);
 
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;

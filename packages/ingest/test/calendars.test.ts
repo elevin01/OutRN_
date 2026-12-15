@@ -279,7 +279,7 @@ describe.skipIf(!available)("calendars into an area", () => {
     for (const cancelTown of [true, false]) {
       const title = "Jazz Trio in the Reading Room";
       const library = LIBRARY.map((e) => e.title === title ? { ...e, cancelled: !cancelTown } : e);
-      const town = TOWN.map((e) => e.title === title ? { ...e, cancelled: cancelTown } : e);
+      const town = TOWN.map((e) => e.title === title && cancelTown ? { ...e, title: "CANCELLED: " + title } : e);
       const read = fake(reads({ "suffolk-library": { events: library }, town: { events: town } }));
       await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: read as never, now: NOW });
       const active = (await occurrences()).filter((o) => o.title === title && o.status !== "withdrawn");

@@ -78,7 +78,12 @@ pnpm db:migrate
 pnpm outrn ingest guide --area white_plains
 pnpm outrn ingest guide --area bronxville
 pnpm outrn ingest guide --area les
+pnpm outrn ingest guide --area yonkers
 ```
+
+For a database that already has the earlier guide, rerun these imports once after upgrading.
+This installs the group and age safeguards for venues also covered by another source.
+The hourly refresh never renews a lapsed review deadline.
 
 The guide combines published hours, prices and entry rules with original ideas for an outing.
 Each entry links to the venue. Hours are local and availability still needs checking where

@@ -426,7 +426,8 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
         continue;
       }
       // The same event in two calendars (the library's and the town's) is one event.
-      const twin = `${place.venueId}|${matchKey(input.title)}|${input.start}`;
+      const sameTitle = input.title.replace(CANCELLED, "").trim();
+      const twin = `${place.venueId}|${matchKey(sameTitle || input.title)}|${input.start}`;
       const prior = seen.get(twin);
       if (prior) {
         // One explicit cancellation beats a syndicator still advertising the show.
