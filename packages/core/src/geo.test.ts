@@ -117,6 +117,58 @@ describe("travel estimates", () => {
     expect(acrossTheSound(cityIsland)).toBe(false);
   });
 
+  it("Yonkers to the Palisades needs a bridge even when the café looks close", () => {
+    const yonkers = { lat: 40.936, lon: -73.878 };
+    const stateLineCafe = { lat: 40.9893, lon: -73.9067 };
+    const stateLineLookout = { lat: 40.988358, lon: -73.90715 };
+    for (const place of [stateLineCafe, stateLineLookout]) {
+      expect(haversineMetres(yonkers, place)).toBeLessThan(7_000);
+      expect(tripMetres(yonkers, place)).toBeGreaterThan(23_000);
+      expect(tripMetres(place, yonkers)).toBe(tripMetres(yonkers, place));
+      expect(estimateTravel(yonkers, place, "drive", { hourLocal: 12, parkingBufferMinutes: 10 }).minutes).toBeGreaterThan(40);
+      expect(estimateTravel(yonkers, place, "drive", { hourLocal: 17, parkingBufferMinutes: 10 }).minutes).toBeGreaterThan(55);
+      expect(estimateTravel(yonkers, place, "transit").minutes).toBeGreaterThan(90);
+      expect(estimateTravel(yonkers, place, "walk").minutes).toBeGreaterThan(300);
+    }
+  });
+
+  it("uses the nearer crossing at either end of the lower Hudson", () => {
+    const fortTryon = { lat: 40.8573, lon: -73.9357 };
+    const fortLee = { lat: 40.856, lon: -73.971 };
+    const tarrytown = { lat: 41.08, lon: -73.862 };
+    const nyack = { lat: 41.09, lon: -73.918 };
+    for (const [east, west] of [[fortTryon, fortLee], [tarrytown, nyack]] as const) {
+      expect(tripMetres(east, west)).toBeGreaterThan(haversineMetres(east, west));
+      expect(tripMetres(east, west)).toBeLessThan(7_000);
+    }
+  });
+
+  it("does not turn an endpoint on the river line into a crossing", () => {
+    const midriver = { lat: 40.94, lon: -73.911 };
+    const west = { lat: 40.94, lon: -73.93 };
+    const east = { lat: 40.94, lon: -73.899 };
+    expect(tripMetres(west, east)).toBeGreaterThan(20_000);
+    expect(tripMetres(west, midriver)).toBe(haversineMetres(west, midriver));
+    expect(tripMetres(midriver, east)).toBe(haversineMetres(midriver, east));
+  });
+
+  it("keeps trips on the same Hudson bank straight, including bends and the limits of coverage", () => {
+    const inwood = { lat: 40.87, lon: -73.9318 };
+    const untermyer = { lat: 40.966, lon: -73.89 };
+    const dobbsFerry = { lat: 41.0147, lon: -73.8797 };
+    const crotonPoint = { lat: 41.1786, lon: -73.8956 };
+    const palisades = { lat: 40.9289, lon: -73.9325 };
+    const piermont = { lat: 41.0425, lon: -73.9162 };
+    for (const [a, b] of [
+      [inwood, untermyer], [untermyer, dobbsFerry], [dobbsFerry, crotonPoint], [palisades, piermont],
+      [crotonPoint, { lat: 41.2248, lon: -73.9024 }], // Brinton Brook, beyond the north end
+      [inwood, { lat: 40.72, lon: -74.01 }], // Lower Manhattan, beyond the south end
+    ] as const) {
+      expect(tripMetres(a, b)).toBe(haversineMetres(a, b));
+      expect(tripMetres(b, a)).toBe(haversineMetres(b, a));
+    }
+  });
+
   it("the parking rule applies by local hour, wrapping past midnight", () => {
     expect(parkingBufferAt(WESTCHESTER, 17)).toBe(8);
     expect(parkingBufferAt(WESTCHESTER, 18)).toBe(5);

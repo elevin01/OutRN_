@@ -359,6 +359,8 @@ describe.skipIf(!available)("v1 API on the synthetic LES fixture", () => {
     expect(ctxRow.context).toMatchObject({ seenCount: 1, dismissedCount: 0 });
     expect(ctxRow.context).not.toHaveProperty("seenIds");
     expect(ctxRow.context).not.toHaveProperty("dismissedIds");
+    const snapshot = await db.query("select request from recommendation_snapshots where run_id = $1", [seen.requestId]);
+    expect(snapshot.rows[0].request).not.toHaveProperty("seenIds");
   });
 
   it("accepts only item ids (UUIDs) in seen and dismissed lists", async () => {
