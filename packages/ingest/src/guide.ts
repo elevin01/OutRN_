@@ -1,7 +1,7 @@
 import { contentHash, fromLocal, websiteUrl, type Category, type FactInput } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
-import { resolveOne } from "@outrn/identity";
+import { matchKey, resolveOne } from "@outrn/identity";
 import { finishRun, startRun } from "@outrn/sources";
 import { ingestEvents } from "./events.js";
 import { applyGuideClosures } from "./guide-closures.js";
@@ -53,7 +53,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
       attribute, value, evidenceClass: estimate ? "estimate" : "published",
       evidence: [v.url, ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
       lineageGroup: "firstparty:" + new URL(v.url).hostname, ingestionRunId: runId,
-      validUntil: until, confidence: estimate ? 0.6 : 0.8,
+      validUntil: attribute === "entry_rules" ? null : until, confidence: estimate ? 0.6 : 0.8,
     });
   };
   add("name", { value: v.name });
@@ -67,8 +67,9 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("business_status", { status: "operating" }, true);
   if (v.subtype) add("subtype", { value: v.subtype });
   const { familyOnly, requiresGroup, leadMinutes, adultsFromHour } = v;
-  if (familyOnly || requiresGroup || leadMinutes || adultsFromHour) {
+  if (familyOnly || requiresGroup || leadMinutes || adultsFromHour || v.minAge) {
     add("entry_rules", {
+      reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
     });
@@ -90,8 +91,36 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       const touched = new Set(await applyGuideClosures(tx, areaSlug, runId, now));
       const active: string[] = [];
       let inserted = 0;
+      const reviewPrefix = `pending:${areaSlug}:`;
+      const restricted: { id: string; key: string }[] = [];
       for (const v of entries) {
-        if (now < readAt || now >= fromLocal(v.through, 1440, ZONE)) continue;
+        if (now < readAt) continue;
+        if (now >= fromLocal(v.through, 1440, ZONE)) {
+          // A lapsed timetable is no evidence a group or age rule was lifted. Even on a
+          // fresh database, guard an independently listed venue if its identity is unambiguous.
+          // Never create a place, restore its hours, or apply a rule to a replacement tenant.
+          if (!(v.familyOnly || v.requiresGroup || v.adultsFromHour || v.minAge)) continue;
+          const matches = await tx.query<{ id: string }>(
+            `select v.id from venues v
+              where v.publish_state = 'eligible' and v.name_key = $1
+                and ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($2, $3),4326)::geography, 100)
+                and exists (select 1 from facts f where f.subject_id = v.id and f.subject_kind = 'venue'
+                  and f.attribute = 'name' and f.source_id <> 'local_guide' and f.evidence_class='published'
+                  and f.superseded_at is null and (f.valid_until is null or f.valid_until > $4)) limit 2`,
+            [matchKey(v.name), v.lon, v.lat, now],
+          );
+          if (matches.rows.length !== 1) continue;
+          const id = matches.rows[0]!.id;
+          const rule = guideFacts(v, id, runId, readAt).find((f) => f.attribute === "entry_rules");
+          if (!rule) continue;
+          const key = reviewPrefix + v.key;
+          const result = await writeFacts(tx, [{ ...rule, sourceRecord: key }]);
+          if (result.rejected.length) throw new Error(v.key + ": invalid entry rule");
+          inserted += result.inserted;
+          restricted.push({ id, key });
+          touched.add(id);
+          continue;
+        }
         active.push(v.key);
         const point = { lat: v.lat, lon: v.lon };
         const raw = { ...v, tags: { name: v.name, website: v.url } };
@@ -117,11 +146,18 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       }
       // Retire this area's previous guide entries without touching other records of the same place.
       const retired = await tx.query<{ subject_id: string }>(
-        `update facts f set superseded_at = now() from source_entities se
-          where f.subject_kind = 'venue' and f.source_id = $1 and se.source_id = $1 and f.source_record = se.external_id
-            and se.raw->>'area' = $2 and f.superseded_at is null and not (f.source_record = any($3::text[]))
-          returning f.subject_id`,
-        [SOURCE, areaSlug, active],
+        `update facts f set superseded_at = now()
+          where f.subject_kind = 'venue' and f.source_id = $1 and f.superseded_at is null and (
+            (not (f.source_record = any($3::text[])) and exists (
+              select 1 from source_entities se where se.source_id = $1 and se.external_id = f.source_record
+                and se.raw->>'area' = $2
+            ))
+            or (starts_with(f.source_record, $4) and not exists (
+              select 1 from unnest($5::uuid[], $6::text[]) as r(id,key)
+                where f.subject_id=r.id and f.source_record=r.key
+            ))
+          ) returning f.subject_id`,
+        [SOURCE, areaSlug, active, reviewPrefix, restricted.map((r) => r.id), restricted.map((r) => r.key)],
       );
       for (const row of retired.rows) touched.add(row.subject_id);
       if (touched.size) await materializeSubjects(tx, "venue", [...touched], now);

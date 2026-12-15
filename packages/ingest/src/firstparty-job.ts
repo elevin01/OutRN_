@@ -19,7 +19,7 @@ import {
   type RequestGate,
   type RobotsPolicy,
 } from "@outrn/sources";
-import { calendarEventInput, CALENDAR_DAYS } from "./calendars.js";
+import { captureCalendarEvent, CALENDAR_DAYS } from "./calendars.js";
 import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, VENUE_EVENTS_SOURCE, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
 
 /**
@@ -318,16 +318,7 @@ export function captureSite(site: CapturedSite, readEvents: boolean): CapturedSi
   saved.read = { url: read.url, fetchedAt: read.fetchedAt, facts, events: [], blocks: read.blocks, types: read.types };
   if (readEvents) {
     const events = reviveCalendarEvents(site.events) ?? calendarEventsOf(reviveExtractedEvents(read.events));
-    saved.events = events.map((event) => {
-      if (!event.text) return event;
-      const at = new Date(event.start);
-      const fields = calendarEventInput({ id: "capture" }, event, at, at);
-      if ("skip" in fields) return { ...event, text: "" };
-      // Controlled labels understood by both current and older replay readers.
-      const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : "";
-      const cost = fields.price && "free" in fields.price ? "Free" : event.cost;
-      return { ...event, text, cost };
-    });
+    saved.events = events.map(captureCalendarEvent);
   }
   return saved;
 }
@@ -505,7 +496,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
            from firstparty_sites f join venues v on v.id = f.venue_id
           where f.enabled and (not f.auto or $6) and v.publish_state in ('candidate','eligible')
             and ($3::uuid is null or v.area_id = $3)
-            and ($2 or f.last_fetched_at is null or f.last_fetched_at < now() - (f.fetch_interval_h || ' hours')::interval)
+            and ($2 or f.last_fetched_at is null or f.last_fetched_at < $8::timestamptz - (f.fetch_interval_h || ' hours')::interval)
             and (not f.auto or f.reason <> $5 or exists (
               select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]
                where w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
@@ -517,7 +508,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
          select *, row_number() over (partition by lists_events order by last_fetched_at nulls first, id) as queue_position from due
        )
        select * from ranked where queue_position <= $1 order by queue_position`,
-      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents],
+      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock()],
     )
   ).rows;
   const due = dueBatch(queues, limit);
@@ -543,8 +534,8 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
     byHost.set(host, [...(byHost.get(host) ?? []), site]);
   }
 
-  const finish = async (site: SiteRow, status: string, recheckH?: number) => {
-    await db.query(`update firstparty_sites set last_fetched_at = now(), last_status = $2, fetch_interval_h = coalesce($3, fetch_interval_h) where id = $1`, [site.id, status, recheckH ?? null]);
+  const finish = async (site: SiteRow, status: string, recheckH: number | undefined, fetchedAt: Date) => {
+    await db.query(`update firstparty_sites set last_fetched_at = $4, last_status = $2, fetch_interval_h = coalesce($3, fetch_interval_h) where id = $1 and url = $5`, [site.id, status, recheckH ?? null, fetchedAt, site.url]);
     log(`  ${site.url} → ${status}`);
   };
   const gate = hostGate(db, fetcher, clock);
@@ -658,7 +649,8 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
           s.failed++;
         }
       }
-      await finish(site, status, recheck);
+      // Stamp the actual page observation, so replaying this exact read is idempotent.
+      await finish(site, status, recheck, x?.fetchedAt ?? clock());
       captured.push({ venue: (await venueKey(db, site.venue_id)) ?? site.venue_id, url: site.url, status: status.startsWith("robots") ? "robots" : status, ...(x ? { read: x, events } : {}), ...(hoursUnread ? { hoursUnread: true as const } : {}) });
     }
   };
@@ -726,11 +718,27 @@ async function replayFirstParty(db: Db, path: string, log: (l: string) => void, 
       unmatched++;
       continue;
     }
-    await registerSite(db, venueId, url, "auto: its own website; no source publishes its hours", true);
-    const active = await db.query(`update firstparty_sites set last_fetched_at = $3, last_status = $4 where venue_id = $1 and url = $2 and enabled`, [venueId, url, raw.fetchedAt ?? new Date().toISOString(), `replay: ${site.status}`]);
-    if (!active.rowCount) continue;
+    // --keep may put an old read in a new file. Only that site's own read time
+    // can supersede a live observation. Status-only records have no such time.
+    const fetchedAt = typeof site.read?.fetchedAt === "string" ? new Date(site.read.fetchedAt) : null;
+    if (site.read && (!fetchedAt || !Number.isFinite(+fetchedAt) || typeof site.read.url !== "string" || !/^https?:\/\//.test(site.read.url))) continue;
+    // One statement for registration and the freshness check. An old URL must
+    // not return alongside a replacement, or undo an operator's opt-out.
+    const active = await db.query(
+      `insert into firstparty_sites as f (venue_id, url, reason, auto, last_fetched_at, last_status)
+       select $1, $2, 'auto: its own website; no source publishes its hours', true, $3, $4
+        where not exists (select 1 from firstparty_sites where venue_id = $1 and url <> $2)
+       on conflict (venue_id, url) do update
+          set last_fetched_at = excluded.last_fetched_at, last_status = excluded.last_status
+        where f.enabled and (f.last_fetched_at is null or f.last_fetched_at <= excluded.last_fetched_at)`,
+      [venueId, url, fetchedAt, `replay: ${site.status}`],
+    );
+    if (!active.rowCount) {
+      s.deferred++;
+      continue;
+    }
     if (site.status === "robots") s.robots++;
-    if (!site.read || typeof site.read.url !== "string" || !/^https?:\/\//.test(site.read.url)) continue;
+    if (!site.read) continue;
     const x = revive(readEvents ? site.read : { ...site.read, events: [] });
     s.ok++;
     if (x.facts.some((f) => f.attribute === "opening_hours")) s.hours++;

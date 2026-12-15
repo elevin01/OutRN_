@@ -53,6 +53,28 @@ describe.skipIf(!available)("local guide replay", () => {
     expect((await db.query("select id from venues where facts_doc ? 'outing_tip'")).rowCount).toBe(0);
   }, 30_000);
 
+  it("guards a separately listed venue without restoring expired guide details or restricting a replacement tenant", async () => {
+    const v = GUIDE.find((g) => g.requiresGroup)!;
+    const after = new Date("2027-02-01T18:00:00Z");
+    const { id } = (await db.query<{id: string}>(`select id from venues where canonical_name = $1`, [v.name])).rows[0]!;
+    const publish = async (name: string) => {
+      await writeFacts(db, [{
+        sourceId: "founder", subjectKind: "venue", subjectId: id, attribute: "name", value: { value: name },
+        evidenceClass: "published", evidence: "checked name on sign", fetchedAt: after, confidence: 1,
+      }]);
+      await withTx(db, (tx) => materializeSubjects(tx, "venue", [id], after));
+    };
+    const attrs = async () => (await db.query(
+      `select attribute, value from current_facts where subject_kind='venue' and subject_id=$1 and 'local_guide'=any(source_ids)`, [id],
+    )).rows;
+    await publish(v.name);
+    await ingestGuide(db, v.area, after);
+    expect(await attrs()).toMatchObject([{ attribute: "entry_rules", value: { requiresGroup: true } }]);
+    await publish("New tenant");
+    await ingestGuide(db, v.area, after);
+    expect(await attrs()).toEqual([]);
+  });
+
   it("dates closures by report, respects later checks, and withdraws unmatched or removed claims", async () => {
     const areaSlug = "bronxville";
     await ingestOsmArea(db, {

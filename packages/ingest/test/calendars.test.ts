@@ -233,10 +233,14 @@ describe.skipIf(!available)("calendars into an area", () => {
     // The save holds what each feed gave, not pages: a replay writes the same.
     const saved = JSON.parse(readFileSync(join(dir, "calendars.json"), "utf8")) as { outrn_capture: string; reads: CalendarRead[] };
     expect(saved.outrn_capture).toBe("calendars");
+    expect(JSON.stringify(saved)).not.toContain("Songs and rhymes");
+    expect(JSON.stringify(saved)).not.toContain("Cider and pumpkins");
     expect(saved.reads.map((r) => r.feed)).toEqual(["suffolk-library", "town"]);
     const replay = await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, fromFile: join(dir, "calendars.json"), now: NOW });
     expect(replay.areas[0]).toMatchObject({ written: 5, withdrawn: 0 });
     expect(await occurrences()).toHaveLength(5);
+    expect(await factsOf("Baby Lap Time")).toMatchObject({ admission: { requirement: "reservation" } });
+    expect(await factsOf("Jazz Trio in the Reading Room")).toMatchObject({ price: { free: true } });
   });
 
   it("only withdraws disappeared events from the feed that was read completely", async () => {
@@ -269,6 +273,18 @@ describe.skipIf(!available)("calendars into an area", () => {
     expect(empty.reads.find((r) => r.feed === "suffolk-library")).toMatchObject({ status: "ok", events: 0 });
     expect(empty.areas[0]).toMatchObject({ withdrawn: 3 });
     expect(await statusOf("Baby Lap Time")).toBe("withdrawn");
+  });
+
+  it("gives a cross-listed event's explicit cancellation priority in either feed", async () => {
+    for (const cancelTown of [true, false]) {
+      const title = "Jazz Trio in the Reading Room";
+      const library = LIBRARY.map((e) => e.title === title ? { ...e, cancelled: !cancelTown } : e);
+      const town = TOWN.map((e) => e.title === title ? { ...e, cancelled: cancelTown } : e);
+      const read = fake(reads({ "suffolk-library": { events: library }, town: { events: town } }));
+      await ingestCalendars(db, { areaSlug: "les", feeds: FEEDS, read: read as never, now: NOW });
+      const active = (await occurrences()).filter((o) => o.title === title && o.status !== "withdrawn");
+      expect(active.map((r) => r.status)).toEqual(["cancelled"]);
+    }
   });
 
   it("does not resurrect a cancellation or erase later listings by replaying an old capture", async () => {

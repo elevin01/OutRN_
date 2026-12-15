@@ -60,7 +60,8 @@ const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() 
 function checkInFor(e: Evaluation) {
   const rules = e.candidate.facts.entry_rules;
   if (!e.timing || e.candidate.kind === "occurrence" || !rules || rules.evidenceClass === "estimate") return null;
-  const lead = (rules.value as { leadMinutes?: number }).leadMinutes;
+  const { leadMinutes: lead, reviewAfter } = rules.value as { leadMinutes?: number; reviewAfter?: string };
+  if (reviewAfter && +e.timing.arrival >= Date.parse(reviewAfter)) return null;
   return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
 }
 

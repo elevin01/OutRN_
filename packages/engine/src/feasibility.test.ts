@@ -2712,6 +2712,17 @@ describe("entry requirements for planned outings", () => {
     expect(+after.timing!.arrival - +later.now).toBe((after.timing!.travel.minutes + 15) * 60000);
   });
 
+  it("does not interpret a lapsed guide as permission to ignore entry restrictions", () => {
+    const due = { reviewAfter: "2026-12-19T05:00:00Z" };
+    const group = rules(venue({ category: "activity", admission: "walk_in" }), { ...due, requiresGroup: true, leadMinutes: 15 });
+    expect(one(group, afternoon(150, { company: "alone" })).excludedBy).toBe("GROUP_REQUIRED");
+    expect(one(group, afternoon(150, { company: "friends" })).unresolved).toContain("ADMISSION_UNCONFIRMED");
+    const kids = rules(venue({ category: "museum" }), { ...due, familyOnly: true });
+    expect(one(kids, afternoon(150, { company: "date" })).excludedBy).toBe("AGE_RESTRICTED");
+    const age = rules(venue({ category: "activity" }), { ...due, ageFloor: 8 });
+    expect(one(age, afternoon(150, { company: "family", youngestAge: 5 })).excludedBy).toBe("AGE_RESTRICTED");
+  });
+
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
     const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
     expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");

@@ -176,6 +176,18 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   };
 }
 
+/** Keep only the admission and price signals extracted from publisher descriptions. */
+export function captureCalendarEvent(event: CalendarEvent): CalendarEvent {
+  if (!event.text) return event;
+  const at = new Date(event.start);
+  const fields = calendarEventInput({ id: "capture" }, event, at, at);
+  if ("skip" in fields) return { ...event, text: "" };
+  // Controlled labels understood by both current and older replay readers.
+  const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : "";
+  const cost = fields.price && "free" in fields.price ? "Free" : event.cost;
+  return { ...event, text, cost };
+}
+
 export interface Placed {
   venueId: string;
   area: string;
@@ -374,12 +386,15 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
     );
     reads.sort((a, b) => (a.feed < b.feed ? -1 : a.feed > b.feed ? 1 : 0));
     capture = { outrn_capture: "calendars", fetchedAt: now.toISOString(), reads };
-    if (opts.saveTo) await writeFile(opts.saveTo, JSON.stringify(capture), "utf8");
+    if (opts.saveTo) {
+      const saved = reads.map((read) => ({ ...read, events: read.events.map(captureCalendarEvent) }));
+      await writeFile(opts.saveTo, JSON.stringify({ ...capture, reads: saved }), "utf8");
+    }
   }
 
   const summary: CalendarsIngestSummary = { reads: [], skipped: { over: 0, later: 0, all_day: 0, long: 0, online: 0, not_an_outing: 0, no_place: 0, elsewhere: 0, duplicate: 0 }, areas: [] };
   const byArea = new Map<string, EventInput[]>();
-  const seen = new Set<string>();
+  const seen = new Map<string, EventInput>();
   const ok = new Set<string>();
   for (const r of capture.reads) {
     summary.reads.push({ feed: r.feed, status: r.status, events: r.events.length, ...(r.error ? { error: r.error } : {}) });
@@ -412,13 +427,17 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
       }
       // The same event in two calendars (the library's and the town's) is one event.
       const twin = `${place.venueId}|${matchKey(input.title)}|${input.start}`;
-      if (seen.has(twin)) {
+      const prior = seen.get(twin);
+      if (prior) {
+        // One explicit cancellation beats a syndicator still advertising the show.
+        if (input.status === "cancelled") prior.status = "cancelled";
         summary.skipped.duplicate++;
         continue;
       }
-      seen.add(twin);
+      const placedEvent: EventInput = { ...input, place: { venue: place.venueId } };
+      seen.set(twin, placedEvent);
       const list = byArea.get(place.area) ?? [];
-      list.push({ ...input, place: { venue: place.venueId } });
+      list.push(placedEvent);
       byArea.set(place.area, list);
     }
   }

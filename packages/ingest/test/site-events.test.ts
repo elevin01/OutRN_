@@ -412,6 +412,8 @@ describe.skipIf(!available)("a venue's own events", () => {
 
   it("replay from a capture saved before feeds were read: its page events, with only the fields it kept (PR #61 review)", async () => {
     const delancey = await venueId("Delancey Playhouse");
+    // Simulate a fresh import. The previous test registered a different website.
+    await db.query(`delete from firstparty_sites where venue_id = $1`, [delancey]);
     await db.query(`delete from occurrences where venue_id = $1`, [delancey]);
     const key = (await db.query<{ key: string }>(`select se.source_id || ':' || se.external_id as key from entity_links l join source_entities se on se.id = l.source_entity_id where l.venue_id = $1 and se.source_id = 'osm' limit 1`, [delancey])).rows[0]!.key;
     const dir = mkdtempSync(join(tmpdir(), "outrn-old-capture-"));

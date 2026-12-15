@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { rejects } from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -74,6 +74,38 @@ describe("due website batches", () => {
     await rejects(runFirstParty(policyDb(false), { fromFile: "not-opened.json" }), /firstparty_found: kill switch/);
   });
 
+  it("uses each observation's timestamp and stops before writing when the registration rejects it", async () => {
+    const dir = await mkdtemp(resolve(tmpdir(), "outrn-replay-time-"));
+    const path = resolve(dir, "capture.json");
+    const capture: FirstPartyCapture = {
+      outrn_capture: "firstparty-sites", area: "les", fetchedAt: new Date(+NOW + 86_400_000).toISOString(),
+      sites: [{ venue: "osm:node/1", url: URL_, status: "ok", read: {
+        url: URL_, fetchedAt: NOW, facts: [], events: [jazz(["MusicEvent"], ["live_music"])], blocks: 1, types: [],
+      } }],
+    };
+    const observed: unknown[] = [];
+    const store = {
+      query: async (sql: string, args: unknown[]) => {
+        if (sql.includes("from source_policies")) return { rows: [{ enabled: true, kill_switch: false, allowed_ops: ["derive", "retain"] }] };
+        if (sql.includes("insert into ingestion_runs")) return { rows: [{ id: "run" }] };
+        if (sql.includes("from entity_links")) return { rows: [{ venue_id: "venue" }] };
+        if (sql.includes("insert into firstparty_sites")) {
+          observed.push(args[2]);
+          return { rowCount: 0 };
+        }
+        if (sql.includes("update ingestion_runs")) return { rowCount: 1 };
+        throw new Error("unexpected write after rejection");
+      },
+    } as unknown as pg.Pool;
+    try {
+      await writeFile(path, JSON.stringify(capture));
+      expect(await runFirstParty(store, { fromFile: path })).toMatchObject({ ok: 0, deferred: 1, facts: 0, occurrences: 0 });
+      expect(observed).toEqual([NOW]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("keeps registration and free admission without saving feed descriptions or disabled events", () => {
     const site: FirstPartyCapture["sites"][number] = {
       venue: "osm:node/1", url: URL_, status: "ok",
@@ -126,6 +158,42 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     }
   });
 
+  it("does not resurrect a cancellation from an older read kept in a newer capture", async () => {
+    const venue = await resolveVenueRef(db, "Hester Lane Kitchen", { areaSlug: "les" });
+    await registerSite(db, venue.id, URL_, "test");
+    const dir = await mkdtemp(resolve(tmpdir(), "outrn-stale-read-"));
+    const path = resolve(dir, "capture.json");
+    const later = new Date(+NOW + 3_600_000);
+    const fetcher = (at: Date, status: "scheduled" | "cancelled") => stub(async () => ({
+      url: URL_, fetchedAt: at, facts: [], blocks: 1, types: ["MusicEvent"],
+      events: [{ ...jazz(["MusicEvent"], ["live_music"]), title: "Library Jazz", status }],
+    }));
+    const registered = async () => (await db.query(
+      `select url, enabled, last_fetched_at from firstparty_sites where venue_id = $1`, [venue.id],
+    )).rows;
+    const replay = () => runFirstParty(db, { fromFile: path, now: () => later });
+    try {
+      await runFirstParty(db, { areaSlug: "les", force: true, now: () => NOW, fetcher: fetcher(NOW, "scheduled"), saveTo: path });
+      await runFirstParty(db, { areaSlug: "les", force: true, now: () => later, fetcher: fetcher(later, "cancelled") });
+      const capture = JSON.parse(await readFile(path, "utf8")) as FirstPartyCapture;
+      capture.fetchedAt = new Date(+later + 3_600_000).toISOString();
+      await writeFile(path, JSON.stringify(capture));
+      expect(await replay()).toMatchObject({ ok: 0, deferred: 1, occurrences: 0 });
+      expect(await registered()).toEqual([{ url: URL_, enabled: true, last_fetched_at: later }]);
+      expect((await db.query(`select status from occurrences where venue_id = $1 and title = 'Library Jazz'`, [venue.id])).rows).toEqual([{ status: "cancelled" }]);
+
+      await db.query(`update firstparty_sites set enabled = false, last_fetched_at = null where venue_id = $1`, [venue.id]);
+      expect((await replay()).deferred).toBe(1);
+      expect(await registered()).toEqual([{ url: URL_, enabled: false, last_fetched_at: null }]);
+      const replacement = "https://new.example.org/calendar";
+      await db.query(`update firstparty_sites set enabled = true, url = $2 where venue_id = $1`, [venue.id, replacement]);
+      expect((await replay()).deferred).toBe(1);
+      expect(await registered()).toEqual([{ url: replacement, enabled: true, last_fetched_at: null }]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads additional listing sites with current hours, skips expired URLs and honors opt-outs", async () => {
     const areaSlug = "yonkers";
     const add = async (key: string, category: string, source = "osm") => {
@@ -174,7 +242,7 @@ describe.skipIf(!available)("events on a venue's own page", () => {
       seen.push(url);
       return { url, fetchedAt: NOW, facts: [], events: [], blocks: 1, types: [] };
     });
-    const read = (limit: number) => runFirstParty(db, { areaSlug, fetcher, limit, concurrency: 1 });
+    const read = (limit: number) => runFirstParty(db, { areaSlug, fetcher, limit, concurrency: 1, now: () => NOW });
     expect((await read(3)).sites).toBe(3);
     expect(seen[1]).toBe(cafe.url);
     expect((await read(20)).sites).toBe(3);
