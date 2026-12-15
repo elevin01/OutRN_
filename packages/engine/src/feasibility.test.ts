@@ -1615,6 +1615,11 @@ describe("feasibility: who can go", () => {
     expect(e.class).toBe("check_first");
     expect(e.unresolved).toContain("KIDS_UNCERTAIN");
     expect(caveatNotes(e).map((n) => n.text)).toContain("a bar: check children are welcome");
+    pub.facts.outing_tip = { ...pub.facts.name!, value: { text: "Order the tasting flight." } };
+    const withTip = one(pub, x);
+    expect(withTip.scores.appeal).toBe(e.scores.appeal);
+    expect(withTip.reasons).not.toContain("OUTING_IDEA");
+    expect(one(pub, { ...x, company: "friends" }).reasons).toContain("OUTING_IDEA");
     const order = recommend([pub, park], x, POLICIES).items.map((i) => i.candidate.id);
     expect(order).toEqual(["park", "pub"]);
     // Adults only: no flag.
@@ -2694,6 +2699,10 @@ describe("entry requirements for planned outings", () => {
     c.facts.destination = { value: { kind: "nature", note: "woodland trails" }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
     const note = (duration: number) => reasonNotes(one(c, afternoon(duration)), TZ).find((r) => r.code === "DESTINATION")?.text;
     expect(note(75)).toContain("turn back by");
+    const brief = one(c, afternoon(75));
+    expect(explain(brief, TZ).factLine).toContain("short walk, about 50 min round trip");
+    expect(explain(brief, TZ).factLine).not.toContain("1h30");
+    expect(explain(one(c, afternoon(180)), TZ).factLine).toContain("a walk, about 1h30");
     expect(note(180)).toBe("woodland trails");
   });
 

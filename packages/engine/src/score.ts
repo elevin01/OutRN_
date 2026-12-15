@@ -141,7 +141,7 @@ export function scoreCandidate(
   let appeal = 0.5;
   // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
   // general venue suggestions to a specific performance.
-  if (c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
+  if (!adultForMinor && c.facts.outing_tip && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
     // A concrete order helps on a short break. When friends have the evening
     // free, a snack should not outrank a full outing just because it has a menu tip.

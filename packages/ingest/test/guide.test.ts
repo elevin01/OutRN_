@@ -3,6 +3,8 @@ import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
+import { resolveOne } from "@outrn/identity";
+import { startRun } from "@outrn/sources";
 import { applyGuideClosures } from "../src/guide-closures.js";
 import { expireGuideFacts, ingestGuide } from "../src/guide.js";
 import { GUIDE } from "../src/guide-data.js";
@@ -137,5 +139,35 @@ describe.skipIf(!available)("local guide replay", () => {
     });
     expect(await closures()).toEqual([]);
     expect(await state(growlers)).toEqual(open);
+  });
+
+  it("keeps neighbouring restaurants separate when they link to the same ordering platform", async () => {
+    const area = await getArea(db, "yonkers");
+    const guide = GUIDE.find((g) => g.key === "capis_pizza")!;
+    const point = { lat: guide.lat + 0.00009, lon: guide.lon };
+    const website = "https://www.ubereats.com/store/another-pizza/xyz";
+    const runId = await startRun(db, { sourceId: "osm", areaId: area.id, kind: "replay", params: {} });
+    const neighbour = await db.query<{ id: string }>(
+      `insert into source_entities (source_id, external_id, kind, raw, content_hash, geom, first_seen_run_id, last_seen_run_id, fetched_at)
+       values ('osm', 'node/990000074', 'venue', $1, 'other-store', ST_SetSRID(ST_MakePoint($2, $3),4326)::geography, $4, $4, $5)
+       returning id`,
+      [JSON.stringify({ tags: { name: "Pizza", amenity: "restaurant", website } }), point.lon, point.lat, runId, now],
+    );
+    const other = await resolveOne(db, {
+      sourceEntityId: neighbour.rows[0]!.id, areaId: area.id, timezone: area.timezone,
+      record: { name: "Pizza", category: "restaurant", point, website, phone: null, housenumber: null, street: null, brand: null, xids: {} },
+    });
+    await ingestGuide(db, "yonkers", now);
+    const links = await db.query(
+      `select l.venue_id, s.raw->'tags'->>'website' as identity_url, f.value->>'value' as card_url
+         from source_entities s join entity_links l on l.source_entity_id = s.id and l.superseded_by is null
+         join facts f on f.subject_id = l.venue_id and f.source_id = s.source_id and f.source_record = s.external_id
+        where s.source_id = 'local_guide' and s.external_id = $1 and f.attribute = 'website' and f.superseded_at is null`,
+      [guide.key],
+    );
+    expect(links.rows).toHaveLength(1);
+    expect(links.rows[0].venue_id).not.toBe(other.venueId);
+    expect(links.rows[0]).toMatchObject({ identity_url: null, card_url: guide.url });
+    expect((await db.query("select canonical_name from venues where id = $1", [other.venueId])).rows[0].canonical_name).toBe("Pizza");
   });
 });
