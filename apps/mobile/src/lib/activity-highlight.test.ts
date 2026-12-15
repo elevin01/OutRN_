@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Note, RecommendationItem } from "@outrn/contracts";
 import { scenarios } from "@outrn/contracts/fixtures";
-import { activityHighlight } from "./activity-highlight";
+import { activityHighlight, outingIdea } from "./activity-highlight";
 import { actionLabel } from "./presentation";
 
 const zone = "America/New_York";
@@ -32,9 +32,21 @@ describe("Now card highlight", () => {
   it("uses the supplied outing idea before subtypes, unless opening is delayed", () => {
     const idea = reason("OUTING_IDEA", "Play glow-in-the-dark mini golf, then try the mini bowling lanes.");
     const subtype = { id: "miniature_golf", label: "Miniature golf" };
-    expect(highlight({ subtype, reasons: [idea] })).toBe(idea.text);
+    expect(highlight({ subtype, reasons: [idea] })).toBe(`OutRN idea · ${idea.text}`);
     expect(highlight({ subtype, reasons: [idea, reason("WAIT_FOR_OPENING", "opens at 11am")] })).toBe("Opens at 11am");
     expect(highlight({ subtype, reasons: [{ ...idea, required: true }] })).toBe("Miniature golf");
+  });
+
+  it("keeps a full editorial idea in the plan even when the hero needs the opening time", () => {
+    const text = "Start upstairs with a round of glow-in-the-dark mini golf then head to the arcade. Bring your ID for a discount and check entry times first.";
+    const idea = { ...reason("OUTING_IDEA", text), params: { isEstimate: true } };
+    const item = { ...venue, reasons: [idea, reason("WAIT_FOR_OPENING", "opens at 11am")] };
+    expect(text).toHaveLength(140);
+    expect(highlight(item)).toBe("Opens at 11am");
+    expect(outingIdea(item)).toBe(`OutRN idea · ${text}`);
+    expect(highlight({ reasons: [idea] })).toBe(outingIdea(item));
+    expect(outingIdea({ ...show, reasons: [idea] })).toBeUndefined();
+    expect(outingIdea({ ...venue, reasons: [{ ...idea, required: true }] })).toBeUndefined();
   });
 
   it("keeps useful supporting reasons and uncertainty when there is no specific activity", () => {

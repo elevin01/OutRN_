@@ -39,6 +39,7 @@ import {
   travelLabel,
 } from "../lib/presentation";
 import { useApp } from "../state/app";
+import { outingIdea } from "../lib/activity-highlight";
 import { activeGroup, groupsFor } from "../lib/categories";
 import { photosFor } from "../lib/photos";
 import { representativePhotos } from "../lib/representative";
@@ -194,6 +195,7 @@ export function ActivityExperience({
     place?.status === "closed_temporarily";
   const planNow = demoMode && response ? Date.parse(response.asOf) : now;
   const plan = planDetails(item, mode, expired || closed, planNow);
+  const idea = !expired && !closed && outingIdea(item);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
@@ -556,6 +558,7 @@ export function ActivityExperience({
                 : "Refresh your options for current timing."}
             </Copy>
           )}
+          {idea && <Copy style={styles.strong}>{idea}</Copy>}
           <Copy style={styles.sub}>Check the hours and admission first.</Copy>
           {response?.request.backBy && (
             <Copy>

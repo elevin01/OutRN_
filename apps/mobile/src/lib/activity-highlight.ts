@@ -3,6 +3,13 @@ import { clock, nowFacts } from "./presentation";
 
 const key = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, "");
 
+/** An editorial suggestion, separate from the venue’s hours, availability and admission. */
+export function outingIdea(item?: RecommendationItem): string | undefined {
+  if (item?.kind !== "venue") return;
+  const text = item.reasons.find((r) => r.code === "OUTING_IDEA" && !r.required)?.text.trim();
+  return text ? `OutRN idea · ${text}` : undefined;
+}
+
 /** One detail about the outing, leaving travel, price, conditions and warnings in their own rows. */
 export function activityHighlight(
   item: RecommendationItem,
@@ -35,7 +42,7 @@ export function activityHighlight(
   const subtype = item.subtype?.label;
   const highlight = [
     reason("WAIT_FOR_OPENING"),
-    reason("OUTING_IDEA"),
+    reason("OUTING_IDEA") && outingIdea(item),
     sunsetTime,
     reason("DESTINATION"),
     reason("HAPPY_HOUR"),
