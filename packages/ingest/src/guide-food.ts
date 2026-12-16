@@ -43,10 +43,13 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",
     lat: 40.9418385, lon: -73.8342424, pin: "Bronxville capture, OpenStreetMap node 14083494479",
     url: "https://gelateriasorella.com/",
-    sources: ["https://www.openstreetmap.org/node/14083494479"],
+    sources: ["https://gelateriasorella.com/order", "https://www.openstreetmap.org/node/14083494479"],
     hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-22:00; Su 12:00-21:00",
     through: "2026-12-23", admission: "walk_in",
-    tip: "Try a seasonal sorbet alongside a chocolate gelato. Take your picks for a stroll along Pondfield Road.",
+    tipBudget: { perPerson: 8, alternatives: [{
+      perPerson: 5.50, text: "Ask for a gingersnap made with fresh ginger and molasses. Listed online at $5.50 before tax.",
+    }] },
+    tip: "At 5 Pondfield, try the Fronnoli, a cannoli shell filled with ricotta gelato and chocolate chips. $8 online before tax.",
   },
   {
     key: "whistling_rail", area: "bronxville", name: "Whistling Rail", category: "bar", subtype: "cocktail_bar",
@@ -99,7 +102,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30",
     through: "2026-12-23", admission: "reservation_available",
     typical: 60,
-    tip: "Start with six pork soup dumplings ($8.95) or go straight for the roast duck noodle soup. Call ahead for a table.",
+    tipBudget: { perPerson: 14.95, alternatives: [{
+      perPerson: 8.95, text: "Try six steamed pork soup dumplings ($8.95 before tax and tip). Call ahead for a table.",
+    }, {
+      perPerson: 7.95, text: "Try six steamed mushroom and vegetable dumplings ($7.95 before tax and tip). Contains egg. Call ahead for a table.",
+    }] },
+    tip: "Warm up with the roast duck noodle soup ($14.95 before tax and tip). Call 914-779-0902 for a table.",
   },
   {
     key: "jc_fogartys", area: "bronxville", name: "J.C. Fogarty's", category: "restaurant", subtype: "pub",
@@ -128,6 +136,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://postmates.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
       "https://www.google.com/maps/search/?api=1&query=40.939225,-73.888563&query_place_id=ChIJAZS67rvtwokRdGikECssTU0"],
     hours: "Mo-Su 06:00-24:00", through: "2026-12-23", admission: "walk_in",
-    tip: "Try a chopped cheese with The Bronx, a mango and kiwi smoothie. Call 914-410-4014 to check the grill before heading over.",
+    tipBudget: { perPerson: 11.99, alternatives: [{
+      perPerson: 7.99, text: "Try The Bronx, a mango, kiwi, strawberry and banana smoothie ($7.99 on Uber Eats before tax). Check the counter price.",
+    }] },
+    tip: "Ask for chicken over rice ($11.99 on Uber Eats before tax). Call 914-410-4014 to check the grill and counter price.",
   },
 ];
