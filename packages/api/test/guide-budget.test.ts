@@ -51,6 +51,10 @@ describe("guide ideas under a per-person cap", () => {
     ["fan_szechuan", 10, "spring rolls", "dan dan"],
     ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
     ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
+    ["dumpling_plus_noodle", 10, "pork soup dumplings", "roast duck"],
+    ["dumpling_plus_noodle", 8, "mushroom", "pork soup dumplings"],
+    ["gelateria_sorella", 6, "gingersnap", "Fronnoli"],
+    ["nyce_gourmet", 10, "The Bronx", "chicken over rice"],
   ] as const)("keeps %s specific without promising an all-in meal price", (key, budget, alternative, regular) => {
     for (const company of ["date", "alone", "friends"] as const) {
       const { e, item, text } = visit(venue(key), budget, company);
@@ -60,6 +64,20 @@ describe("guide ideas under a per-person cap", () => {
       expect(e.unresolved).toContain("PRICE_UNKNOWN");
       expect(e.reasons).not.toContain("FITS_BUDGET");
     }
+  });
+
+  it.each([
+    ["dumpling_plus_noodle", 7.95, 14.95, "roast duck"],
+    ["gelateria_sorella", 5.50, 8, "Fronnoli"],
+    ["nyce_gourmet", 7.99, 11.99, "chicken over rice"],
+  ] as const)("withholds %s orders below the cheapest checked option", (key, lowest, regular, dish) => {
+    const c = venue(key);
+    const low = visit(c, 5, "family");
+    expect(low.e.reasons).not.toContain("OUTING_IDEA");
+    expect(low.e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(visit(c, lowest - 0.01).e.reasons).not.toContain("OUTING_IDEA");
+    expect(visit(c, lowest).e.reasons).toContain("OUTING_IDEA");
+    expect(visit(c, regular).text).toContain(dish);
   });
 
   it("does not offer pork just because the restaurant has vegetarian options", () => {
