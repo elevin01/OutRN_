@@ -40,7 +40,10 @@ function ideaForRequest(c: Candidate, { budget, diets }: RequestContext): Candid
     // Same visit, different activity. Do not retain a tailored order or session
     // from the more expensive plan. The original candidate may be reused.
     const { weekdays, typical, suggestedMinimum } = idea;
-    facts.outing_tip = { ...tip, value: { text: alt.text, solo: alt.solo, weekdays, typical, suggestedMinimum } };
+    facts.outing_tip = { ...tip, value: {
+      text: alt.text, solo: alt.solo, weekdays, typical, suggestedMinimum,
+      ...(alt.perPerson > 0 && { budget: { perPerson: alt.perPerson } }),
+    } };
   } else delete facts.outing_tip;
   return { ...c, facts };
 }
