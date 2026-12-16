@@ -11,6 +11,8 @@ import { resolveRequest, type InternalOverrides, type ResolvedContext } from "./
 export interface ServiceOptions {
   /** Wall clock; injectable so tests and fixtures are deterministic. */
   clock?: () => Date;
+  /** Only a fresh search can include the venue index. Cursors never repeat it. */
+  includeReadyVenuePages?: boolean;
   overrides?: InternalOverrides;
 }
 
@@ -104,6 +106,18 @@ function areaOf(a: ServiceAreaRow): RecommendationResponse["area"] {
   return { id: a.slug, name: a.name, timezone: a.timezone };
 }
 
+/** Index the already frozen order. The first page is in the response, so skip it. */
+export function readyVenuePages(run: string, items: readonly RecommendationItem[]) {
+  const pages: NonNullable<RecommendationResponse["page"]["readyVenuePages"]> = [];
+  for (let offset = PAGE_SIZE; offset < items.length && offset <= MAX_OFFSET; offset += PAGE_SIZE) {
+    const placeIds = items.slice(offset, offset + PAGE_SIZE)
+      .filter((item) => item.kind === "venue" && item.status === "ready")
+      .map((item) => item.placeId);
+    if (placeIds.length) pages.push({ offset, cursor: encodeCursor({ run, offset }), placeIds });
+  }
+  return pages;
+}
+
 /** A new search: run the engine once, freeze the whole ordered list, answer with its first page. */
 export async function search(q: Queryable, request: RecommendationRequest, opts: ServiceOptions = {}): Promise<RecommendationResponse> {
   const clock = opts.clock ?? (() => new Date());
@@ -137,7 +151,10 @@ export async function search(q: Queryable, request: RecommendationRequest, opts:
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [snapshot.runId, JSON.stringify(snapshot.request), JSON.stringify(snapshot.resolved), JSON.stringify(snapshot.area), JSON.stringify(snapshot.items), JSON.stringify(snapshot.insufficient), JSON.stringify(snapshot.attributions), snapshot.asOf, generatedAt, snapshot.expiresAt],
   );
-  return pageOf(snapshot, 0);
+  const first = pageOf(snapshot, 0);
+  if (opts.includeReadyVenuePages)
+    first.page.readyVenuePages = readyVenuePages(snapshot.runId, snapshot.items);
+  return first;
 }
 
 /**

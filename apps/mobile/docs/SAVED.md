@@ -1,6 +1,6 @@
 # Saved: photos and collections
 
-Implements the October 4 approved storyboard. All changes are inside `apps/mobile`.
+Implements the October 4 approved storyboard.
 
 | All saved | Collections | 320 px |
 | --- | --- | --- |
@@ -20,9 +20,11 @@ These are Expo web captures using the existing, explicitly labeled mock data. Na
 
 ## Data boundary
 
-The UI imports only `@outrn/contracts` from the workspace and uses the existing HTTP client. No engine, API, contract, ingestion, database, ranking, or dependency changes are included.
+The UI imports only `@outrn/contracts` from the workspace and uses the existing HTTP client.
 
-Fits now starts a separate recommendation search with the current area, time allowance, travel, budget, and party settings. It omits an explicit planned `at` so this control checks now. It follows the API's frozen cursors and selects saved venue identities returned with `status: ready`. It never promotes check-first results, treats an event as its venue, or computes eligibility locally. The Now deck is not replaced. Booking cues, age limits, required notes, estimates, and source attribution remain visible. An absent result is described as unconfirmed for these plans, not proof that a place cannot be visited.
+Fits now starts a separate recommendation search with the current area, time allowance, travel, budget, and party settings. It leaves out `at` and `eventsOnly` to check venues now without changing the Now deck. It only selects saved venues returned with `status: ready`. It never promotes check-first results, treats an event as its venue, or computes eligibility locally. Booking cues, age limits, required notes, estimates, and source attribution remain visible. A place missing from the results remains unconfirmed for these plans.
+
+Fits now asks for `?include=readyVenuePages` on the first search request. The app compares the returned page index to saved IDs on the device and fetches each matching later page once, in order. A search with no later matches needs only the first response. A single match on page 101 takes two requests. A server that omits the index still works through sequential paging. The recommendation requests never include the saved list or collections. The server can still observe which pages are fetched and which places are opened for details.
 
 Results expire at the server's deadline. Failed, cancelled, changed, and incomplete page chains do not become successful empty searches. Offline saves remain available. Opening a matched place carries that response into the existing detail screen, which also enforces expiry and admission guidance.
 

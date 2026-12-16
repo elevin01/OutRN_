@@ -3,8 +3,8 @@ import type {
   RecommendationItem,
   RecommendationRequest,
   RecommendationResponse,
-  RecommendationsBody,
 } from "@outrn/contracts";
+import type { api } from "./api";
 import { outingStatus, unavailable } from "./outing";
 import { isExpired } from "./presentation";
 
@@ -63,14 +63,50 @@ export function byId<T>(
     : undefined;
 }
 
+type IndexedPage = NonNullable<RecommendationResponse["page"]["readyVenuePages"]>[number];
+const changedSearch = () => new Error("This search changed. Please check again.");
+
+/** Ignore unrelated pages locally. A missing index means the server needs sequential paging. */
+function matchingPages(first: RecommendationResponse, wanted: Set<string>) {
+  const { readyVenuePages, offset, size, nextCursor } = first.page;
+  if (!readyVenuePages) return undefined;
+  if (offset !== 0 || (readyVenuePages.length && !nextCursor))
+    throw changedSearch();
+  const pages: IndexedPage[] = [];
+  const cursors = new Set<string>();
+  let previous = 0;
+  for (const entry of readyVenuePages) {
+    if (
+      entry.offset <= previous ||
+      entry.offset % size !== 0 ||
+      entry.placeIds.length > size ||
+      cursors.has(entry.cursor)
+    )
+      throw changedSearch();
+    previous = entry.offset;
+    cursors.add(entry.cursor);
+    if (entry.placeIds.some((id) => wanted.has(id))) pages.push(entry);
+  }
+  return pages;
+}
+
+/** The index is a shortcut, never a substitute for an actual ready recommendation. */
+function matchesEntry(page: RecommendationResponse, entry: IndexedPage) {
+  if (page.page.offset !== entry.offset) return false;
+  const ready = page.items.filter(
+    (item) => item.kind === "venue" && item.status === "ready",
+  );
+  return (
+    ready.length === entry.placeIds.length &&
+    ready.every((item, i) => item.placeId === entry.placeIds[i])
+  );
+}
+
 /** Only the API determines fitness. Traverse its frozen pages without replacing the Now deck. */
 export async function loadSavedMatches(
   query: RecommendationRequest,
   placeIds: string[],
-  recommend: (
-    body: RecommendationsBody,
-    signal?: AbortSignal,
-  ) => Promise<RecommendationResponse>,
+  recommend: typeof api.recommend,
   signal: AbortSignal,
 ): Promise<SavedMatches> {
   const request = { ...query };
@@ -80,10 +116,15 @@ export async function loadSavedMatches(
   delete request.eventsOnly;
   const wanted = new Set(placeIds);
   const matches: Record<string, SavedMatch> = Object.create(null);
-  const first = await recommend(request, signal);
+  if (signal.aborted) throw new Error("Search cancelled");
+  const first = await recommend(request, signal, {
+    includeReadyVenuePages: true,
+  });
+  if (signal.aborted) throw new Error("Search cancelled");
+  const indexed = matchingPages(first, wanted)?.values();
   let page = first;
   const cursors = new Set<string>();
-  while (!signal.aborted) {
+  for (;;) {
     for (const item of page.items) {
       // An event at a saved venue is not a feasibility check for visiting that venue itself.
       // A check-first venue is also a definitive answer for this snapshot.
@@ -91,19 +132,21 @@ export async function loadSavedMatches(
       if (item.status === "ready")
         matches[item.placeId] = { item, response: page };
     }
-    const cursor = page.page.nextCursor;
-    if (!cursor || !wanted.size)
-      return { matches, response: first };
+    const entry = indexed?.next().value;
+    const cursor = indexed ? entry?.cursor : page.page.nextCursor;
+    if (!cursor || !wanted.size) return { matches, response: first };
     if (cursors.has(cursor))
       throw new Error("Saved places couldn’t be checked. Please try again.");
     cursors.add(cursor);
     const next = await recommend({ cursor }, signal);
+    if (signal.aborted) throw new Error("Search cancelled");
     if (
       next.requestId !== first.requestId ||
-      next.page.offset <= page.page.offset
+      next.page.offset <= page.page.offset ||
+      next.page.size !== first.page.size ||
+      (entry && (next.expiresAt !== first.expiresAt || !matchesEntry(next, entry)))
     )
-      throw new Error("This search changed. Please check again.");
+      throw changedSearch();
     page = next;
   }
-  throw new Error("Search cancelled");
 }

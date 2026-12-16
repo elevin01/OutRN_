@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { places, scenarios } from "@outrn/contracts/fixtures";
+import { createApi } from "./api";
 import { byId, loadSavedMatches, savedTile } from "./saved-now";
 
 const base = scenarios[0].pages[0];
@@ -198,6 +199,117 @@ describe("Saved Fits now API presentation", () => {
     ).rejects.toThrow("cancelled");
   });
 });
+describe("indexed Fits now requests", () => {
+  const index = Array.from({ length: 100 }, (_, i) => ({
+    offset: (i + 1) * 3,
+    cursor: `opaque-${i + 1}`,
+    placeIds: [`a-${i + 1}`, `b-${i + 1}`],
+  }));
+  const first = (readyVenuePages = index) => ({
+    ...base,
+    page: { ...base.page, nextCursor: index[0].cursor, readyVenuePages },
+  });
+  const hit = (i: number) => ({
+    ...base,
+    items: index[i].placeIds.map((placeId) => ({ ...venue, placeId })),
+    page: { ...base.page, offset: index[i].offset, nextCursor: index[i + 1]?.cursor ?? null },
+  });
+
+  it("jumps to page 101 in one cursor request without sending the saved list", async () => {
+    const transport = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(first())))
+      .mockResolvedValueOnce(new Response(JSON.stringify(hit(99))));
+    const client = createApi("https://api.example", transport);
+    const result = await loadSavedMatches(query, ["not-on-file", "b-100", "a-100"], client.recommend, signal());
+    expect(Object.keys(result.matches)).toEqual(["a-100", "b-100"]);
+    expect(result.matches["a-100"].response.page.offset).toBe(300);
+    expect(transport.mock.calls.map(([url, init]) => [url, JSON.parse(init.body)])).toEqual([
+      ["https://api.example/v1/recommendations?include=readyVenuePages", {
+        areaId: "les", windowMinutes: 120, travelMode: "walk",
+      }],
+      ["https://api.example/v1/recommendations", { cursor: "opaque-100" }],
+    ]);
+  });
+
+  it("never follows unrelated cursors for an absent save or an empty index", async () => {
+    for (const response of [first(), first([])]) {
+      const recommend = vi.fn().mockResolvedValue(response);
+      const result = await loadSavedMatches(query, ["not-on-file"], recommend, signal());
+      expect(Object.keys(result.matches)).toEqual([]);
+      expect(recommend).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("keeps Now requests unchanged and falls back to nextCursor on older servers", async () => {
+    const transport = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(base)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(base)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(hit(0))));
+    const client = createApi("https://api.example", transport);
+    await client.recommend(query);
+    const result = await loadSavedMatches(query, ["a-1"], client.recommend, signal());
+    expect(Object.keys(result.matches)).toEqual(["a-1"]);
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.example/v1/recommendations",
+      "https://api.example/v1/recommendations?include=readyVenuePages",
+      "https://api.example/v1/recommendations",
+    ]);
+    expect(JSON.parse(transport.mock.calls[2][1].body)).toEqual({ cursor: base.page.nextCursor });
+  });
+
+  it("resolves one page per hit in server order without replacing first-page matches", async () => {
+    const start = { ...first(), items: [venue, ...base.items.slice(1)] };
+    const recommend = vi.fn().mockResolvedValueOnce(start)
+      .mockResolvedValueOnce(hit(1)).mockResolvedValueOnce(hit(99));
+    const ids = ["b-100", "a-2", "b-2", venue.placeId];
+    const result = await loadSavedMatches(query, ids, recommend, signal());
+    expect(Object.keys(result.matches)).toEqual([venue.placeId, "a-2", "b-2", "b-100"]);
+    expect(recommend.mock.calls.slice(1).map(([body]) => body)).toEqual([
+      { cursor: "opaque-2" }, { cursor: "opaque-100" },
+    ]);
+    expect(result.response).toBe(start);
+  });
+
+  it("fails closed on unordered, misaligned or repeated cursor entries", async () => {
+    for (const entries of [
+      [index[1], index[0]],
+      [{ ...index[0], offset: 4 }],
+      [index[0], { ...index[1], cursor: index[0].cursor }],
+    ]) {
+      const recommend = vi.fn().mockResolvedValue(first(entries));
+      await expect(loadSavedMatches(query, ["a-1"], recommend, signal())).rejects.toThrow("search changed");
+      expect(recommend).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("does not treat a stale index, a different snapshot, an event or a check-first venue as a match", async () => {
+    const expected = hit(1);
+    for (const wrong of [
+      hit(2),
+      { ...expected, requestId: "different" },
+      { ...expected, expiresAt: base.asOf },
+      { ...expected, page: { ...expected.page, size: 5 } },
+      { ...expected, items: expected.items.slice(1) },
+      { ...expected, items: expected.items.map((item) => ({ ...item, kind: "event" })) },
+      { ...expected, items: expected.items.map((item) => ({ ...item, status: "check_first" })) },
+    ]) {
+      const recommend = vi.fn().mockResolvedValueOnce(first()).mockResolvedValueOnce(wrong);
+      await expect(loadSavedMatches(query, ["a-2"], recommend, signal())).rejects.toThrow("search changed");
+    }
+  });
+
+  it("discards partial matches when cancelled between two hit pages", async () => {
+    const controller = new AbortController();
+    const recommend = vi.fn().mockResolvedValueOnce(first()).mockImplementationOnce(async () => {
+      controller.abort();
+      return hit(0);
+    });
+    await expect(loadSavedMatches(query, ["a-1", "a-2"], recommend, controller.signal))
+      .rejects.toThrow("cancelled");
+    expect(recommend).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("saved ids as keys", () => {
   it("reads own keys only, so a stored id cannot read a prototype", () => {
     const values: Record<string, number> = { a: 1 };

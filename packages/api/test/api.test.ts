@@ -65,7 +65,7 @@ describe.skipIf(!available)("v1 API on the synthetic LES fixture", () => {
   it("lists areas and the filters a request may use, and labels every response with the contract version", async () => {
     const r = await call("GET", "/v1/areas");
     expect(r.status).toBe(200);
-    expect(r.headers.get("x-outrn-contract")).toBe("1.11.0");
+    expect(r.headers.get("x-outrn-contract")).toBe("1.12.0");
     const areas = AreasResponse.parse(r.json);
     expect(areas.areas.map((a) => a.id)).toEqual(expect.arrayContaining(["les", "bronxville"]));
     expect(areas.areas.find((a) => a.id === "bronxville")?.defaultTravelMode).toBe("drive");
@@ -393,6 +393,28 @@ describe.skipIf(!available)("v1 API on the synthetic LES fixture", () => {
     const reasons = page.items.flatMap((i) => i.reasons.map((r) => r.code));
     expect(reasons).toContain("SUNSET_WINDOW");
     now = SAT_EVENING;
+  });
+
+  it("indexes only fresh opt-in searches and returns ordinary frozen pages for indexed cursors", async () => {
+    now = SAT_EVENING;
+    const plan = { areaId: "les", windowMinutes: 180 };
+    expect((await search(plan)).page).not.toHaveProperty("readyVenuePages");
+    const path = "/v1/recommendations?include=readyVenuePages";
+    const first = RecommendationResponse.parse((await call("POST", path, plan)).json);
+    const before = await runCount();
+    const expected = [];
+    let cursor = first.page.nextCursor;
+    while (cursor) {
+      const page = RecommendationResponse.parse((await call("POST", path, { cursor })).json);
+      expect(page.requestId).toBe(first.requestId);
+      expect(page.page).not.toHaveProperty("readyVenuePages");
+      const placeIds = page.items.filter((i) => i.kind === "venue" && i.status === "ready").map((i) => i.placeId);
+      if (placeIds.length) expected.push({ offset: page.page.offset, cursor, placeIds });
+      cursor = page.page.nextCursor;
+    }
+    expect(expected.length).toBeGreaterThan(0);
+    expect(first.page.readyVenuePages).toEqual(expected);
+    expect(await runCount()).toBe(before);
   });
 
   it("keeps a search's pages stable while the data underneath changes", async () => {

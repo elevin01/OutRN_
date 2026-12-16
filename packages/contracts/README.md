@@ -10,7 +10,7 @@ against the base branch (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Routes
 
-All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.11.0`).
+All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.12.0`).
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -24,6 +24,10 @@ All JSON. A non-2xx response is always `ApiError`. Every response carries `x-out
 Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consumer screens.
 
 ## Changelog
+
+- **1.12.0** adds an opt-in index for Saved. Request `?include=readyVenuePages` on a fresh
+  search to find the result pages that contain ready places. Clients can use their local
+  saved list to skip unrelated pages. Older servers continue to support sequential paging.
 
 - **1.11.0** adds optional `event.departureExpiresAt` to an event card. At this instant the
   original plan requires a fresh check for admission or enough time for a useful visit. The engine
@@ -132,6 +136,13 @@ Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consum
   `{ cursor }` from `page.nextCursor` / `page.prevCursor`. Lists expire at `expiresAt` (20 minutes:
   the plans assume leaving around `asOf`); then `CURSOR_EXPIRED` returns `restart`, the same search
   to run again.
+- **Optional page index.** A fresh `POST /v1/recommendations?include=readyVenuePages` can return
+  `page.readyVenuePages`. Each entry gives the `offset`, opaque `cursor` and ordered `placeIds`
+  of ready venues on one later page. It omits events, check-first venues and pages with no ready
+  venues. An empty array confirms no later ready venues. If the field is absent, use normal
+  paging. Match saved IDs on the device, then fetch each matching page with `{ cursor }` for the
+  actual items, caveats and admission guidance. The index shares the snapshot's expiry and is
+  omitted from cursor responses.
 - **Fewer than three is an answer.** `insufficient` (first page only) says how many qualified and
   offers `relaxations`; the backend never pads.
 - **Attribution.** `attributions` lists credits the data sources require wherever their data shows.
