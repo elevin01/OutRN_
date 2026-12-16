@@ -219,17 +219,20 @@ export function evaluateHours(value: HoursValue, at: Date, timeZone: string, geo
     if (!wide) return { openNow: null, interval: null, always: false, parseError: "no sunrise or sunset that day", approximate: false };
     const lo = shifted.getTime() - 24 * 3_600_000;
     const hi = shifted.getTime() + 36 * 3_600_000;
-    const its: [Date, Date, boolean][] = [];
+    const its: [Date, Date][] = [];
     for (const [from, to, unknown] of wide) {
+      // opening_hours also returns unknown periods (including open-ended guesses).
+      // Neither an arrival nor a wait for a later opening can rely on those.
+      if (unknown) continue;
       const f = Math.max(from.getTime(), lo);
       const t = Math.min(to.getTime(), hi);
-      if (t > f) its.push([new Date(f), new Date(t), unknown]);
+      if (t > f) its.push([new Date(f), new Date(t)]);
     }
     let openNow = false;
     let interval: OpenInterval | null = null;
-    for (const [from, to, unknown] of its) {
+    for (const [from, to] of its) {
       if (from <= shifted && shifted < to) {
-        openNow = !unknown;
+        openNow = true;
         interval = { open: fromWallClockDate(from, timeZone), close: fromWallClockDate(to, timeZone) };
         break;
       }

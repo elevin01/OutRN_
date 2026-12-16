@@ -222,6 +222,15 @@ describe("feasibility: opening hours", () => {
     expect(e.excludedBy).toBe("NOT_ENOUGH_TIME");
   });
 
+  it("never suggests waiting until midnight for unknown holiday hours", () => {
+    const cafe = venue({ hours: "Mo-Su 08:00-20:00; 2026 Dec 24 unknown; 2026 Dec 25 off" });
+    for (const at of ["2026-12-23 22:30", "2026-12-24 12:00"]) {
+      const e = one(cafe, ctx(at, 180));
+      expect(e.excludedBy).toBe("CLOSED_ON_ARRIVAL");
+      expect(e.reasons).not.toContain("WAIT_FOR_OPENING");
+    }
+  });
+
   it("closed at arrival, opens later inside the window → WAIT_FOR_OPENING, still eligible", () => {
     const e = one(venue({ category: "bar", hours: "Mo-Su 17:00-02:00" }), ctx("2026-10-03 16:30", 180));
     expect(e.class).toBe("ready");
@@ -1347,6 +1356,14 @@ describe("feasibility: kitchen hours", () => {
     expect(e.class).not.toBe("ineligible");
     expect(e.reasons).toContain("WAIT_FOR_OPENING");
     expect(e.timing!.arrival.getTime()).toBe(fromLocal("2026-10-03", 17 * 60, TZ).getTime());
+  });
+
+  it("will only wait for confirmed kitchen service", () => {
+    const c = R("Mo-Su 17:00-19:00 unknown, Mo-Su 19:00-22:00");
+    expect(one(c, ctx("2026-10-03 16:30", 120)).excludedBy).toBe("KITCHEN_CLOSED");
+    const dinner = one(c, ctx("2026-10-03 18:30", 120));
+    expect(dinner.reasons).toContain("WAIT_FOR_OPENING");
+    expect(dinner.timing!.arrival).toEqual(fromLocal("2026-10-03", 19 * 60, TZ));
   });
 
   it("no service today (weekday lunch only) is excluded, and offered as 'try a different time'", () => {
