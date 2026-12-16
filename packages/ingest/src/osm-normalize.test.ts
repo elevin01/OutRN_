@@ -70,6 +70,22 @@ describe("OSM normalization", () => {
     expect(categoryFromTags({ amenity: "events_venue" })).toBeNull(); // banquet halls: deliberately out
   });
 
+  it("requires explicit public access to specialist sports centres and never infers a walk-in session", () => {
+    for (const sport of ["archery", "pickleball", "badminton", "ice_skating", "roller_skating"]) {
+      const tags = { name: "The Centre", leisure: "sports_centre", sport };
+      expect(categoryFromTags(tags)).toBeNull();
+      for (const access of ["private", "members", "permit", "no"]) expect(categoryFromTags({ ...tags, access })).toBeNull();
+      const venue = rec({ ...tags, access: "yes" });
+      expect(fact(venue, "subtype")).toMatchObject({ value: { value: sport }, evidence: `leisure=sports_centre + sport=${sport} + access=yes` });
+      expect(fact(venue, "admission")).toMatchObject({ value: { requirement: "unknown" } });
+      expect(fact(rec({ ...tags, access: "public", reservation: "required" }), "admission")).toMatchObject({ value: { requirement: "reservation" } });
+    }
+    const multi = { name: "Rec", leisure: "sports_centre", sport: "tennis;pickleball", access: "permissive" };
+    expect(fact(rec(multi), "subtype")).toMatchObject({ value: { value: "pickleball" } });
+    expect(categoryFromTags({ ...multi, sport: "not_pickleball" })).toBeNull();
+    expect(categoryFromTags({ ...multi, leisure: "pitch" })).toBeNull();
+  });
+
   it("activity venues get admission estimates by kind; beaches are not assumed free", () => {
     expect(fact(rec({ name: "Homefield Bowl", leisure: "bowling_alley" }), "admission")).toMatchObject({ evidenceClass: "estimate", value: { requirement: "walk_in" } });
     expect(fact(rec({ name: "Room 13", leisure: "escape_game" }), "admission")).toMatchObject({ evidenceClass: "estimate", value: { requirement: "reservation" } });

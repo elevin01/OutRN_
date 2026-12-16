@@ -354,10 +354,19 @@ function eventLocation(v: unknown): string[] {
 }
 
 /** A page of a site's own for its events, by its address: /events, /calendar, /shows, /whats-on … */
+// Some studios and smaller music rooms have only a classes or lineup page.
+// These are discovery hints only. A link alone never becomes an event.
+const SESSION_PATH = /^\/(?:[a-z-]+\/)?(?:classes(?:-and-workshops)?|class-schedule|workshops?|drop-?ins?|open-studio|open-play|public-?skat(?:e|ing)|live-?music|music-calendar|gigs|line-?up|open-?mic|pop-?ups?)(?=\/|$)/i;
 const EVENTS_PATH = /^\/(?:[a-z-]+\/)?(?:events?|calendar|shows?|whats-?on|performances?|concerts?|schedule|upcoming(?:-events)?|events?-calendar|calendar-of-events|programs?|now-?playing|showtimes?|films?|movies?|screenings?)(?=\/|$)/i;
 // Look for a collection, skipping a single show's "add to calendar" file.
-const CALENDAR_FILE = /^\/(?:[a-z0-9_-]+\/)?(?:events|calendar|upcoming-events|schedule|shows|concerts|performances|programs|screenings)\.ics$/i;
-const SINGLE_EVENT = /[?&](?:id|event|event_?id|show|show_?id|uid|tribe_event_display)=/i;
+const CALENDAR_FILE = /^\/(?:[a-z0-9_-]+\/)?(?:events|calendar|upcoming-events|schedule|shows|concerts|performances|programs|screenings|classes|workshops|drop-ins|live-music|gigs)\.ics$/i;
+// Check decoded keys on both declared and inferred feeds. A single-session
+// download must never outrank the site's actual listings or serve as a full feed.
+const SINGLE_EVENT_KEY = /^(?:id|uid|tribe_event_display|(?:event|show|class|workshop|gig|session|drop[-_]?in)(?:[-_]?id)?)$/i;
+function singleEvent(url: URL): boolean {
+  for (const key of url.searchParams.keys()) if (SINGLE_EVENT_KEY.test(key)) return true;
+  return false;
+}
 
 /**
  * Where a page shows its site lists events, best first: The Events Calendar's REST API (a WordPress
@@ -378,10 +387,11 @@ export function eventsFeedOf(html: string, url: string): EventsFeed | undefined 
     if (!/\stype\s*=\s*["']text\/calendar["']/i.test(m[0])) continue;
     const href = /\shref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(m[0])?.[1];
     const to = href ? sameSiteUrl(href, here) : null;
-    if (to) return { format: "ical", url: to.href };
+    if (to && !singleEvent(to)) return { format: "ical", url: to.href };
   }
   let seen = 0;
   let index: URL | undefined;
+  let sessions: URL | undefined;
   let detail: URL | undefined;
   for (const m of html.matchAll(/<a\b[^<>]{0,500}>/gi)) {
     if (seen++ >= 500) break;
@@ -389,16 +399,19 @@ export function eventsFeedOf(html: string, url: string): EventsFeed | undefined 
     const to = href ? sameSiteUrl(href, here) : null;
     if (!to) continue;
     if (/\.ics$/i.test(to.pathname)) {
-      if (to.origin === here.origin && CALENDAR_FILE.test(to.pathname) && !SINGLE_EVENT.test(to.search)) return { format: "ical", url: to.href, inferred: true };
+      if (to.origin === here.origin && CALENDAR_FILE.test(to.pathname) && !singleEvent(to)) return { format: "ical", url: to.href, inferred: true };
       continue;
     }
-    const path = EVENTS_PATH.exec(to.pathname)?.[0];
+    const calendar = EVENTS_PATH.exec(to.pathname)?.[0];
+    const path = calendar ?? SESSION_PATH.exec(to.pathname)?.[0];
     if (!path) continue;
     // Keep looking for a feed. A featured show often appears above the full calendar.
-    if (/^(?:\/(?:index\.(?:html?|php))?)?$/i.test(to.pathname.slice(path.length)) && !SINGLE_EVENT.test(to.search)) index ??= to;
-    else detail ??= to;
+    if (/^(?:\/(?:index\.(?:html?|php))?)?$/i.test(to.pathname.slice(path.length)) && !singleEvent(to)) {
+      if (calendar) index ??= to;
+      else sessions ??= to;
+    } else detail ??= to;
   }
-  const page = index ?? detail;
+  const page = index ?? sessions ?? detail;
   return page && { format: "page", url: page.href };
 }
 

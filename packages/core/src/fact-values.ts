@@ -123,6 +123,7 @@ export const FACT_VALUE_SCHEMAS = {
     weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     solo: z.string().trim().min(3).max(125).optional(),
     typical: z.number().int().min(1).max(480).optional(),
+    suggestedMinimum: z.number().int().min(1).max(480).optional(),
     session: z.object({
       extraPerPerson: z.number().min(0).max(10000).optional(),
       dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(90),

@@ -65,6 +65,7 @@ interface SiteRow {
   auto: boolean;
   /** Its venue is a kind whose site is read for its events (LISTING_SITES): they come before its hours page. */
   lists_events: boolean;
+  occasional: boolean;
 }
 
 /**
@@ -154,6 +155,18 @@ const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "galler
 // refusal and a host backoff keep their own schedule, including across worker restarts.
 const TRANSIENT_FAILURE = "error: transient page failure";
 const GUIDE_SITE = "auto: local guide venue's own website for listings";
+const HOURS_SITE = "auto: its own website; no source publishes its hours";
+const OCCASIONAL_SITE = "auto: check for occasional gigs or classes";
+// A clue for deciding which sites to check, never evidence of an event.
+const PROGRAM_HINT = "(^|[^a-z])(jazz|live[ -]?music|comedy|open[ -]?mic|brewery|brewing|taproom|pottery|ceramics|workshops|drop-ins|classes|events|gigs)([^a-z]|$)";
+
+// Match websiteUrl's default scheme and host casing for OSM website facts.
+// The stored registration already went through ownSiteUrl. A venue's path
+// and query can be case sensitive, particularly on shared hosts.
+const WEBSITE_KEY_SQL = `(
+  select lower(coalesce(parts[1], 'https://') || parts[2]) || rtrim(parts[3], '/')
+    from regexp_match(btrim(w.value->>'value'), '^(https?://)?([^/?#]+)(.*)$', 'i') as parsed(parts)
+)`;
 
 // The site policies grant derivation of facts with evidence, never storage of
 // raw pages (0002, 0024). Actual event records have a separate policy (0026).
@@ -181,23 +194,29 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
   if (!automatic) return { candidates: 0, registered: 0, notOwn: 0 };
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
   const rows = (
-    await db.query<{ id: string; website: string | null; listsEvents: boolean; guide: boolean; previous: string | null }>(
-      `select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide, g.url as previous,
-              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.id is not null)) as "listsEvents" from venues v
+    await db.query<{ id: string; website: string | null; listsEvents: boolean; needsHours: boolean; guide: boolean; previous: string | null }>(
+      `with candidates as (
+       select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide, g.url as previous,
+              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.reason = $5)) is true as "listsEvents",
+              (h.subject_id is null or h.evidence_class = 'estimate') as "needsHours",
+              ($4 and (v.category = 'bar' or (v.category in ('cafe','restaurant','attraction')
+                and (v.canonical_name ~* $7 or w.value->>'value' ~* $7)))) as occasional
+         from venues v
          join current_facts w on w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
          join source_policies p on p.id = w.source_ids[1] and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
-         left join firstparty_sites g on g.venue_id = v.id and g.auto and g.enabled and g.reason = $5
+         left join firstparty_sites g on g.venue_id = v.id and g.auto and g.enabled and g.reason in ($5, $6)
          left join current_facts h on h.subject_kind = 'venue' and h.subject_id = v.id and h.attribute = 'opening_hours'
           and (h.valid_until is null or h.valid_until > now())
         where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
           and (w.valid_until is null or w.valid_until > now())
           -- A municipal news story about a mural cannot supply opening hours or events for the sidewalk.
           and (p.id <> 'local_guide' or v.facts_doc #>> '{subtype,value,value}' is distinct from 'public_art')
-          and (h.subject_id is null or h.evidence_class = 'estimate' or ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.id is not null)))
-          and (g.id is null or rtrim(w.value->>'value', '/') <> rtrim(g.url, '/'))
+          and (g.id is null or ${WEBSITE_KEY_SQL} <> rtrim(g.url, '/'))
           and not exists (select 1 from firstparty_sites f where f.venue_id = v.id and f.id is distinct from g.id)
-        order by "listsEvents" desc, v.id limit $2`,
-      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents, GUIDE_SITE],
+      )
+      select * from candidates where "listsEvents" or "needsHours" or occasional
+       order by "listsEvents" desc, "needsHours" desc, id limit $2`,
+      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents, GUIDE_SITE, OCCASIONAL_SITE, PROGRAM_HINT],
     )
   ).rows;
   const s: DiscoverSummary = { candidates: rows.length, registered: 0, notOwn: 0 };
@@ -207,16 +226,19 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
       s.notOwn++;
       continue;
     }
-    const reason = r.guide ? GUIDE_SITE : r.listsEvents ? "auto: its own website lists its events" : "auto: its own website; no source publishes its hours";
+    const reason = r.guide ? GUIDE_SITE
+      : r.listsEvents ? "auto: its own website lists its events"
+      : r.needsHours ? HOURS_SITE
+      : OCCASIONAL_SITE;
     if (r.previous) {
       if (url === r.previous) continue;
       // Recheck the old URL and registration at write time. Never create a
       // second registration or override a change made since discovery began.
       const changed = await db.query(
         `update firstparty_sites g set url = $3, reason = $4, last_fetched_at = null, last_status = null, last_types = null
-          where g.venue_id = $1 and g.url = $2 and g.auto and g.enabled and g.reason = $5
+          where g.venue_id = $1 and g.url = $2 and g.auto and g.enabled and g.reason in ($5, $6)
             and not exists (select 1 from firstparty_sites f where f.venue_id = g.venue_id and f.id <> g.id)`,
-        [r.id, r.previous, url, reason, GUIDE_SITE],
+        [r.id, r.previous, url, reason, GUIDE_SITE, OCCASIONAL_SITE],
       );
       if (!changed.rowCount) continue;
     } else await registerSite(db, r.id, url, reason, true);
@@ -271,6 +293,8 @@ interface CapturedSite {
   venue: string;
   url: string;
   status: string;
+  /** A listing-only probe stays in its limited queue even after offline replay. */
+  occasional?: true;
   /** What was read, when anything was. */
   read?: FirstPartyExtraction;
   /** Its events as read: its page's and its feed's (absent in a capture from before feeds were read). */
@@ -319,6 +343,7 @@ function revive(x: FirstPartyExtraction): FirstPartyExtraction {
 export function captureSite(site: CapturedSite, readEvents: boolean): CapturedSite {
   const { venue, url, status, hoursUnread, read } = site;
   const saved: CapturedSite = { venue, url, status: status.startsWith("error:") ? "error" : status, ...(hoursUnread ? { hoursUnread } : {}) };
+  if (site.occasional === true) saved.occasional = true;
   if (!read) return saved;
   const facts = read.facts.map(({ attribute, value, evidence, status, method }) => ({ attribute, value, evidence, status, ...(method ? { method } : {}) }));
   saved.read = { url: read.url, fetchedAt: read.fetchedAt, facts, events: [], blocks: read.blocks, types: read.types };
@@ -470,16 +495,25 @@ export interface RunOptions {
   now?: () => Date;
 }
 
-/** Take two listing sites for each hours site, oldest first within each queue.
- * The second slot goes to hours even on a two-site run. Either queue can fill spare slots. */
-export function dueBatch<T extends { lists_events: boolean }>(sites: T[], limit: number): T[] {
-  const listings = sites.filter((s) => s.lists_events);
+/** Two listing sites per hours site, oldest first in each queue. Reserve at
+ * most one of every six reads for occasional gigs and classes, even when the
+ * other queues empty. Keep the first two slots for regular listings and hours. */
+export function dueBatch<T extends { lists_events: boolean; occasional?: boolean }>(sites: T[], limit: number): T[] {
+  const listings = sites.filter((s) => s.lists_events && !s.occasional);
   const hours = sites.filter((s) => !s.lists_events);
+  const occasional = sites.filter((s) => s.occasional).slice(0, Math.ceil(limit / 6));
   const batch: T[] = [];
-  let nextListing = 0, nextHours = 0;
-  while (batch.length < limit && batch.length < sites.length) {
-    const takeHours = nextHours < hours.length && (batch.length % 3 === 1 || nextListing === listings.length);
-    batch.push(takeHours ? hours[nextHours++]! : listings[nextListing++]!);
+  let nextListing = 0, nextHours = 0, nextOccasional = 0;
+  while (batch.length < limit) {
+    const noListings = nextListing === listings.length;
+    const noHours = nextHours === hours.length;
+    if (nextOccasional < occasional.length && (batch.length % 6 === 2 || (noListings && noHours))) {
+      batch.push(occasional[nextOccasional++]!);
+    } else if (!noHours && (batch.length % 3 === 1 || noListings)) {
+      batch.push(hours[nextHours++]!);
+    } else if (!noListings) {
+      batch.push(listings[nextListing++]!);
+    } else break;
   }
   return batch;
 }
@@ -498,25 +532,27 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
     await db.query<SiteRow>(
       `with due as (
          select f.id, f.venue_id, f.url, f.fetch_interval_h, f.auto, f.last_fetched_at,
-                ($7 and (v.category = any($4::text[]) or f.reason = $5)) as lists_events
+                ($7 and (v.category = any($4::text[]) or f.reason in ($5, $11))) as lists_events,
+                (f.auto and f.reason = $11) as occasional
            from firstparty_sites f join venues v on v.id = f.venue_id
           where f.enabled and (not f.auto or $6) and v.publish_state in ('candidate','eligible')
             and ($3::uuid is null or v.area_id = $3)
             and ($2 or f.last_fetched_at is null
               or f.last_fetched_at <= $8::timestamptz - make_interval(hours => f.fetch_interval_h)
               or (f.last_status = $9 and f.last_fetched_at <= $8::timestamptz - make_interval(mins => $10)))
-            and (not f.auto or f.reason <> $5 or exists (
+            and ($7 or not f.auto or f.reason <> $11)
+            and (not f.auto or f.reason not in ($5, $11) or exists (
               select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]
                where w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
                  and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
                  and (w.valid_until is null or w.valid_until > now())
-                 and rtrim(w.value->>'value', '/') = rtrim(f.url, '/')
+                 and ${WEBSITE_KEY_SQL} = rtrim(f.url, '/')
             ))
        ), ranked as (
-         select *, row_number() over (partition by lists_events order by last_fetched_at nulls first, id) as queue_position from due
+         select *, row_number() over (partition by lists_events, occasional order by last_fetched_at nulls first, id) as queue_position from due
        )
        select * from ranked where queue_position <= $1 order by queue_position`,
-      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock(), TRANSIENT_FAILURE, RETRY_MINUTES],
+      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock(), TRANSIENT_FAILURE, RETRY_MINUTES, OCCASIONAL_SITE],
     )
   ).rows;
   const due = dueBatch(queues, limit);
@@ -663,7 +699,13 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
       }
       // Stamp the actual page observation, so replaying this exact read is idempotent.
       await finish(site, status, recheck, x?.fetchedAt ?? clock());
-      captured.push({ venue: (await venueKey(db, site.venue_id)) ?? site.venue_id, url: site.url, status: status.startsWith("robots") ? "robots" : status, ...(x ? { read: x, events } : {}), ...(hoursUnread ? { hoursUnread: true as const } : {}) });
+      captured.push({
+        venue: (await venueKey(db, site.venue_id)) ?? site.venue_id,
+        url: site.url, status: status.startsWith("robots") ? "robots" : status,
+        ...(site.occasional ? { occasional: true } : {}),
+        ...(x ? { read: x, events } : {}),
+        ...(hoursUnread ? { hoursUnread: true } : {}),
+      });
     }
   };
 
@@ -738,12 +780,12 @@ async function replayFirstParty(db: Db, path: string, log: (l: string) => void, 
     // not return alongside a replacement, or undo an operator's opt-out.
     const active = await db.query(
       `insert into firstparty_sites as f (venue_id, url, reason, auto, last_fetched_at, last_status)
-       select $1, $2, 'auto: its own website; no source publishes its hours', true, $3, $4
+       select $1, $2, $5, true, $3, $4
         where not exists (select 1 from firstparty_sites where venue_id = $1 and url <> $2)
        on conflict (venue_id, url) do update
           set last_fetched_at = excluded.last_fetched_at, last_status = excluded.last_status
         where f.enabled and (f.last_fetched_at is null or f.last_fetched_at <= excluded.last_fetched_at)`,
-      [venueId, url, fetchedAt, `replay: ${site.status}`],
+      [venueId, url, fetchedAt, `replay: ${site.status}`, site.occasional === true ? OCCASIONAL_SITE : HOURS_SITE],
     );
     if (!active.rowCount) {
       s.deferred++;

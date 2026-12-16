@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
+import { materializeSubjects, writeFacts } from "@outrn/facts";
 import type { ExtractedEvent, FirstPartyExtraction } from "@outrn/sources";
 import { captureSite, discoverSites, dueBatch, EVENT_VENUES, registerSite, runFirstParty, type FirstPartyCapture, type SiteFetcher } from "../src/firstparty-job.js";
 import { calendarEventInput } from "../src/calendars.js";
-import { resolveVenueRef } from "../src/founder.js";
+import { addFounderVenue, resolveVenueRef } from "../src/founder.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 
 /** The first-party job's events, against a real Postgres + PostGIS (outrn_test, reset per file); the page is stubbed. */
@@ -63,6 +64,17 @@ describe("due website batches", () => {
     expect(dueBatch(hours, 3)).toEqual(hours);
   });
 
+  it("limits occasional music and class probes without replacing regular listings and hours", () => {
+    const sites = ["P1", "P2", "L1", "H1", "P3", "L2", "H2", "L3", "L4"].map((id) => ({
+      id, lists_events: !id.startsWith("H"), occasional: id.startsWith("P"),
+    }));
+    expect(dueBatch(sites, 2).map((s) => s.id)).toEqual(["L1", "H1"]);
+    expect(dueBatch(sites, 6).map((s) => s.id)).toEqual(["L1", "H1", "P1", "L2", "H2", "L3"]);
+    const occasional = sites.filter((s) => s.occasional);
+    expect(dueBatch(occasional, 12)).toEqual(occasional.slice(0, 2));
+    expect(dueBatch(occasional, 1)).toEqual(occasional.slice(0, 1));
+  });
+
   it("checks the correct source before a live request or an offline replay can register or write anything", async () => {
     const policyDb = (automatic: boolean) => ({
       query: async (sql: string, [id]: string[]) => {
@@ -90,7 +102,7 @@ describe("due website batches", () => {
         if (sql.includes("insert into ingestion_runs")) return { rows: [{ id: "run" }] };
         if (sql.includes("from entity_links")) return { rows: [{ venue_id: "venue" }] };
         if (sql.includes("insert into firstparty_sites")) {
-          observed.push(args[2]);
+          observed.push([args[2], args[4]]);
           return { rowCount: 0 };
         }
         if (sql.includes("update ingestion_runs")) return { rowCount: 1 };
@@ -100,7 +112,11 @@ describe("due website batches", () => {
     try {
       await writeFile(path, JSON.stringify(capture));
       expect(await runFirstParty(store, { fromFile: path })).toMatchObject({ ok: 0, deferred: 1, facts: 0, occurrences: 0 });
-      expect(observed).toEqual([NOW]);
+      expect(observed).toEqual([[NOW, "auto: its own website; no source publishes its hours"]]);
+      capture.sites[0] = captureSite({ ...capture.sites[0]!, occasional: true }, true);
+      await writeFile(path, JSON.stringify(capture));
+      expect((await runFirstParty(store, { fromFile: path })).deferred).toBe(1);
+      expect(observed.at(-1)).toEqual([NOW, "auto: check for occasional gigs or classes"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -219,6 +235,51 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     }
   });
 
+  it("keeps an occasional site in its policy-gated queue through discovery, capture and replay", async () => {
+    const areaSlug = "bronx";
+    const { venueId } = await addFounderVenue(db, {
+      areaSlug, name: "Test Pub", category: "bar", point: { lat: 40.852, lon: -73.88 },
+      evidence: "test venue", hours: "Mo-Su 15:00-23:00",
+    });
+    const website = "Pub.Example.org/LineUp";
+    const canonical = "https://pub.example.org/LineUp";
+    await writeFacts(db, [{
+      subjectKind: "venue", subjectId: venueId, attribute: "website", sourceId: "osm",
+      value: { value: website }, evidenceClass: "published", evidence: `website=${website}`, confidence: 0.8, fetchedAt: new Date(),
+    }]);
+    await materializeSubjects(db, "venue", [venueId]);
+    expect((await discoverSites(db, { areaSlug })).registered).toBe(1);
+    expect((await discoverSites(db, { areaSlug })).candidates).toBe(0);
+    const seen: string[] = [];
+    const fetcher = stub(async (url) => {
+      seen.push(url);
+      return { url, fetchedAt: NOW, facts: [], blocks: 1, types: [], events: [] };
+    });
+    const dir = await mkdtemp(resolve(tmpdir(), "outrn-site-occasional-"));
+    const path = resolve(dir, "capture.json");
+    const run = { areaSlug, fetcher, force: true, now: () => NOW };
+    try {
+      expect((await runFirstParty(db, { ...run, saveTo: path })).sites).toBe(1);
+      expect(seen).toEqual([canonical]);
+      const capture = JSON.parse(await readFile(path, "utf8")) as FirstPartyCapture;
+      expect(capture.sites[0]).toMatchObject({ occasional: true, url: canonical });
+      await db.query(`delete from firstparty_sites where venue_id = $1`, [venueId]);
+      expect((await runFirstParty(db, { fromFile: path, now: () => NOW })).ok).toBe(1);
+      await db.query(`update source_policies set kill_switch = true where id = 'venue_events'`);
+      expect((await runFirstParty(db, run)).sites).toBe(0);
+      await db.query(`update source_policies set kill_switch = false where id = 'venue_events'`);
+      expect((await runFirstParty(db, run)).sites).toBe(1);
+      // Never equate a changed, case-sensitive path with the registered page.
+      await db.query(`update current_facts set value = '{"value":"https://PUB.EXAMPLE.ORG/lineup"}'
+        where subject_id = $1 and attribute = 'website'`, [venueId]);
+      expect((await runFirstParty(db, run)).sites).toBe(0);
+      expect(seen).toEqual([canonical, canonical]);
+    } finally {
+      await db.query(`update source_policies set kill_switch = false where id = 'venue_events'`);
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads additional listing sites with current hours, skips expired URLs and honors opt-outs", async () => {
     const areaSlug = "yonkers";
     const add = async (key: string, category: string, source = "osm") => {
@@ -294,5 +355,25 @@ describe.skipIf(!available)("events on a venue's own page", () => {
     expect((await db.query(`select url from firstparty_sites where venue_id = $1`, [guide.id])).rows).toEqual([{ url: next }]);
     expect((await read(20)).sites).toBe(1);
     expect(seen.at(-1)).toBe(next);
+
+    // A mapped pub and jazz café may list a gig even when they publish
+    // hours. An ordinary restaurant with published hours still stays out.
+    const pub = await add("pub", "bar");
+    await db.query(`update current_facts set value = '{"value":"pub.example.org"}'
+      where subject_id = $1 and attribute = 'website'`, [pub.id]);
+    const jazzCafe = await add("jazz-cafe", "cafe");
+    const pottery = await add("pottery", "attraction");
+    await add("kitchen", "restaurant");
+    expect((await refresh()).registered).toBe(3);
+    await db.query(`update source_policies set kill_switch = true where id = 'venue_events'`);
+    try {
+      expect((await read(20)).sites).toBe(0);
+    } finally {
+      await db.query(`update source_policies set kill_switch = false where id = 'venue_events'`);
+    }
+    await expire(pottery.id, "website");
+    expect((await read(20)).sites).toBe(2);
+    expect(seen.slice(-2).sort()).toEqual([pub.url, jazzCafe.url].sort());
+    expect(EVENT_VENUES.has("bar")).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ import { applyGuideClosures } from "../src/guide-closures.js";
 import { expireGuideFacts, ingestGuide } from "../src/guide.js";
 import { GUIDE } from "../src/guide-data.js";
 import { ingestOsmArea } from "../src/pipeline.js";
-import { seasonalEvents } from "../src/seasonal.js";
+import { guideEvents } from "../src/seasonal.js";
 
 const BASE = process.env["DATABASE_URL"] ?? "postgres://outrn@127.0.0.1:54329/outrn";
 const available = await testDatabaseAvailable(BASE);
@@ -35,7 +35,7 @@ describe.skipIf(!available)("local guide replay", () => {
     const area = "white_plains";
     const before = await getArea(db, "yonkers");
     const n = GUIDE.filter((v) => v.area === area).length;
-    const listing = seasonalEvents(now);
+    const listing = guideEvents(now);
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
     expect(initial.inserted).toBeGreaterThan(0);

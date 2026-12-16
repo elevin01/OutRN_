@@ -2,8 +2,8 @@ import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, match
 import type { Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
-import { minorInParty } from "./feasibility.js";
-import { TASTE } from "./taste.js";
+import { deadlineOf, minorInParty } from "./feasibility.js";
+import { candidateInterests, TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
 
 /**
@@ -92,12 +92,22 @@ function activity(e: Evaluation): string {
 
 // A library with a talk is a plan. Opening hours on their own shouldn't earn a
 // library or community building the culture slot ahead of somewhere to go out.
+function shortStop(e: Evaluation, ctx: RequestContext): boolean {
+  return e.candidate.kind === "venue" && !!e.timing && e.timing.visit.typicalMinutes <= 25 &&
+    !!(e.candidate.facts.outing_tip?.value as { suggestedMinimum?: number })?.suggestedMinimum &&
+    +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
+}
+
 function incidental(e: Evaluation, ctx: RequestContext): boolean {
   const c = e.candidate;
   if (c.kind === "occurrence" || likes(e) || ctx.budget === "free" || ctx.features?.includes("wifi") || ctx.company === "alone") return false;
+  if (shortStop(e, ctx)) return true;
   // For variety alone, don't send someone on a longer round trip than the stop itself.
   if (c.category === "dessert") return !!c.brand || !!(e.timing && 2 * e.timing.travel.minutes > e.timing.visit.typicalMinutes);
-  return c.category === "library" || c.category === "community" || (c.category === "bookshop" && !!c.brand);
+  if (c.category === "library" || c.category === "community") {
+    return !e.reasons.includes("OUTING_IDEA") || +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
+  }
+  return c.category === "bookshop" && !!c.brand;
 }
 
 /** Options on the first page. */
@@ -227,15 +237,6 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
     replace(slot, (e) => category(e) === "restaurant" && e.class === "ready" && e.dayPart === "prime" &&
       e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= 60);
   }
-  // For an open afternoon, make room for a hands-on choice alongside a
-  // walk or a show. Protect the leading option and any express preferences.
-  if (!first().some(game) && first().some((e) => e.candidate.kind === "occurrence" || category(e) === "park")) {
-    const meal = first().findIndex((e, i) => i > 0 && (category(e) === "restaurant" || snack(e)));
-    const playable = (e: Evaluation) => game(e) && e.class === "ready" && e.timing!.usefulMinutes >= e.timing!.visit.typicalMinutes;
-    // A craft can be done independently even when the party size is unknown.
-    if (!ctx.company || ctx.company === "alone") replace(meal, (e) => playable(e) && subtypeOf(e.candidate) === "pottery_painting");
-    if (!first().some(game)) replace(meal, playable);
-  }
   if (first().some((e) => e.class === "check_first")) return;
   // One ticket or reservation is worth checking when it is the only
   // uncertainty and there is time for the full visit. Keep every caveat.
@@ -255,6 +256,106 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
       !first().some((p) => category(p) === "bar");
     return category(e) === "museum" && !!e.candidate.facts.price && e.timing!.visit.typicalMinutes >= 60;
   });
+}
+
+/** An activity and its host can share one venue id. Pick the actual performance
+ * when it fits, even if an ordinary visit to the bar scored higher. Retain the
+ * host when we can't make a credible plan from the listing. */
+function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
+  const c = e.candidate;
+  if (c.kind !== "occurrence" || !c.occurrence || !e.timing || !e.reasons.includes("EVENT_STARTS_SOON") ||
+      !goodFit(e) || viewed(e, ctx) || hasAgeDoubt(e) || kidsOnly(e, ctx)) return false;
+  // A bar is nightlife, but a lecture in that bar is still a lecture.
+  const interests = candidateInterests({ ...c, category: "event_site", facts: c.facts.event_kind ? { event_kind: c.facts.event_kind } : {} });
+  if (!(interests.live_music || interests.theatre || interests.comedy || interests.festivals || interests.nightlife ||
+        interests.art || interests.sports || interests.games || interests.markets)) return false;
+  const url = (c.facts.website?.value as { value?: string })?.value;
+  if (!url || !websiteUrl(url) || c.facts.website?.conflict) return false;
+  if (e.class === "ready") return true;
+  // With only a start, keep both caveats. Include the estimate only if there's
+  // slack after the estimated finish and a published cost on the source page.
+  const uncertainEnd = !c.occurrence.end && e.unresolved.includes("HOURS_APPROXIMATE");
+  if (uncertainEnd && (!e.timing.closesAt || +e.timing.deadline - +e.timing.closesAt < 30 * 60_000 ||
+      c.facts.price?.evidenceClass !== "published")) return false;
+  return e.unresolved.every((u) => u === "ADMISSION_UNCONFIRMED" || (u === "HOURS_APPROXIMATE" && uncertainEnd) ||
+    (u === "ADMISSION_UNKNOWN" && c.facts.price?.evidenceClass === "published" && !!c.occurrence?.end));
+}
+
+/** Give a concrete thing to do the lead over an interchangeable stop. If
+ * there's room, pair a performance with something people can do themselves,
+ * or two substantially different activities. No new eligibility or labels. */
+function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: RequestContext): void {
+  if (ctx.mood || ordered.length < 2) return;
+  const page = () => ordered.slice(0, FIRST_PAGE);
+  const stop = (e: Evaluation) => e.candidate.kind === "venue" &&
+    ["food", "dessert", "drink", "browse"].includes(activity(e));
+  const hand = (e: Evaluation) => {
+    const c = e.candidate;
+    if (shortStop(e, ctx) || c.kind !== "venue" || !e.reasons.includes("OUTING_IDEA") || subtypeOf(c) === "casino") return null;
+    if (!["activity", "arcade", "bowling"].includes(c.category) &&
+        !(c.category === "bar" && ["bowling_bar", "arcade_bar", "billiards"].includes(subtypeOf(c) ?? ""))) return null;
+    const interests = candidateInterests(c);
+    return interests.art ? "make" : interests.sports === 1 ? "sport" : "play";
+  };
+  const available = (e: Evaluation) => !likes(e) && !hand(e) &&
+    (stop(e) || shortStop(e, ctx) || (e.candidate.kind === "venue" && ["library", "community"].includes(e.candidate.category)));
+  // Prefer displacing an anonymous stop over one with a specific local idea.
+  const slot = () => {
+    let fallback = -1;
+    for (let i = Math.min(FIRST_PAGE, ordered.length) - 1; i >= 0; i--) {
+      const e = ordered[i]!;
+      if (!available(e)) continue;
+      if (!e.reasons.includes("OUTING_IDEA")) return i;
+      if (fallback < 0) fallback = i;
+    }
+    return fallback;
+  };
+  const swapIn = (e: Evaluation, i: number) => {
+    const index = ordered.indexOf(e);
+    if (index >= FIRST_PAGE) {
+      ordered.splice(index, 1);
+      const displaced = ordered.splice(i, 1, e)[0]!;
+      ordered.splice(FIRST_PAGE, 0, displaced);
+    }
+  };
+  // A show blocked by its host is absent from ordered. Only substitute for
+  // that same host, never bypass a blocked parent or sibling venue.
+  if (!page().some((e) => featuredShow(e, ctx))) {
+    for (const show of eligible) {
+      if (!featuredShow(show, ctx)) continue;
+      const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
+      if (host < 0 || (ordered[host] !== show && !available(ordered[host]!))) continue;
+      const i = host < FIRST_PAGE ? host : slot();
+      if (i < 0 || (show.class !== "ready" && page().some((p, j) => i !== j && p.class !== "ready"))) continue;
+      ordered[host] = show;
+      swapIn(show, i);
+      break;
+    }
+  }
+  const kinds = new Set(page().map(hand).filter(Boolean));
+  const i = slot();
+  if (i >= 0 && kinds.size < 2 && (!kinds.size || page().filter(stop).length >= 2)) {
+    const checkable = !page().some((p, j) => i !== j && p.class !== "ready");
+    const next = ordered.slice(FIRST_PAGE).find((e) => {
+      const kind = hand(e);
+      if (!kind || kinds.has(kind) || !goodFit(e) || hasAgeDoubt(e) || viewed(e, ctx) || !e.timing ||
+          e.timing.usefulMinutes < e.timing.visit.typicalMinutes || e.timing.travel.minutes > 25) return false;
+      if (e.class === "ready") return true;
+      const url = (e.candidate.facts.website?.value as { value?: string })?.value;
+      return checkable && e.unresolved.length === 1 && e.unresolved[0] === "ADMISSION_UNCONFIRMED" &&
+        !!url && !!websiteUrl(url) && !e.candidate.facts.website?.conflict;
+    });
+    if (next) swapIn(next, i);
+  }
+  const lead = ordered[0]!;
+  if (!likes(lead) && (available(lead) || lead.class !== "ready")) {
+    const index = page().findIndex((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
+      !hasAgeDoubt(e) && (hand(e) || featuredShow(e, ctx)));
+    if (index > 0) ordered.unshift(ordered.splice(index, 1)[0]!);
+    else if (lead.class !== "ready" && (featuredShow(lead, ctx) || hand(lead)) && page().some((p) => p.class === "ready")) {
+      ordered.splice(page().length - 1, 0, ordered.shift()!);
+    }
+  }
 }
 
 /**
@@ -364,6 +465,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
     keepActivityOnFirstPage(ordered, ctx);
     roundOutPage(ordered, ctx);
+    featureOutings(ordered, eligible, ctx);
   }
   return ordered;
 }

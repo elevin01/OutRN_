@@ -2915,6 +2915,64 @@ describe("variety and refresh on Now", () => {
     expect(pick(sold)).toBeUndefined();
   });
 
+  const workshop = (id: string, subtype: string, admission: string) => {
+    const c = withSite(venue({ id, category: "activity", subtype, admission }));
+    c.facts.outing_tip = { value: { text: "Pick a design at the front desk.", typical: 75 }, evidenceClass: "estimate", confidence: 0.6, validUntil: null, independentSources: 1 };
+    c.facts.min_useful_minutes = { value: { minutes: 60 }, evidenceClass: "published", confidence: 0.8, validUntil: null, independentSources: 1 };
+    return c;
+  };
+  const concert = (end: Date | null) => {
+    const c = withSite(venue({
+      id: "Gig", kind: "occurrence", category: "bar", admission: "ticket", price: { min: 20, currency: "USD" },
+      occurrence: { id: "Gig", title: "Pop-up band", start: fromLocal("2026-10-03", 20 * 60, TZ), end, entryCutoff: null, lateEntry: null, status: "scheduled" },
+    }));
+    c.venueId = "Pub";
+    return c;
+  };
+
+  it("keeps both a specific activity and a gig when the same bar also has normal hours", () => {
+    const show = concert(fromLocal("2026-10-03", 21 * 60, TZ));
+    const pub = venue({ id: "Pub", category: "bar" });
+    const pottery = workshop("Clay", "pottery_painting", "walk_in");
+    const pool = [...meals(), pub, pottery, show];
+    const result = recommend(pool, evening(), POLICIES);
+    expect(ids(result.items)).toContain("Gig");
+    expect(ids(result.items)[0]).toBe("Clay");
+    expect(result.items[0]!.timing!.visit).toMatchObject({ minMinutes: 60, typicalMinutes: 75 });
+    expect(result.items.find((p) => p.candidate.id === "Gig")).toMatchObject({ class: "check_first", unresolved: ["ADMISSION_UNCONFIRMED"] });
+    expect(ids(result.ordered)).not.toContain("Pub");
+    expect(new Set(ids(result.ordered)).size).toBe(result.ordered.length);
+    expect(ids(recommend(pool, evening({ seenIds: ["Gig"] }), POLICIES).items)).not.toContain("Gig");
+    show.occurrence!.title = "Financial planning lecture";
+    expect(ids(recommend(pool, evening(), POLICIES).items)).toContain("Pub");
+    show.occurrence!.title = "Pop-up band";
+    show.occurrence!.status = "sold_out";
+    expect(ids(recommend(pool, evening(), POLICIES).items)).toContain("Pub");
+  });
+
+  it("keeps admission uncertainty and allows a second distinct activity, without lifting skipped interests", () => {
+    const art = workshop("Clay", "pottery_painting", "walk_in");
+    const sport = workshop("Sport", "archery", "reservation");
+    const options = (over: Partial<RequestContext>) => recommend([...meals(), art, sport], afternoon(over), POLICIES).items;
+    expect(options({}).find((p) => p.candidate.id === "Sport")).toMatchObject({ class: "check_first", cta: "book" });
+    expect(ids(options({}))[0]).toBe("Clay");
+    expect(ids(options({ taste: new Map([["sports", -1]]) }))).not.toContain("Sport");
+    expect(ids(options({ seenIds: ["Sport"] }))).not.toContain("Sport");
+    expect(ids(options({ categories: ["restaurant"] })).sort()).toEqual(["Ethiopian", "Indian", "Thai"]);
+    expect(ids(options({ mood: "food" }))).not.toContain("Sport");
+  });
+
+  it("never promises a precise finish for a set and honors a firm return", () => {
+    const show = concert(null);
+    show.facts.outing_tip = { value: { text: "Check the cover.", typical: 60 }, confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const plan = one(show, evening());
+    expect(plan.timing).toMatchObject({ closesAtIsEstimate: true, visit: { typicalMinutes: 60, isEstimate: true } });
+    expect(plan.unresolved).toContain("HOURS_APPROXIMATE");
+    expect(planSteps(plan, evening()).find((s) => s.kind === "wrap_up")).toMatchObject({ isEstimate: true });
+    const backBy = fromLocal("2026-10-03", 21 * 60 + 5, TZ);
+    expect(one(show, evening({ backBy })).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+  });
+
   it("gives Culture a nearby gallery with a site and a clear caveat when the other choices are meals", () => {
     const art = venue({ id: "Gallery", category: "gallery", hours: null });
     const inMood = () => recommend([...meals(), art], afternoon({ mood: "culture" }), POLICIES).items;

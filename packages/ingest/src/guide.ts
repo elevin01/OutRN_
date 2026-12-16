@@ -7,7 +7,7 @@ import { ingestEvents } from "./events.js";
 import { ownSiteUrl } from "./firstparty-job.js";
 import { applyGuideClosures } from "./guide-closures.js";
 import { GUIDE } from "./guide-data.js";
-import { seasonalEvents } from "./seasonal.js";
+import { guideEvents } from "./seasonal.js";
 
 export interface GuideVenue {
   key: string;
@@ -32,6 +32,8 @@ export interface GuideVenue {
   minAge?: number;
   price?: { free: true } | { min: number; max?: number };
   minimum?: number;
+  /** Editorial time for a self-guided stop, distinct from a published session length. */
+  suggestedMinimum?: number;
   typical?: number;
   /** An optional recommendation with a published schedule. Never a ticket guarantee. */
   session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
@@ -48,7 +50,7 @@ const readAt = fromLocal("2026-12-15", 0, ZONE);
 
 // An article about a mural is a useful card link. Its publisher does not own the viewing spot.
 function guideWebsite(v: GuideVenue) {
-  return v.subtype === "public_art" ? null : ownSiteUrl(v.url);
+  return v.subtype === "public_art" || v.subtype === "installation_art" ? null : ownSiteUrl(v.url);
 }
 
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
@@ -79,6 +81,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     ...(v.tipDays && { weekdays: v.tipDays }),
     ...(v.solo && { solo: v.solo }),
     ...(v.typical && { typical: v.typical }),
+    ...(v.suggestedMinimum && { suggestedMinimum: v.suggestedMinimum }),
     ...(v.session && { session: v.session }),
   }, true);
   // A listing is not proof that a business is operating. A reported closure wins.
@@ -184,12 +187,10 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       if (touched.size) await materializeSubjects(tx, "venue", [...touched], now);
       return { venues: active.length, inserted, retired: retired.rows.length };
     });
-    const events = seasonalEvents(now, areaSlug);
-    const listing = areaSlug === "white_plains" || areaSlug === "yonkers"
-      ? await ingestEvents(db, { source: SOURCE, events }, { areaSlug, replay: true, now, complete: true })
-      : null;
-    if (listing?.rejected.length) throw new Error(JSON.stringify(listing.rejected));
-    const result = { ...counts, events: listing?.written ?? 0 };
+    const events = guideEvents(now, areaSlug);
+    const listing = await ingestEvents(db, { source: SOURCE, events }, { areaSlug, replay: true, now, complete: true });
+    if (listing.rejected.length) throw new Error(JSON.stringify(listing.rejected));
+    const result = { ...counts, events: listing.written };
     await finishRun(db, runId, { status: "succeeded", counts: result });
     return result;
   } catch (e) {

@@ -1,6 +1,6 @@
 import { fromLocal, localClock } from "@outrn/core";
 import { GUIDE } from "./guide-data.js";
-import { seasonalEvents } from "./seasonal.js";
+import { guideEvents } from "./seasonal.js";
 
 const ZONE = "America/New_York";
 
@@ -38,10 +38,10 @@ export function guideReview(now = new Date()) {
 
   // Start before the first listing to include expired seasons. One review per activity, not per visit.
   const seasons = new Map<string, Omit<ReviewItem, "expired">>();
-  for (const area of ["white_plains", "yonkers"]) for (const event of seasonalEvents(new Date(0), area)) {
-    if (!event.end || !event.url) continue;
+  for (const area of ["white_plains", "yonkers", "bronxville", "les"]) for (const event of guideEvents(new Date(0), area)) {
+    if (!event.url) continue;
     const key = event.url + " " + event.title;
-    const expires = new Date(event.end);
+    const expires = new Date(event.end ?? event.start);
     const prior = seasons.get(key);
     if (!prior || prior.expires < expires) {
       seasons.set(key, { area, kind: "season", name: event.title, sources: [event.url], expires });

@@ -18,12 +18,13 @@ describe("offline local guide review", () => {
   });
 
   it("reports the last public session once and preserves its source after the schedule has ended", () => {
-    const before = guideReview(new Date("2026-12-20T19:59:59Z"));
-    const seasons = before.items.filter((r) => r.kind === "season");
+    const before = guideReview(new Date("2026-12-23T16:59:59Z"));
+    const skating = (r: { kind: string; sources: string[] }) => r.kind === "season" && r.sources.includes("https://www.yonkersny.gov/463/Public-Skating");
+    const seasons = before.items.filter(skating);
     expect(seasons).toHaveLength(1);
-    const end = new Date("2026-12-20T20:00:00Z");
+    const end = new Date("2026-12-23T17:00:00Z");
     expect(seasons[0]).toMatchObject({ expired: false, expires: end, sources: ["https://www.yonkersny.gov/463/Public-Skating"] });
-    expect(guideReview(end).items.find((r) => r.kind === "season")?.expired).toBe(true);
+    expect(guideReview(end).items.find(skating)?.expired).toBe(true);
   });
 
   it("flags a special session independently of the host's longer hours coverage", () => {

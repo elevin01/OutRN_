@@ -53,6 +53,10 @@ export const CALENDAR_FEEDS: readonly CalendarFeed[] = [
   { id: "mount-vernon", name: "City of Mount Vernon", format: "civicplus", url: civicplus("www.mountvernonny.gov"), places: { at: { lat: 40.9126, lon: -73.8375 }, radiusM: 4_000 } },
   { id: "port-chester", name: "Village of Port Chester", format: "civicplus", url: civicplus("www.portchesterny.gov"), places: { at: { lat: 41.002, lon: -73.6655 }, radiusM: 3_000 } },
   { id: "town-of-mamaroneck", name: "Town of Mamaroneck", format: "civicplus", url: civicplus("www.townofmamaroneckny.gov"), places: { at: { lat: 40.94, lon: -73.75 }, radiusM: 5_000 } },
+  // The village publishes its own Events and Parks & Recreation calendars, including Harbor Island Park.
+  { id: "village-of-mamaroneck", name: "Village of Mamaroneck", format: "civicplus", url: civicplus("www.villageofmamaroneckny.gov"), places: { at: { lat: 40.947, lon: -73.734 }, radiusM: 3_000 } },
+  { id: "sleepy-hollow", name: "Village of Sleepy Hollow", format: "civicplus", url: civicplus("www.sleepyhollowny.gov"), places: { at: { lat: 41.085, lon: -73.858 }, radiusM: 3_500 } },
+  { id: "pleasantville", name: "Village of Pleasantville", format: "civicplus", url: civicplus("www.pleasantville-ny.gov"), places: { at: { lat: 41.134, lon: -73.793 }, radiusM: 2_500 } },
   { id: "greenburgh", name: "Town of Greenburgh", format: "civicplus", url: civicplus("www.greenburghny.com"), places: { at: { lat: 41.03, lon: -73.83 }, radiusM: 9_000 } },
   { id: "bronxville", name: "Village of Bronxville", format: "civicplus", url: civicplus("www.villageofbronxville.gov"), places: { at: { lat: 40.938, lon: -73.832 }, radiusM: 2_500 } },
   { id: "scarsdale", name: "Village of Scarsdale", format: "civicplus", url: civicplus("www.scarsdale.gov"), places: { at: { lat: 40.99, lon: -73.8 }, radiusM: 4_000 } },
@@ -84,19 +88,19 @@ const FOR_KIDS = /\b(story ?times?|toddlers?|bab(?:y|ies)|infants?|preschool(?:e
 
 /** A category's words as interests ("Concerts & Music", "Nature & Outdoor Programs"). */
 const KIND_WORDS: readonly [RegExp, Interest][] = [
-  [/\b(concerts?|music|musical|jazz)\b/i, "live_music"],
+  [/\b(concerts?|music|musical|jazz|bluegrass|live bands?|battle of the bands|orchestras?|symphon(?:y|ies)|choirs?|choral|piano recitals?|jam sessions?)\b/i, "live_music"],
   [/\b(movies?|films?|cinema)\b/i, "film"],
-  [/\b(arts?|crafts?|painting|drawing|exhibits?|exhibitions?)\b/i, "art"],
+  [/\b(arts?|crafts?|painting|drawing|exhibits?|exhibitions?|pottery|ceramics?|wheel throwing|printmaking|glassblowing)\b/i, "art"],
   [/\b(books?|authors?|writing|writers?|poetry|literary)\b/i, "books"],
   [/\b(games?|gaming|chess|trivia|puzzles?)\b/i, "games"],
   [/\b(history|historical|heritage|museums?)\b/i, "museums"],
   [/\b(nature|outdoors?|hikes?|hiking|birds?|birding|gardens?|gardening|wildlife|trails?)\b/i, "outdoors"],
   [/\b(theat(?:re|er)|dance|performances?)\b/i, "theatre"],
   [/\b(comedy|stand-?up|improv)\b/i, "comedy"],
-  [/\b(festivals?|parades?|celebrations?)\b/i, "festivals"],
-  [/\b(fitness|yoga|tai chi|exercise|sports?)\b/i, "sports"],
+  [/\b(festivals?|parades?|celebrations?|street fairs?|block part(?:y|ies))\b/i, "festivals"],
+  [/\b(fitness|yoga|tai chi|exercise|sports?|archery|bouldering|rock climbing)\b/i, "sports"],
   [/\b(cooking|baking|tastings?)\b/i, "food"],
-  [/\b(markets?)\b/i, "markets"],
+  [/\b(markets?|bazaars?|craft fairs?|pop[- ]?up shops?)\b/i, "markets"],
 ];
 
 const REGISTER_NOT_NEEDED = /\b(no registration|registration is not required|drop[- ]in)\b/i;

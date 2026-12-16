@@ -14,6 +14,7 @@ describe("Overpass area query", () => {
       for (const value of Object.keys(OSM_TAG_CATEGORIES[key])) expect(clause).toMatch(new RegExp(`[(|]${value}[|)]`));
     }
     for (const t of OSM_QUALIFIED_TAGS) expect(q).toContain(`["${t.key}"="${t.value}"]["${t.qualifierKey}"~"${t.qualifierPattern}"]`);
+    expect(q).toContain('["sport"~"(^|;)archery(;|$)"]["access"~"^(yes|public|permissive)$"]');
     expect(q).toContain("(around:14900,40.94100,-73.83500)");
     expect(q).toContain("[timeout:180]");
   });

@@ -8,7 +8,7 @@ import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
-import { FOOD_CATEGORIES, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -318,7 +318,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const minPub = fact<{ minutes: number }>(c, "min_useful_minutes");
   const takingOut = isTakeout(c, ctx);
   const categoryMinutes = unlistedProgramme ? Math.max(policy.minUsefulMinutes, ownValue(UNLISTED_PROGRAMME_MINUTES, c.category) ?? 0) : policy.minUsefulMinutes;
-  const minUsefulMinutes = takingOut ? TAKEOUT_MINUTES : minPub && !minPub.isEstimate ? minPub.value.minutes : categoryMinutes;
+  const shortVisit = c.kind === "venue" && hasOutingTipAt(c, arrival)
+    ? (c.facts.outing_tip?.value as { suggestedMinimum?: number })?.suggestedMinimum : undefined;
+  const minUsefulMinutes = takingOut ? TAKEOUT_MINUTES : minPub && !minPub.isEstimate ? minPub.value.minutes : shortVisit ?? categoryMinutes;
   const minUsefulIsEstimate = takingOut || !(minPub && !minPub.isEstimate);
 
   let closesAt: Date | null = null;
@@ -346,12 +348,13 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
       if (o.lateEntry !== true && (o.entryCutoff || o.lateEntry === false || !walkInPopUp)) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
-    const end = o.end ?? addMinutes(o.start, 120);
+    const estimatedMinutes = (c.facts.outing_tip?.value as { typical?: number })?.typical;
+    const end = o.end ?? addMinutes(o.start, estimatedMinutes ?? 120);
     if (!o.end) unresolved.push("HOURS_APPROXIMATE");
-    // A small overrun of the user's own deadline is tolerated, and a walk-in pop-up is left when it is
+    // Only a flexible window has grace. A return deadline is firm. A walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
-    if ((end > addMinutes(userDeadline, 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
+    if ((end > addMinutes(userDeadline, ctx.backBy ? 0 : 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
     // Arriving early is waiting, not useful time: useful time starts at the event.
     const effectiveStart = arrival < o.start ? o.start : arrival;
     latestFinish = end < deadline ? end : deadline;
@@ -364,7 +367,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    const timing: TimingBase = { travel, departAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    const timing: TimingBase = { travel, departAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 

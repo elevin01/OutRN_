@@ -169,7 +169,9 @@ export function caveatNotes(e: Evaluation): Note[] {
   const age = ageLimitOf(e.candidate)?.minAge ?? 0;
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
-  const own: Partial<Record<ReasonCode, string>> = { AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
+  const own: Partial<Record<ReasonCode, string>> = {
+    ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
+    AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
     code,
     text: own[code] ?? UNRESOLVED_TEXT[code] ?? code.toLowerCase().replace(/_/g, " "),
@@ -279,7 +281,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   // With a back-by time, the deadline already leaves room for the (estimated) trip back.
   const forTripBack = !byClose && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
   const byDeadline = f.getTime() === t.deadline.getTime();
-  const why = byClose ? (o ? ", when it ends" : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const why = byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });

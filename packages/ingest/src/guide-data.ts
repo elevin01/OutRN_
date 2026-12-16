@@ -1,11 +1,19 @@
 import type { GuideVenue } from "./guide.js";
 
+import { CRAFT_GUIDE } from "./guide-crafts.js";
+import { RECREATION_GUIDE } from "./guide-recreation.js";
+import { QUICK_GUIDE } from "./guide-quick.js";
+import { SHORT_GUIDE } from "./guide-short.js";
 import { FOOD_GUIDE } from "./guide-food.js";
 import { EXTRA_GUIDE } from "./guide-extras.js";
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
   ...FOOD_GUIDE,
+  ...CRAFT_GUIDE,
+  ...RECREATION_GUIDE,
+  ...SHORT_GUIDE,
+  ...QUICK_GUIDE,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",

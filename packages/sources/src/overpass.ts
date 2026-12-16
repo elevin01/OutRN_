@@ -18,7 +18,10 @@ export function buildAreaQuery(center: LatLon, radiusM: number, opts: { timeoutS
   const around = `(around:${Math.round(radiusM)},${center.lat.toFixed(5)},${center.lon.toFixed(5)})`;
   const clauses = [
     ...OSM_CATEGORY_KEYS.map((k) => `  nwr["name"]["${k}"~"^(${Object.keys(OSM_TAG_CATEGORIES[k]).join("|")})$"]${around};`),
-    ...OSM_QUALIFIED_TAGS.map((q) => `  nwr["name"]["${q.key}"="${q.value}"]["${q.qualifierKey}"~"${q.qualifierPattern}"]${around};`),
+    ...OSM_QUALIFIED_TAGS.map((q) => {
+      const access = q.accessPattern ? `["access"~"${q.accessPattern}"]` : "";
+      return `  nwr["name"]["${q.key}"="${q.value}"]["${q.qualifierKey}"~"${q.qualifierPattern}"]${access}${around};`;
+    }),
     // Parking, named or not: where a driver leaves the car for the venues around it.
     `  nwr["amenity"="parking"]${around};`,
   ].join("\n");
