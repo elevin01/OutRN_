@@ -141,6 +141,27 @@ describe.skipIf(!available)("a venue's own events", () => {
     }
   });
 
+  it("never lets a stale copy from a partial read lift the venue's cancellation", async () => {
+    // The feed cancelled the show; the home page, under another ID, still lists it.
+    const site = { venueId: await venueId("Delancey Playhouse"), host: "stale-page.example" };
+    const start = "2026-10-10T23:00:00Z";
+    const feed = event({ uid: "feed", title: "Comedy Night (Cancelled)", start });
+    const page = event({ uid: "page", title: "Comedy Night", start });
+    const own = async () => (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-stale-page.example/")).map((o) => `${o.title}: ${o.status}`);
+    try {
+      await writeSiteEvents(db, site, [feed, page], NOW);
+      expect(await own()).toEqual(["Comedy Night (Cancelled): cancelled"]);
+      // Only the home page was read: its copy is written, the cancellation stands (and the loader holds it for both).
+      await writeSiteEvents(db, site, [page], NOW);
+      expect(await own()).toEqual(["Comedy Night: scheduled", "Comedy Night (Cancelled): cancelled"]);
+      // A complete read that lists the show again is the venue taking the cancellation back.
+      await writeSiteEvents(db, site, [page], NOW, { complete: true });
+      expect(await own()).toEqual(["Comedy Night: scheduled", "Comedy Night (Cancelled): withdrawn"]);
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-stale-page.example/%'");
+    }
+  });
+
   it("keeps the venue's own cancellation or sell-out of a show another source still lists", async () => {
     const playhouse = await venueId("Delancey Playhouse");
     const site = { venueId: playhouse, host: "own-word.example" };
