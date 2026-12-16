@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -34,6 +35,7 @@ import {
   ageLabel,
   clock,
   isExpired,
+  planDetails,
   priceLabel,
   safeExternalUrl,
   travelLabel,
@@ -57,6 +59,7 @@ import {
   Loading,
   Panel,
   Problem,
+  Screen,
   colors,
   type IconName,
 } from "./ui";
@@ -69,6 +72,9 @@ export function ActivityExperience({
   onNext,
   onPrevious,
   onRefresh,
+  seenPage,
+  onMore,
+  walkAction,
   onBack,
   introduction,
   banner,
@@ -80,6 +86,9 @@ export function ActivityExperience({
   onNext?: () => void;
   onPrevious?: () => void;
   onRefresh?: () => void;
+  seenPage?: boolean;
+  onMore?: () => void;
+  walkAction?: ReactNode;
   onBack?: () => void;
   introduction?: string;
   /** Under the category shortcuts: "Happening soon" on the Now deck. */
@@ -116,14 +125,21 @@ export function ActivityExperience({
   const heroHeight = useRef(viewport);
   const scroll = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
+  const [now, setNow] = useState(() => Date.now());
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
+      setNow(Date.now());
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") setNow(Date.now());
+      });
+      return () => {
+        subscription.remove();
+        setFocused(false);
+      };
     }, []),
   );
-  const [now, setNow] = useState(() => Date.now());
   const place = resource?.id === placeId ? resource.place : undefined;
   const error = resource?.id === placeId ? resource.error : undefined;
   const name = item?.name || place?.name || "Activity";
@@ -208,6 +224,9 @@ export function ActivityExperience({
     [item, response, taste, saved, closed, expired, selection],
   );
   const ideaIndex = selection?.index ?? 0;
+  const planNow = demoMode && response ? Date.parse(response.asOf) : now;
+  const plan = planDetails(item, mode, expired || closed, planNow);
+  const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
     (item?.timing.travel.mode === mode
@@ -238,6 +257,7 @@ export function ActivityExperience({
     router.replace("/");
   };
   useEffect(() => {
+    if (expired) return;
     const controller = new AbortController();
     api
       .place(placeId, controller.signal)
@@ -248,11 +268,15 @@ export function ActivityExperience({
         if (!controller.signal.aborted) setResource({ id: placeId, error });
       });
     return () => controller.abort();
-  }, [placeId, attempt]);
+  }, [placeId, attempt, expired]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!focused || !response || demoMode || expired) return;
+    // Revisit event wording periodically, but never wait another tick after expiry.
+    const remaining = Date.parse(response.expiresAt) - Date.now();
+    const delay = remaining < 15_000 ? Math.max(0, remaining) : 15_000;
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [focused, response, expired, now]);
   const start = () => {
     if (!item || !response || !place || closed || !status) return;
     if (!demoMode && isExpired(response)) {
@@ -279,9 +303,25 @@ export function ActivityExperience({
     learn(item, "go");
     router.push("/outing");
   };
+  // Happening and individual place routes can outlive the Now deck. Replace
+  // the entire stale card, including event times, drawer and venue conditions.
+  if (expired)
+    return (
+      <Screen>
+        <Panel warm>
+          <Copy accessibilityRole="alert">This recommendation has expired.</Copy>
+          <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
+          {onBack && <Button label="Back" secondary onPress={onBack} />}
+        </Panel>
+      </Screen>
+    );
   const layout = (e: LayoutChangeEvent) =>
     setViewport(e.nativeEvent.layout.height);
-  const facts = place?.facts || [];
+  // A ticket or timed visit may cost more than ordinary admission. Even an
+  // unknown outing price takes precedence over the venue's usual rate.
+  const facts = place?.facts.filter((f) => !item || f.attribute !== "price") ?? [];
+  // Keep source and conflict notices for the venue rate behind a visit.
+  const sources = item?.kind === "venue" ? place?.facts ?? [] : facts;
   const missing = [
     ...(!/park|garden|waterfront|viewpoint/.test(category?.id || "") &&
     !facts.some((f) => /wait|queue/.test(f.attribute))
@@ -318,7 +358,7 @@ export function ActivityExperience({
           <ActivityProfile
             introduction={introduction}
             key={placeId}
-            item={expired ? undefined : item}
+            item={item}
             place={place}
             name={name}
             category={category?.label || "Loading"}
@@ -406,14 +446,12 @@ export function ActivityExperience({
               Couldn’t open Maps. Please try again.
             </Copy>
           )}
-          {(closed || expired) && (
+          {closed && (
             <Panel warm>
               <Copy>
                 {status === "Closed now"
                   ? place?.hoursNow.summary || "This place is closed right now."
-                  : closed
-                    ? "This place is no longer listed as operating."
-                    : "This recommendation has expired."}
+                  : "This place is no longer listed as operating."}
               </Copy>
               <Button label="Find fresh options" onPress={findFresh} />
             </Panel>
@@ -444,7 +482,8 @@ export function ActivityExperience({
           )}
           {item?.event && (
             <Copy>
-              Starts {clock(item.event.startsAt, zone)}
+              {Date.parse(item.event.startsAt) <= planNow ? "Started" : "Starts"}{" "}
+              {clock(item.event.startsAt, zone)}
               {item.event.endsAt
                 ? ` · Ends ${clock(item.event.endsAt, zone)}`
                 : ""}
@@ -480,7 +519,7 @@ export function ActivityExperience({
                     <FactValue
                       icon="tag"
                       label="Price"
-                      value={priceLabel(place.price)}
+                      value={priceLabel(item?.price ?? place.price)}
                     />
                   </View>
                 )}
@@ -534,7 +573,7 @@ export function ActivityExperience({
             ))}
           </View>
           <Copy style={styles.travel}>
-            {item && !expired && mode === item.timing.travel.mode
+            {item && mode === item.timing.travel.mode
               ? travelLabel(item)
               : "Check in Maps"}
           </Copy>
@@ -563,12 +602,11 @@ export function ActivityExperience({
               <View style={styles.fact}>
                 <FactValue
                   icon="map-pin"
-                  label="Parking"
-                  value="Not confirmed"
+                  label={plan?.parking ? "Nearby parking" : "Parking"}
+                  value={plan?.parking || "Not confirmed"}
                   detail={
-                    item?.timing.travel.mode === "drive" &&
-                    item.timing.travel.parkingMinutes !== null
-                      ? `Estimate includes ${item.timing.travel.parkingMinutes} min for parking, not a space guarantee.`
+                    plan?.parkingMinutes != null
+                      ? `Travel estimate includes ${plan.parkingMinutes} min for parking. Spaces aren’t guaranteed.`
                       : "Availability not reported"
                   }
                 />
@@ -587,24 +625,29 @@ export function ActivityExperience({
           <Copy accessibilityRole="header" style={styles.heading}>
             Your plan
           </Copy>
-          <View style={styles.step}>
-            <Copy style={styles.stepNumber}>1</Copy>
-            <View style={styles.stepCopy}>
-              <Copy style={styles.strong}>Head over when you’re ready</Copy>
+          {item && plan ? (
+            <>
               <Copy style={styles.sub}>
-                Check the hours and admission first.
+                Based on leaving at {clock(item.timing.leaveAt, zone)}.
               </Copy>
-            </View>
-          </View>
-          <View style={styles.step}>
-            <Copy style={styles.stepNumber}>2</Copy>
-            <View style={styles.stepCopy}>
-              <Copy style={styles.strong}>{name}</Copy>
-              <Copy style={styles.sub}>
-                Take your time. Keep the venue’s hours in mind.
-              </Copy>
-            </View>
-          </View>
+              {plan.steps.map((text, index) => (
+                <View key={index} style={styles.step}>
+                  <Copy style={styles.stepNumber}>{index + 1}</Copy>
+                  <View style={styles.stepCopy}>
+                    <Copy style={styles.strong}>{text}</Copy>
+                  </View>
+                </View>
+              ))}
+              {plan.visit && <Copy>{plan.visit}</Copy>}
+            </>
+          ) : (
+            <Copy style={styles.sub}>
+              {item && !closed
+                ? "Change the travel mode in Plans & preferences to update your timing."
+                : "Refresh your options for current timing."}
+            </Copy>
+          )}
+          <Copy style={styles.sub}>Check the hours and admission first.</Copy>
           {response?.request.backBy && (
             <Copy>
               Your return deadline: {clock(response.request.backBy, zone)}.
@@ -633,7 +676,7 @@ export function ActivityExperience({
               phone
             />
           )}
-          {item && !expired && !closed ? (
+          {item && !closed ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
@@ -653,7 +696,7 @@ export function ActivityExperience({
               onPress={onNext}
             />
           )}
-          {onNext && item && (
+          {afterDismiss && item && (
             <Button
               secondary
               label="Not for me"
@@ -661,12 +704,18 @@ export function ActivityExperience({
               onPress={() => {
                 // Less of this kind of thing, and not this one again this session.
                 learn(item, "not_for_me");
-                onNext();
+                afterDismiss();
               }}
             />
           )}
           {onPrevious && (
             <Button secondary label="Previous activity" onPress={onPrevious} />
+          )}
+          {onRefresh && item && !closed && !seenPage && (
+            <Button secondary label="Find fresh options" onPress={onRefresh} />
+          )}
+          {onMore && !closed && (
+            <Button secondary label="See more options" onPress={onMore} />
           )}
           <Button
             secondary
@@ -684,11 +733,14 @@ export function ActivityExperience({
                   : "activities fit"}{" "}
                 this search.
               </Copy>
-              {response.insufficient.relaxations.map((r) => (
-                <Copy key={r.code} style={styles.sub}>
-                  {r.text} · {r.admits} more
-                </Copy>
-              ))}
+              {walkAction}
+              {response.insufficient.relaxations
+                .filter((r) => !walkAction || r.code !== "walk_instead")
+                .map((r) => (
+                  <Copy key={r.code} style={styles.sub}>
+                    {r.text} · {r.admits} more
+                  </Copy>
+                ))}
             </>
           )}
           <Copy style={styles.caption}>
@@ -731,7 +783,7 @@ export function ActivityExperience({
                 Demo sources from invented fixtures.
               </Copy>
             )}
-            {facts.map((f, i) => (
+            {sources.map((f, i) => (
               <View style={styles.sourceRow} key={`${f.attribute}-${i}`}>
                 <Copy style={styles.strong}>{f.label}</Copy>
                 <Copy>
@@ -749,11 +801,13 @@ export function ActivityExperience({
                 )}
               </View>
             ))}
-            {!facts.length && (
+            {!sources.length && (
               <Copy>
                 {error
                   ? "Sources couldn’t be loaded. Try the details again."
-                  : "Sources are loading with the place details."}
+                  : place
+                    ? "No matching sources are available for this outing."
+                    : "Sources are loading with the place details."}
               </Copy>
             )}
             <Copy style={styles.caption}>
@@ -779,7 +833,7 @@ export function ActivityExperience({
                     <RequiredNotes item={item} />
                   </>
                 )}
-                {closed || expired ? (
+                {closed ? (
                   <Button
                     label="Find fresh options"
                     onPress={() => {

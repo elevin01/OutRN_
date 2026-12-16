@@ -25,6 +25,7 @@ import {
 } from "../lib/presentation";
 import { demoMode } from "../lib/api";
 import { categoryIcon } from "../lib/categories";
+import { cardHighlight } from "../lib/activity-highlight";
 import { photosToShow, type ShownPhoto } from "../lib/photos";
 
 export function ActivityProfile({
@@ -107,12 +108,16 @@ export function ActivityProfile({
   const categoryId = item?.category.id || place?.category.id || "";
   // An event's admission price can differ from the venue's usual price.
   const price = item?.price ?? place?.price;
-  const description =
-    item?.kind === "event"
-      ? `At ${item.placeName}`
-      : !item
-        ? place?.address
-        : undefined;
+  const description = !item
+    ? place?.address
+    : status === "Closed" || status === "Closed now"
+      ? undefined
+      : cardHighlight(
+          item,
+          timezone,
+          !!scout,
+          demoMode ? Date.parse(item.timing.leaveAt) : undefined,
+        );
   return (
     <View
       testID="activity-hero"

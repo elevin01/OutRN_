@@ -3,6 +3,7 @@ import type {
   Price,
   RecommendationItem,
   RecommendationResponse,
+  TravelMode,
 } from "@outrn/contracts";
 export const duration = (minutes: number) =>
   minutes < 60
@@ -89,20 +90,53 @@ export const nowFacts = (
   item: Pick<RecommendationItem, "conditions" | "cuisines" | "diets" | "features">,
 ) => [...new Set([...conditionBriefs(item), ...tagLabels(item).slice(0, 3)])];
 /** Keep eligibility and admission separate: a feasible visit can still require booking. */
-export const actionLabel = (
-  item: Pick<RecommendationItem, "status" | "callToAction">,
-) =>
-  item.callToAction === "book"
-    ? "Book first"
-    : item.status === "check_first" || item.callToAction === "check"
-      ? "Check first"
-      : "Go now";
+export function actionLabel(
+  item: Pick<RecommendationItem, "status" | "callToAction"> &
+    Partial<Pick<RecommendationItem, "reasons" | "plan">>,
+) {
+  if (item.callToAction === "book") return "Book first";
+  if (item.status === "check_first" || item.callToAction === "check") return "Check first";
+  if (item.reasons?.some((note) => note.code === "WAIT_FOR_OPENING"))
+    return item.plan?.find((step) => step.kind === "leave")?.text || "Opens later";
+  return "Go now";
+}
 export const nowIcon = (hour: number): "sun" | "moon" =>
   hour >= 6 && hour < 18 ? "sun" : "moon";
 export const isExpired = (
   response: Pick<RecommendationResponse, "expiresAt">,
   now = Date.now(),
 ) => new Date(response.expiresAt).getTime() <= now;
+/** The API already planned the journey. Changing the Maps mode doesn't recalculate it.
+ * A return deadline has its own row. Neither usefulMinutes nor wrap_up is a visit duration. */
+export function planDetails(
+  item: RecommendationItem | undefined,
+  mode: TravelMode,
+  stale: boolean,
+  now: number,
+) {
+  if (!item || stale || item.timing.travel.mode !== mode) return null;
+  const { visit } = item.timing;
+  const steps = item.plan
+    .filter((step) => Date.parse(step.at) <= Date.parse(item.timing.finishBy))
+    .filter((step) =>
+      ["arrive", "order_by", "last_entry", "entry_by", "sunset"].includes(step.kind) ||
+      (step.kind === "event_starts" && Date.parse(step.at) > now),
+    )
+    .map((step) =>
+      step.isEstimate && !/~|\b(around|about|likely|estimated)\b/i.test(step.text)
+        ? `Est. ${step.text}`
+        : step.text,
+    );
+  return {
+    steps,
+    visit: item.kind === "venue" && visit.typicalMinutes > 0 && visit.typicalMinutes <= item.timing.usefulMinutes
+      ? `${visit.label} · ${visit.isEstimate ? "about " : ""}${duration(visit.typicalMinutes)}`
+      : undefined,
+    parking: mode === "drive" ? item.parking?.text : undefined,
+    parkingMinutes: mode === "drive" ? item.timing.travel.parkingMinutes : null,
+  };
+}
+
 /** Never launch an arbitrary scheme supplied by a source. */
 export function safeExternalUrl(value: string, phone = false): string | null {
   if (phone)

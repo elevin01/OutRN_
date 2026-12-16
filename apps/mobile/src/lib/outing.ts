@@ -18,7 +18,8 @@ export function outingStatus(
   place?: PlaceDetails,
 ) {
   if (unavailable(place)) return "Closed";
-  const admission = actionLabel(item);
+  // Status gates Go Now. Never use a free-text departure step as that status.
+  const admission = actionLabel({ status: item.status, callToAction: item.callToAction });
   if (admission !== "Go now") return admission;
   if (response.request.atIsExplicit) return "Planned";
   if (

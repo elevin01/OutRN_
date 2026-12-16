@@ -35,7 +35,13 @@ describe("Go Now", () => {
     const later = { ...item, timing: { ...item.timing, leaveAt: item.timing.arriveAt } };
     expect(outingStatus(later, response, place)).toBe("Leave later");
     const wait = { code: "WAIT_FOR_OPENING", required: false, text: "Opens later", params: {} };
+    const delayed = {
+      ...item, reasons: [wait],
+      plan: [{ kind: "leave", at: item.timing.leaveAt, text: "Ready now", isEstimate: false }],
+    };
     expect(outingStatus({ ...item, reasons: [wait] }, response, place)).toBe("Leave later");
+    expect(outingStatus(delayed, response, place)).toBe("Leave later");
+    expect(outingStatus(delayed, planned, place)).toBe("Planned");
   });
 
   it("respects a current closure and a suspended listing", () => {
