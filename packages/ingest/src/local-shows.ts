@@ -115,6 +115,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
     }
 
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // Dec 16 calendar. Pick one project per day in the Greene Education Center.
+    for (const date of ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-23", "2026-12-24"]) {
+      show("creature-cabinet", date, 720, 1020, {
+        place: museum, title: "Draw an imaginary insect for the museum’s cabinet of creatures",
+        kinds: ["art", "museums"], selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/art-and-nature-workshop-cabinet-of-colorful-creatures/",
+        tip: "Pick a silhouette in the Greene Education Center. Add your drawing to the lobby display. Designed for adults.",
+        evidence: "Noon–5 pm at https://www.hrm.org/calendar/ with supplies included in museum entry per https://www.hrm.org/plan-your-visit/",
+      });
+    }
+    for (const date of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
+      show("nebula-ornament", date, 720, 960, {
+        place: museum, title: "Make a glowing nebula ornament with the kids",
+        kinds: ["art", "museums"], forKids: true, selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/family-studio-science-workshop-nebula-in-a-bubble-holiday-ornament/",
+        tip: "Best for ages 4+. Find the Greene Education Center. Supplies included with admission. Ages 3–18 pay $8.",
+        evidence: "The museum lists four noon–4 pm holiday science workshops. Admission and materials at https://www.hrm.org/plan-your-visit/",
+      });
+    }
     // Dec 16 check. The museum lists a different program and running time each night.
     for (const [date, slug, minutes, artist] of [
       ["2026-12-29", "gaga", 54, "Lady Gaga"],
@@ -169,6 +188,14 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    const childrensMuseum = { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }; // North Bathhouse on Playland Boardwalk
+    show("wcm-solstice", "2026-12-21", 570, 1050, {
+      place: childrensMuseum, title: "Make paper lanterns for the winter solstice in Rye",
+      kinds: ["art", "museums"], familyOnly: true, selfPaced: true, admission: "ticket", price: { min: 16, currency: "USD" },
+      url: "https://www.discoverwcm.org/new-events/2026/winter-solstice",
+      tip: "Adults and kids must enter together. Pay by card and find the Make Station. Park in Playland’s main lot.",
+      evidence: "Dec 21 crafts from 9:30 am to 5:30 pm. Programs included and accompaniment required per https://www.discoverwcm.org/faqs. General admission at https://www.discoverwcm.org/tickets-admission",
+    });
     // These ticket windows stand on their own after the venues' regular schedules expire.
     show("lego-noon", "2026-12-31", 11 * 60, 13 * 60, {
       place: { name: "LEGOLAND Discovery Center", lat: 40.966804, lon: -73.8567669 }, // OSM node 13396547793
@@ -184,12 +211,12 @@ export function localShows(now: Date, area?: string): EventInput[] {
       [13 * 60, "nye-non-member-afternoon-session/3167884"],
     ] as const) {
       show("wcm-countdown", "2026-12-31", open, open + 150, {
-        place: { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }, // North Bathhouse on Playland Boardwalk
+        place: childrensMuseum,
         title: "Decorate a cupcake and dance to the kids’ confetti countdown",
         kinds: ["festivals", "art"], familyOnly: true, admission: "ticket", price: { min: 25, currency: "USD" },
         url: "https://discoverwcm.doubleknot.com/event/" + link,
         tip: "Book ahead. Adults and kids must enter together. $25 per nonmember, free under age 1. Allow 2½ hours.",
-        evidence: "Dec 31, 2026 nonmember registration, 2½ hours per session. Program at https://www.discoverwcm.org/kids-countdown and entry policy at https://www.discoverwcm.org/faq",
+        evidence: "Dec 31, 2026 nonmember registration, 2½ hours per session. Program at https://www.discoverwcm.org/kids-countdown and entry policy at https://www.discoverwcm.org/faqs",
       });
     }
 
