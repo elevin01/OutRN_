@@ -47,6 +47,25 @@ describe("venue ticket availability", () => {
     }
   });
 
+  it("keeps an explicit cancellation even when an updated listing now looks online or postponed", () => {
+    const listed = show(door);
+    const id = selected(listed)[0]!.id;
+    for (const update of [
+      { ...show(door, "EventPostponed"), title: "POSTPONED: The Horn Section" },
+      { ...show(door, "EventPostponed"), title: "The Horn Section postponed until spring" },
+      { ...show(door, "EventMovedOnline"), title: "Moved online: The Horn Section" },
+      { ...show(door, "EventMovedOnline"), location: ["Virtual on Zoom"] },
+    ]) {
+      for (const rows of [[update], [update, listed], [listed, update]]) {
+        expect(selected(...rows)).toMatchObject([{ id, status: "cancelled" }]);
+      }
+    }
+    expect(read({ ...listed, title: "Online concert" })).toEqual({ skip: "online" });
+    expect(read({ ...listed, location: ["Virtual on Zoom"] })).toEqual({ skip: "online" });
+    expect(read({ ...listed, title: "Postponed from April" })).toEqual({ skip: "not_an_outing" });
+    expect(read({ ...listed, title: "POSTPONED: Planning Board" })).toEqual({ skip: "not_an_outing" });
+  });
+
   it("prefers an explicit stop over duplicate listings regardless of their order", () => {
     const listed = show(door);
     const full = show(sold);
@@ -72,11 +91,23 @@ describe("venue ticket availability", () => {
   });
 
   it("updates the same show when a page without a URL adds a status to its title", () => {
-    const ids = ["Lia & Co.", "Lia & Co. (Sold Out)", "[SOLD OUT] Lia & Co.", "Cancelled: Lia & Co."].map((name) => {
+    for (const [name, status] of [
+      ["Lia & Co.", undefined],
+      ["Lia & Co. (Sold Out)", "sold_out"],
+      ["[SOLD OUT] Lia & Co.", "sold_out"],
+      ["Cancelled: Lia & Co.", "cancelled"],
+      ["POSTPONED: Lia & Co.", "cancelled"],
+      ["Lia & Co. (Postponed)", "cancelled"],
+      ["[Moved online] Lia & Co.", "cancelled"],
+      ["Lia & Co. – Moved online", "cancelled"],
+    ] as const) {
       const data = { "@type": "MusicEvent", name, startDate: "2026-12-18T20:00:00-05:00" };
       const page = extractPage('<script type="application/ld+json">' + JSON.stringify(data) + "</script>", "https://club.example/", now);
-      return calendarEventsOf(page.events)[0]!.uid;
-    });
-    expect(new Set(ids)).toEqual(new Set(["Lia & Co.@2026-12-19T01:00:00.000Z"]));
+      const event = calendarEventsOf(page.events)[0]!;
+      expect(event.uid).toBe("Lia & Co.@2026-12-19T01:00:00.000Z");
+      const rows = selected(event);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.status).toBe(status);
+    }
   });
 });

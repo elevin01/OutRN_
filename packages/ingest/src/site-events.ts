@@ -59,6 +59,7 @@ function costOf(e: ExtractedEvent): string | null {
   if (e.free) return "Free";
   const p = e.price;
   if (!p || p.free || p.currency !== "USD" || p.min === undefined || p.min <= 0) return null;
+  if (p.max === null) return `From $${p.min}`;
   return p.max !== undefined && p.max > p.min ? `$${p.min} - $${p.max}` : `$${p.min}`;
 }
 

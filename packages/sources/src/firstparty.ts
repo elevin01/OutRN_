@@ -47,7 +47,8 @@ export interface ExtractedEvent {
   start: Date;
   end: Date | null;
   status: "scheduled" | "cancelled" | "sold_out";
-  price: { min?: number; max?: number; currency: string; free?: boolean } | null;
+  /** An aggregate offer with only lowPrice carries max: null. */
+  price: { min?: number; max?: number | null; currency: string; free?: boolean } | null;
   url: string | null;
   evidence: string;
   /** Its schema.org types ("MusicEvent", "TheaterEvent"), at most four. */
@@ -190,21 +191,29 @@ export function openingHoursFromSpec(spec: unknown): { weekly: WeeklyIntervals; 
 }
 
 function priceFromOffers(list: readonly unknown[]): ExtractedEvent["price"] {
-  let min: number | undefined;
-  let max: number | undefined;
-  let currency = "USD";
+  let min = Infinity;
+  let max = 0;
+  let starting = false;
+  let currency: string | undefined;
+  const amount = (value: unknown) => typeof value === "number" ? value :
+    typeof value === "string" && /^\d+(?:\.\d{1,2})?$/.test(value.trim()) ? Number(value) : NaN;
   for (const o of list) {
     if (!o || typeof o !== "object") continue;
     const r = o as Record<string, unknown>;
-    const p = typeof r["price"] === "string" ? Number(r["price"]) : typeof r["price"] === "number" ? r["price"] : NaN;
-    if (typeof r["priceCurrency"] === "string") currency = r["priceCurrency"];
-    if (Number.isFinite(p)) {
-      min = min === undefined ? p : Math.min(min, p);
-      max = max === undefined ? p : Math.max(max, p);
-    }
+    const aggregate = r["lowPrice"] != null;
+    const low = amount(aggregate ? r["lowPrice"] : r["price"]);
+    if (!Number.isFinite(low) || low < 0) continue;
+    const high = aggregate && r["highPrice"] != null ? amount(r["highPrice"]) : low;
+    if (!Number.isFinite(high) || high < low) return null;
+    const unit = typeof r["priceCurrency"] === "string" ? r["priceCurrency"].trim().toUpperCase() : "USD";
+    if (currency !== undefined && unit !== currency) return null;
+    currency = unit;
+    if (aggregate && r["highPrice"] == null) starting = true;
+    min = Math.min(min, low);
+    max = Math.max(max, high);
   }
-  if (min === undefined) return null;
-  return min === 0 && max === 0 ? { currency, free: true } : { min, max: max ?? min, currency };
+  if (!currency || !Number.isFinite(min)) return null;
+  return max === 0 && !starting ? { currency, free: true } : { min, max: starting ? null : max, currency };
 }
 
 /**

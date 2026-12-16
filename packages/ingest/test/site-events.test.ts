@@ -123,6 +123,24 @@ describe("the first-party event window", () => {
 });
 
 describe.skipIf(!available)("a venue's own events", () => {
+  it("updates postponed or virtual starts on a partial read without losing a later show", async () => {
+    const site = { venueId: await venueId("Delancey Playhouse"), host: "changes.example" };
+    const early = event({ uid: "matinee", title: "Sunday trio", start: "2026-10-11T17:00:00Z" });
+    const middle = { ...early, uid: "second", start: "2026-10-11T19:00:00Z" };
+    const later = { ...early, uid: "evening", start: "2026-10-11T21:00:00Z" };
+    try {
+      await writeSiteEvents(db, site, [early, middle, later], NOW);
+      await writeSiteEvents(db, site, [
+        { ...early, title: "POSTPONED: Sunday trio", cancelled: true },
+        { ...middle, title: "Sunday trio (Moved online)", location: ["Zoom"], cancelled: true },
+      ], NOW);
+      const rows = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-changes.example/"));
+      expect(rows.map((o) => o.status)).toEqual(["cancelled", "cancelled", "scheduled"]);
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-changes.example/%'");
+    }
+  });
+
   it("retires a sold-out set's prior listing even when the feed and page have different IDs", async () => {
     const site = { venueId: await venueId("Delancey Playhouse"), host: "availability.example" };
     const set = event({ uid: "feed", title: "Winter quartet", start: "2026-10-11T21:00:00Z" });
@@ -153,8 +171,8 @@ describe.skipIf(!available)("a venue's own events", () => {
       [
         event({ uid: "1", title: "Hamlet", start: "2026-10-03T23:00:00.000Z", end: "2026-10-04T01:30:00.000Z", categories: ["Theater"], url: "https://delanceyplayhouse.example/hamlet", cost: "$25 - $40" }),
         event({ uid: "https://delanceyplayhouse.example/hamlet", title: "Hamlet", start: "2026-10-03T23:00:00.000Z" }),
-        event({ uid: "2", title: "Jazz Night", start: "2026-10-04T00:00:00.000Z", location: ["Attorney Arts Center", "100 Attorney St"], categories: ["Concerts"] }),
-        event({ uid: "3", title: "Family Beer Garden", start: "2026-10-04T17:00:00.000Z", categories: ["Kids"] }),
+        event({ uid: "2", title: "Jazz Night", start: "2026-10-04T00:00:00.000Z", location: ["Attorney Arts Center", "100 Attorney St"], categories: ["Concerts"], cost: "From $29.99" }),
+        event({ uid: "3", title: "Family Beer Garden", start: "2026-10-04T17:00:00.000Z", categories: ["Kids"], cost: "$15" }),
         event({ uid: "4", title: "Puppet Show", start: "2026-10-04T15:00:00.000Z", categories: ["Theater", "Kids"], cost: "Free" }),
         event({ uid: "5", title: "Open Rehearsal", start: "2026-10-04T18:00:00.000Z" }),
         event({ uid: "6", title: "Last Week's Show", start: "2026-09-26T23:00:00.000Z" }),
@@ -172,6 +190,8 @@ describe.skipIf(!available)("a venue's own events", () => {
     ]);
     expect((await at("Attorney Arts Center")).map((o) => o.title)).toEqual(["Jazz Night"]);
     expect(await factsOf("Hamlet")).toMatchObject({ event_kind: { interests: ["theatre"] }, price: { min: 25, max: 40, currency: "USD" }, website: { value: "https://delanceyplayhouse.example/hamlet" } });
+    expect((await factsOf("Jazz Night")).price).toEqual({ min: 29.99, currency: "USD" });
+    expect((await factsOf("Family Beer Garden")).price).toEqual({ min: 15, max: 15, currency: "USD" });
     expect(await factsOf("Puppet Show")).toMatchObject({ audience: { kids: true }, price: { free: true } });
     expect(await factsOf("Family Beer Garden")).not.toHaveProperty("audience");
     expect((await at("Delancey Playhouse")).find((o) => o.title === "Hamlet")!.key).toMatch(/^venue_events:site-delanceyplayhouse\.example\//);
