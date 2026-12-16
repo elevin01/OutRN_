@@ -309,6 +309,37 @@ describe("feasibility: fixed-start occurrences", () => {
     expect(e.reasons).toContain("EVENT_STARTS_SOON");
     expect(e.timing!.usefulMinutes).toBe(120);
   });
+
+  it("explains extra time before a show without moving departure or advising a missed cutoff", () => {
+    const entryCutoff = fromLocal("2026-10-03", 19 * 60 + 30, TZ);
+    const x = ctx("2026-10-03 19:00", 240);
+    const e = one(show({ entryCutoff }), x);
+    const steps = planSteps(e, x);
+    expect(steps[0]!.at).toEqual(x.now);
+    expect(steps[1]).toMatchObject({ kind: "arrive", text: "Arrive around 7:18pm, about 42 min before the start", isEstimate: true });
+    expect(steps[2]).toMatchObject({ kind: "entry_by", at: entryCutoff });
+    expect(steps[3]).toMatchObject({ kind: "event_starts", at: start });
+    expect(explain(e, TZ).sentence).toContain("Starts about 42 min after arrival");
+    expect(one(show({ entryCutoff }), ctx("2026-10-03 19:20", 240)).excludedBy).toBe("EVENT_STARTED");
+    const later = one(show(), ctx("2026-10-03 18:20", 240));
+    expect(explain(later, TZ).factLine).toContain("~1h22 from arrival to start");
+    const atThreshold = one(show(), ctx("2026-10-03 19:22", 240));
+    expect(planSteps(atThreshold, x)[1]!.text).toContain("about 20 min before the start");
+    const close = one(show(), ctx("2026-10-03 19:23", 240));
+    expect(planSteps(close, x)[1]!.text).toBe("Arrive around 7:41pm");
+    expect(explain(close, TZ).sentence).toContain("Starts soon");
+  });
+
+  it("breaks a tie between two sets at one venue by the shorter wait, before name or ID", () => {
+    const later = { ...show(), venueId: "club", name: "A late set" };
+    const sooner = { ...show({ start: new Date(+start - 30 * 60_000), end: new Date(+end - 30 * 60_000) }), venueId: "club", name: "Z early set" };
+    const x = ctx("2026-10-03 19:00", 240, { eventsOnly: true });
+    for (const pool of [[later, sooner], [sooner, later]]) {
+      const { items, all } = recommend(pool, x, POLICIES);
+      expect(merit(all[0]!)).toBe(merit(all[1]!));
+      expect(items.map((e) => e.candidate.name)).toEqual(["Z early set"]);
+    }
+  });
 });
 
 describe("pagination", () => {
@@ -1340,7 +1371,7 @@ describe("plan steps", () => {
     const start = fromLocal("2026-10-03", 20 * 60, TZ);
     const show = venue({ kind: "occurrence", category: "live_music", hours: null, admission: "ticket", occurrence: { id: "o5", title: "Set", start, end: fromLocal("2026-10-03", 22 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
     const kinds = planSteps(one(show, ctx("2026-10-03 19:00", 240)), { timezone: TZ }).map((s) => s.text);
-    expect(kinds).toEqual(["Leave at 7pm", "Arrive around 7:18pm", "Starts at 8pm", "Wrap up by 10pm, when it ends"]);
+    expect(kinds).toEqual(["Leave at 7pm", "Arrive around 7:18pm, about 42 min before the start", "Starts at 8pm", "Wrap up by 10pm, when it ends"]);
     const backBy = fromLocal("2026-10-03", 22 * 60, TZ);
     const home = one(venue({ category: "cafe", hours: "Mo-Su 07:00-23:00" }), ctx("2026-10-03 19:00", 240, { backBy }));
     const steps = planSteps(home, { timezone: TZ, backBy });

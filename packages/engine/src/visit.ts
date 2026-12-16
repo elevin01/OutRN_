@@ -1,7 +1,7 @@
 import { localClock, minutesBetween, WALK_DESTINATIONS, type Category, type DestinationKind } from "@outrn/core";
 import { subtypeOf } from "./daypart.js";
 import { destinationOf, isStreetArt } from "./destination.js";
-import type { Candidate, RequestContext, TimingBase, Visit } from "./types.js";
+import type { Candidate, Evaluation, RequestContext, TimingBase, Visit } from "./types.js";
 
 /**
  * What a visit takes: its style (a sit-down meal, counter service, takeout, a visit, an event), the
@@ -16,6 +16,16 @@ export const FOOD_CATEGORIES: ReadonlySet<Category> = new Set(["restaurant", "ca
 /** Minutes to order and collect food to go. */
 export const TAKEOUT_MINUTES = 15;
 const TAKEOUT_TYPICAL_MINUTES = 20;
+
+/** Arrival already includes travel and the entry buffer. Flag an additional
+ * 20 minutes or more before a scheduled start, distinct from a queue estimate.
+ * An earlier entry cutoff may require that time, so never imply it is safe to leave later. */
+export function timeBeforeEvent(e: Evaluation): number {
+  const event = e.candidate.occurrence;
+  if (e.candidate.kind !== "occurrence" || !event || !e.timing) return 0;
+  const minutes = minutesBetween(e.timing.arrival, event.start);
+  return minutes >= 20 ? minutes : 0;
+}
 
 /** How long people typically spend, by category, when nothing more specific is known. Policy, not fact. */
 const TYPICAL_MINUTES: Record<Category, number> = {
