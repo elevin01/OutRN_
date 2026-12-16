@@ -256,13 +256,16 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
   for (const [area, list] of byArea) {
     // The venue page and its feed can use different IDs for the same show. Retire an older
     // copy only for this host, place, title and exact start, after its replacement was written.
+    // A partial read may hold only a stale copy (a home page still listing a show its feed
+    // cancelled), so only a complete read retires a cancellation; its own listing updates in place.
+    const retirable = opts.complete ? ["scheduled", "sold_out", "cancelled"] : ["scheduled", "sold_out"];
     const afterWrite = async (tx: Queryable, written: readonly WrittenEvent[]) => {
       const now_ = new Set(written.map((w) => `${w.venueId}|${matchKey(calendarTitle(w.title))}|${w.start.getTime()}`));
       const copies = await tx.query<{ id: string; venue_id: string; title: string; start_at: Date }>(
-        `select id, venue_id, title, start_at from occurrences where venue_id = any($1::uuid[]) and status in ('scheduled', 'sold_out', 'cancelled')
+        `select id, venue_id, title, start_at from occurrences where venue_id = any($1::uuid[]) and status = any($6::text[])
            and (recurrence_key like $2 escape '\\' or recurrence_key like $3 escape '\\')
            and not (id = any($4::uuid[])) and start_at = any($5::timestamptz[])`,
-        [[...new Set(written.map((w) => w.venueId))], oldKeys, siteKeys, written.map((w) => w.occurrenceId), written.map((w) => w.start)],
+        [[...new Set(written.map((w) => w.venueId))], oldKeys, siteKeys, written.map((w) => w.occurrenceId), written.map((w) => w.start), retirable],
       );
       const replaced = copies.rows.filter((r) => now_.has(`${r.venue_id}|${matchKey(calendarTitle(r.title))}|${r.start_at.getTime()}`)).map((r) => r.id);
       if (replaced.length) await tx.query(`update occurrences set status = 'withdrawn', updated_at = now() where id = any($1::uuid[])`, [replaced]);
