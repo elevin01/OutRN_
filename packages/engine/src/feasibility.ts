@@ -136,6 +136,7 @@ export interface FeasibilityOutcome {
   price: Evaluation["price"];
   /** The applicable price when the headline minimum requires a larger group. */
   visitPrice?: Candidate["facts"]["price"];
+  expiredGuideAt?: Date;
   evidenceConfidence: number;
 }
 
@@ -539,7 +540,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
 /** Evaluate the range of *start times*, not the clock when the search ran.
  * A higher price that begins during the visit does not change that booking. */
-function priceForParty(c: Candidate, ctx: RequestContext, t: Timing) {
+function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
   const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
@@ -598,7 +599,33 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
 }
 
 function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number): FeasibilityOutcome {
+  // Clipping a visit to the guide's coverage must not make a previously
+  // uncertain lane or admission quote appear valid for the original window.
+  const visitPrice = priceForParty(c, ctx, base);
+  const hadClosingTime = base.closesAt !== null;
   if (c.kind === "venue") {
+    // Recurring hours can run past the last date we checked. The guide's
+    // expiry bounds the plan but says nothing about when the doors close.
+    let until: Date | undefined;
+    for (const f of Object.values(c.facts)) {
+      if (f?.validUntil && f.sources?.includes("local_guide") && (!until || f.validUntil < until)) until = f.validUntil;
+    }
+    if (until) {
+      if (base.arrival >= until || addMinutes(base.arrival, base.minUsefulMinutes) > until) {
+        return { class: "ineligible", excludedBy: "GUIDE_EXPIRED", expiredGuideAt: until,
+          reasons: [], unresolved: [], timing: null, cta: null, price: priceOf(c, ctx).price, evidenceConfidence: 0 };
+      }
+      if (base.latestFinish > until) {
+        base = { ...base, latestFinish: until, usefulMinutes: minutesBetween(base.arrival, until) };
+      }
+      if (base.closesAt && base.closesAt > until && c.facts.opening_hours?.sources?.includes("local_guide")) {
+        base = { ...base, closesAt: null, closesAtIsEstimate: false };
+        reasons = reasons.filter((r) => r !== "OPEN_LATE" && r !== "CLOSES_SOON");
+      }
+      if (base.latestArrival && base.latestArrival >= until) {
+        base = { ...base, latestArrival: null, latestArrivalKind: null, latestArrivalIsEstimate: false };
+      }
+    }
     // A cached venue plan can stop fitting before the search expires. Reuse the
     // same closing, useful-time, return and entry constraints as this evaluation.
     let lastArrival = addMinutes(base.latestFinish, -base.minUsefulMinutes);
@@ -619,7 +646,6 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");
 
   // Budget
-  const visitPrice = priceForParty(c, ctx, timing);
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
   // Only some possible starts fit the cap. Get the actual slot price before sending anyone.
   if (typeof ctx.budget === "number" && pr.ok === "yes") {
@@ -672,7 +698,7 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   }
 
   // Evidence on hours
-  if (timing.closesAt && hoursConfidence < 0.4) unresolved.push("HOURS_UNVERIFIED");
+  if (hadClosingTime && hoursConfidence < 0.4) unresolved.push("HOURS_UNVERIFIED");
   // An expected wait is an estimate: when it could eat the visit or run past last orders, check first.
   if (waitMayNotFit(timing, timing.conditions)) unresolved.push("WAIT_MAY_NOT_FIT");
   // Rain likely outdoors: a forecast, so it never excludes a place, but look at the sky before going.

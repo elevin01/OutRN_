@@ -196,6 +196,7 @@ export type ReasonCode =
   | "POPULAR_NOW";
 
 export type ExclusionCode =
+  | "GUIDE_EXPIRED"
   | "CLOSED_PERMANENTLY"
   | "CLOSED_TEMPORARILY"
   | "EXCLUDED_BY_OVERRIDE"

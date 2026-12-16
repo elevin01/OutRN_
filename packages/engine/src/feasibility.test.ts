@@ -65,6 +65,62 @@ function ctx(date: string, minutes: number, over: Partial<RequestContext> = {}):
 
 const one = (c: Candidate, x: RequestContext) => evaluateAll([c], x, POLICIES)[0]!;
 
+describe("guide coverage at arrival", () => {
+  const until = fromLocal("2026-12-24", 0, TZ);
+  const late = ctx("2026-12-23 23:40", 60);
+  const listing = () => {
+    const c = venue({ category: "bar", hours: "Mo-Su 16:00-04:00", admission: "walk_in", point: ORIGIN });
+    c.facts.name!.sources = ["osm"];
+    c.facts.outing_tip = { ...c.facts.name!, sources: ["local_guide"], validUntil: until, value: { text: "Try the special." } };
+    return c;
+  };
+
+  it("keeps independent hours, queue reports and door rules when the idea no longer fits", () => {
+    const c = listing();
+    c.facts.queue = { ...c.facts.name!, sources: ["user_observation"], evidenceClass: "observation",
+      validUntil: new Date(+until - 60000), value: { value: "long" } };
+    const result = one(c, late);
+    expect(result.reasons).not.toContain("OUTING_IDEA");
+    expect(result.candidate.facts.outing_tip).toBeUndefined();
+    expect(c.facts.outing_tip).toBeDefined();
+    expect(result.timing?.conditions).toContainEqual(expect.objectContaining({ kind: "wait", basis: "report", level: "long" }));
+    expect(result.unresolved).toContain("WAIT_MAY_NOT_FIT");
+    c.facts.entry_rules = { ...c.facts.name!, sources: ["local_guide"], value: { adultsFromHour: 20, reviewAfter: until.toISOString() } };
+    expect(one(c, { ...late, company: "family" }).excludedBy).toBe("AGE_RESTRICTED");
+  });
+
+  it("cannot use hours alone to revive a guide listing or resolve expiry by offering more time", () => {
+    const c = listing();
+    c.facts.name = { ...c.facts.name!, sources: ["local_guide"], validUntil: until };
+    const result = recommend([c], late, POLICIES);
+    expect(result.all[0]!.excludedBy).toBe("GUIDE_EXPIRED");
+    expect(result.relaxations).toEqual([]);
+  });
+
+  it.each(["name", "opening_hours"] as const)("requires independent %s evidence through the new visit", (key) => {
+    const c = listing();
+    c.facts[key]!.validUntil = new Date(+until + 60000);
+    expect(one(c, ctx("2026-12-23 23:58", 90)).excludedBy).toBe("GUIDE_EXPIRED");
+    c.facts[key]!.validUntil = null;
+    const visit = one(c, ctx("2026-12-23 23:58", 90));
+    expect(visit.class).toBe("ready");
+    expect(visit.reasons).not.toContain("OUTING_IDEA");
+  });
+
+  it("retains doubtful hours warnings and keeps a separate concert's own schedule", () => {
+    const c = listing();
+    c.facts.opening_hours = { ...c.facts.opening_hours!, sources: ["local_guide"], confidence: 0.2, validUntil: until };
+    const visit = one(c, ctx("2026-12-23 22:10", 90));
+    expect(visit.timing?.closesAt).toBeNull();
+    expect(visit.unresolved).toContain("HOURS_UNVERIFIED");
+    const show: Candidate = { ...c, kind: "occurrence", occurrence: {
+      id: "evening", title: "Concert", start: until, end: new Date(+until + 60 * 60000),
+      entryCutoff: null, lateEntry: false, status: "scheduled",
+    } };
+    expect(one(show, { ...late, windowMinutes: 120 }).timing?.latestFinish).toEqual(show.occurrence!.end);
+  });
+});
+
 describe("feasibility: opening hours", () => {
   it("bounds a street-art visit by daylight without advertising building hours or a sunset lookout", () => {
     const art = venue({ category: "viewpoint", subtype: "public_art", hours: null });

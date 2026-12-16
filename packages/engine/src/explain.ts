@@ -357,8 +357,8 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const f = t.latestFinish;
   const byClose = t.closesAt !== null && f.getTime() === t.closesAt.getTime();
   // With a back-by time, the deadline already leaves room for the (estimated) trip back.
-  const forTripBack = !byClose && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
   const byDeadline = f.getTime() === t.deadline.getTime();
+  const forTripBack = !byClose && byDeadline && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
   const why = byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
