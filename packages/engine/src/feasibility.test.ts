@@ -652,6 +652,80 @@ describe("selection: diversity and fewer than three", () => {
     expect(ids.filter((id) => id.startsWith("green-")).sort()).toEqual(["green-1", "green-2"]);
   });
 
+  it("shows nearby park and garden aliases once across pages and respects prior choices in either direction", () => {
+    const x = ctx("2026-10-03 15:00", 180);
+    const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
+    for (const [a, b] of [
+      ["Untermyer Park & Gardens", "Untermyer Gardens"],
+      ["Twin Lakes Park", "Twin Lakes County Park"],
+      ["Liz Christy Community Garden", "Liz Christy Garden"],
+    ] as const) {
+      const park = venue({ id: "p", category: "park", name: a });
+      const other = venue({ id: "q", category: "garden", name: b, point: north(45) });
+      for (const pair of [[park, other], [other, park]]) {
+        expect(recommend(pair, x, POLICIES, { size: 1 }).hasMore).toBe(false);
+        const history = [pair[0]!.id];
+        const hidden = recommend(pair, { ...x, dismissedIds: history }, POLICIES);
+        expect(hidden.items).toHaveLength(0);
+        expect(hidden.all.every((e) => e.excludedBy === "DISMISSED")).toBe(true);
+        const seen = recommend(pair, { ...x, seenIds: history }, POLICIES);
+        expect(seen.ordered).toHaveLength(1);
+        expect(seen.all.every((e) => e.scores.novelty < 1)).toBe(true);
+        expect(history).toHaveLength(1);
+      }
+      expect(recommend([park, { ...other, point: north(300) }], x, POLICIES).items).toHaveLength(2);
+      expect(recommend([park, { ...other, category: "cafe" }], x, POLICIES).items).toHaveLength(2);
+    }
+  });
+
+  it("prefers a short list to unverified outdoor stops in the dark, keeping posted hours and evening events", () => {
+    const dark = ctx("2026-12-15 18:30", 180);
+    const garden = venue({ id: "garden", category: "garden", hours: null });
+    const park = venue({ id: "park", category: "park", hours: null });
+    const lookout = venue({ id: "lookout", category: "viewpoint", hours: null });
+    const lights = venue({ id: "lights", category: "park", hours: "Mo-Su 16:00-22:00" });
+    const show = venue({ id: "show", kind: "occurrence", category: "park", hours: null, occurrence: {
+      id: "show", title: "Outdoor jazz", start: fromLocal("2026-12-15", 19 * 60, TZ),
+      end: fromLocal("2026-12-15", 20 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled",
+    } });
+    const unknown = [garden, park, lookout];
+    const r = recommend([...unknown, lights, show], dark, POLICIES);
+    expect(r.ordered.map((e) => e.candidate.id).sort()).toEqual(["lights", "show"]);
+    expect(r.fewerThanThree).toBe(true);
+    expect(r.all.find((e) => e.candidate.id === "park")?.class).toBe("check_first");
+    expect(recommend(unknown, { ...dark, categories: ["park"] }, POLICIES).items[0]?.class).toBe("check_first");
+    expect(recommend(unknown, ctx("2026-12-15 02:00", 120), POLICIES).items).toHaveLength(0);
+    expect(recommend(unknown, ctx("2026-12-15 13:00", 120), POLICIES).items).toHaveLength(3);
+  });
+
+  it("does not send someone across town for a free library with no evening hours to verify", () => {
+    const library = venue({ category: "library", hours: null, price: { free: true, currency: "USD" } });
+    const late = ctx("2026-12-15 22:30", 120, { budget: "free", mode: "drive" });
+    expect(recommend([library], late, POLICIES).items).toHaveLength(0);
+    expect(recommend([library], { ...late, mode: "walk" }, POLICIES).items[0]?.class).toBe("check_first");
+    expect(recommend([library], ctx("2026-12-15 14:00", 120, { mode: "drive" }), POLICIES).items).toHaveLength(1);
+  });
+
+  it("keeps a long late trip with unknown hours only when there is a way to check", () => {
+    const trip = ctx("2026-12-15 20:00", 180, { mode: "drive", parkingBufferMinutes: 20, maxTravelMinutes: 35 });
+    const arcade = venue({ category: "arcade", hours: null });
+    const page = () => recommend([arcade], trip, POLICIES).items;
+    expect(page()).toHaveLength(0);
+    arcade.facts.website = { ...arcade.facts.name!, value: { value: "https://example.org/" } };
+    expect(page()[0]?.class).toBe("check_first");
+  });
+
+  it("a dismissed park leaves its playground and a separately listed concert available", () => {
+    const x = ctx("2026-10-03 15:00", 180, { dismissedIds: ["p"] });
+    const park = venue({ id: "p", category: "park", name: "Twin Lakes County Park" });
+    const playground = venue({ id: "child", category: "park", name: "Twin Lakes Park Playground" });
+    const gig = venue({ kind: "occurrence", category: "park", name: "Twin Lakes Park", id: "gig", occurrence: {
+      id: "gig", title: "Afternoon jazz", start: fromLocal("2026-10-03", 16 * 60, TZ),
+      end: fromLocal("2026-10-03", 17 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled",
+    } });
+    expect(recommend([park, playground, gig], x, POLICIES).items.map((e) => e.candidate.id).sort()).toEqual(["child", "gig"]);
+  });
+
   it("a record that warns a family of an age limit is never held back behind one of its name that does not", () => {
     const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
     // A brewpub OSM has as a bar and Overture as a restaurant, 40 m apart; a hall with an estimated 21+ on one record.

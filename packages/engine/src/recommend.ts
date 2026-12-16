@@ -7,7 +7,7 @@ import { readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { markLikelyOpen, openShares } from "./likely.js";
 import { ageDoubtIn, scoreCandidate } from "./score.js";
 import { tasteWeights } from "./taste.js";
-import { selectShortlist } from "./select.js";
+import { includeParkAliases, selectShortlist } from "./select.js";
 
 /**
  * Pure orchestration: candidates in, shortlist out. No I/O, so the correctness suite runs on
@@ -58,6 +58,14 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
 }
 
 export function recommend(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>, opts: { size?: number; offset?: number; maxOffset?: number } = {}): Shortlist {
+  // Keep aliases local to this search. The caller's card history stays unchanged.
+  if (!ctx.eventsOnly && (ctx.dismissedIds?.length || ctx.seenIds?.length)) {
+    ctx = {
+      ...ctx,
+      ...(ctx.dismissedIds?.length && { dismissedIds: includeParkAliases(candidates, ctx.dismissedIds) }),
+      ...(ctx.seenIds?.length && { seenIds: includeParkAliases(candidates, ctx.seenIds) }),
+    };
+  }
   const all = evaluateAll(candidates, ctx, policies);
   const result = selectShortlist(all, ctx, opts);
   if (!result.fewerThanThree || ctx.mode !== "drive" || ctx.requireWheelchair || !candidates.length) return result;
@@ -71,10 +79,10 @@ export function recommend(candidates: Candidate[], ctx: RequestContext, policies
 
   const walking: RequestContext = { ...ctx, mode: "walk" };
   const onFoot = selectShortlist(evaluateAll(candidates, walking, policies), walking, opts);
-  const shown = new Set(ctx.seenIds);
-  for (const e of result.items) shown.add(e.candidate.venueId);
+  const shown = includeParkAliases(candidates, result.items.map((e) => e.candidate.venueId));
+  const alreadyShown = new Set([...shown, ...(ctx.seenIds ?? [])]);
   const admits = onFoot.items.filter(({ candidate, class: status, dayPart }) =>
-    status === "ready" && dayPart !== "off" && !shown.has(candidate.id) && !shown.has(candidate.venueId),
+    status === "ready" && dayPart !== "off" && !alreadyShown.has(candidate.id) && !alreadyShown.has(candidate.venueId),
   ).length;
   if (admits) result.relaxations = [{ code: "walk_instead", text: "try walking", admits }, ...result.relaxations].slice(0, 3);
   return result;
