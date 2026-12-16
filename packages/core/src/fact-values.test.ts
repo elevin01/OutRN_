@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { validateFactValue } from "./fact-values.js";
 
 describe("fact value schemas", () => {
+  it("only accepts a lower published admission within a single local day", () => {
+    const window = { weekday: 4, startMin: 1020, endMin: 1200 };
+    const price = { currency: "USD", basis: "per_person", min: 18, reducedAdmission: { amount: 5, window } };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const over of [
+      { free: true }, { unknown: true }, { basis: "per_group" }, { min: 4 }, { max: 20 },
+      { reducedAdmission: { amount: 5, window: { ...window, endMin: 1500 } } },
+      { reducedAdmission: { amount: 5, window: { ...window, endMin: 1000 } } },
+    ]) expect(validateFactValue("price", { ...price, ...over })).not.toBeNull();
+  });
+
   it("accept every shape the OSM, first-party and founder paths emit", () => {
     const ok: [Parameters<typeof validateFactValue>[0], unknown][] = [
       ["name", { value: "Pete's Park Place Tavern" }],

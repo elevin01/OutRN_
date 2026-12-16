@@ -64,6 +64,30 @@ describe("time-limited venue guide", () => {
     expect(open("2026-12-25", 15)).toBe(false);
   });
 
+  it("uses ICP's last ticket cutoff on ordinary and early closing days and retires the show", () => {
+    const icp = GUIDE.find((v) => v.key === "icp_ludlow")!;
+    const open = (date: string, at: number) => evaluateHours({ osm: icp.hours }, fromLocal(date, at, zone), zone, icp).openNow;
+    const facts = guideFacts(icp, "test", "run", fromLocal("2027-01-11", 720, zone));
+    expect(facts.find((f) => f.attribute === "last_entry_offset")).toMatchObject({ value: { minutes: 30 }, evidenceClass: "published" });
+    expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ min: 18 });
+    expect(open("2026-12-17", 19 * 60)).toBe(true);
+    for (const date of ["2026-12-24", "2026-12-31"]) {
+      expect(open(date, 14 * 60 + 30)).toBe(true);
+      expect(open(date, 15 * 60)).toBe(false);
+      expect(open(date, 19 * 60)).toBe(false);
+    }
+    for (const date of ["2026-12-25", "2027-01-01"]) expect(open(date, 720)).toBe(false);
+    expect(guideFacts(icp, "test", "run", fromLocal("2027-01-12", 0, zone))).toEqual([]);
+  });
+
+  it("publishes free bitforms admission without assuming the gallery opens over the holidays", () => {
+    const gallery = GUIDE.find((v) => v.key === "bitforms")!;
+    const facts = guideFacts(gallery, "test", "run", fromLocal("2026-12-23", 720, zone));
+    expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+    expect(facts.find((f) => f.attribute === "outing_tip")?.evidence).toContain("exhibition/to-see-for-oneself");
+    expect(guideFacts(gallery, "test", "run", fromLocal("2026-12-24", 0, zone))).toEqual([]);
+  });
+
   it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {
     const museum = GUIDE.find((v) => v.key === "westchester_childrens_museum")!;
     const at = (day: number, minute: number) => fromLocal(`2026-12-${day}`, minute, zone);
