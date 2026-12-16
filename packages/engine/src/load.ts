@@ -1,5 +1,5 @@
 import SunCalc from "suncalc";
-import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
+import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, matchKey, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, withoutStatusLabel, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
 import { loadCategoryPolicies, loadParkingRule, type Queryable } from "@outrn/db";
 import { identifiesVenue } from "@outrn/facts";
 import { loadNearbyParking } from "./parking.js";
@@ -111,6 +111,17 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
       [venues.map((v) => v.id), now, windowEnd],
     )
   ).rows;
+  // The same show listed twice (a venue's own page and a town's calendar, at the same place, minute
+  // and title): a cancellation or sell-out in either listing holds for both, so a stale copy is
+  // never offered as available.
+  const showKey = (o: OccRow) => `${o.venue_id}|${Math.floor(o.start_at.getTime() / 60_000)}|${matchKey(withoutStatusLabel(o.title))}`;
+  const unavailable = new Map<string, OccRow["status"]>();
+  for (const o of occ) {
+    if (o.status !== "cancelled" && o.status !== "sold_out") continue;
+    const key = showKey(o);
+    if (unavailable.get(key) !== "cancelled") unavailable.set(key, o.status);
+  }
+  if (unavailable.size) for (const o of occ) if (o.status === "scheduled") o.status = unavailable.get(showKey(o)) ?? o.status;
   // A programme venue with occurrences in the window is represented by them, not by a venue row;
   // the venue row stays only when nothing is loaded, and the engine excludes it as NO_PROGRAMME.
   const withProgramme = new Set(occ.map((o) => o.venue_id));
