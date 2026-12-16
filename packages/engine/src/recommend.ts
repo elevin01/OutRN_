@@ -1,4 +1,5 @@
 import { CUISINE_CATEGORIES, estimateTravel, type IdeaBudget } from "@outrn/core";
+import { identifiesVenue } from "@outrn/facts";
 import { maxTravelFor } from "./destination.js";
 import { markDetours } from "./detour.js";
 import type { Candidate, CategoryPolicy, Evaluation, RequestContext, Shortlist } from "./types.js";
@@ -57,7 +58,28 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
   const evals: Evaluation[] = pool.map((candidate) => {
     let c = ideaForRequest(candidate, ctx);
     const policy = policies.get(c.category) ?? fallback;
-    const f = evaluateFeasibility(c, ctx, policy);
+    let f = evaluateFeasibility(c, ctx, policy);
+    // A separate listing can still support a visit. Require its own identity
+    // and hours, then recheck everything without relying on expired tips,
+    // prices or links. Persistent admission restrictions remain in force.
+    if (f.expiredGuideAt) {
+      const until = f.expiredGuideAt;
+      // Queue and crowd reports have their own arrival-time checks.
+      const keep = Object.entries(c.facts).filter(([, v]) =>
+        !v.sources?.includes("local_guide") || !v.validUntil || v.validUntil > until);
+      const facts: Candidate["facts"] = Object.fromEntries(keep);
+      const hours = facts.opening_hours;
+      if (hours && hours.evidenceClass === "published") {
+        const alternative = { ...c, facts };
+        const retry = evaluateFeasibility(alternative, ctx, policy);
+        const finish = retry.timing?.latestFinish;
+        if (finish && (!hours.validUntil || hours.validUntil >= finish) && keep.some(([key, v]) =>
+          (!v.validUntil || v.validUntil >= finish) && identifiesVenue(key, v.evidenceClass, v.sources ?? null, v.value))) {
+          c = alternative;
+          f = retry;
+        }
+      }
+    }
     // A nudge is not asked for, and shows no caveat it can be read by: it never offers an event that
     // may turn someone in the party away (a wine tasting to a family), which a search would only mark Check first.
     const ageDoubt = ctx.eventsOnly === true && ageDoubtIn(f.unresolved);

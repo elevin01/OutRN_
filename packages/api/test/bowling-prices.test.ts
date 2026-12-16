@@ -93,3 +93,27 @@ describe("a walk-in pool table on Delancey", () => {
     expect(visit("18T22:45", "family", 50, { venue: pool }).e.excludedBy).toBe("AGE_RESTRICTED");
   });
 });
+
+describe("the last night covered by a guide", () => {
+  it("requires the full minimum visit before expiry, including travel and check-in", () => {
+    for (const venue of [gutter, GUIDE.find((v) => v.key === "sour_mouse")!]) {
+      for (const start of ["23T23:40", "23T23:58"]) {
+        const { e, item } = visit(start, "friends", 20, { venue });
+        expect(e.excludedBy).toBe("GUIDE_EXPIRED");
+        expect(item).toBeNull();
+      }
+    }
+  });
+
+  it("keeps a shorter usable visit without inventing a midnight closure or quoting tomorrow's hours", () => {
+    const { e, item } = visit("23T23:10", "alone", 60);
+    expect(item!.timing.finishBy).toBe("2026-12-24T05:00:00.000Z");
+    expect(item!.timing.closesAt).toBeNull();
+    expect(e.timing!.arrivalExpiresAt).toEqual(new Date("2026-12-24T04:30:00.001Z"));
+    expect(e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(e.reasons).not.toContain("OPEN_LATE");
+    expect(e.reasons).not.toContain("CLOSES_SOON");
+    expect(item!.plan.find((s) => s.kind === "wrap_up")?.text).not.toMatch(/closes|back in time/);
+    expect(visit("22T23:10", "alone", 60).item!.timing.closesAt).not.toBeNull();
+  });
+});
