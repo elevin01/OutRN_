@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
 import { scenarios } from "@outrn/contracts/fixtures";
-import { allPicksSeen, createRecentPicks, deckSelection, walkingAlternative } from "./recent-picks";
+import { allPicksSeen, createRecentPicks, deckSelection, twoHourAlternative, walkingAlternative } from "./recent-picks";
 
 const plan = { areaId: "bronxville", windowMinutes: 120 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -167,5 +167,54 @@ describe("walking alternatives on Now", () => {
     expect(walkingAlternative({ ...query, travelMode: "transit" }, result)).toBeUndefined();
     expect(walkingAlternative(query, { ...result, request: { ...request, eventsOnly: true } })).toBeUndefined();
     expect(walkingAlternative(query, { ...result, request: { ...request, travelMode: "walk" } })).toBeUndefined();
+  });
+});
+
+describe("two-hour alternatives on Now", () => {
+  const base = scenarios.find((s) => s.id === "bronxville")!.pages[0]!;
+  const query: RecommendationRequest = {
+    ...plan, windowMinutes: 60, travelMode: "drive", budget: { kind: "free" },
+    origin: { lat: 40.94003, lon: -73.8359 }, company: "family", youngestAge: 8,
+    categories: ["park"], features: ["wheelchair"], dismissedIds: [id(2)],
+    taste: [{ interest: "outdoors", weight: 1 }],
+  };
+  const offer = { code: "try_two_hours", text: "try 2 hours", admits: 1 };
+  const request = {
+    ...base.request, travelMode: "drive" as const, windowMinutes: 60, budget: { kind: "free" as const },
+    atIsExplicit: false, backBy: null, eventsOnly: false,
+  };
+  const page = { offset: 0, size: 3, nextCursor: null, prevCursor: null };
+  const insufficient = { found: 0, wanted: 3, relaxations: [offer] };
+  const result = { ...base, request, page, items: [], insufficient };
+
+  it("changes only the duration and offers no count", () => {
+    const retry = twoHourAlternative(query, result);
+    expect(retry?.label).toBe("Try 2 hours");
+    expect(retry?.request).toEqual({ ...query, windowMinutes: 120 });
+    expect(RecommendationRequest.safeParse(retry?.request).success).toBe(true);
+    expect(query.windowMinutes).toBe(60);
+  });
+
+  it("requires explicit server confirmation on a genuinely empty first page", () => {
+    for (const other of [
+      { items: base.items }, { page: { ...page, offset: 3 } },
+      { page: { ...page, nextCursor: "more" } }, { insufficient: null },
+      { insufficient: { ...insufficient, found: 1 } },
+      { insufficient: { ...insufficient, relaxations: [{ ...offer, admits: 0 }] } },
+      { insufficient: { ...insufficient, relaxations: [{ ...offer, code: "more_time" }] } },
+    ]) expect(twoHourAlternative(query, { ...result, ...other })).toBeUndefined();
+  });
+
+  it("respects deadlines, events, budget and duration on both the editable and resolved plan", () => {
+    expect(twoHourAlternative(undefined, result)).toBeUndefined();
+    expect(twoHourAlternative({ ...query, at: request.at }, result)).toBeUndefined();
+    expect(twoHourAlternative(query, { ...result, request: { ...request, atIsExplicit: true } })).toBeUndefined();
+    for (const change of [
+      { backBy: request.at }, { eventsOnly: true }, { windowMinutes: 120 },
+      { budget: { kind: "any" as const } }, { areaId: "other" }, { travelMode: "walk" as const },
+    ]) {
+      expect(twoHourAlternative({ ...query, ...change }, result)).toBeUndefined();
+      expect(twoHourAlternative(query, { ...result, request: { ...request, ...change } })).toBeUndefined();
+    }
   });
 });

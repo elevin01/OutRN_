@@ -57,6 +57,29 @@ export function walkingAlternative(
   };
 }
 
+/** A generic "more time" hint does not verify this specific free plan. Only offer
+ * a longer window when both the editable plan and the empty search allow it. */
+export function twoHourAlternative(
+  query: RecommendationRequest | undefined,
+  { request, items, page, insufficient }: RecommendationResponse,
+) {
+  if (
+    !query || query.areaId !== request.areaId ||
+    (query.travelMode && query.travelMode !== request.travelMode) ||
+    query.windowMinutes !== 60 || request.windowMinutes !== 60 ||
+    query.budget?.kind !== "free" || request.budget.kind !== "free" ||
+    query.backBy || request.backBy || query.at || request.atIsExplicit ||
+    query.eventsOnly || request.eventsOnly ||
+    items.length || page.offset !== 0 || page.nextCursor || page.prevCursor ||
+    insufficient?.found !== 0 ||
+    !insufficient.relaxations.some((r) => r.code === "try_two_hours" && r.admits > 0)
+  ) return undefined;
+  return {
+    label: "Try 2 hours",
+    request: { ...query, windowMinutes: 120 },
+  };
+}
+
 // Compare what the person asked for, independent of filter order and automatic taste updates.
 function intent(q: RecommendationRequest) {
   const sorted = (ids?: string[]) => [...(ids ?? [])].sort();

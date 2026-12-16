@@ -1,7 +1,7 @@
 import { RecommendationRequest, RecommendationResponse, type RecommendationItem, type RecommendationsBody, type ResolvedRequest } from "@outrn/contracts";
-import { destinationMaxTravel, minutesBetween } from "@outrn/core";
+import { destinationMaxTravel } from "@outrn/core";
 import { findArea, type Queryable, type ServiceAreaRow } from "@outrn/db";
-import { loadCandidates, loadPolicies, MAX_OFFSET, WEATHER_SOURCE, persistRun, pruneRuns, recommend, type Candidate, type Shortlist } from "@outrn/engine";
+import { includeParkAliases, loadCandidates, loadPolicies, loadWeather, MAX_OFFSET, WEATHER_SOURCE, persistRun, pruneRuns, recommend, type Candidate, type Shortlist } from "@outrn/engine";
 import { PAGE_SIZE, SNAPSHOT_RETENTION_HOURS, SNAPSHOT_TTL_MINUTES } from "../config.js";
 import { ApiProblem, isUuid } from "../errors.js";
 import { sourcesOf, toItem } from "../map/item.js";
@@ -23,13 +23,34 @@ export interface EngineRun extends ResolvedContext {
 
 /** Resolve, load, run the engine and record the run. Shared by the public API, ops and the CLI. */
 export async function runEngine(q: Queryable, request: RecommendationRequest, opts: ServiceOptions & { persist?: boolean } = {}): Promise<Omit<EngineRun, "runId"> & { runId: string | null }> {
-  const clock = opts.clock ?? (() => new Date());
-  const resolved = await resolveRequest(q, request, clock(), opts.overrides);
+  const now = opts.clock?.() ?? new Date();
+  const resolved = await resolveRequest(q, request, now, opts.overrides);
   const { ctx, area } = resolved;
   const started = Date.now();
-  const windowEnd = new Date(ctx.now.getTime() + request.windowMinutes * 60_000);
-  const [candidates, policies] = await Promise.all([loadCandidates(q, ctx.origin, ctx.mode, ctx.now, windowEnd, ctx.maxTravelMinutes, ctx.parkingBufferMinutes, ctx.maxTravelMinutes ?? destinationMaxTravel(ctx.mode, minutesBetween(ctx.now, windowEnd))), loadPolicies(q)]);
-  const shortlist = recommend(candidates, ctx, policies, { size: PAGE_SIZE, offset: 0 });
+  const loadWindow = (minutes: number) => loadCandidates(
+    q, ctx.origin, ctx.mode, ctx.now, new Date(ctx.now.getTime() + minutes * 60_000),
+    ctx.maxTravelMinutes, ctx.parkingBufferMinutes, ctx.maxTravelMinutes ?? destinationMaxTravel(ctx.mode, minutes),
+  );
+  const [candidates, policies] = await Promise.all([loadWindow(request.windowMinutes), loadPolicies(q)]);
+  const page = { size: PAGE_SIZE, offset: 0 };
+  const shortlist = recommend(candidates, ctx, policies, page);
+
+  // Preview only an empty, flexible free hour. A longer window can load new events
+  // and change the forecast. Never mix its candidates or weather into this plan.
+  if (!shortlist.items.length && ctx.budget === "free" && ctx.windowMinutes === 60 &&
+      !ctx.endAt && !ctx.backBy && !ctx.eventsOnly && !resolved.resolved.atIsExplicit) {
+    const [expanded, weather] = await Promise.all([loadWindow(120), loadWeather(q, area.id, ctx.now, 120, now)]);
+    const preview = recommend(expanded, { ...ctx, windowMinutes: 120, weather: weather ?? null }, policies, page);
+    const history = new Set(includeParkAliases(expanded, [...(ctx.seenIds ?? []), ...(ctx.dismissedIds ?? [])]));
+    const admits = preview.items.filter(({ candidate, class: status, dayPart }) =>
+      status === "ready" && dayPart !== "off" && !history.has(candidate.id) && !history.has(candidate.venueId),
+    ).length;
+    if (admits) {
+      const options = shortlist.relaxations.filter((r) => r.code !== "more_time");
+      options.splice(options[0]?.code === "walk_instead" ? 1 : 0, 0, { code: "try_two_hours", text: "try 2 hours", admits });
+      shortlist.relaxations = options.slice(0, 3);
+    }
+  }
   const durationMs = Date.now() - started;
   const runId = opts.persist === false ? null : await persistRun(q, area.id, ctx, shortlist, durationMs);
   return { ...resolved, candidates, shortlist, durationMs, runId };
