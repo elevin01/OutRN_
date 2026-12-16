@@ -1,0 +1,258 @@
+import { fromLocal } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const ZONE = "America/New_York";
+type Listing = Omit<EventInput, "id" | "start" | "end">;
+
+/** Dated programs checked Dec 15, 2026. No ticket inventory or late entry is implied. */
+export function localShows(now: Date, area?: string): EventInput[] {
+  const events: EventInput[] = [];
+  function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
+    const start = fromLocal(date, open, ZONE);
+    const end = close === null ? null : fromLocal(date, close, ZONE);
+    // When only the advertised start or doors are known, stop listing it at that time.
+    if (now >= (end ?? start)) return;
+    events.push({
+      ...listing, id: `show:${key}:${date}:${open}`, start: start.toISOString(), end: end?.toISOString() ?? null,
+    });
+  }
+
+  if (area === undefined || area === "yonkers") {
+    // 92 Main Street, Westchester KidsOutAndAbout venue directory. A brewery: a listing that states
+    // no age is a question for a party with a minor (atBar), as it would be at the bar itself.
+    const place = { name: "Yonkers Brewing Co.", lat: 40.934397, lon: -73.902822 };
+    const base = "https://www.yonkersbrewing.com/event-details-registration/";
+    show("drag", "2026-12-18", 20 * 60, 23 * 60, {
+      place, atBar: true, title: "Catch Angel Elektra and Shay D’Pines on drag night",
+      kinds: ["theatre", "nightlife"], admission: "reservation", price: { free: true },
+      url: base + "drag-show-with-angel-elektra-shay-dpines-2",
+      tip: "RSVP for a two-hour table. Late cancellations or no-shows cost $20 per guest. Check age rules.",
+      evidence: "Yonkers Brewing lists free admission, table bookings and a Friday drag show from 8 to 11 pm.",
+    });
+    show("cutlass", "2026-12-19", 20 * 60, 23 * 60, {
+      place, atBar: true, title: "Dance to DJ Frankie Cutlass’s Christmas freestyle set",
+      kinds: ["nightlife"], minAge: 0, admission: "ticket", price: { min: 20, max: 50, currency: "USD" },
+      url: base + "freestyle-christmas-party-with-dj-frankie-cutlass",
+      tip: "Doors at 7, records at 8. Pick general admission or a VIP table and check the final ticket fees.",
+      evidence: "All ages. The ticket page lists $20 to $50, with music starting an hour after doors.",
+    });
+    show("aspen", "2026-12-20", 12 * 60, 15 * 60, {
+      place, atBar: true, title: "Wear your ski gear to a daytime DJ party with snow machines",
+      kinds: ["nightlife"], minAge: 0, admission: "reservation", price: { free: true },
+      url: base + "aspen-ski-party",
+      tip: "The Aspen party runs from noon to 3. RSVP for entry and arrive early if you want a table.",
+      evidence: "Free all-ages ski party. The venue asks for RSVPs but does not hold seats.",
+    });
+    show("icing", "2026-12-22", 19 * 60, 21 * 60, {
+      place, atBar: true, title: "Decorate four sugar cookies with Andy Ortega",
+      kinds: ["art", "food"], admission: "ticket", price: { min: 44.65, currency: "USD" },
+      url: base + "holiday-cookie-decorating-class-with-andy-ortega",
+      tip: "Try icing snowflakes and mittens from scratch. Beginners welcome. Check age rules and book one of 26 seats.",
+      evidence: "Two-hour cookie class. Listed seat price $40 plus $3.56 tax and a $1.09 ticket fee.",
+    });
+    show("vinyl", "2026-12-26", 20 * 60, 23 * 60, {
+      place, atBar: true, title: "Dance to three decades of vinyl with DJ Vinnie Campisi",
+      kinds: ["nightlife"], minAge: 0, admission: "reservation", price: { free: true },
+      url: base + "vinyl-night-with-dj-vinnie-campisi-1",
+      tip: "Doors at 7 for an 8 pm set of freestyle and ’70s to ’90s records. An RSVP won’t hold a table.",
+      evidence: "Free all-ages vinyl night. The venue requests RSVPs and does not reserve tables with them.",
+    });
+    show("noon-year", "2026-12-31", 12 * 60, 15 * 60, {
+      place, atBar: true, title: "Count down to a 2 pm New Year’s Eve keg drop with the kids",
+      kinds: ["festivals"], admission: "reservation", minAge: 0, forKids: true,
+      url: base + "family-noon-years-eve-1",
+      tip: "Pick the noon family party when you reserve a table. Check costs with the brewery before going.",
+      evidence: "Family Noon Year’s Eve, all ages. Noon to 3 pm with the countdown at 2. No admission price posted.",
+    });
+    show("westford", "2027-01-09", 19 * 60, 19 * 60 + 50, {
+      place, atBar: true, title: "Watch John Westford perform close-up magic at your table",
+      kinds: ["theatre", "comedy"], admission: "ticket", price: { min: 27.90, currency: "USD" },
+      url: base + "the-magic-of-john-westford-1",
+      tip: "Only 25 seats in the speakeasy. Check age limits before booking this 50-minute show.",
+      evidence: "The venue lists a $25 ticket, $2.22 tax and $0.68 in fees.",
+    });
+    show("dowdy", "2027-01-15", 20 * 60 + 30, 23 * 60, {
+      place, atBar: true, title: "Join Tray Dowdy for three comics and DJ JoJo",
+      kinds: ["comedy", "nightlife"], admission: "ticket", price: { min: 25, max: 50, currency: "USD" },
+      url: base + "comedy-brew",
+      tip: "Doors at 7 for first-come seating, comedy at 8:30. VIP costs $200 for four. Check fees and age rules.",
+      evidence: "The brewery lists $25 general admission or a four-seat VIP table at $50 per person.",
+    });
+    for (const [date, day, bands, close] of [
+      ["2027-01-23", "saturday", 5, 17], ["2027-01-24", "sunday", 7, 16],
+    ] as const) {
+      show("school-of-rock", date, 12 * 60, close * 60, {
+        place, atBar: true, title: `Hear ${bands} Briarcliff Manor School of Rock bands play their season finale`,
+        kinds: ["live_music"], minAge: 0, admission: "reservation",
+        url: base + "school-of-rock-briarcliff-manor-season-end-show-" + day,
+        tip: "The first student band starts as doors open at noon. RSVP and check the cover with the venue.",
+        evidence: `The venue lists ${bands} student bands and an all-ages RSVP. No ticket price stated.`,
+      });
+    }
+
+    // Riverdale is within the Yonkers capture. A fixed start makes no promise
+    // of late admission, a free seat or a slot on the running order.
+    for (const [date, slug] of [
+      ["2026-12-15", "43wdyeazdzbdl25blefmbrfdd53b7m"],
+      ["2026-12-22", "edan8m3c9k2nxwzjb4lfxg6g9fxl3m"],
+    ] as const) {
+      show("riverdale-open-mic", date, 21 * 60, 23 * 60 + 59, {
+        place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 }, atBar: true,
+        title: "Catch Eric Sullivan’s open mic in Riverdale",
+        kinds: ["live_music", "nightlife"], url: "https://www.anbealbochtcafe.com/events-programs/" + slug,
+        tip: "Listen from the café or ask about signing up. Call 718-884-7127 for the cover and door rules.",
+        evidence: "Dated open mic at 445 W 238th Street, Bronx. Calendar at https://www.anbealbochtcafe.com/events-programs",
+      });
+    }
+
+    const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // The museum's dated calendar skips the two holiday weekends.
+    for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
+      show("little-skywatchers", date, 690, 720, {
+        place: museum, title: "Sing about stars under the planetarium dome with kids ages 3–6",
+        kinds: ["museums", "theatre"], forKids: true, admission: "ticket", price: { min: 23, currency: "USD" },
+        url: "https://www.hrm.org/events/little-skywatchers-a-cosmic-adventure/",
+        tip: "Book Little Skywatchers before going. Museum entry and show together cost $23 per adult and $14 per child ages 3–18.",
+        evidence: "Dated 11:30 am program at https://www.hrm.org/calendar/ and museum plus planetarium fees at https://www.hrm.org/plan-your-visit/",
+      });
+    }
+    for (const date of ["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27"]) {
+      show("origami-box", date, 720, 960, {
+        place: museum, title: "Fold a gift box from paper at a family origami workshop",
+        kinds: ["art"], forKids: true, selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/family-art-workshop-origami-gift-box/",
+        tip: "Best for ages 6+. Find the Greene Education Center. Supplies included with admission. Kids ages 3–18 pay $8.",
+        evidence: "Weekend noon–4 pm workshop with materials. Museum admission at https://www.hrm.org/plan-your-visit/",
+      });
+    }
+  }
+
+  if (area === undefined || area === "bronxville") {
+    // ChurchesList, Saint Joseph’s Church, 15 Cedar Street, Bronxville.
+    const place = { name: "Church of St. Joseph, Bronxville", lat: 40.93831, lon: -73.834317 };
+    const url = "https://www.saintjosephsbronxville.org/music-ministry";
+    show("bronxville-carols", "2026-12-20", 15 * 60, null, {
+      place, url, title: "Sing carols with two choirs, brass and pipe organ",
+      kinds: ["live_music"], price: { free: true },
+      tip: "Join the children’s and adult choirs for the community sing. The free program starts at 3 on Cedar Street.",
+      evidence: "St. Joseph’s Friends of Music lists the Dec 20 carol sing in its free public concert series. No end time given.",
+    });
+    show("bronxville-organ", "2027-01-31", 15 * 60, null, {
+      place, url, title: "Hear David Tisbert play Bach and Mendelssohn on the Möller organ",
+      kinds: ["live_music"], price: { free: true },
+      tip: "Listen for the same hymn tune in both composers’ works. The free recital benefits the Friends of Music Fund.",
+      evidence: "St. Joseph’s free public concert series lists the Jan 31 pipe organ benefit at 3 pm, with no end time.",
+    });
+  }
+
+  if (area === undefined || area === "white_plains") {
+    // Grace Episcopal Church, OSM way 329210730. Use each event's published calendar block.
+    function lunch(date: string, slug: string, title: string, tip: string) {
+      show(slug, date, 12 * 60 + 10, 13 * 60, {
+        place: { name: "Grace Church, 33 Church St", lat: 41.03302, lon: -73.76683 },
+        title, tip, kinds: ["live_music"], price: { free: true }, minAge: 0,
+        url: `https://www.dtmusic.org/20262027-season/${slug}`,
+        evidence: "Downtown Music lists free public concerts of about 45 minutes, with 12:10 to 1 pm calendar blocks. https://www.dtmusic.org/20262027-season",
+      });
+    }
+    lunch("2026-12-16", "angelica-chamber-choir", "Hear Angelica sing seven centuries of holiday music at midday",
+      "Listen for medieval English carols alongside Monteverdi. The free weekday concert runs about 45 minutes.");
+    lunch("2027-01-13", "spuqudpxdfvtz63g1tfrcbv2d8ng98", "Catch Maron Khoury and Nabeel Hayek on flute and piano",
+      "A Met Orchestra flutist and the 2025 Iturbi piano winner share the stage for a free lunchtime set.");
+    lunch("2027-01-20", "katherine-lerner-lee-mezzo-soprano-and-erika-switzer-piano", "Hear Ravel’s Shéhérazade for voice and piano",
+      "Katherine Lerner Lee and Erika Switzer pair Ravel with Debussy and Chen Yi in a free midday recital.");
+    lunch("2027-01-27", "irena-portenko-piano", "Watch Irena Portenko pair photographs with a live piano recital",
+      "The free program opens with Sibelius’s Finlandia. Each piece comes with its own set of photographs.");
+
+    show("creature", "2027-01-09", 12 * 60, 14 * 60, {
+      place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
+      title: "Make a recycled creature and a robot fossil with kids ages 5–12",
+      kinds: ["art"], forKids: true, admission: "reservation", price: { free: true },
+      url: "https://artswestchester.org/events/future-creature-collage-ancient-future-fossil-jan-9/",
+      tip: "Register free for the first-floor workshop. Doors at 11:55. Parking costs extra.",
+      evidence: "ArtsWestchester lists two family projects in the Peckham Gallery from noon to 2 pm, subject to change. https://www.eventbrite.com/e/1998381597152",
+    });
+    // 1 Dixon Lane, Tarrytown, OSM way 1241846413.
+    const place = { name: "Jazz Forum, Tarrytown", lat: 41.0778, lon: -73.85893 };
+    const policy = "https://jazzforumarts.org/plan-your-visit/";
+    function sets(slug: string, title: string, dates: string[], first: number, ticket: number, tip: string) {
+      for (const date of dates) for (const hour of [first, first + 2]) {
+        show(slug, date, hour * 60, null, {
+          typicalMinutes: 60,
+          title, place, kinds: ["live_music"], minAge: 0, admission: "ticket",
+          price: { min: ticket + 10, currency: "USD" }, url: `https://artswestchester.org/events/${slug}/`,
+          tip: `${tip} About 1 hour. $${ticket} plus a $10 food or drink minimum per set. Check fees.`,
+          evidence: `Jazz Forum Arts lists two sets and $${ticket} admission. All ages. Sets run roughly one hour, sometimes longer. $10 minimum per person per set. ${policy}`,
+        });
+      }
+    }
+    sets("ekep-nkwelle", "Hear jazz vocalist Ekep Nkwelle with her quartet",
+      ["2026-12-18", "2026-12-19"], 19, 40, "Catch the Tiny Desk singer in a small club.");
+    sets("tito-puente-jr-latin-jazz-ensemble-3", "Catch Tito Puente Jr. leading his Latin jazz ensemble",
+      ["2027-01-02"], 19, 40, "Watch a percussionist lead the band.");
+    sets("tito-puente-jr-latin-jazz-ensemble-5", "Catch Tito Puente Jr. leading his Latin jazz ensemble",
+      ["2027-01-03"], 16, 40, "Pick an early Sunday set.");
+    sets("mathis-picard-trio", "Hear Mathis Picard’s piano trio",
+      ["2027-01-08", "2027-01-09"], 19, 35, "Listen for classical runs in the jazz set.");
+    show("janeway", "2027-01-03", 20 * 60, 22 * 60, {
+      place, title: "Sit in or listen at David Janeway’s open jazz jam",
+      kinds: ["live_music"], minAge: 0, price: { free: true },
+      url: "https://jazzforumarts.org/jam-sessions/",
+      tip: "Students and pros can play with the trio. Listeners are welcome too. Confirm the holiday weekend schedule.",
+      evidence: `First Sunday monthly, 8 to 10 pm, moves a week if that Sunday is a holiday. Free, no food minimum. ${policy}`,
+    });
+  }
+
+  if (area === undefined || area === "les") {
+    // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
+    const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
+    for (const [slug, date, doors, title, advance, door] of [
+      ["anatolian-folk-ensemble", "2026-12-17", 18 * 60, "Hear the Anatolian Folk Ensemble sing across eight languages", 20, 30],
+      ["fantcha-cesaria-evora-15-year-anniversary", "2026-12-17", 21 * 60, "Hear Fantcha’s band honor Cesária Évora with Cape Verdean morna", 35, 45],
+      ["ny-gypsy-all-stars-holiday-party-3", "2026-12-18", 22 * 60 + 30, "Dance to Balkan jazz with the New York Gypsy All-Stars", 20, 25],
+    ] as const) {
+      show(slug, date, doors, null, {
+        place: drom, title, kinds: ["live_music"], admission: "ticket", minAge: 21,
+        price: { min: advance + 20, max: door + 20, currency: "USD" },
+        url: `https://dromnyc.com/event/${slug}/`,
+        tip: `Time is doors. 21+. $${advance} advance or $${door} at the door plus a $20 table minimum per person. Check fees.`,
+        evidence: "Drom lists nonrefundable tickets and a required $20 table spend per person. Doors per https://dromnyc.com/events/",
+      });
+    }
+
+    function showroom(key: string, date: string, title: string, ticket: number, tip: string, kind = "live_music") {
+      show(key, date, 19 * 60, null, {
+        place: { name: "Pianos, Showroom", lat: 40.721052, lon: -73.987751 },
+        title, kinds: [kind], minAge: 21, admission: ticket === 0 ? "reservation" : "ticket",
+        price: ticket === 0 ? { free: true } : { min: ticket, currency: "USD" },
+        url: "https://pianosnyc.com/shows", tip: `${tip} Bring physical ID, 21+.`,
+        evidence: "Pianos lists a 7 pm Showroom event. Check the date on the venue calendar for ticket availability. ID policy at https://pianosnyc.com/faq",
+      });
+    }
+    for (const date of ["2026-12-16", "2026-12-17"]) {
+      showroom("delicate-steve", date, "Catch Delicate Steve’s holiday show", 28.33,
+        "Pick the right night on the calendar. It’s a two-night run in the Showroom.");
+    }
+    showroom("martin-rev", "2026-12-18", "See Martin Rev and Point Break 2 at a tribute to Suicide", 28.33,
+      "Justin Strauss, Muscle Memory and Delicate Steve are also on the bill.");
+    showroom("stereo-mandrax", "2026-12-20", "Catch Liz Lamere and Nightshining at Stereo Mandrax", 0,
+      "RSVP for the free Sunday bill with Threat of Innocence.");
+    showroom("nino", "2026-12-22", "Sing holiday karaoke with Nino in the Showroom", 10,
+      "Look for the holiday karaoke ticket on the Tuesday calendar.", "nightlife");
+    showroom("nothing-happens", "2026-12-23", "Catch the Nothing Happens Film Fest", 0,
+      "Check the venue calendar for a free ticket to Wednesday’s screening.", "film");
+    showroom("half-dizzy", "2026-12-30", "Catch Half Dizzy and Dead Vixens on a four-band bill", 17,
+      "One ticket covers Regular Degular and Bad Static too.");
+    showroom("galland", "2027-01-02", "Hear Jordan Galland, Only Son and Maya Luz", 17,
+      "Three acts share the Showroom on the first Saturday of the year.");
+    showroom("zerozero", "2027-01-08", "See Give My Remains to Broadway at ZeroZero’s showcase", 17,
+      "Fashn and Elegy for Lenore round out the Friday lineup.");
+    showroom("broken-vinyls", "2027-01-09", "See Broken Vinyls, Cestari, Lawns and Razaz on one bill", 10,
+      "Choose the Saturday Showroom ticket for the four-band bill and check final fees.");
+    showroom("grandma-drinks", "2027-01-14", "Catch Grandma Drinks, The Smugs and Bad Timing", 17,
+      "Thursday’s Showroom ticket covers all three bands.");
+    showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
+      "Look for the release gig on Friday’s Showroom calendar.");
+  }
+  return events.sort((a, b) => a.start.localeCompare(b.start));
+}

@@ -107,10 +107,34 @@ export const FACT_VALUE_SCHEMAS = {
     .refine((c) => new Set(c.values).size === c.values.length, "cuisines are listed once each"),
   // One number, so it cannot contradict itself: 0 = no age limit, 16 = 16+, 21 = 21+.
   age_limit: z.object({ minAge: z.number().int().min(0).max(25) }).strict(),
-  event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4) }).strict(),
+  event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4), selfPaced: z.literal(true).optional() }).strict(),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
+  entry_rules: z.object({
+    // After the schedule expires these are conservative exclusions only, never proof of admission.
+    reviewAfter: z.string().datetime().optional(),
+    ageFloor: z.number().int().min(1).max(25).optional(),
+    leadMinutes: z.number().int().min(1).max(120).optional(),
+    familyOnly: z.literal(true).optional(),
+    requiresGroup: z.literal(true).optional(),
+    adultsFromHour: z.number().int().min(12).max(23).optional(),
+  }).strict(),
+  outing_tip: z.object({
+    text: z.string().trim().min(3).max(125),
+    weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+    solo: z.string().trim().min(3).max(125).optional(),
+    typical: z.number().int().min(1).max(480).optional(),
+    suggestedMinimum: z.number().int().min(1).max(480).optional(),
+    session: z.object({
+      extraPerPerson: z.number().min(0).max(10000).optional(),
+      dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).max(90),
+      start: z.number().int().min(0).max(1439),
+      minutes: z.number().int().min(1).max(480),
+      text: z.string().trim().min(3).max(125),
+    }).strict().optional(),
+  }).strict(),
   destination: z.object({ kind: z.enum(DESTINATION_KINDS), note: z.string().min(3).max(120).optional() }).strict(),
   audience: z.object({ kids: z.literal(true) }).strict(),
+  popularity: z.object({ score: z.number().min(0).max(1), source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), rank: z.number().int().min(1).max(1000).optional() }).strict(),
   crowd_level: oneOf(["quiet", "moderate", "busy"]),
   queue: oneOf(["none", "short", "long"]),
   open_state: oneOf(["open", "closed"]),

@@ -112,10 +112,13 @@ export async function search(q: Queryable, request: RecommendationRequest, opts:
   const venueIds = [...new Set(shortlist.ordered.map((e) => e.candidate.venueId))];
   const photos = await loadPhotos(q, venueIds, 3);
   const generatedAt = clock();
+  // Paging uses the frozen order. A restart can use the device's then-current
+  // history, so do not retain a list of cards it saw in this snapshot.
+  const { seenIds: _seen, ...restartRequest } = run.request;
   const snapshot: Snapshot = {
     runId: run.runId!,
     // Stored as used (origin rounded), never as received.
-    request: run.request,
+    request: restartRequest,
     resolved: run.resolved,
     area: areaOf(run.area),
     items: shortlist.ordered.map((e) => toItem(e, ctx, photos.get(e.candidate.venueId))),

@@ -8,6 +8,8 @@ import {
 } from "react";
 import type {
   AreasResponse,
+  PlaceDetails,
+  ResolvedRequest,
   RecommendationItem,
   RecommendationRequest,
   RecommendationResponse,
@@ -25,16 +27,23 @@ import {
 import { deviceOrigin } from "../lib/device-location";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
+import { happeningRequest } from "../lib/happening";
+import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks";
 import { useSavedLibrary } from "./saved-library";
 import type { SavedMatch } from "../lib/saved-now";
 export type { SavedPlace } from "../lib/saved-library";
 export type Outing = {
   item: RecommendationItem;
+  place: Pick<PlaceDetails, "address" | "ageLimit" | "photos" | "contact">;
+  origin: ResolvedRequest["origin"];
+  originIsDefault: boolean;
+  idea?: string;
+  status: string;
+  plannedFor?: string;
   timezone: string;
   expiresAt: string;
   arrived: boolean;
 };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DISMISSED = 200;
 function useAppState() {
   const preferences = usePreferences();
@@ -45,6 +54,7 @@ function useAppState() {
   const [setupNotice, setSetupNotice] = useState<string>();
   const [firstArrival, setFirstArrival] = useState(false);
   const [query, setQuery] = useState<RecommendationRequest>();
+  const [seenPage, setSeenPage] = useState(false);
   const [result, setResult] = useState<RecommendationResponse>();
   const [error, setError] = useState<RequestError>();
   const [busy, setBusy] = useState(true);
@@ -56,7 +66,11 @@ function useAppState() {
   // Keep the existing feedback behavior, with one shared preference writer.
   const learned = useRef(new Set<string>());
   const dismissed = useRef<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  const [recent] = useState(createRecentPicks);
   function setTaste(taste: Taste) {
+    // Explicit changes to interests start a new search. Passive feedback keeps the deck history.
+    if (taste.weights !== preferences.current.current.taste.weights) recent.clear();
     void preferences.update({ taste });
   }
   // Happening soon: the same search, events only, beside the main one. Optional: a failure shows nothing.
@@ -67,19 +81,12 @@ function useAppState() {
   const happeningController = useRef<AbortController | null>(null);
   function refreshHappening(request: RecommendationRequest) {
     happeningController.current?.abort();
+    const events = happeningRequest(request);
+    if (!events) return;
     const controller = new AbortController();
     happeningController.current = controller;
-    // Who is going, when, how and for how much, and the taste; not the kind of place asked for.
-    const {
-      categories: _categories,
-      cuisines: _cuisines,
-      diets: _diets,
-      features: _features,
-      visitStyle: _visitStyle,
-      ...rest
-    } = request;
     api
-      .recommend(withTaste({ ...rest, eventsOnly: true }), controller.signal)
+      .recommend(withTaste(events), controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setHappening(data);
       })
@@ -110,10 +117,13 @@ function useAppState() {
     if (!preferences.ready) return;
     if (
       signal === "not_for_me" &&
-      UUID.test(item.id) &&
+      feedbackId(item.id) &&
       !dismissed.current.includes(item.id)
-    )
+    ) {
+      // A frozen cursor or an event response already in flight may still contain the card.
       dismissed.current = [...dismissed.current, item.id].slice(-MAX_DISMISSED);
+      setDismissedIds(new Set(dismissed.current));
+    }
     const key = `${signal === "unsave" ? "save" : signal}:${item.id}`;
     if (signal === "unsave") {
       if (!learned.current.delete(key)) return;
@@ -123,7 +133,7 @@ function useAppState() {
     }
     const current = preferences.current.current.taste;
     const next = learnFrom(current, item.interests, signal);
-    if (next !== current) setTaste(next);
+    if (next !== current) void preferences.update({ taste: next });
   }
   async function search(
     body: RecommendationsBody,
@@ -141,20 +151,22 @@ function useAppState() {
     setError(undefined);
     setResult(undefined);
     const offered = areasRef.current;
-    const request = withTaste(body);
-    if ("areaId" in request) {
-      setQuery(request);
+    const { query: plan, request } = recent.prepare(withTaste(body));
+    if (plan) {
+      setQuery(plan);
       const setup = preferences.current.current.setup;
-      if (setup.completed && offered) {
+      // Only setup, area selection and applying filters explicitly commit a plan.
+      // Trying a walking alternative and refreshing it keep the saved driving preference.
+      if (nextQuery && setup.completed && offered) {
         void preferences.update({
           setup: {
             ...setup,
-            areaId: request.areaId,
+            areaId: plan.areaId,
             travelMode:
-              request.travelMode ||
-              offered.areas.find((area) => area.id === request.areaId)
+              plan.travelMode ||
+              offered.areas.find((area) => area.id === plan.areaId)
                 ?.defaultTravelMode,
-            originSource: request.origin ? "device" : "area",
+            originSource: plan.origin ? "device" : "area",
           },
         });
       }
@@ -162,8 +174,9 @@ function useAppState() {
     try {
       const data = await api.recommend(request, controller.signal);
       if (!controller.signal.aborted) {
+        setSeenPage(allPicksSeen(request, data.items));
         setResult(data);
-        if ("areaId" in request) refreshHappening(request);
+        if (plan) refreshHappening(plan);
       }
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -314,10 +327,13 @@ function useAppState() {
     tasteHydrated: preferences.ready,
     setTaste,
     learn,
+    recordPick: recent.record,
+    seenPage,
     firstArrival,
     dismissArrival: () => setFirstArrival(false),
     happening,
     hiddenNudges,
+    dismissedIds,
     hideNudge,
   };
 }

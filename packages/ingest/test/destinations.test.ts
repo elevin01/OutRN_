@@ -56,7 +56,7 @@ describe.skipIf(!available)("destinations around an area", () => {
 
     const twinLakes = await venueNamed("Twin Lakes County Park");
     expect(twinLakes).toHaveLength(1);
-    expect(twinLakes[0]).toMatchObject({ id: founder.venueId, destination: { kind: "nature", note: "lakes and woodland trails" } });
+    expect(twinLakes[0]).toMatchObject({ id: founder.venueId, destination: { kind: "nature", note: "follow the woodland path along the lakes and look for the reflections between the trees" } });
     // Overture files it "Untermyer Gardens Conservancy" (twice, one misplaced): the list's name, at the right one.
     const untermyer = await venueNamed("Untermyer Gardens");
     expect(untermyer).toHaveLength(1);

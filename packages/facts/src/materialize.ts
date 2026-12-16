@@ -22,7 +22,15 @@ import type { Queryable } from "@outrn/db";
  *     filtering and recommendations never disagree with current_facts (no source writes them directly).
  */
 
-export const MATERIALIZE_POLICY_VERSION = "2026-09-29.1";
+export const MATERIALIZE_POLICY_VERSION = "2026-12-15.1";
+
+/** A published identity or a founder's direct check can stand on its own after a guide lapses.
+ * Neither a queue report nor hours extracted from a website establish which business is there. */
+export function identifiesVenue(attribute: string, evidenceClass: EvidenceClass, sources: string[] | null, value: unknown): boolean {
+  if (evidenceClass !== "published" || !sources?.length) return false;
+  if (attribute === "name" || attribute === "category") return true;
+  return attribute === "business_status" && sources.includes("founder") && (value as { status?: string })?.status === "operating";
+}
 
 const CLASS_RANK: Record<EvidenceClass, number> = { published: 3, observation: 2, estimate: 1 };
 
@@ -31,6 +39,7 @@ const SOURCE_TRUST: Record<string, number> = {
   founder: 0.85, // checked by the founder (a call, a visit); below the venue's own site
   firstparty_found: 0.8, // a site found from a listed website, not checked to be the venue's: below the founder
   venue_events: 0.8, // what a venue's site lists as its events: as a found site's word
+  local_guide: 0.75, // dated public listings, below current first-party data
   user_observation: 0.7,
   osm: 0.6,
   overture: 0.6, // conflated from several map providers: as trusted as OSM, never above a check
@@ -133,7 +142,7 @@ export async function materializeSubjects(q: Queryable, subjectKind: "venue" | "
       if (conflict) result.conflicts++;
     }
     if (subjectKind === "venue") {
-      result.tasksCreated += await updateVenuePublishState(q, subjectId, byAttr, now);
+      result.tasksCreated += await updateVenuePublishState(q, subjectId, now);
     }
   }
   if (subjectKind === "venue") await refreshFactDocs(q, subjectIds);
@@ -158,8 +167,8 @@ const MAP_SOURCES = new Map([
 
 const CONSEQUENCE: Partial<Record<Attribute, number>> = { opening_hours: 1.0, business_status: 1.0, admission: 0.8, price: 0.4 };
 
-async function updateVenuePublishState(q: Queryable, venueId: string, byAttr: Map<Attribute, FactRow[]>, now: Date): Promise<number> {
-  const cur = (await q.query<{ attribute: Attribute; value: unknown; confidence: string; source_ids: string[] }>(`select attribute, value, confidence, source_ids from current_facts where subject_kind = 'venue' and subject_id = $1`, [venueId])).rows;
+async function updateVenuePublishState(q: Queryable, venueId: string, now: Date): Promise<number> {
+  const cur = (await q.query<{ attribute: Attribute; value: unknown; confidence: string; source_ids: string[]; evidence_class: EvidenceClass }>(`select attribute, value, confidence, source_ids, evidence_class from current_facts where subject_kind = 'venue' and subject_id = $1`, [venueId])).rows;
   const get = (a: Attribute) => cur.find((c) => c.attribute === a);
   const status = (get("business_status")?.value as { status?: string } | undefined)?.status;
   const excluded = (await q.query(`select 1 from venue_overrides where venue_id = $1 and kind = 'exclude' and (expires_at is null or expires_at > $2) limit 1`, [venueId, now])).rowCount ?? 0;
@@ -182,6 +191,15 @@ async function updateVenuePublishState(q: Queryable, venueId: string, byAttr: Ma
     else if (status === "closed_permanently") next = "excluded";
     // No source speaks for it any more (OSM deleted it, Overture no longer lists it): not shown.
     else if (!cur.length) next = "candidate";
+    // Expired guide facts drop out of current_facts. Check the ledger only for venues without
+    // live identity evidence, including when the guide has explicitly withdrawn its listing.
+    else if (!cur.some((f) => identifiesVenue(f.attribute, f.evidence_class, f.source_ids, f.value)) &&
+      (await q.query(
+        `select 1 from facts where subject_kind = 'venue' and subject_id = $1
+           and source_id = 'local_guide' and attribute = 'name'
+           and (valid_until <= $2 or superseded_at is not null) limit 1`,
+        [venueId, now],
+      )).rowCount) next = "candidate";
     else if (v.canonical_name && v.category) next = "eligible";
     else next = "candidate";
   }
@@ -221,7 +239,6 @@ async function updateVenuePublishState(q: Queryable, venueId: string, byAttr: Ma
     );
     if ((r.rows[0] as { inserted: boolean }).inserted) created++;
   }
-  void byAttr;
   return created;
 }
 

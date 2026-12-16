@@ -55,6 +55,17 @@ describe("iCalendar", () => {
     expect(parseICalendar(ics, "America/New_York")[0]!.location).toEqual(["Bank Austria im Alten Rathaus", "Wipplingerstrasse 6-8", "1010 Vienna", "Austria"]);
   });
 
+  it("reads at most 6 LOCATION lines of 200 characters, however long the feed's (PR #62 review)", () => {
+    const at = (location: string) => ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:1", "DTSTART:20261005T170000Z", "SUMMARY:Gala", `LOCATION:${location}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+    const t0 = performance.now();
+    const long = parseICalendar(at("Hall ".repeat(2_000_000)), "America/New_York")[0]!.location;
+    const many = parseICalendar(at("Room,".repeat(1_000_000)), "America/New_York")[0]!.location;
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(long).toHaveLength(1);
+    expect(long[0]!.length).toBeLessThanOrEqual(200);
+    expect(many).toEqual(Array(6).fill("Room"));
+  });
+
   it("reads events: UTC, a TZID's local time, a date for all day, a duration, folded and escaped text, nothing from an alarm", () => {
     const [baby, closed, howl, floating] = parseICalendar(LIBCAL, TZ);
     expect(baby).toMatchObject({
@@ -178,6 +189,89 @@ describe("reading a feed", () => {
       return body(new URL(url));
     };
   const tecPage = (n: number, next: string | null) => JSON.stringify({ events: [{ id: n, title: `Event ${n}`, utc_start_date: "2026-10-20 13:30:00" }], next_rest_url: next });
+
+  const series = [
+    "BEGIN:VEVENT", "UID:art", "SUMMARY:Open studio",
+    "DTSTART;TZID=America/New_York:20260927T140000", "DTEND;TZID=America/New_York:20260927T153000",
+    "RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=8", "END:VEVENT",
+  ].join("\n");
+  const weekly = (body: string, until = range.until) =>
+    readCalendar({ id: "studio", url: "https://studio.example.org/events.ics", format: "ical" }, {
+      ...range, until, robots: new Map(), robotsFor: async () => open,
+      get: answers(() => `BEGIN:VCALENDAR\n${body}\nEND:VCALENDAR`),
+    });
+
+  it("uses New York wall time across DST, counts prior and excluded weeks, and never expands a plain parse", async () => {
+    const body = series.replace("END:VEVENT", "EXDATE;TZID=America/New_York:20261025T140000,20261108T140000\nEND:VEVENT");
+    expect(parseICalendar(body, TZ)).toHaveLength(1);
+    const read = await weekly(body);
+    expect(read.complete).toBe(true);
+    expect(read.events.map(({ uid, start, end }) => [uid, start, end])).toEqual([
+      ["art", "2026-10-18T18:00:00.000Z", "2026-10-18T19:30:00.000Z"],
+      ["art", "2026-11-01T19:00:00.000Z", "2026-11-01T20:30:00.000Z"],
+      ["art", "2026-11-15T19:00:00.000Z", "2026-11-15T20:30:00.000Z"],
+    ]);
+  });
+
+  it("honors both an inclusive UNTIL and the run's end, with UTC occurrences fixed to UTC", async () => {
+    const utc = [
+      "BEGIN:VEVENT", "UID:utc", "SUMMARY:Open studio", "DTSTART:20260927T140000Z", "DURATION:PT1H30M",
+      "RRULE:FREQ=WEEKLY;UNTIL=20261101T140000Z", "END:VEVENT",
+    ].join("\n");
+    const read = await weekly(utc);
+    expect(read.events.map((e) => e.start)).toEqual(["2026-10-18T14:00:00.000Z", "2026-10-25T14:00:00.000Z", "2026-11-01T14:00:00.000Z"]);
+    expect(read.events[2]?.end).toBe("2026-11-01T15:30:00.000Z");
+    expect((await weekly(utc, new Date("2026-10-25T13:59:59Z"))).events).toHaveLength(1);
+  });
+
+  it("removes cancelled and moved instances even if an override comes before the master", async () => {
+    const read = await weekly([
+      "BEGIN:VEVENT", "UID:art", "RECURRENCE-ID:20261018T180000Z", "STATUS:CANCELLED", "END:VEVENT",
+      series.replace("COUNT=8", "COUNT=6"),
+      "BEGIN:VEVENT", "UID:art", "SUMMARY:New time", "RECURRENCE-ID;TZID=America/New_York:20261025T140000",
+      "DTSTART:20261025T200000Z", "DTEND:20261025T213000Z", "END:VEVENT",
+    ].join("\n"));
+    expect(read.events.map((e) => e.start).sort()).toEqual(["2026-10-25T20:00:00.000Z", "2026-11-01T19:00:00.000Z"]);
+    const cancelled = await weekly(series.replace("RRULE:", "STATUS:CANCELLED\nRRULE:"));
+    expect(cancelled.complete).toBe(false);
+    expect(cancelled.events).toHaveLength(5);
+    expect(cancelled.events.filter((e) => !e.cancelled)).toEqual([]);
+  });
+
+  it("never extrapolates a rule with an unsupported constraint, missing bound or uncertain timezone", async () => {
+    for (const rule of ["FREQ=WEEKLY", "FREQ=WEEKLY;COUNT=4;BYDAY=MO", "FREQ=WEEKLY;COUNT=8;BYSETPOS=1", "FREQ=WEEKLY;COUNT=8;UNTIL=20261101T140000Z"]) {
+      const read = await weekly(series.replace(/RRULE:.*/, "RRULE:" + rule));
+      expect(read.complete).toBe(false);
+      expect(read.events).toHaveLength(1);
+    }
+    expect((await weekly(series.replaceAll(TZ, "Europe/Paris"))).events).toHaveLength(1);
+  });
+
+  it("protects missing visits on ambiguous reads while retaining unrelated posted events", async () => {
+    const ordinary = "BEGIN:VEVENT\nUID:other\nDTSTART:20261019T130000Z\nSUMMARY:Other\nEND:VEVENT";
+    for (const body of [series + "\n" + series, series.replace("RRULE:", "EXDATE:bad\nRRULE:"), series.replace("SUMMARY:", "X-NAME:")]) {
+      const read = await weekly(body + "\n" + ordinary);
+      expect(read).toMatchObject({ status: "ok", complete: false, events: [{ uid: "other" }] });
+    }
+    const notice = await weekly("METHOD:CANCEL\n" + ordinary);
+    expect(notice).toMatchObject({ status: "ok", complete: false, events: [{ uid: "other", cancelled: true }] });
+    expect(await weekly("METHOD:CANCEL")).toMatchObject({ complete: false, events: [] });
+    expect(await weekly("BEGIN:VEVENT\nUID:art\nSTATUS:CANCELLED\nEND:VEVENT")).toMatchObject({ complete: false, events: [] });
+  });
+
+  it("caps a long schedule and marks the feed incomplete to prevent withdrawals", async () => {
+    const read = await weekly(series.replace("COUNT=8", "COUNT=5000"), new Date("2030-01-01T00:00:00Z"));
+    expect(read.events).toHaveLength(32);
+    expect(read).toMatchObject({ status: "ok", complete: false });
+  });
+
+  it("never expands a master if a later cancellation might be past the feed limit", async () => {
+    const ordinary = "BEGIN:VEVENT\nDTSTART:20261019T130000Z\nSUMMARY:Other\nEND:VEVENT\n";
+    const read = await weekly(series + "\n" + ordinary.repeat(1999));
+    expect(read.complete).toBe(false);
+    expect(read.events).toHaveLength(1999);
+    expect(read.events.some((e) => e.uid === "art")).toBe(false);
+  });
 
   it("asks for the run's range, follows the pages on its own host, and keeps robots.txt's crawl delay", async () => {
     const asked: { url: string; minIntervalMs: number }[] = [];

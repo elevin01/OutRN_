@@ -35,13 +35,14 @@
     },
     {
      "rank": 3,
-     "name": "Hamilton Fish Park Library",
-     "category": "library",
+     "name": "bitforms gallery",
+     "category": "gallery",
      "status": "ready",
      "reasons": [
+      "SHORT_TRAVEL",
+      "WAIT_FOR_OPENING",
       "ENOUGH_TIME",
-      "FREE",
-      "LANDMARK"
+      "FREE"
      ],
      "caveats": []
     },
@@ -58,6 +59,19 @@
     },
     {
      "rank": 5,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "WAIT_FOR_OPENING",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
      "name": "Yonah Shimmel Knish Bakery",
      "category": "cafe",
      "status": "ready",
@@ -65,17 +79,6 @@
       "SHORT_TRAVEL",
       "ENOUGH_TIME",
       "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Shopsin's",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME"
      ],
      "caveats": []
     }
@@ -138,6 +141,18 @@
     },
     {
      "rank": 5,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
      "name": "Peretz Square",
      "category": "park",
      "status": "ready",
@@ -147,18 +162,6 @@
       "DAWN_TO_DUSK",
       "FREE",
       "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Perrotin New York",
-     "category": "gallery",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "FREE"
      ],
      "caveats": []
     }
@@ -254,7 +257,7 @@
   {
    "id": "les-sat-evening",
    "title": "LES, Saturday 6:30pm, 3 hours",
-   "eligible": 2049,
+   "eligible": 2050,
    "top": [
     {
      "rank": 1,
@@ -284,6 +287,29 @@
     },
     {
      "rank": 3,
+     "name": "Barcade",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "Sweet Pickle Books",
      "category": "bookshop",
      "status": "ready",
@@ -294,37 +320,13 @@
      "caveats": []
     },
     {
-     "rank": 4,
+     "rank": 6,
      "name": "Eden Gallery",
      "category": "gallery",
      "status": "ready",
      "reasons": [
       "ENOUGH_TIME",
       "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
-     "name": "Lombardi's Pizza",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME",
-      "OPEN_LATE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "The Grand Delancey",
-     "category": "bar",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
      ],
      "caveats": []
     }
@@ -362,6 +364,28 @@
     },
     {
      "rank": 3,
+     "name": "Barcade",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
+     "name": "il laboratorio del gelato",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "Ten Bells",
      "category": "bar",
      "status": "ready",
@@ -373,7 +397,7 @@
      "caveats": []
     },
     {
-     "rank": 4,
+     "rank": 6,
      "name": "Mehanata Bulgarian Bar",
      "category": "bar",
      "status": "ready",
@@ -381,29 +405,6 @@
       "SHORT_TRAVEL",
       "ENOUGH_TIME",
       "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
-     "name": "Pretty Ricky's",
-     "category": "bar",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Ye’s Apothecary",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME"
      ],
      "caveats": []
     }
@@ -533,6 +534,18 @@
     },
     {
      "rank": 4,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "bitforms gallery",
      "category": "gallery",
      "status": "ready",
@@ -544,7 +557,7 @@
      "caveats": []
     },
     {
-     "rank": 5,
+     "rank": 6,
      "name": "Peretz Square",
      "category": "park",
      "status": "ready",
@@ -553,18 +566,6 @@
       "ENOUGH_TIME",
       "DAWN_TO_DUSK",
       "FREE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Yonah Shimmel Knish Bakery",
-     "category": "cafe",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
       "LANDMARK"
      ],
      "caveats": []
@@ -695,6 +696,18 @@
     },
     {
      "rank": 4,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "Sweet Pickle Books",
      "category": "bookshop",
      "status": "ready",
@@ -706,7 +719,7 @@
      "caveats": []
     },
     {
-     "rank": 5,
+     "rank": 6,
      "name": "Superbueno",
      "category": "bar",
      "status": "ready",
@@ -715,20 +728,6 @@
       "HAPPY_HOUR",
       "WAIT_FOR_OPENING",
       "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Peretz Square",
-     "category": "park",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE",
-      "LANDMARK"
      ],
      "caveats": []
     }
@@ -819,7 +818,7 @@
    "top": [
     {
      "rank": 1,
-     "name": "The Grand Delancey",
+     "name": "Ten Bells",
      "category": "bar",
      "status": "ready",
      "reasons": [
@@ -843,6 +842,16 @@
     },
     {
      "rank": 3,
+     "name": "Barcade",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
      "name": "Sweet Pickle Books",
      "category": "bookshop",
      "status": "ready",
@@ -853,7 +862,7 @@
      "caveats": []
     },
     {
-     "rank": 4,
+     "rank": 5,
      "name": "Eden Gallery",
      "category": "gallery",
      "status": "ready",
@@ -864,8 +873,8 @@
      "caveats": []
     },
     {
-     "rank": 5,
-     "name": "Ten Bells",
+     "rank": 6,
+     "name": "Excuse My French",
      "category": "bar",
      "status": "ready",
      "reasons": [
@@ -874,20 +883,6 @@
       "OPEN_LATE"
      ],
      "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Best Damn Cookies",
-     "category": "dessert",
-     "status": "check_first",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "LIKELY_OPEN"
-     ],
-     "caveats": [
-      "HOURS_UNKNOWN"
-     ]
     }
    ],
    "relaxations": []
@@ -1030,6 +1025,19 @@
     },
     {
      "rank": 5,
+     "name": "Sam's Fried Ice Cream",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "WAIT_FOR_OPENING",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
      "name": "Botantica Bar",
      "category": "bar",
      "status": "ready",
@@ -1039,18 +1047,6 @@
       "OPEN_LATE"
      ],
      "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Yonah Shimmel Knish Bakery",
-     "category": "cafe",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "LANDMARK"
-     ],
-     "caveats": []
     }
    ],
    "relaxations": []
@@ -1058,7 +1054,7 @@
   {
    "id": "les-fri-movies",
    "title": "LES, Friday 7pm, 3 hours, a movie or a show",
-   "eligible": 48,
+   "eligible": 52,
    "top": [
     {
      "rank": 1,
@@ -1626,7 +1622,7 @@
   {
    "id": "les-sat-evening-music-lover",
    "title": "LES, Saturday 6:30pm, 3 hours, loves live music",
-   "eligible": 2049,
+   "eligible": 2050,
    "top": [
     {
      "rank": 1,
@@ -1671,6 +1667,18 @@
     },
     {
      "rank": 4,
+     "name": "Soft Swerve",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "Sweet Pickle Books",
      "category": "bookshop",
      "status": "ready",
@@ -1681,25 +1689,13 @@
      "caveats": []
     },
     {
-     "rank": 5,
-     "name": "Eden Gallery",
-     "category": "gallery",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME",
-      "FREE"
-     ],
-     "caveats": []
-    },
-    {
      "rank": 6,
-     "name": "Lombardi's Pizza",
-     "category": "restaurant",
+     "name": "Barcade",
+     "category": "bar",
      "status": "ready",
      "reasons": [
       "ENOUGH_TIME",
-      "OPEN_LATE",
-      "LANDMARK"
+      "OPEN_LATE"
      ],
      "caveats": []
     }
@@ -1812,28 +1808,6 @@
     },
     {
      "rank": 2,
-     "name": "Sweet Pickle Books",
-     "category": "bookshop",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 3,
-     "name": "Eden Gallery",
-     "category": "gallery",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME",
-      "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 4,
      "name": "Soft Swerve",
      "category": "dessert",
      "status": "ready",
@@ -1845,7 +1819,41 @@
      "caveats": []
     },
     {
+     "rank": 3,
+     "name": "OS NYC",
+     "category": "arcade",
+     "status": "check_first",
+     "reasons": [
+      "ENOUGH_TIME"
+     ],
+     "caveats": [
+      "HOURS_UNKNOWN"
+     ]
+    },
+    {
+     "rank": 4,
+     "name": "Sweet Pickle Books",
+     "category": "bookshop",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
      "rank": 5,
+     "name": "Eden Gallery",
+     "category": "gallery",
+     "status": "ready",
+     "reasons": [
+      "ENOUGH_TIME",
+      "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
      "name": "Lombardi's Pizza",
      "category": "restaurant",
      "status": "ready",
@@ -1855,17 +1863,6 @@
       "LANDMARK"
      ],
      "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Fan Szechuan",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME"
-     ],
-     "caveats": []
     }
    ],
    "relaxations": []
@@ -1873,7 +1870,7 @@
   {
    "id": "les-fri-culture-mood",
    "title": "LES, Friday 7pm, 3 hours, in the mood for culture",
-   "eligible": 2014,
+   "eligible": 2018,
    "top": [
     {
      "rank": 1,
@@ -1950,9 +1947,88 @@
    "relaxations": []
   },
   {
+   "id": "les-fri-late-comedy-games",
+   "title": "LES, Friday 10:30pm, 3 hours, loves comedy and games",
+   "eligible": 1534,
+   "top": [
+    {
+     "rank": 1,
+     "name": "Barcade",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "TASTE_MATCH",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 2,
+     "name": "Katz's Delicatessen",
+     "category": "restaurant",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE",
+      "LANDMARK"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 3,
+     "name": "Old Man Hustle Comedy Bar",
+     "category": "bar",
+     "status": "check_first",
+     "reasons": [
+      "TASTE_MATCH",
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": [
+      "HOURS_UNVERIFIED"
+     ]
+    },
+    {
+     "rank": 4,
+     "name": "The Grand Delancey",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
+     "name": "Ms. Yoo",
+     "category": "restaurant",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
+     "name": "Ten Bells",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    }
+   ],
+   "relaxations": []
+  },
+  {
    "id": "bronxville-sat-evening",
    "title": "Bronxville, Saturday 7:30pm, 2 hours, driving",
-   "eligible": 98,
+   "eligible": 95,
    "top": [
     {
      "rank": 1,
@@ -1979,8 +2055,8 @@
     },
     {
      "rank": 3,
-     "name": "Whistling Rail",
-     "category": "bar",
+     "name": "J.C. Fogarty's",
+     "category": "restaurant",
      "status": "ready",
      "reasons": [
       "SHORT_TRAVEL",
@@ -1991,8 +2067,8 @@
     },
     {
      "rank": 4,
-     "name": "J.C. Fogarty's",
-     "category": "restaurant",
+     "name": "Whistling Rail",
+     "category": "bar",
      "status": "ready",
      "reasons": [
       "SHORT_TRAVEL",
@@ -2031,10 +2107,47 @@
   {
    "id": "bronxville-sun-family",
    "title": "Bronxville, Sunday noon, 3 hours, family",
-   "eligible": 124,
+   "eligible": 122,
    "top": [
     {
      "rank": 1,
+     "name": "Greenburgh Nature Center",
+     "category": "park",
+     "status": "ready",
+     "reasons": [
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "DAWN_TO_DUSK",
+      "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 2,
+     "name": "Hunan III",
+     "category": "restaurant",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 3,
+     "name": "Gelateria Sorella",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
      "name": "Twin Lakes County Park",
      "category": "park",
      "status": "ready",
@@ -2048,7 +2161,7 @@
      "caveats": []
     },
     {
-     "rank": 2,
+     "rank": 5,
      "name": "Yonkers Public Library Grinton I. Will Branch",
      "category": "library",
      "status": "ready",
@@ -2061,32 +2174,7 @@
      "caveats": []
     },
     {
-     "rank": 3,
-     "name": "Hunan III",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 4,
-     "name": "Greenburgh Nature Center",
-     "category": "park",
-     "status": "ready",
-     "reasons": [
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
+     "rank": 6,
      "name": "Van Cortlandt Park",
      "category": "park",
      "status": "ready",
@@ -2097,18 +2185,6 @@
       "FREE"
      ],
      "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Orchard Beach",
-     "category": "waterfront",
-     "status": "ready",
-     "reasons": [
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK"
-     ],
-     "caveats": []
     }
    ],
    "relaxations": []
@@ -2116,7 +2192,7 @@
   {
    "id": "bronxville-mon-after-work",
    "title": "Bronxville, Monday 5:30pm, 90 minutes",
-   "eligible": 91,
+   "eligible": 90,
    "top": [
     {
      "rank": 1,
@@ -2133,6 +2209,29 @@
     },
     {
      "rank": 2,
+     "name": "Slave To the Grind",
+     "category": "cafe",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 3,
+     "name": "Growlers",
+     "category": "bar",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
      "name": "Yonkers Public Library Grinton I. Will Branch",
      "category": "library",
      "status": "ready",
@@ -2146,44 +2245,7 @@
      "caveats": []
     },
     {
-     "rank": 3,
-     "name": "Slave To the Grind",
-     "category": "cafe",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 4,
-     "name": "Growlers",
-     "category": "bar",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
      "rank": 5,
-     "name": "State Line Lookout",
-     "category": "viewpoint",
-     "status": "ready",
-     "reasons": [
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE",
-      "SUNSET_WINDOW"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
      "name": "Twin Lakes County Park",
      "category": "park",
      "status": "ready",
@@ -2195,6 +2257,18 @@
       "SUNSET_WINDOW"
      ],
      "caveats": []
+    },
+    {
+     "rank": 6,
+     "name": "Häagen-Dazs",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
     }
    ],
    "relaxations": []
@@ -2202,7 +2276,7 @@
   {
    "id": "bronxville-sat-afternoon",
    "title": "Bronxville, Saturday 1pm, 4 hours, driving",
-   "eligible": 147,
+   "eligible": 145,
    "top": [
     {
      "rank": 1,
@@ -2220,21 +2294,20 @@
     },
     {
      "rank": 2,
-     "name": "Yonkers Public Library Grinton I. Will Branch",
-     "category": "library",
+     "name": "Hunan III",
+     "category": "restaurant",
      "status": "ready",
      "reasons": [
       "SHORT_TRAVEL",
       "ENOUGH_TIME",
-      "FREE",
-      "LANDMARK"
+      "OPEN_LATE"
      ],
      "caveats": []
     },
     {
      "rank": 3,
-     "name": "Hunan III",
-     "category": "restaurant",
+     "name": "Gelateria Sorella",
+     "category": "dessert",
      "status": "ready",
      "reasons": [
       "SHORT_TRAVEL",
@@ -2287,7 +2360,7 @@
   {
    "id": "bronxville-sat-afternoon-outdoors",
    "title": "Bronxville, Saturday 1pm, 4 hours, loves the outdoors",
-   "eligible": 147,
+   "eligible": 145,
    "top": [
     {
      "rank": 1,
@@ -2319,8 +2392,8 @@
     },
     {
      "rank": 3,
-     "name": "State Line Lookout",
-     "category": "viewpoint",
+     "name": "Greenburgh Nature Center",
+     "category": "park",
      "status": "ready",
      "reasons": [
       "TASTE_MATCH",
@@ -2333,8 +2406,8 @@
     },
     {
      "rank": 4,
-     "name": "Greenburgh Nature Center",
-     "category": "park",
+     "name": "State Line Lookout",
+     "category": "viewpoint",
      "status": "ready",
      "reasons": [
       "TASTE_MATCH",
@@ -2378,7 +2451,7 @@
   {
    "id": "bronxville-sat-sunset",
    "title": "Bronxville, Saturday 5pm, 3 hours, driving",
-   "eligible": 119,
+   "eligible": 116,
    "top": [
     {
      "rank": 1,
@@ -2419,14 +2492,13 @@
     },
     {
      "rank": 4,
-     "name": "State Line Lookout",
-     "category": "viewpoint",
+     "name": "Gelateria Sorella",
+     "category": "dessert",
      "status": "ready",
      "reasons": [
-      "DESTINATION",
+      "SHORT_TRAVEL",
       "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE"
+      "OPEN_LATE"
      ],
      "caveats": []
     },
@@ -2462,7 +2534,7 @@
   {
    "id": "white_plains-sat-family",
    "title": "White Plains, Saturday 1pm, 4 hours, family with a 6-year-old",
-   "eligible": 949,
+   "eligible": 928,
    "top": [
     {
      "rank": 1,
@@ -2480,19 +2552,6 @@
     },
     {
      "rank": 2,
-     "name": "White Plains Public Library",
-     "category": "library",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "FREE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 3,
      "name": "Pokémoto",
      "category": "restaurant",
      "status": "ready",
@@ -2504,7 +2563,7 @@
      "caveats": []
     },
     {
-     "rank": 4,
+     "rank": 3,
      "name": "Transom Bookshop",
      "category": "bookshop",
      "status": "ready",
@@ -2514,7 +2573,7 @@
      "caveats": []
     },
     {
-     "rank": 5,
+     "rank": 4,
      "name": "Saxon Woods Park",
      "category": "park",
      "status": "ready",
@@ -2524,6 +2583,19 @@
       "DAWN_TO_DUSK",
       "FREE",
       "LANDMARK"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
+     "name": "Greenburgh Nature Center",
+     "category": "park",
+     "status": "ready",
+     "reasons": [
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "DAWN_TO_DUSK",
+      "FREE"
      ],
      "caveats": []
     },
@@ -2545,32 +2617,10 @@
   {
    "id": "white_plains-fri-date",
    "title": "White Plains, Friday 7:30pm, 2½ hours, a date",
-   "eligible": 212,
+   "eligible": 211,
    "top": [
     {
      "rank": 1,
-     "name": "Mario's Pizza & Restaurant",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 2,
-     "name": "Barnes & Noble",
-     "category": "bookshop",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 3,
      "name": "The Opus Lobby Lounge",
      "category": "restaurant",
      "status": "ready",
@@ -2582,17 +2632,7 @@
      "caveats": []
     },
     {
-     "rank": 4,
-     "name": "Baskin-Robbins",
-     "category": "dessert",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
+     "rank": 2,
      "name": "The Cabin Restaurant",
      "category": "restaurant",
      "status": "ready",
@@ -2603,7 +2643,29 @@
      "caveats": []
     },
     {
-     "rank": 6,
+     "rank": 3,
+     "name": "Baskin-Robbins",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 4,
+     "name": "Mario's Pizza & Restaurant",
+     "category": "restaurant",
+     "status": "ready",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "OPEN_LATE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
      "name": "The Brazen Fox",
      "category": "restaurant",
      "status": "check_first",
@@ -2615,6 +2677,16 @@
      "caveats": [
       "HOURS_UNKNOWN"
      ]
+    },
+    {
+     "rank": 6,
+     "name": "Carvel",
+     "category": "dessert",
+     "status": "ready",
+     "reasons": [
+      "ENOUGH_TIME"
+     ],
+     "caveats": []
     }
    ],
    "relaxations": []
@@ -2622,7 +2694,7 @@
   {
    "id": "white_plains-sun-evening",
    "title": "White Plains, Sunday 6pm, 3 hours",
-   "eligible": 213,
+   "eligible": 212,
    "top": [
     {
      "rank": 1,
@@ -2762,7 +2834,7 @@
   {
    "id": "white_plains-sat-morning-active",
    "title": "White Plains, Saturday 9:30am, 3 hours, in the mood for something active",
-   "eligible": 229,
+   "eligible": 228,
    "top": [
     {
      "rank": 1,
@@ -2849,7 +2921,7 @@
   {
    "id": "white_plains-wed-late",
    "title": "White Plains, Wednesday 10:30pm, 2 hours",
-   "eligible": 865,
+   "eligible": 861,
    "top": [
     {
      "rank": 1,
@@ -2921,7 +2993,7 @@
   {
    "id": "bronxville-sat-outdoors-lover",
    "title": "Bronxville, Saturday 11am, 3 hours, loves the outdoors and good food",
-   "eligible": 124,
+   "eligible": 122,
    "top": [
     {
      "rank": 1,
@@ -2966,20 +3038,6 @@
     },
     {
      "rank": 4,
-     "name": "State Line Lookout",
-     "category": "viewpoint",
-     "status": "ready",
-     "reasons": [
-      "TASTE_MATCH",
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
      "name": "Greenburgh Nature Center",
      "category": "park",
      "status": "ready",
@@ -2993,7 +3051,7 @@
      "caveats": []
     },
     {
-     "rank": 6,
+     "rank": 5,
      "name": "Van Cortlandt Park",
      "category": "park",
      "status": "ready",
@@ -3003,6 +3061,19 @@
       "ENOUGH_TIME",
       "DAWN_TO_DUSK",
       "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
+     "name": "Glen Island Park",
+     "category": "waterfront",
+     "status": "ready",
+     "reasons": [
+      "TASTE_MATCH",
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "DAWN_TO_DUSK"
      ],
      "caveats": []
     }

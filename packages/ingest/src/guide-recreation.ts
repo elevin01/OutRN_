@@ -1,0 +1,77 @@
+import type { GuideVenue } from "./guide.js";
+
+// Published building hours bound a possible visit. A timed class or climbing
+// pass still needs a slot, so neither is represented as a walk-in or event.
+export const RECREATION_GUIDE: GuideVenue[] = [
+  {
+    key: "homefield_bowl", area: "yonkers", name: "Homefield Bowl", category: "bowling",
+    lat: 40.967079, lon: -73.869236, pin: "938 Saw Mill River Road, Yonkers. ChIJ49a9wxntwokRSzuxa0KuzFg",
+    url: "https://homefieldbowl.com/open-bowling-schedule/",
+    sources: ["https://homefieldbowl.com/hours/", "https://homefieldbowl.com/reserve-a-lane/",
+      "https://opengovny.com/place/ChIJ49a9wxntwokRSzuxa0KuzFg"],
+    // These are open bowling hours. The building stays open through league blocks.
+    hours: "Mo 13:00-17:30,21:30-24:00; Tu 09:00-18:00,21:30-24:00; We 09:00-17:00,21:30-24:00; " +
+      "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00",
+    through: "2026-12-23", admission: "reservation_available", minimum: 60,
+    tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
+  },
+  {
+    key: "corner_pocket_yonkers", area: "yonkers", name: "The Corner Pocket", category: "bar", subtype: "billiards",
+    lat: 40.910771, lon: -73.883791, pin: "453 McLean Ave, Yonkers. ChIJ4RjxouvzwokRtuldkXjm0bo",
+    url: "https://www.restaurantji.com/ny/yonkers/the-corner-pocket-/",
+    sources: ["https://www.poolhalls.org/bar/the-corner-pocket-yonkers-ny/",
+      "https://maps.roadtrippers.com/us/yonkers/entertainment/the-corner-pocket-yonkers"],
+    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00", through: "2026-12-23", admission: "walk_in",
+    tip: "Play a race to three on McLean Ave, then switch to darts. Call 914-613-8322 for table rates, waits and door rules.",
+    solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
+  },
+  {
+    key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
+    lat: 40.93453, lon: -73.90172, pin: "72 Main St, Yonkers, on the waterfront",
+    url: "https://www.franceybradys.com/events/",
+    sources: ["https://www.franceybradys.com/location/francey-bradys/",
+      "https://www.franceybradys.com/event/wednesday-karaoke/", "https://www.franceybradys.com/event/thursday-dj/",
+      "https://www.northamericanassociation.com/yonkers/biz/francey-bradys-72-main-st/"],
+    // The venue posts weekdays but no set times. Don't create a dated show.
+    hours: "Mo-Su 11:00-04:00", through: "2026-12-23", admission: "unknown", tipDays: [3, 4],
+    tip: "Wednesday karaoke or a Thursday DJ on Main Street. Call 914-226-8644 to check the start time, cover and age rules.",
+  },
+  {
+    key: "gotham_archery_manhattan", area: "les", name: "Gotham Archery Manhattan", category: "activity", subtype: "archery",
+    lat: 40.717740, lon: -73.991503, pin: "73 Allen St, 2nd floor, Manhattan. Yelp vljhgudoOZ4zjG2dlexiAA",
+    url: "https://www.got-archery.com/nyc-archery-and-rentals/intro-archery-classes-in-new-york-city/",
+    sources: ["https://www.got-archery.com/contact-us/", "https://www.got-archery.com/first-visit/"],
+    hours: "Tu-Fr 13:00-21:00; Sa-Su 12:00-20:00",
+    through: "2026-12-23", admission: "reservation", minAge: 10, leadMinutes: 15,
+    price: { min: 45 }, minimum: 60, typical: 60,
+    tip: "Reserve a one-hour intro class before leaving. Arrive 15 min early. Ages 10+, with a parent or guardian present under 18.",
+  },
+  {
+    key: "rock_club_new_rochelle", area: "bronxville", name: "The Rock Club", category: "activity", subtype: "bouldering",
+    lat: 40.917669, lon: -73.776573, pin: "130 Rhodes St, New Rochelle. Yelp pWB-wgRXLVev0M6jhBYN9w",
+    url: "https://pinebrookfitness.com/the-rock-club/first-visit/",
+    sources: ["https://pinebrookfitness.com/the-rock-club/"],
+    hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00",
+    through: "2026-12-23", admission: "walk_in", minAge: 14, price: { min: 22 },
+    tip: "Try the short bouldering walls after a quick intro at the desk. Ages 14+ unguided. Sign the waiver first. Shoe rental is $6.",
+  },
+  {
+    key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
+    lat: 40.961833, lon: -73.856074, pin: "51 Market St, Yonkers. Yelp 4FXGePWYJJCkbwSPSD9m4g",
+    url: "https://hapik.us/your-center/ridge-hill-yonkers-ny",
+    sources: ["https://hapik.us/climbing-passes", "https://mininavigators.com/listing/hapik-yonkers/"],
+    hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00",
+    through: "2026-12-23", admission: "ticket", price: { min: 29.90 }, minimum: 110, typical: 110,
+    tip: "Book a 110-minute climb. Climbers must weigh 35–275 lb. Kids need adult supervision. Non-climbing guardians enter free.",
+  },
+  {
+    key: "hard_luck_white_plains", area: "white_plains", name: "Hard Luck Pool Hall", category: "bar", subtype: "billiards",
+    lat: 41.029735, lon: -73.763529, pin: "197 E Post Rd, White Plains. Yelp pSp6AEBy6XU2r2VhrhW9tw",
+    url: "https://www.hardluckpool.com/pool-tables",
+    sources: ["https://www.hardluckpool.com/"],
+    hours: "Mo-Th 15:00-01:00, Fr-Sa 12:00-02:00, Su 12:00-01:00",
+    through: "2026-12-23", admission: "unknown",
+    tip: "Play best of three on one of twelve nine-foot pool tables. Call 914-607-2200 to check rates, age rules and the wait.",
+    solo: "Try to clear a nine-foot table in 15 shots. Call 914-607-2200 to check rates, age rules and the wait.",
+  },
+];

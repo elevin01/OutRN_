@@ -1,6 +1,7 @@
 import SunCalc from "suncalc";
 import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
 import { loadCategoryPolicies, loadParkingRule, type Queryable } from "@outrn/db";
+import { identifiesVenue } from "@outrn/facts";
 import { loadNearbyParking } from "./parking.js";
 import type { Candidate, CategoryPolicy, FactView, NearbyParking, OccurrenceView, RequestContext, Shortlist } from "./types.js";
 
@@ -36,6 +37,20 @@ interface OccRow {
   status: OccurrenceView["status"];
 }
 
+export type ListingFacts = Record<string, Pick<VenueRow["facts"][string], "sources" | "valid_until" | "evidence_class" | "value">>;
+
+/** Until the expiry job runs, use the same identity check as materialization. A fresh report
+ * about an expired venue must not bring it back without its admission rules. */
+export function expiredGuideListing(doc: ListingFacts, now: Date): boolean {
+  let expired = false;
+  for (const [attribute, f] of Object.entries(doc)) {
+    if (f.valid_until && new Date(f.valid_until) <= now) {
+      if (f.sources?.includes("local_guide")) expired = true;
+    } else if (identifiesVenue(attribute, f.evidence_class, f.sources, f.value)) return false;
+  }
+  return expired;
+}
+
 function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, FactView>> {
   const out: Partial<Record<Attribute, FactView>> = {};
   for (const [k, v] of Object.entries(raw ?? {})) {
@@ -67,7 +82,7 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
           and (ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3) or v.facts_doc ? 'destination')`,
       [origin.lon, origin.lat, radius, now, destinationRadius],
     )
-  ).rows;
+  ).rows.filter((v) => !expiredGuideListing(v.facts, now));
   const byVenue = new Map(venues.map((v) => [v.id, v]));
   const candidates: Candidate[] = venues.map((v) => ({
     kind: "venue",
@@ -117,6 +132,7 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
     const venueFacts = toFacts(v.facts, now);
     const facts = { ...venueFacts };
     delete facts.opening_hours; // an occurrence has its own times
+    delete facts.outing_tip; // the host's drop-in idea and duration do not describe its show
     for (const f of factsByOccurrence.get(o.id) ?? []) {
       if (f.valid_until && f.valid_until <= now) continue; // expiry enforced at request time, as for venue facts
       facts[f.attribute] = { value: f.value, confidence: Number(f.confidence), evidenceClass: f.evidence_class, validUntil: f.valid_until, independentSources: f.independent_sources, sources: f.source_ids, conflict: f.conflict, verifiedAt: f.verified_at };

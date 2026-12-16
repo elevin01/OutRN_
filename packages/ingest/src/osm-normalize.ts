@@ -22,7 +22,7 @@ import { categoryEvidence, categoryFromOsmTags, subtypeFromOsmTags } from "@outr
  * facts, or store them differently (per-record claims): the next ingest then re-normalizes every
  * record in its capture, not only the edited ones.
  */
-export const OSM_NORMALIZE_VERSION = "2026-10-18.17";
+export const OSM_NORMALIZE_VERSION = "2026-12-15.1";
 
 export interface OsmRecord {
   externalId: string;
@@ -227,37 +227,72 @@ function membersOnlyLibrary(t: Record<string, string>): boolean {
 const MULTI_KIND: ReadonlySet<Category> = new Set(["activity", "attraction"]);
 
 /**
- * What kind of bar it is, which the category alone cannot say and an evening turns on: a sports
- * bar's big screens, a pub, a brewery's taproom, a wine or cocktail bar. A tag that says it decides
- * (sport=*, drink:wine, drink:cocktail, craft=brewery or microbrewery=yes, amenity=pub), whatever the
- * name, and is the evidence; only a bar no tag classifies is read by its name. brewery=* names the
- * beers poured (brewery=Krombacher at a pub), not a brewery on the premises: only the old boolean
- * brewery=yes says that. Null for a bar that says nothing more.
+ * A theatre whose genre is stand-up or improv (theatre:genre=stand_up_comedy, standup_comedy,
+ * comedy, improv): a comedy club, whose shows run late into the night, every night.
  */
-export function barStyle(t: Record<string, string>): { style: string; tag: string | null } | null {
-  const tagged = barStyleFromTags(t);
-  if (tagged) return tagged;
-  const named = barStyleFromName(t["name"] ?? "");
-  return named ? { style: named, tag: null } : null;
+export function comedyGenre(t: Record<string, string>): string | null {
+  const genre = t["theatre:genre"]?.trim();
+  return genre && /comedy|stand_?up|improv/i.test(genre) ? `theatre:genre=${genre.slice(0, 100)}` : null;
 }
 
-function barStyleFromTags(t: Record<string, string>): { style: string; tag: string } | null {
-  const has = (key: string, ...values: string[]) => (t[key] !== undefined && values.includes(t[key]!) ? `${key}=${t[key]}` : null);
+/**
+ * What kind of bar it is, which the category alone cannot say and an evening turns on: an arcade
+ * bar's games, a comedy bar's shows, a sports bar's big screens, a pub, a brewery's taproom, a wine
+ * or cocktail bar. A tag that says what kind it is decides (leisure=amusement_arcade, sport=*,
+ * craft=brewery or microbrewery=yes, amenity=pub, bar=wine or cocktail), whatever the name, and is
+ * the evidence: a pub that pours wine or cocktails is still a pub. brewery=* names the beers poured
+ * (brewery=Krombacher at a pub), not a brewery on the premises: only the old boolean brewery=yes says
+ * that. A tag that says only what a bar pours (drink:wine, drink:cocktail, cocktails: most bars serve
+ * wine) suggests its kind, an estimate like its name; only a bar no tag classifies is read by its
+ * name. The one exception is a name that says comedy over amenity=pub or what a bar pours: the name
+ * says what is on, the tag only what kind of bar it is on. Null for a bar that says nothing more.
+ */
+export function barStyle(t: Record<string, string>): { style: string; evidence: string; published: boolean } | null {
+  const kind = barKindFromTags(t);
+  const named = barStyleFromName(t["name"] ?? "");
+  const byName = named ? { style: named, evidence: `name=${(t["name"] ?? "").trim().slice(0, 200)}`, published: false } : null;
+  if (byName?.style === "comedy_bar" && (!kind || kind.style === "pub")) return byName;
+  if (kind) return { ...kind, published: true };
+  const pours = t["amenity"] === "bar" ? barPoursFromTags(t) : null;
+  if (pours) return { ...pours, published: false };
+  return byName;
+}
+
+/** `key=value` when the tag has one of these values. */
+function tagIs(t: Record<string, string>, key: string, ...values: string[]): string | null {
+  return t[key] !== undefined && values.includes(t[key]!) ? `${key}=${t[key]}` : null;
+}
+
+function barKindFromTags(t: Record<string, string>): { style: string; evidence: string } | null {
+  // A bar full of arcade cabinets (Barcade): the games are the evening.
+  const arcade = tagIs(t, "leisure", "amusement_arcade");
+  if (arcade) return { style: "arcade_bar", evidence: arcade };
   const sport = t["sport"] && t["sport"] !== "no" ? `sport=${t["sport"]}` : null;
-  if (sport) return { style: "sports_bar", tag: sport };
-  const wine = has("drink:wine", "yes", "served") ?? has("bar", "wine");
-  if (wine) return { style: "wine_bar", tag: wine };
-  const cocktail = has("drink:cocktail", "yes", "served") ?? has("cocktails", "yes") ?? has("bar", "cocktail");
-  if (cocktail) return { style: "cocktail_bar", tag: cocktail };
-  const brewery = has("craft", "brewery") ?? has("microbrewery", "yes") ?? has("brewery", "yes");
-  if (brewery) return { style: "brewery", tag: brewery };
-  const pub = has("amenity", "pub");
-  if (pub) return { style: "pub", tag: pub };
+  if (sport) return { style: "sports_bar", evidence: sport };
+  const brewery = tagIs(t, "craft", "brewery") ?? tagIs(t, "microbrewery", "yes") ?? tagIs(t, "brewery", "yes");
+  if (brewery) return { style: "brewery", evidence: brewery };
+  const pub = tagIs(t, "amenity", "pub");
+  if (pub) return { style: "pub", evidence: pub };
+  const wine = tagIs(t, "bar", "wine", "wine_bar");
+  if (wine) return { style: "wine_bar", evidence: wine };
+  const cocktail = tagIs(t, "bar", "cocktail", "cocktail_bar");
+  if (cocktail) return { style: "cocktail_bar", evidence: cocktail };
+  return null;
+}
+
+/** What a bar pours, which suggests its kind but does not say it (most bars serve wine). */
+function barPoursFromTags(t: Record<string, string>): { style: string; evidence: string } | null {
+  const wine = tagIs(t, "drink:wine", "yes", "served");
+  if (wine) return { style: "wine_bar", evidence: wine };
+  const cocktail = tagIs(t, "drink:cocktail", "yes", "served") ?? tagIs(t, "cocktails", "yes");
+  if (cocktail) return { style: "cocktail_bar", evidence: cocktail };
   return null;
 }
 
 function barStyleFromName(raw: string): string | null {
   const name = raw.toLowerCase();
+  if (/\bcomedy\b/.test(name)) return "comedy_bar";
+  if (/\b(barcade|arcade)\b/.test(name)) return "arcade_bar";
   if (/\bsports? (bar|grill|pub|lounge)\b/.test(name)) return "sports_bar";
   if (/\b(wine|vino|enoteca)\b/.test(name)) return "wine_bar";
   if (/\b(cocktails?|lounge|speakeasy|mixology)\b/.test(name)) return "cocktail_bar";
@@ -404,10 +439,12 @@ export function normalizeOsm(rec: OsmRecord, now = new Date()): OsmNormalized {
   if (category) pub("category", { value: category }, categoryEvidence(t) ?? "category tag", 0.8);
   const subtype = subtypeFromOsmTags(t);
   if (category && subtype && MULTI_KIND.has(category)) pub("subtype", { value: subtype }, categoryEvidence(t) ?? subtype, 0.8);
-  // A bar's style: published from a tag that says it, estimated from its name alone.
+  const comedy = category === "theatre" ? comedyGenre(t) : null;
+  if (comedy) pub("subtype", { value: "comedy_club" }, comedy, 0.8);
+  // A bar's style: published from a tag that says what kind it is, estimated from what it pours or its name.
   const style = category === "bar" ? barStyle(t) : null;
-  if (style?.tag) pub("subtype", { value: style.style }, style.tag, 0.8);
-  else if (style) facts.push({ ...base, attribute: "subtype", value: { value: style.style }, evidence: `name=${name}`, confidence: 0.5, evidenceClass: "estimate" });
+  if (style?.published) pub("subtype", { value: style.style }, style.evidence, 0.8);
+  else if (style) facts.push({ ...base, attribute: "subtype", value: { value: style.style }, evidence: style.evidence, confidence: 0.5, evidenceClass: "estimate" });
   const cuisines = category && CUISINE_CATEGORIES.has(category) ? cuisineSlugs(t["cuisine"]) : [];
   if (cuisines.length) pub("cuisine", { values: cuisines }, `cuisine=${t["cuisine"]!.trim().slice(0, 200)}`, 0.8);
   // No cuisine tag: what the name says it serves ("Joe's Pizza", "Taqueria Diana"), as an estimate.
@@ -423,6 +460,9 @@ export function normalizeOsm(rec: OsmRecord, now = new Date()): OsmNormalized {
   // A bar that serves no food is usually 21+ in practice, and so is a karaoke box, food or not (a bar with
   // private rooms, most of them 21+ at night). Low confidence: a family sees Check first, never an exclusion.
   else if ((category === "bar" && !servesFood(t)) || t["amenity"] === "karaoke_box") est("age_limit", { minAge: 21 }, 0.5);
+  // A comedy club is usually 18+ (21+ with a drink minimum at many): with nothing listed it is out for
+  // a party with a minor anyway, but a show it lists says no age of its own and takes its venue's.
+  else if (comedy) est("age_limit", { minAge: 18 }, 0.5);
 
   // Surveys: when a mapper last checked the hours, and when anyone last checked the place at all.
   const hoursCheckedAt = surveyDate(t["check_date:opening_hours"], rec.sourceUpdatedAt, now);
@@ -537,6 +577,8 @@ export function normalizeOsm(rec: OsmRecord, now = new Date()): OsmNormalized {
   else if (t["leisure"] === "escape_game") est("admission", { requirement: "reservation" }, 0.6); // escape rooms are booked by the slot
   else if (t["amenity"] === "karaoke_box") est("admission", { requirement: "reservation_available" }, 0.45);
   else if (category && ["cafe", "bar", "dessert", "bookshop", "library", "park", "viewpoint", "waterfront", "market", "community"].includes(category)) est("admission", { requirement: "walk_in" }, 0.55);
+  // Public access says nothing about open sessions, equipment or available slots.
+  else if (category === "activity" && t["leisure"] === "sports_centre" && subtype !== "climbing") est("admission", { requirement: "unknown" }, 0.2);
   else if (category && ["bowling", "arcade", "nightclub", "activity"].includes(category)) est("admission", { requirement: "walk_in" }, 0.45);
   // A commercial art gallery is open to walk in during its hours (a charge or fee=yes made it a ticket above).
   else if (category === "gallery" && t["tourism"] === "gallery") est("admission", { requirement: "walk_in" }, 0.5);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AppState,
   FlatList,
   Pressable,
   TextInput,
@@ -12,14 +13,13 @@ import { useApp } from "../../state/app";
 import { useSavedDetails } from "../../state/saved-details";
 import { api, demoMode } from "../../lib/api";
 import {
-  actionLabel,
   ageLabel,
   duration,
   isExpired,
   priceLabel,
   travelLabel,
 } from "../../lib/presentation";
-import { byId, loadSavedMatches, type SavedMatches } from "../../lib/saved-now";
+import { byId, loadSavedMatches, savedTile, type SavedMatches } from "../../lib/saved-now";
 import {
   MAX_COLLECTIONS,
   type RemovedSave,
@@ -105,9 +105,21 @@ export default function SavedScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const at = Date.now();
       setFocused(true);
-      setNow(Date.now());
-      return () => setFocused(false);
+      setNow(at);
+      setFitState((last) =>
+        last?.data && !demoMode && isExpired(last.data.response, at)
+          ? undefined
+          : last,
+      );
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") setNow(Date.now());
+      });
+      return () => {
+        subscription.remove();
+        setFocused(false);
+      };
     }, []),
   );
   useEffect(() => {
@@ -125,13 +137,10 @@ export default function SavedScreen() {
     return () => clearTimeout(timer);
   }, [fitData]);
   useEffect(() => {
-    if (!fits || !focused || !requestKey || savedKey === "[]") return;
+    // Opening a place and coming back should not start the whole page chain
+    // again. The key includes the plan, preferences, save IDs and refresh count.
+    if (!fits || !focused || !requestKey || savedKey === "[]" || fitData) return;
     const controller = new AbortController();
-    const key = JSON.stringify([
-      JSON.parse(requestKey),
-      JSON.parse(savedKey),
-      refresh,
-    ]);
     void loadSavedMatches(
       JSON.parse(requestKey),
       JSON.parse(savedKey),
@@ -141,15 +150,15 @@ export default function SavedScreen() {
       .then((data) => {
         if (!controller.signal.aborted) {
           setNow(Date.now());
-          setFitState({ key, data });
+          setFitState({ key: fitKey, data });
         }
       })
       .catch((error: Error) => {
         if (!controller.signal.aborted)
-          setFitState({ key, error: error.message });
+          setFitState({ key: fitKey, error: error.message });
       });
     return () => controller.abort();
-  }, [fits, focused, requestKey, savedKey, refresh]);
+  }, [fits, focused, requestKey, savedKey, fitKey, fitData]);
 
   const matches = (p: SavedPlace, ignoreText = false) =>
     (!category || p.category === category) &&
@@ -535,28 +544,12 @@ export default function SavedScreen() {
             (() => {
               const place = entry.places[0];
               const detail = byId(details, place.id);
-              const match =
+              const plan =
                 fits && !expired
-                  ? byId(fitData?.matches, place.id)?.item
+                  ? byId(fitData?.matches, place.id)
                   : undefined;
-              const fresh =
-                detail &&
-                !failed.has(place.id) &&
-                (demoMode ||
-                  (now - Date.parse(detail.asOf) < 60_000 &&
-                    Date.parse(detail.asOf) <= now + 60_000));
-              const hours =
-                detail?.status === "closed_permanently"
-                  ? "Permanently closed"
-                  : detail?.status === "closed_temporarily"
-                    ? "Temporarily closed"
-                    : fresh
-                      ? detail.hoursNow.summary || "Hours unconfirmed"
-                      : failed.has(place.id)
-                        ? "Details unavailable"
-                        : detail
-                          ? "Refresh for latest hours"
-                          : "Checking details…";
+              const match = plan?.item;
+              const tile = savedTile(plan, detail, failed.has(place.id), now, demoMode);
               const menu = () => {
                 setActive(place);
                 setSheet("place");
@@ -599,21 +592,16 @@ export default function SavedScreen() {
                     {match && (
                       <Copy style={styles.small}>{travelLabel(match)}</Copy>
                     )}
-                    <Copy
-                      style={[
-                        styles.status,
-                        fresh &&
-                          ["open", "always_open"].includes(
-                            detail.hoursNow.state,
-                          ) &&
-                          styles.open,
-                      ]}
-                    >
-                      {hours}
+                    <Copy style={[styles.status, tile.open && styles.open]}>
+                      {tile.summary}
                     </Copy>
                     {match ? (
                       <>
-                        <Copy style={styles.ready}>{actionLabel(match)}</Copy>
+                        {tile.status && (
+                          <Copy style={tile.status === "Ready now" ? styles.ready : styles.age}>
+                            {tile.status}
+                          </Copy>
+                        )}
                         <RequiredNotes item={match} />
                       </>
                     ) : detail?.ageLimit ? (

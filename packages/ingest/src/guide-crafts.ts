@@ -1,0 +1,60 @@
+import type { GuideVenue } from "./guide.js";
+
+export const CRAFT_GUIDE: GuideVenue[] = [
+  {
+    key: "gather_paper_clay", area: "bronxville", name: "Gather Paper & Clay",
+    category: "activity", subtype: "pottery_painting",
+    lat: 40.950259, lon: -73.827473, pin: "50 Main St, Tuckahoe",
+    url: "https://gatherpaperandclay.com/potterypainting",
+    sources: [
+      "https://gatherpaperandclay.com/potteryclasses",
+      "https://www.google.com/maps/search/?api=1&query=40.950259,-73.827473&query_place_id=ChIJrVlEIzE6tSsR65Il-5TO4tU",
+    ],
+    // The weekend drop-in schedule has midday gaps even while the shop is open.
+    hours: "Mo 10:00-19:00; Tu-Fr 10:00-20:30; Sa 11:00-14:00,16:00-20:30; Su 10:00-13:00,15:00-19:00",
+    through: "2026-12-23",
+    admission: "walk_in", minAge: 3, minimum: 60, typical: 90,
+    // The studio charges by the piece, not per guest.
+    tip: "Paint pottery made in this bookshop’s studio. Most pieces cost $25–$55. Walk in, ages 3+. Pick up in 1–2 weeks.",
+  },
+  {
+    key: "honest_art_ardsley", area: "white_plains", name: "Honest Art",
+    category: "activity", subtype: "candle_making",
+    lat: 41.0127394, lon: -73.8471812, pin: "Studio directions to 708 Saw Mill River Road, Ardsley",
+    url: "https://www.honestart.com/ardsley-pottery",
+    sources: ["https://www.honestart.com/ardsley"],
+    // Friday closes earlier on the studio schedule than on the general school page.
+    hours: "Su-Fr 11:00-18:00; Sa 11:00-19:00", through: "2026-12-23",
+    admission: "walk_in",
+    tip: "Walk into the Ardsley studio to pour a candle in your choice of scent and color, or lay out a tile mosaic.",
+  },
+  {
+    key: "bees_yonkers", area: "yonkers", name: "Bee's Arts and Crafts Studio",
+    category: "activity", subtype: "plaster_painting",
+    lat: 40.964972, lon: -73.856188, pin: "Ridge Hill, 51 Cole Street, Yonkers",
+    url: "https://bee-s-arts-and-crafts-studio.webnode.page/yonkers-kids-activities/",
+    sources: [
+      "https://ridgehill.com/retail/bees-arts-and-crafts-studio/",
+      "https://www.google.com/maps/search/?api=1&query=40.964972,-73.856188&query_place_id=ChIJi3Sdy2ftwokRiZoyHP39F1k",
+    ],
+    hours: "Th 12:00-18:00; Fr 12:00-19:00; Sa-Su 10:00-19:00", through: "2026-12-23",
+    // Walk-ins are advertised but the final start time isn't posted. Prompt families to check.
+    admission: "unknown", familyOnly: true,
+    tip: "Kids can paint plaster at Ridge Hill and take it home today. Call 914-501-1101 for the last walk-in time.",
+  },
+  {
+    key: "happy_medium_market", area: "les", name: "Happy Medium",
+    category: "activity", subtype: "art_cafe",
+    lat: 40.711898, lon: -73.994555, pin: "49 Market Street, Manhattan",
+    url: "https://www.happy-medium.co/locations/market-street",
+    sources: [
+      "https://www.happy-medium.co/book/offering/00000000-0000-0003-0001-000000000001?loc=00000000-0000-0000-0000-000000000001",
+      "https://publicartsculturealliance.org/events/happy-medium-art-cafe",
+      "https://www.google.com/maps/search/?api=1&query=40.711898,-73.994555&query_place_id=ChIJ8x4nPnRbwokRozC-WjZ0VMI",
+    ],
+    hours: "Mo 12:00-22:30; Tu 12:00-21:30; We-Th 12:00-22:30; Fr 12:00-23:00; Sa-Su 12:00-21:00; 2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
+    through: "2027-01-31", admission: "reservation", minAge: 16, minimum: 120,
+    // The booking deposit is credited to the bill. The average spend is not a minimum.
+    tip: "Book a two-hour Art Cafe table for the Collage Buffet or Flight of Ink. Ages 16+. About $40 each. Deposit required.",
+  },
+];
