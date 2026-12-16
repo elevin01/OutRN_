@@ -1,6 +1,6 @@
 import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
-import { outingStatus, unavailable } from "./outing";
+import { outingStatus, outingTip, unavailable } from "./outing";
 import { clock, travelLabel } from "./presentation";
 
 const response = scenarios.find((s) => s.id === "afternoon")!.pages[0]!;
@@ -8,6 +8,14 @@ const item = response.items[0]!;
 const place = places[item.placeId]!;
 
 describe("Go Now", () => {
+  it("preserves full venue instructions and leaves required notes to RequiredNotes", () => {
+    const text =
+      "Paint a mug in the studio. Check with the desk for a start between 2 and 3 PM. Pick up next week.";
+    const tip = { code: "OUTING_IDEA", required: false, text: "OutRN idea · " + text, params: {} };
+    expect(outingTip({ ...item, reasons: [tip] })).toBe(text);
+    expect(outingTip({ ...item, reasons: [{ ...tip, required: true }] })).toBeUndefined();
+  });
+
   it("waits for venue details and keeps the existing chip text", () => {
     expect(outingStatus(item, response)).toBeUndefined();
     expect(outingStatus(item, response, place)).toBe("Ready now");

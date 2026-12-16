@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useApp, type Outing } from "../state/app";
 import { demoMode } from "../lib/api";
+import { outingTip } from "../lib/outing";
 import { photosFor } from "../lib/photos";
 import {
   ageLabel,
@@ -228,6 +229,7 @@ function Summary({ outing, expired }: { outing: Outing; expired: boolean }) {
       (uri) => ({ uri }),
     )[0];
   const highlights = tagLabels(item);
+  const tip = outingTip(item);
   const arrive = item.plan.find((step) => step.kind === "arrive");
   const schedule = [
     [
@@ -323,6 +325,7 @@ function Summary({ outing, expired }: { outing: Outing; expired: boolean }) {
         </>
       )}
       <RequiredNotes item={item} />
+      {!expired && !!tip && tip !== idea && <Copy>{tip}</Copy>}
       {place.ageLimit && place.ageLimit.minAge !== item.ageLimit?.minAge && (
         <Copy>Venue · {ageLabel(place.ageLimit)}</Copy>
       )}

@@ -5,6 +5,7 @@ import type {
   ResolvedRequest,
 } from "@outrn/contracts";
 import type { Taste } from "./taste";
+import { outingTip } from "./outing";
 
 type ScoutContext = {
   taste: Taste;
@@ -129,9 +130,8 @@ export function scoutIdeas(
   const craft = workshop(item);
   // A short editorial idea can fill a spare slot. Don't boost it using the
   // venue's interests, or truncate a longer note with timing or booking terms.
-  const note = item.reasons.find((r) => r.code === "OUTING_IDEA" && !r.required);
-  if (note && mild && !item.interests.some((i) => taste.weights[i] < 0))
-    add(note.text.trim().replace(/^OutRN idea\s*[·:]\s*/i, ""), [], 0.01);
+  const note = outingTip(item);
+  if (note && mild && !item.interests.some((i) => taste.weights[i] < 0)) add(note, [], 0.01);
 
   if (craft === "candle_making") {
     add(

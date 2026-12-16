@@ -28,7 +28,7 @@ import type {
 } from "@outrn/contracts";
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
-import { outingStatus, unavailable } from "../lib/outing";
+import { outingStatus, outingTip, unavailable } from "../lib/outing";
 import { ideasForCard } from "../lib/scout";
 import {
   ageLabel,
@@ -192,6 +192,7 @@ export function ActivityExperience({
       ? outingStatus(item, response, place)
       : undefined;
   const closed = unavailable(place) || status === "Closed now";
+  const tip = item && !expired && !closed ? outingTip(item) : undefined;
   // A Save can change the ranking. Hold the revealed set until the card changes.
   const [revealed, setRevealed] = useState<{
     item: RecommendationItem;
@@ -432,6 +433,7 @@ export function ActivityExperience({
             <>
               {status && <Copy style={styles.admission}>{status}</Copy>}
               <RequiredNotes item={item} />
+              {!!tip && <Copy>{tip}</Copy>}
               {/* What to expect at the arrival, in the API's words: the crowd, a wait, the weather. */}
               {item.conditions.map((c, i) => (
                 <Copy key={`${c.kind}-${i}`} style={styles.sub}>
