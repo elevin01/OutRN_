@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -58,6 +59,7 @@ import {
   Loading,
   Panel,
   Problem,
+  Screen,
   colors,
   type IconName,
 } from "./ui";
@@ -123,14 +125,21 @@ export function ActivityExperience({
   const heroHeight = useRef(viewport);
   const scroll = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
+  const [now, setNow] = useState(() => Date.now());
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
+      setNow(Date.now());
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") setNow(Date.now());
+      });
+      return () => {
+        subscription.remove();
+        setFocused(false);
+      };
     }, []),
   );
-  const [now, setNow] = useState(() => Date.now());
   const place = resource?.id === placeId ? resource.place : undefined;
   const error = resource?.id === placeId ? resource.error : undefined;
   const name = item?.name || place?.name || "Activity";
@@ -248,6 +257,7 @@ export function ActivityExperience({
     router.replace("/");
   };
   useEffect(() => {
+    if (expired) return;
     const controller = new AbortController();
     api
       .place(placeId, controller.signal)
@@ -258,11 +268,15 @@ export function ActivityExperience({
         if (!controller.signal.aborted) setResource({ id: placeId, error });
       });
     return () => controller.abort();
-  }, [placeId, attempt]);
+  }, [placeId, attempt, expired]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!focused || !response || demoMode || expired) return;
+    // Revisit event wording periodically, but never wait another tick after expiry.
+    const remaining = Date.parse(response.expiresAt) - Date.now();
+    const delay = remaining < 15_000 ? Math.max(0, remaining) : 15_000;
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [focused, response, expired, now]);
   const start = () => {
     if (!item || !response || !place || closed || !status) return;
     if (!demoMode && isExpired(response)) {
@@ -289,6 +303,18 @@ export function ActivityExperience({
     learn(item, "go");
     router.push("/outing");
   };
+  // Happening and individual place routes can outlive the Now deck. Replace
+  // the entire stale card, including event times, drawer and venue conditions.
+  if (expired)
+    return (
+      <Screen>
+        <Panel warm>
+          <Copy accessibilityRole="alert">This recommendation has expired.</Copy>
+          <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
+          {onBack && <Button label="Back" secondary onPress={onBack} />}
+        </Panel>
+      </Screen>
+    );
   const layout = (e: LayoutChangeEvent) =>
     setViewport(e.nativeEvent.layout.height);
   const facts = place?.facts || [];
@@ -328,7 +354,7 @@ export function ActivityExperience({
           <ActivityProfile
             introduction={introduction}
             key={placeId}
-            item={expired ? undefined : item}
+            item={item}
             place={place}
             name={name}
             category={category?.label || "Loading"}
@@ -416,14 +442,12 @@ export function ActivityExperience({
               Couldn’t open Maps. Please try again.
             </Copy>
           )}
-          {(closed || expired) && (
+          {closed && (
             <Panel warm>
               <Copy>
                 {status === "Closed now"
                   ? place?.hoursNow.summary || "This place is closed right now."
-                  : closed
-                    ? "This place is no longer listed as operating."
-                    : "This recommendation has expired."}
+                  : "This place is no longer listed as operating."}
               </Copy>
               <Button label="Find fresh options" onPress={findFresh} />
             </Panel>
@@ -545,7 +569,7 @@ export function ActivityExperience({
             ))}
           </View>
           <Copy style={styles.travel}>
-            {item && !expired && mode === item.timing.travel.mode
+            {item && mode === item.timing.travel.mode
               ? travelLabel(item)
               : "Check in Maps"}
           </Copy>
@@ -614,7 +638,7 @@ export function ActivityExperience({
             </>
           ) : (
             <Copy style={styles.sub}>
-              {item && !closed && !expired
+              {item && !closed
                 ? "Change the travel mode in Plans & preferences to update your timing."
                 : "Refresh your options for current timing."}
             </Copy>
@@ -648,7 +672,7 @@ export function ActivityExperience({
               phone
             />
           )}
-          {item && !expired && !closed ? (
+          {item && !closed ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
@@ -683,10 +707,10 @@ export function ActivityExperience({
           {onPrevious && (
             <Button secondary label="Previous activity" onPress={onPrevious} />
           )}
-          {onRefresh && item && !expired && !closed && !seenPage && (
+          {onRefresh && item && !closed && !seenPage && (
             <Button secondary label="Find fresh options" onPress={onRefresh} />
           )}
-          {onMore && !expired && !closed && (
+          {onMore && !closed && (
             <Button secondary label="See more options" onPress={onMore} />
           )}
           <Button
@@ -705,7 +729,7 @@ export function ActivityExperience({
                   : "activities fit"}{" "}
                 this search.
               </Copy>
-              {!expired && walkAction}
+              {walkAction}
               {response.insufficient.relaxations
                 .filter((r) => !walkAction || r.code !== "walk_instead")
                 .map((r) => (
@@ -803,7 +827,7 @@ export function ActivityExperience({
                     <RequiredNotes item={item} />
                   </>
                 )}
-                {closed || expired ? (
+                {closed ? (
                   <Button
                     label="Find fresh options"
                     onPress={() => {
