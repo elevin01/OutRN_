@@ -51,6 +51,28 @@ describe("dated local programs", () => {
     }
   });
 
+  it("lists only the dated museum workshops with admission and audience rules intact", () => {
+    const yonkers = localShows(now, "yonkers");
+    expect(yonkers.filter((e) => e.id.startsWith("show:creature-cabinet:"))).toMatchObject(
+      ["16", "17", "18", "23", "24"].map((day) => ({
+        start: `2026-12-${day}T17:00:00.000Z`, end: `2026-12-${day}T22:00:00.000Z`,
+        selfPaced: true, admission: "ticket", price: { min: 15 },
+      })),
+    );
+    const ornaments = yonkers.filter((e) => e.id.startsWith("show:nebula-ornament:"));
+    expect(ornaments).toMatchObject(["28", "29", "30", "31"].map((day) => ({
+      start: `2026-12-${day}T17:00:00.000Z`, end: `2026-12-${day}T21:00:00.000Z`,
+      selfPaced: true, forKids: true, admission: "ticket", price: { min: 15 },
+    })));
+    // Four is a suggested age, not an admission restriction.
+    expect(ornaments.every((e) => e.minAge === undefined && !e.familyOnly)).toBe(true);
+    expect(localShows(now, "white_plains").filter((e) => e.id.startsWith("show:wcm-solstice:"))).toMatchObject([{
+      start: "2026-12-21T14:30:00.000Z", end: "2026-12-21T22:30:00.000Z",
+      selfPaced: true, familyOnly: true, admission: "ticket", price: { min: 16 },
+      tip: expect.stringContaining("Adults and kids must enter together"),
+    }]);
+  });
+
   it("keeps the three laser shows timed and the adults-only Pilates class ticketed", () => {
     const shows = localShows(now, "yonkers");
     expect(shows.filter((e) => e.id.startsWith("show:laser-"))).toMatchObject(
