@@ -191,8 +191,35 @@ describe("feasibility: opening hours", () => {
     expect(e.timing!.closesAt!.getTime()).toBeGreaterThan(e.timing!.arrival.getTime());
   });
 
-  it("24/7 has no closing constraint; useful time is bounded by the deadline", () => {
-    const e = one(venue({ category: "park", hours: "24/7" }), ctx("2026-10-03 23:00", 90));
+  it("does not send a family to an unconfirmed all-night park by default", () => {
+    const park = venue({ category: "park", hours: "24/7", price: { currency: "USD", free: true } });
+    for (const clock of ["22:00", "04:30"]) {
+      const trip = ctx("2026-12-18 " + clock, 120, { company: "family", budget: "free", mode: "drive" });
+      const nearby = recommend([park], { ...trip, mode: "walk" }, POLICIES);
+      expect(nearby.items[0]).toMatchObject({ class: "check_first", cta: "check" });
+      expect(recommend([park], trip, POLICIES).items).toHaveLength(0);
+      const direct = recommend([park], { ...trip, categories: ["park"] }, POLICIES).items[0]!;
+      expect(direct).toMatchObject({ class: "check_first", cta: "check" });
+      expect(caveatNotes(direct)).toContainEqual(expect.objectContaining({ code: "NIGHT_ACCESS_UNCONFIRMED", text: "confirm park access after dark" }));
+    }
+    expect(one(park, ctx("2026-12-18 12:00", 120)).class).toBe("ready");
+  });
+
+  it("keeps corroborated access, specific evening hours and dated events", () => {
+    const trip = ctx("2026-12-18 21:00", 120);
+    const options = [
+      venue({ category: "park", hours: "24/7", hoursSources: ["osm", "founder"] }),
+      venue({ category: "park", hours: "Mo-Su 06:00-01:00" }),
+      venue({ category: "park", hours: "24/7", hoursVerifiedAt: trip.now }),
+      venue({ category: "park", hours: "24/7", kind: "occurrence", admission: "walk_in",
+        occurrence: { id: "music", title: "Outdoor jazz", start: new Date(+trip.now + 15 * 60_000),
+          end: new Date(+trip.now + 90 * 60_000), entryCutoff: null, lateEntry: null, status: "scheduled" } }),
+    ];
+    for (const c of options) expect(recommend([c], trip, POLICIES).items[0]?.class).toBe("ready");
+  });
+
+  it("confirmed 24/7 has no closing constraint; useful time is bounded by the deadline", () => {
+    const e = one(venue({ category: "park", hours: "24/7", hoursSources: ["founder"] }), ctx("2026-10-03 23:00", 90));
     expect(e.class).toBe("ready");
     expect(e.timing!.closesAt).toBeNull();
     expect(e.timing!.usefulMinutes).toBe(90 - e.timing!.travel.minutes - 5);
@@ -1041,7 +1068,7 @@ describe("appeal signals", () => {
 
   it("a Ready park after dark ranks with Check first by merit, not ahead of every bar worth checking (Wednesday 10:30pm in Westchester)", () => {
     const sunset = fromLocal("2026-10-03", 18 * 60 + 35, TZ);
-    const park = venue({ id: "park", category: "park", hours: "24/7" });
+    const park = venue({ id: "park", category: "park", hours: "24/7", hoursSources: ["founder"] });
     const bar = venue({ id: "bar", category: "bar", hours: null });
     const late = recommend([park, bar], ctx("2026-10-03 22:30", 120, { sunset }), POLICIES);
     const p = late.all.find((e) => e.candidate.id === "park")!;

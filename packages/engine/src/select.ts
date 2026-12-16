@@ -452,10 +452,15 @@ export function includeParkAliases(candidates: Candidate[], ids: string[]): stri
 // lookout after sunset. A direct category search still shows the warning.
 // Published hours and scheduled events stand on their own.
 function unverifiedOffHours(e: Evaluation): boolean {
-  if (e.candidate.kind !== "venue" || !e.timing || !e.unresolved.includes("HOURS_UNKNOWN")) return false;
+  if (e.candidate.kind !== "venue" || !e.timing) return false;
+  const nightAccess = e.unresolved.includes("NIGHT_ACCESS_UNCONFIRMED");
+  if (!nightAccess && !e.unresolved.includes("HOURS_UNKNOWN")) return false;
   // It can be worth checking an indoor stop around the corner on foot.
   // Avoid a speculative trip unless comparable nearby places support it.
   const aroundCorner = e.timing.travel.mode === "walk" && e.timing.travel.minutes <= 5;
+  // For a 24/7 pin, a nearby walker can check the entrance. Do not send
+  // someone across town on the strength of that tag alone.
+  if (nightAccess) return !aroundCorner;
   if (e.dayPart === "off" && !e.likelyOpen && !aroundCorner) return true;
   const at = e.timing.arrival;
   const { website, phone } = e.candidate.facts;
