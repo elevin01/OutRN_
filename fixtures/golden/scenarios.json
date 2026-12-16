@@ -2976,13 +2976,10 @@
     },
     {
      "rank": 6,
-     "name": "Lake View",
-     "category": "viewpoint",
+     "name": "Ardsley Curling Club",
+     "category": "activity",
      "status": "check_first",
-     "reasons": [
-      "ENOUGH_TIME",
-      "FREE"
-     ],
+     "reasons": [],
      "caveats": [
       "HOURS_UNKNOWN"
      ]

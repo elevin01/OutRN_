@@ -32,7 +32,7 @@ export const ORDER_MINUTES = 15;
 export const DAWN_TO_DUSK_CONFIDENCE = 0.4;
 
 /** Sunrise and sunset where the place is, on the local day of `at`. */
-function daylightOn(c: Candidate, at: Date): { rise: Date; set: Date } | null {
+export function daylightOn(c: Candidate, at: Date): { rise: Date; set: Date } | null {
   const t = SunCalc.getTimes(fromLocal(localClock(at, c.timezone).date, 12 * 60, c.timezone), c.point.lat, c.point.lon);
   return Number.isNaN(t.sunrise.getTime()) || Number.isNaN(t.sunset.getTime()) ? null : { rise: t.sunrise, set: t.sunset };
 }

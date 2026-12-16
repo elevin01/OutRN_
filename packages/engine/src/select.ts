@@ -1,8 +1,9 @@
 import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl, type LatLon } from "@outrn/core";
-import type { Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
+import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
-import { deadlineOf, minorInParty } from "./feasibility.js";
+import { isOutdoor } from "./forecast.js";
+import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
 import { candidateInterests, TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
 
@@ -425,28 +426,74 @@ export const SAME_GROUNDS_M = 1000;
 const GROUNDS: ReadonlySet<string> = new Set(["park", "garden", "waterfront", "attraction"]);
 const sameWithin = (e: Evaluation) => (GROUNDS.has(e.candidate.category) ? SAME_GROUNDS_M : SAME_PLACE_M);
 
-/** Every eligible candidate in display order. Pages ("More options") are slices of this. */
+// A park outline and a garden pin may have different names. Match only
+// specific suffixes on nearby parks and gardens. Keep the normal name key
+// for exact matches across categories and across a larger property.
+function parkKey(c: Candidate, name = matchKey(c.name)): string {
+  if (c.kind !== "venue" || (c.category !== "park" && c.category !== "garden")) return "";
+  const key = name.replace(/ park and gardens$/, " gardens").replace(/ county park$/, " park").replace(/ community garden$/, " garden");
+  return /\S (?:park|gardens?)$/.test(key) ? key : "";
+}
+
+/** Only match directly to a record in the request, never through a chain of nearby pins. */
+export function includeParkAliases(candidates: Candidate[], ids: string[]): string[] {
+  const result = new Set(ids);
+  const parks = candidates.filter((c) => c.kind === "venue" && (c.category === "park" || c.category === "garden"));
+  const selected = parks.filter((c) => result.has(c.id)).map((c) => ({ point: c.point, key: parkKey(c) }));
+  if (!selected.length) return ids;
+  for (const c of parks) {
+    const key = parkKey(c);
+    if (key && selected.some((p) => p.key === key && haversineMetres(p.point, c.point) <= SAME_PLACE_M)) result.add(c.id);
+  }
+  return [...result];
+}
+
+// Do not pad a broad search with an unverified library late at night or a
+// lookout after sunset. A direct category search still shows the warning.
+// Published hours and scheduled events stand on their own.
+function unverifiedOffHours(e: Evaluation): boolean {
+  if (e.candidate.kind !== "venue" || !e.timing || !e.unresolved.includes("HOURS_UNKNOWN")) return false;
+  // It can be worth checking an indoor stop around the corner on foot.
+  // Avoid a speculative trip unless comparable nearby places support it.
+  const aroundCorner = e.timing.travel.mode === "walk" && e.timing.travel.minutes <= 5;
+  if (e.dayPart === "off" && !e.likelyOpen && !aroundCorner) return true;
+  const at = e.timing.arrival;
+  const { website, phone } = e.candidate.facts;
+  const longTrip = e.timing.travel.minutes >= 20;
+  const link = (website?.value as { value?: unknown })?.value;
+  const noContact = !phone && !(typeof link === "string" && websiteUrl(link));
+  if (!isOutdoor(e.candidate) && !(longTrip && noContact && !e.likelyOpen)) return false;
+  const sun = daylightOn(e.candidate, at);
+  return !!sun && (at < sun.rise || at >= sun.set);
+}
+
+/** Display order for all pages. Pages ("More options") are slices of this. */
 export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluation[] {
-  const eligible = all.filter((e) => e.class !== "ineligible").sort(compareEvaluations);
   const narrowed = Boolean(ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length);
+  const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || !unverifiedOffHours(e))).sort(compareEvaluations);
   const ordered: Evaluation[] = [];
   const taken = new Set<Evaluation>();
   const usedVenues = new Set<string>();
   const usedActivities = new Set<string>();
   // Where each name already shown is (places, not events: an event's title is not a place's name).
   const shownNames = new Map<string, { point: LatLon; within: number; ageDoubt: boolean }[]>();
-  const nameKeys = new Map<Evaluation, string>();
-  const nameKey = (e: Evaluation) => {
-    let k = nameKeys.get(e);
-    if (k === undefined) nameKeys.set(e, (k = e.candidate.kind === "venue" ? matchKey(e.candidate.name) : ""));
-    return k;
+  const nameKeys = new Map<Evaluation, { key: string; within: number }[]>();
+  const keysOf = (e: Evaluation) => {
+    const known = nameKeys.get(e);
+    if (known) return known;
+    const key = e.candidate.kind === "venue" ? matchKey(e.candidate.name) : "";
+    const keys = key ? [{ key, within: sameWithin(e) }] : [];
+    const park = parkKey(e.candidate, key);
+    if (park) keys.push({ key: "park:" + park, within: SAME_PLACE_M });
+    nameKeys.set(e, keys);
+    return keys;
   };
   // A record that warns the party of an age limit is never held back behind one of its name that does
   // not: the warning is what this party most needs to see (a brewpub OSM files as a bar and Overture as a restaurant).
   const shownAlready = (e: Evaluation) => {
-    const key = nameKey(e);
     const doubt = hasAgeDoubt(e);
-    return key !== "" && (shownNames.get(key)?.some((p) => (p.ageDoubt || !doubt) && haversineMetres(p.point, e.candidate.point) <= Math.max(p.within, sameWithin(e))) ?? false);
+    return keysOf(e).some(({ key, within }) => shownNames.get(key)?.some((p) =>
+      (p.ageDoubt || !doubt) && haversineMetres(p.point, e.candidate.point) <= Math.max(p.within, within)));
   };
   // A museum café is not a destination while the museum itself qualifies: hold children back when their parent is eligible.
   const eligibleVenueIds = new Set(eligible.map((e) => e.candidate.venueId));
@@ -480,8 +527,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     usedVenues.add(e.candidate.venueId);
     if (e.candidate.parentVenueId) usedVenues.add(e.candidate.parentVenueId);
     usedActivities.add(activity(e));
-    const key = nameKey(e);
-    if (key !== "") shownNames.set(key, [...(shownNames.get(key) ?? []), { point: e.candidate.point, within: sameWithin(e), ageDoubt: hasAgeDoubt(e) }]);
+    for (const { key, within } of keysOf(e)) {
+      shownNames.set(key, [...(shownNames.get(key) ?? []), { point: e.candidate.point, within, ageDoubt: hasAgeDoubt(e) }]);
+    }
   };
 
   for (const pass of selectionPasses(!!ctx.seenIds?.length)) {
