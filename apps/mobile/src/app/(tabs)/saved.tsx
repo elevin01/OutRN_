@@ -518,6 +518,7 @@ export default function SavedScreen() {
                             categoryLabel(p.category)
                           }
                           photos={byId(details, p.id)?.photos}
+                          aerial={byId(details, p.id)?.aerial}
                           height={165}
                         />
                       </View>
@@ -578,6 +579,7 @@ export default function SavedScreen() {
                       photos={
                         detail?.photos.length ? detail.photos : match?.photos
                       }
+                      aerial={detail ? detail.aerial : match?.aerial}
                       height={width < 360 ? 110 : 124}
                     />
                     <Copy style={styles.category}>

@@ -60,7 +60,7 @@ export function ActivityProfile({
   timezone: string;
   /** The place's photos, or representative ones when it has none. */
   photos?: ShownPhoto<ImageSourcePropType>[];
-  /** Representative photos, shown (labelled) when none of the place's own loads. */
+  /** Aerial and representative photos, shown (labelled) when none of the place's own loads. */
   fallback?: ShownPhoto<ImageSourcePropType>[];
   /** Category shortcuts, under the header. */
   strip?: ReactNode;
@@ -85,8 +85,8 @@ export function ActivityProfile({
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const fail = (key: string) =>
     setFailed((f) => (f.has(key) ? f : new Set(f).add(key)));
-  // A photo that fails to load drops out. When none of the place's own is left, the representative
-  // ones (labelled as such); when none of those loads either, no photo: never the category's icon.
+  // A photo that fails to load drops out. When none of the place's own is left, the aerial and
+  // representative stand-ins (labelled as such); when none loads either, no photo.
   const shown = photosToShow(photos, fallback, failed);
   const current = shown[Math.min(photo, Math.max(0, shown.length - 1))];
   const credit = current?.creditUrl
@@ -213,7 +213,9 @@ export function ActivityProfile({
           ? "Demo places · illustrative photos and posts"
           : current?.kind === "representative"
             ? "Representative photo · not this place"
-            : ""}
+            : current?.kind === "aerial"
+              ? "Aerial view of this spot"
+              : ""}
       </Copy>
       {shown.length > 1 && (
         <Copy pointerEvents="none" style={styles.counter}>
@@ -354,7 +356,9 @@ export function ActivityProfile({
           <Copy style={styles.credit} numberOfLines={2}>
             {current.kind === "representative"
               ? "Representative photo"
-              : "Photo"}
+              : current.kind === "aerial"
+                ? "Aerial photo"
+                : "Photo"}
             : {current.credit}
           </Copy>
         </Pressable>

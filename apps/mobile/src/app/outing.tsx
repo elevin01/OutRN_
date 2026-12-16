@@ -14,7 +14,6 @@ import { useApp, type Outing } from "../state/app";
 import { demoMode } from "../lib/api";
 import { arrivalExpiresAt, departureExpiresAt, outingTip } from "../lib/outing";
 import { usePlanClock } from "../state/plan-clock";
-import { photosFor } from "../lib/photos";
 import {
   ageLabel,
   clock,
@@ -35,6 +34,7 @@ import {
 } from "../components/ui";
 import { ExternalButton } from "../components/ExternalButton";
 import { RequiredNotes } from "../components/PlaceCard";
+import { cardPhotoCredit, useCardPhoto } from "../components/CardPhoto";
 import { OutingMap } from "../components/OutingMap";
 
 const modes = { walk: "Walking", drive: "Driving", transit: "Transit" };
@@ -227,16 +227,11 @@ function Summary({ outing, expired, arrivalOnly }: {
 }) {
   const { item, place, idea, arrived, plannedFor, timezone, status } = outing;
   const { timing } = item;
-  const [failed, setFailed] = useState(false);
-  const photo =
-    !failed &&
-    photosFor(
-      item.placeName,
-      item.category.label,
-      item.photos.length ? item.photos : place.photos,
-      [],
-      (uri) => ({ uri }),
-    )[0];
+  const { current: photo, fail } = useCardPhoto({
+    ...item,
+    name: item.placeName,
+    photos: item.photos.length ? item.photos : place.photos,
+  });
   const highlights = tagLabels(item);
   const tip = outingTip(item);
   const arrive = item.plan.find((step) => step.kind === "arrive");
@@ -272,10 +267,11 @@ function Summary({ outing, expired, arrivalOnly }: {
         </View>
         {photo && (
           <Image
+            key={photo.key}
             source={photo.source}
             accessibilityLabel={photo.alt}
             style={styles.photo}
-            onError={() => setFailed(true)}
+            onError={() => fail(photo.key)}
           />
         )}
       </Row>
@@ -289,7 +285,7 @@ function Summary({ outing, expired, arrivalOnly }: {
               : undefined
           }
         >
-          Photo: {photo.credit}
+          {cardPhotoCredit(photo)}
         </Copy>
       )}
       {!expired && !arrived && (

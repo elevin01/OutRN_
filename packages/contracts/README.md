@@ -10,7 +10,7 @@ against the base branch (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Routes
 
-All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.12.0`).
+All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.13.0`).
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -24,6 +24,12 @@ All JSON. A non-2xx response is always `ApiError`. Every response carries `x-out
 Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consumer screens.
 
 ## Changelog
+
+- **1.13.0** (additive). An image for every place:
+  - `RecommendationItem.aerial` and `PlaceDetails.aerial`: an aerial photo of the spot the place is at, from New York State's orthoimagery (`url`, `width`, `height`, `credit`, `sourceUrl`). Every place in New York has one; it is `null` outside the state (Greenwich, across the Hudson) and while its source is switched off.
+  - Show it labelled "Aerial view", with its credit, after the place's own photos (first for parks, gardens, waterfronts and the like), and only from `https://orthos.its.ny.gov`.
+  - A card with no photo of its own shows the aerial photo or a representative photo labelled as not this place, never a blank.
+  - Snapshots stored by an older API page with `aerial: null` on every item.
 
 - **1.12.0** adds an opt-in index for Saved. Request `?include=readyVenuePages` on a fresh
   search to find the result pages that contain ready places. Clients can use their local

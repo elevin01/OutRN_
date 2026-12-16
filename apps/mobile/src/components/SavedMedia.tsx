@@ -7,7 +7,7 @@ import {
   View,
   type ImageSourcePropType,
 } from "react-native";
-import type { Photo } from "@outrn/contracts";
+import type { Aerial, Photo } from "@outrn/contracts";
 import { photosFor, photosToShow } from "../lib/photos";
 import { representativePhotos } from "../lib/representative";
 import { Copy, colors } from "./ui";
@@ -15,12 +15,14 @@ import { Copy, colors } from "./ui";
 /** Uses the same vetted-photo and labelled-fallback policy as the Now screen. */
 export function SavedMedia({
   photos,
+  aerial,
   category,
   categoryLabel,
   name,
   height = 124,
 }: {
   photos?: readonly Photo[];
+  aerial?: Aerial | null;
   category: string;
   categoryLabel: string;
   name: string;
@@ -36,10 +38,11 @@ export function SavedMedia({
     undefined,
     representativePhotos(category),
     remote,
+    { aerial, categoryId: category },
   );
   const shown = photosToShow(own, fallback, failed)[0];
   const credit = shown
-    ? `${shown.kind === "representative" ? "Representative photo · not this place\n" : ""}${shown.credit}`
+    ? `${shown.kind === "representative" ? "Representative photo · not this place\n" : shown.kind === "aerial" ? "Aerial view of this spot\n" : ""}${shown.credit}`
     : "";
   return (
     <View>
