@@ -53,6 +53,29 @@ const scenarios = [
 ];
 
 describe.skipIf(!available)("December local plans with a round trip", () => {
+  it("keeps a family-only event separate from the attraction's expired schedule and cheaper day price", async () => {
+    const page = async (options: Record<string, unknown>) => {
+      const request = RecommendationRequest.parse({
+        areaId: "yonkers", origin: { lat: 40.967, lon: -73.857 }, travelMode: "walk",
+        windowMinutes: 180, eventsOnly: true, ...options,
+      });
+      const { items } = await search(db, request, { clock: () => new Date("2026-12-31T10:30:00-05:00") });
+      return items.find((i) => i.name.includes("LEGO ball drop"));
+    };
+    const family = { company: "family", youngestAge: 6 };
+    expect(await page(family)).toMatchObject({
+      status: "check_first", callToAction: "book",
+      price: { kind: "paid", minCents: 2999, maxCents: null, per: "person" },
+      event: { startsAt: "2026-12-31T16:00:00.000Z", endsAt: "2026-12-31T18:00:00.000Z" },
+      reasons: expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("Adults and kids") })]),
+    });
+    for (const party of [{}, { youngestAge: 6 }, { company: "family" }, { company: "family", youngestAge: 18 },
+      { company: "alone", youngestAge: 13 }, { company: "friends", youngestAge: 15 }]) {
+      expect(await page(party)).toBeUndefined();
+    }
+    expect(await page({ ...family, budget: { kind: "max", maxCents: 2500, currency: "USD" } })).toBeUndefined();
+  });
+
   it("does not show a guide-only escape room without its group rule while the expiry job is late", async () => {
     const tx = await db.connect();
     try {

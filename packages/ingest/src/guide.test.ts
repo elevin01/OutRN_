@@ -63,4 +63,19 @@ describe("time-limited venue guide", () => {
     expect(open("2026-12-24", 19)).toBe(false);
     expect(open("2026-12-25", 15)).toBe(false);
   });
+
+  it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {
+    const museum = GUIDE.find((v) => v.key === "westchester_childrens_museum")!;
+    const at = (day: number, minute: number) => fromLocal(`2026-12-${day}`, minute, zone);
+    const open = (day: number, minute = 720) => evaluateHours({ osm: museum.hours }, at(day, minute), zone, museum).openNow;
+    for (const day of [22, 24, 25, 31]) expect(open(day), String(day)).toBe(false);
+    expect(open(29, 569)).toBe(false);
+    expect(open(29, 570)).toBe(true);
+    expect(open(29, 1049)).toBe(true);
+    expect(open(29, 1050)).toBe(false);
+    expect(guideFacts(museum, "test", "run", at(30, 720))).toContainEqual(
+      expect.objectContaining({ attribute: "price", value: expect.objectContaining({ min: 16 }) }),
+    );
+    expect(guideFacts(museum, "test", "run", at(31, 0))).toEqual([]);
+  });
 });

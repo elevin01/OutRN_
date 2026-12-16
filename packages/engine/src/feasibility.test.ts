@@ -2870,6 +2870,34 @@ describe("entry requirements for planned outings", () => {
     expect(one(c, afternoon(180, { company: "family", youngestAge: 6 })).unresolved).toContain("ADMISSION_UNCONFIRMED");
   });
 
+  it("requires an explicit family with a minor for restricted events, independently of ticket availability", () => {
+    const c = rules(venue({ kind: "occurrence", category: "event_site", admission: "ticket", hours: null,
+      occurrence: { id: "family", title: "Kids’ countdown", start: fromLocal("2026-12-19", 14 * 60, TZ),
+        end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } }),
+      { familyOnly: true });
+    for (const party of [{ youngestAge: 9 }, { company: "friends", youngestAge: 15 }, { company: "family" },
+      { company: "family", youngestAge: 18 }] as const) {
+      expect(one(c, afternoon(180, party)).excludedBy).toBe("AGE_RESTRICTED");
+    }
+    const family = { company: "family", youngestAge: 9 } as const;
+    expect(one(c, afternoon(180, family))).toMatchObject({ class: "check_first", cta: "book" });
+    c.facts.admission_status = { ...c.facts.admission!, value: { status: "confirmed" } };
+    expect(one(c, afternoon(180, family)).unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(one(c, afternoon(90, family)).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+  });
+
+  it("uses a starting ticket price to rule out a trip without promising a price under the cap", () => {
+    const c = venue({ kind: "occurrence", category: "event_site", admission: "ticket", hours: null,
+      price: { currency: "USD", min: 29.99 },
+      occurrence: { id: "countdown", title: "Countdown", start: fromLocal("2026-12-19", 14 * 60, TZ),
+        end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
+    expect(one(c, afternoon(180, { budget: 25 })).excludedBy).toBe("OVER_BUDGET");
+    const option = one(c, afternoon(180, { budget: 30 }));
+    expect(option.price.text).toBe("from $29.99");
+    expect(option.reasons).not.toContain("FITS_BUDGET");
+    expect(option.unresolved).toContain("PRICE_UNKNOWN");
+  });
+
   it("allows an earlier visit to end at the age cutoff and rejects an evening or overnight visit", () => {
     const c = rules(venue({ category: "bar", hours: "Mo-Su 12:00-03:00" }), { adultsFromHour: 19 });
     const at = (time: string) => one(c, ctx("2026-12-19 " + time, 240, { youngestAge: 20 }));

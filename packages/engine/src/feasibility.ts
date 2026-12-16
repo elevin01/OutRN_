@@ -233,6 +233,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
+  // A child's age alone doesn't imply a family party. For a restricted event require both
+  // signals, and leave the adult accompaniment and ticket check with the visitor.
+  if (entry?.familyOnly && c.kind === "occurrence" && (ctx.company !== "family" || ctx.youngestAge === undefined)) return out("AGE_RESTRICTED");
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
@@ -542,9 +545,11 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   const min = v.min ?? v.max!;
   const max = v.max ?? v.min!;
   const usd = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
-  const text = min === max ? usd(min) : `${usd(min)}–${usd(max)}`;
+  // A starting price can rule out a ticket, but cannot guarantee a seat under the cap.
+  const startingPrice = c.kind === "occurrence" && v.max === undefined;
+  const text = startingPrice ? `from ${usd(min)}` : min === max ? usd(min) : `${usd(min)}–${usd(max)}`;
   if (ctx.budget === "free") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
-  if (typeof ctx.budget === "number") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min <= ctx.budget ? "yes" : "no", free: false };
+  if (typeof ctx.budget === "number") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min > ctx.budget ? "no" : startingPrice ? "unknown" : "yes", free: false };
   return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: false };
 }
 
@@ -586,11 +591,14 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   // Admission
   const adm = fact<{ requirement: string }>(c, "admission");
   const admStatus = fact<{ status: string }>(c, "admission_status");
+  const rules = fact<{ reviewAfter?: string; familyOnly?: true }>(c, "entry_rules");
   let cta: Evaluation["cta"] = "go";
   const req = adm?.value.requirement ?? "unknown";
   if (req === "ticket" || req === "reservation") {
     cta = "book";
-    if (admStatus?.value.status !== "confirmed") unresolved.push("ADMISSION_UNCONFIRMED");
+    // Available tickets cannot confirm that an adult is accompanying the child.
+    const checkParty = c.kind === "occurrence" && rules?.value.familyOnly && !rules.isEstimate;
+    if (admStatus?.value.status !== "confirmed" || checkParty) unresolved.push("ADMISSION_UNCONFIRMED");
   } else if (req === "tour_only") {
     cta = "check";
     unresolved.push("TOUR_ONLY");
@@ -599,7 +607,7 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
     unresolved.push("ADMISSION_UNKNOWN");
   }
 
-  const reviewAfter = fact<{ reviewAfter?: string }>(c, "entry_rules")?.value.reviewAfter;
+  const reviewAfter = rules?.value.reviewAfter;
   if (reviewAfter && Date.parse(reviewAfter) <= +timing.arrival && !unresolved.includes("ADMISSION_UNKNOWN") && !unresolved.includes("ADMISSION_UNCONFIRMED")) {
     cta = "check";
     unresolved.push("ADMISSION_UNCONFIRMED");

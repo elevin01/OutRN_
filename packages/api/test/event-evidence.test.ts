@@ -57,9 +57,13 @@ describe("an event at a venue with its own admission policy", () => {
   });
 
   it("uses the show's own ticket price, confirmation and sold-out status", async () => {
-    const run = await listing({ price: { currency: "USD", min: 25 }, admission: { requirement: "ticket" }, admission_status: { status: "confirmed" } });
+    const run = await listing({ price: { currency: "USD", min: 25, max: 25 }, admission: { requirement: "ticket" }, admission_status: { status: "confirmed" } });
     expect(run({ budget: 20 }).result.excludedBy).toBe("OVER_BUDGET");
     expect(run({ budget: 25 }).card).toMatchObject({ status: "ready", price: { kind: "paid", minCents: 2500 } });
+    // A published minimum alone does not confirm that tickets remain under this cap.
+    const from = await listing({ price: { currency: "USD", min: 25 }, admission: { requirement: "ticket" }, admission_status: { status: "confirmed" } });
+    expect(from({ budget: 25 }).card).toMatchObject({ status: "check_first", price: { kind: "paid", minCents: 2500, maxCents: null } });
+    expect(from({ budget: 25 }).result.unresolved).toContain("PRICE_UNKNOWN");
     const sold = await listing({ admission_status: { status: "sold_out" } });
     expect(sold().result.excludedBy).toBe("EVENT_SOLD_OUT");
   });
