@@ -32,13 +32,14 @@ export const GUIDE: GuideVenue[] = [
     tip: "Walk in for a lane, up to six. $42 Sun–Wed or $50 Thu–Sat per half hour, plus $8 shoes each. Physical ID. 21+ from 7pm.",
   },
   {
-    key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "sports_bar",
+    key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "billiards",
     lat: 40.7188557, lon: -73.9883675, pin: "LES capture, OpenStreetMap node 11918630622",
     url: "https://www.sourmousenyc.com/play", sources: ["https://www.sourmousenyc.com/contact"],
     hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
-    solo: "Try a 15-shot pool challenge. $25/hr Sun–Thu, $35/hr Fri–Sat from 9pm. Ask about minimums and other rates. 21+ after 8pm.",
-    tip: "Play doubles pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for other rates. 21+ after 8pm.",
+    solo: "Practice a solo rack. Call 973-951-4145 about minimums. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. 21+ after 8pm.",
+    date: "Try one-on-one pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for other rates. 21+ after 8pm.",
+    tip: "Try a race to three at pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for rates. 21+ after 8pm.",
   },
   {
     key: "monster_mini_golf_yonkers",

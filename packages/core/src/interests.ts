@@ -157,6 +157,8 @@ export function isDrinkTitle(title: string): boolean {
 export function interestsOf(x: { category: Category; subtype?: string | null; title?: string | null; kinds?: readonly Interest[] }): InterestStrengths {
   const place: InterestStrengths = {};
   add(place, (x.subtype ? ownValue(INTERESTS_OF_SUBTYPE, x.subtype) : undefined) ?? INTERESTS_OF_CATEGORY[x.category]);
+  // Pool can be a standalone activity. At a bar, keep the bar interests too so a drinks skip still counts.
+  if (x.category === "bar" && x.subtype === "billiards") add(place, INTERESTS_OF_CATEGORY.bar);
   if (!x.title && !x.kinds?.length) return place;
   const out = x.title ? interestsOfTitle(x.title) : {};
   for (const kind of x.kinds ?? []) out[kind] = 1;

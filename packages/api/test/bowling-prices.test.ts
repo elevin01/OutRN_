@@ -1,28 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationItem } from "@outrn/contracts";
 import { validateFactValue } from "@outrn/core";
-import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
+import { candidateInterests, evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
 import { guideFacts } from "@outrn/ingest";
 import { GUIDE } from "../../ingest/src/guide-data.js";
 import { toItem } from "../src/map/item.js";
 
-const venue = GUIDE.find((v) => v.key === "gutter_les")!;
+const gutter = GUIDE.find((v) => v.key === "gutter_les")!;
 const timezone = "America/New_York";
 const policies = new Map<string, CategoryPolicy>([["bar", {
   category: "bar", minUsefulMinutes: 45, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: null,
   lastEntryDefaultMinutes: null, activityType: "drink",
 }]]);
 
-function visit(at: string, company: RequestContext["company"], budget: number | "free", conflict = false) {
+function visit(at: string, company: RequestContext["company"], budget: number | "free",
+  { conflict, venue = gutter, taste }: { conflict?: boolean; venue?: typeof gutter; taste?: RequestContext["taste"] } = {}) {
   const now = new Date("2026-12-" + at + ":00-05:00");
   const ctx: RequestContext = {
-    origin: { lat: 40.7185, lon: -73.988 }, now, timezone, mode: "walk", company, budget,
+    origin: { lat: 40.7185, lon: -73.988 }, now, timezone, mode: "walk", company, budget, taste,
     windowMinutes: 90, backBy: new Date(+now + 90 * 60_000),
   };
   const facts: Candidate["facts"] = {};
   for (const f of guideFacts(venue, venue.key, "replay", now)) {
     facts[f.attribute] = { value: f.value, validUntil: f.validUntil ?? null, sources: [f.sourceId],
-      evidenceClass: f.evidenceClass, confidence: f.confidence, independentSources: 1, conflict: f.attribute === "price" && conflict };
+      evidenceClass: f.evidenceClass, confidence: f.confidence, independentSources: 1, conflict: f.attribute === "price" && conflict === true };
   }
   const c: Candidate = { kind: "venue", id: venue.key, venueId: venue.key, name: venue.name, category: venue.category,
     point: { lat: venue.lat, lon: venue.lon }, timezone, facts, boost: 0, excluded: false, hasLandmarkId: false };
@@ -50,17 +51,45 @@ describe("a half-hour LES lane with rental shoes", () => {
       expect(e.reasons).not.toContain("FITS_BUDGET");
     }
     for (const result of [visit("18T19:00", "friends", 20), visit("19T14:00", "family", 20),
-      visit("19T15:00", undefined, 20), visit("18T19:00", "date", 20, true), visit("23T23:10", "alone", 60)]) {
+      visit("19T15:00", undefined, 20), visit("18T19:00", "date", 20, { conflict: true }), visit("23T23:10", "alone", 60)]) {
       expect(result.item?.price).toMatchObject({ minCents: null, maxCents: null });
       expect(result.e.unresolved).toContain("PRICE_UNKNOWN");
     }
     expect(visit("18T19:00", "friends", "free").e.excludedBy).toBe("NOT_FREE");
-    expect(guideFacts(venue, venue.key, "replay", new Date("2026-12-24T05:00:00Z"))).toEqual([]);
+    expect(guideFacts(gutter, gutter.key, "replay", new Date("2026-12-24T05:00:00Z"))).toEqual([]);
   });
 
   it("rejects incomplete weekly rates and a competing fixed amount", () => {
     const p = { unknown: true, currency: "USD", basis: "per_person", lane: { halfHourByDay: [42], shoes: 8 } };
     expect(validateFactValue("price", p)).toBeTruthy();
-    expect(validateFactValue("price", { ...p, ...venue.price, min: 5 })).toBeTruthy();
+    expect(validateFactValue("price", { ...p, ...gutter.price, min: 5 })).toBeTruthy();
+  });
+});
+
+describe("a walk-in pool table on Delancey", () => {
+  const pool = GUIDE.find((v) => v.key === "sour_mouse")!;
+  it("matches players and suggests a game for two without quoting a per-person price", () => {
+    const { e, item } = visit("19T19:00", "date", 10, { venue: pool });
+    expect(candidateInterests(e.candidate).games).toBe(1);
+    expect(item?.copy.sentence).toContain("one-on-one");
+    expect(item?.price).toEqual({ kind: "unknown" });
+    expect(e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(e.reasons).not.toContain("FITS_BUDGET");
+  });
+
+  it("does not promote the bar to a player who also skips drinks", () => {
+    const match = (taste: RequestContext["taste"]) => visit("18T22:45", "alone", 15, { venue: pool, taste }).e;
+    expect(match(new Map([["games", 1]])).tasteLead).toBe("games");
+    const skip = match(new Map([["games", 1], ["drinks", -1]]));
+    expect(skip.scores.taste).toBeLessThanOrEqual(0.5);
+    expect(skip.reasons).not.toContain("TASTE_MATCH");
+  });
+
+  it("keeps the hourly rate distinct from the minimum and respects evening door rules", () => {
+    const { e, item } = visit("18T22:45", "alone", 15, { venue: pool });
+    expect(e.class).toBe("check_first");
+    expect(item?.copy.sentence).toContain("$35");
+    expect(item?.copy.sentence).toContain("minimum");
+    expect(visit("18T22:45", "family", 50, { venue: pool }).e.excludedBy).toBe("AGE_RESTRICTED");
   });
 });

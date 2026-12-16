@@ -35,6 +35,8 @@ describe("interests", () => {
         expect(v).toBeLessThanOrEqual(1);
       }
     }
+    expect(interestsOf({ category: "activity", subtype: "billiards" })).toEqual({ games: 1, sports: 0.5 });
+    expect(interestsOf({ category: "bar", subtype: "billiards" })).toEqual({ games: 1, sports: 0.5, drinks: 1, nightlife: 0.5 });
     expect(interestsOf({ category: "bar" })).toEqual({ drinks: 1, nightlife: 0.5 });
     expect(interestsOf({ category: "gallery" })).toEqual({ art: 1 });
   });
