@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { haversineMetres, isInterest, websiteUrl } from "@outrn/core";
+import { haversineMetres, interestsOf, isInterest, websiteUrl } from "@outrn/core";
 import { ingestExtentFor } from "./pipeline.js";
 import { localShows } from "./local-shows.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
@@ -105,6 +105,27 @@ describe("dated local programs", () => {
       expect(e).toMatchObject({ admission: "ticket", familyOnly: true });
       expect(e.tip).toContain("Adults and kids must enter together");
     }
+  });
+
+  it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
+    const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
+    expect(sets).toHaveLength(7);
+    expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
+    for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
+    expect(sets.filter((e) => e.price)).toMatchObject([{
+      title: expect.stringContaining("Tarantinos NYC"), price: { free: true },
+      start: "2026-12-30T01:30:00.000Z", end: "2026-12-30T04:00:00.000Z",
+    }]);
+    expect(sets.filter((e) => e.title.includes("Quintet"))).toMatchObject([{
+      start: "2026-12-22T01:00:00.000Z", end: "2026-12-22T04:00:00.000Z",
+    }]);
+  });
+
+  it("uses current general admission for the two-hour Dixon Place dance showcase", () => {
+    expect(localShows(now, "les").filter((e) => e.id.startsWith("show:30-30-30:"))).toMatchObject([{
+      start: "2026-12-31T00:00:00.000Z", end: null, typicalMinutes: 120,
+      admission: "ticket", price: { min: 35, max: 40 }, kinds: ["theatre"],
+    }]);
   });
 
   it("treats a billed start as the last opportunity when no finish was published", () => {

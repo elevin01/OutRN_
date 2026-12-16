@@ -5,7 +5,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
-/** Dated programs checked Dec 15, 2026. No ticket inventory or late entry is implied. */
+/** Dated programs checked Dec 15–16, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
@@ -284,6 +284,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // LES capture, OpenStreetMap node 6223203434. Early bird pricing ended Dec 2.
+    show("30-30-30", "2026-12-30", 19 * 60, null, {
+      place: { name: "Dixon Place", lat: 40.7205838, lon: -73.992773 },
+      title: "Watch 30 dance companies perform short pieces at 30-30-30",
+      kinds: ["theatre"], typicalMinutes: 120, admission: "ticket", price: { min: 35, max: 40, currency: "USD" },
+      url: "https://dixonplace.org/performances/303030-2026/",
+      tip: "Doors at 6:45. About two hours. $35 advance or $40 at the door. Check fees and student, senior or IDNYC discounts.",
+      evidence: "Dixon Place lists a 7pm performance, estimated two hours with intermission. Discount tickets $25 advance or $30 at the door.",
+    });
+
     // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
     const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
     for (const [slug, date, doors, title, advance, door] of [

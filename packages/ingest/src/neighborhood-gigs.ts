@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–16, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -15,6 +15,32 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     events.push({
       kinds: ["live_music"], ...listing, atBar: true, id: `gig:${key}:${date}:${open}`,
       start: start.toISOString(), end: end?.toISOString() ?? null,
+    });
+  }
+
+  if (area === undefined || area === "les") {
+    // LES capture, OpenStreetMap node 6991451741. Only dated listings from the Dec 16 calendar.
+    const place = { name: "11th St. Bar", lat: 40.7280803, lon: -73.9812286 };
+    const url = "https://11thstbar.com/new-york-east-village-11th-st-bar-events";
+    for (const [day, start, end, title, tip] of [
+      [16, 1230, 1380, "Hear the Phil Kadet Quartet play A Charlie Brown Christmas", "Bobby Butler and Brian Senders join Kadet."],
+      [17, 1260, 1380, "Catch the Hugh Pool Band playing Delta blues and rock", "Listen for Pool’s steel resonator guitar."],
+      [20, 1080, 1260, "Sing Christmas carols with P.J. O’Connor’s band", "Join the neighborhood singalong at 6pm."],
+      [21, 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
+      [22, 1230, 1380, "Catch Chris Campion’s originals and covers", "Stay for the stories between songs."],
+      [23, 1230, 1380, "Hear the Mark McKay Band play roots rock", "McKay plays with a rotating lineup."],
+    ] as const) {
+      gig("11th-st", "2026-12-" + day, start, end, {
+        place, url, title,
+        tip: tip + " Call 212-982-3929 to check the cover, age rules and seating.",
+        evidence: "11th St. Bar lists the start and finish at 510 E 11th St. No cover price or age policy listed for this show. https://11thstbar.com/",
+      });
+    }
+    gig("11th-st", "2026-12-29", 1230, 1380, {
+      place, url, title: "Hear Tarantinos NYC play surf guitar and soundtrack themes",
+      price: { free: true },
+      tip: "Two sets from 8:30pm. No cover. Call 212-982-3929 about age rules, seating and any drink minimum.",
+      evidence: "The Dec 29 listing specifically states no cover for Tarantinos NYC. Contact details at https://11thstbar.com/",
     });
   }
 
