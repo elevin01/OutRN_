@@ -63,6 +63,9 @@ const EventInput = z
     typicalMinutes: z.number().int().min(1).max(480).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
+    /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
+     * with no age stated, it is probably 21+ for a party with a minor (an estimate, never an exclusion). */
+    atBar: z.literal(true).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
     price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).optional(), currency: z.literal("USD") }).strict()]).optional(),
     place: Place,
@@ -137,7 +140,7 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   return { index, input: e, start, end, url, kinds: kinds as Interest[], venueId };
 }
 
-/** The facts an event states about itself, and the one age estimate a drink event at a site of its own gets. */
+/** The facts an event states about itself, and the one age estimate a drink event, or one held in a bar, at a site of its own gets. */
 function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId: string, runId: string, now: Date): FactInput[] {
   const e = c.input;
   const evidence = e.evidence ? `${sourceId}: ${e.evidence}` : `${sourceId} event ${e.id}`;
@@ -168,9 +171,12 @@ function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId:
   if (e.minAge !== undefined) out.push(pub("age_limit", { minAge: e.minAge }, 0.9));
   else if (titleAge) out.push({ ...pub("age_limit", { minAge: Number(titleAge[1]) }, 0.8), evidence: `title: ${JSON.stringify(e.title)}` });
   // Drink is the event: with no age stated, it is probably 21+ (the engine reads any event so, wherever
-  // it is held; a site of its own keeps the estimate on record).
+  // it is held; a site of its own keeps the estimate on record). So is one held in a bar: its site is a
+  // separate event_site, so the bar's own caution for a party with a minor would not reach it.
   else if (atSite && (isDrinkTitle(e.title) || e.kinds?.includes("drinks"))) {
     out.push({ ...pub("age_limit", { minAge: 21 }, 0.5), evidenceClass: "estimate", sourceId: "category_policy", lineageGroup: "category_policy", evidence: `drink event at a site of its own, no age stated: ${JSON.stringify(e.title)}` });
+  } else if (atSite && e.atBar) {
+    out.push({ ...pub("age_limit", { minAge: 21 }, 0.5), evidenceClass: "estimate", sourceId: "category_policy", lineageGroup: "category_policy", evidence: `held in a bar, no age stated: ${JSON.stringify(e.title)}` });
   }
   return out;
 }

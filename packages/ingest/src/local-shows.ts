@@ -18,60 +18,61 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "yonkers") {
-    // 92 Main Street, Westchester KidsOutAndAbout venue directory.
+    // 92 Main Street, Westchester KidsOutAndAbout venue directory. A brewery: a listing that states
+    // no age is a question for a party with a minor (atBar), as it would be at the bar itself.
     const place = { name: "Yonkers Brewing Co.", lat: 40.934397, lon: -73.902822 };
     const base = "https://www.yonkersbrewing.com/event-details-registration/";
     show("drag", "2026-12-18", 20 * 60, 23 * 60, {
-      place, title: "Catch Angel Elektra and Shay D’Pines on drag night",
+      place, atBar: true, title: "Catch Angel Elektra and Shay D’Pines on drag night",
       kinds: ["theatre", "nightlife"], admission: "reservation", price: { free: true },
       url: base + "drag-show-with-angel-elektra-shay-dpines-2",
       tip: "RSVP for a two-hour table. Late cancellations or no-shows cost $20 per guest. Check age rules.",
       evidence: "Yonkers Brewing lists free admission, table bookings and a Friday drag show from 8 to 11 pm.",
     });
     show("cutlass", "2026-12-19", 20 * 60, 23 * 60, {
-      place, title: "Dance to DJ Frankie Cutlass’s Christmas freestyle set",
+      place, atBar: true, title: "Dance to DJ Frankie Cutlass’s Christmas freestyle set",
       kinds: ["nightlife"], minAge: 0, admission: "ticket", price: { min: 20, max: 50, currency: "USD" },
       url: base + "freestyle-christmas-party-with-dj-frankie-cutlass",
       tip: "Doors at 7, records at 8. Pick general admission or a VIP table and check the final ticket fees.",
       evidence: "All ages. The ticket page lists $20 to $50, with music starting an hour after doors.",
     });
     show("aspen", "2026-12-20", 12 * 60, 15 * 60, {
-      place, title: "Wear your ski gear to a daytime DJ party with snow machines",
+      place, atBar: true, title: "Wear your ski gear to a daytime DJ party with snow machines",
       kinds: ["nightlife"], minAge: 0, admission: "reservation", price: { free: true },
       url: base + "aspen-ski-party",
       tip: "The Aspen party runs from noon to 3. RSVP for entry and arrive early if you want a table.",
       evidence: "Free all-ages ski party. The venue asks for RSVPs but does not hold seats.",
     });
     show("icing", "2026-12-22", 19 * 60, 21 * 60, {
-      place, title: "Decorate four sugar cookies with Andy Ortega",
+      place, atBar: true, title: "Decorate four sugar cookies with Andy Ortega",
       kinds: ["art", "food"], admission: "ticket", price: { min: 44.65, currency: "USD" },
       url: base + "holiday-cookie-decorating-class-with-andy-ortega",
       tip: "Try icing snowflakes and mittens from scratch. Beginners welcome. Check age rules and book one of 26 seats.",
       evidence: "Two-hour cookie class. Listed seat price $40 plus $3.56 tax and a $1.09 ticket fee.",
     });
     show("vinyl", "2026-12-26", 20 * 60, 23 * 60, {
-      place, title: "Dance to three decades of vinyl with DJ Vinnie Campisi",
+      place, atBar: true, title: "Dance to three decades of vinyl with DJ Vinnie Campisi",
       kinds: ["nightlife"], minAge: 0, admission: "reservation", price: { free: true },
       url: base + "vinyl-night-with-dj-vinnie-campisi-1",
       tip: "Doors at 7 for an 8 pm set of freestyle and ’70s to ’90s records. An RSVP won’t hold a table.",
       evidence: "Free all-ages vinyl night. The venue requests RSVPs and does not reserve tables with them.",
     });
     show("noon-year", "2026-12-31", 12 * 60, 15 * 60, {
-      place, title: "Count down to a 2 pm New Year’s Eve keg drop with the kids",
+      place, atBar: true, title: "Count down to a 2 pm New Year’s Eve keg drop with the kids",
       kinds: ["festivals"], admission: "reservation", minAge: 0, forKids: true,
       url: base + "family-noon-years-eve-1",
       tip: "Pick the noon family party when you reserve a table. Check costs with the brewery before going.",
       evidence: "Family Noon Year’s Eve, all ages. Noon to 3 pm with the countdown at 2. No admission price posted.",
     });
     show("westford", "2027-01-09", 19 * 60, 19 * 60 + 50, {
-      place, title: "Watch John Westford perform close-up magic at your table",
+      place, atBar: true, title: "Watch John Westford perform close-up magic at your table",
       kinds: ["theatre", "comedy"], admission: "ticket", price: { min: 27.90, currency: "USD" },
       url: base + "the-magic-of-john-westford-1",
       tip: "Only 25 seats in the speakeasy. Check age limits before booking this 50-minute show.",
       evidence: "The venue lists a $25 ticket, $2.22 tax and $0.68 in fees.",
     });
     show("dowdy", "2027-01-15", 20 * 60 + 30, 23 * 60, {
-      place, title: "Join Tray Dowdy for three comics and DJ JoJo",
+      place, atBar: true, title: "Join Tray Dowdy for three comics and DJ JoJo",
       kinds: ["comedy", "nightlife"], admission: "ticket", price: { min: 25, max: 50, currency: "USD" },
       url: base + "comedy-brew",
       tip: "Doors at 7 for first-come seating, comedy at 8:30. VIP costs $200 for four. Check fees and age rules.",
@@ -81,7 +82,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2027-01-23", "saturday", 5, 17], ["2027-01-24", "sunday", 7, 16],
     ] as const) {
       show("school-of-rock", date, 12 * 60, close * 60, {
-        place, title: `Hear ${bands} Briarcliff Manor School of Rock bands play their season finale`,
+        place, atBar: true, title: `Hear ${bands} Briarcliff Manor School of Rock bands play their season finale`,
         kinds: ["live_music"], minAge: 0, admission: "reservation",
         url: base + "school-of-rock-briarcliff-manor-season-end-show-" + day,
         tip: "The first student band starts as doors open at noon. RSVP and check the cover with the venue.",
@@ -96,7 +97,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2026-12-22", "edan8m3c9k2nxwzjb4lfxg6g9fxl3m"],
     ] as const) {
       show("riverdale-open-mic", date, 21 * 60, 23 * 60 + 59, {
-        place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 },
+        place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 }, atBar: true,
         title: "Catch Eric Sullivan’s open mic in Riverdale",
         kinds: ["live_music", "nightlife"], url: "https://www.anbealbochtcafe.com/events-programs/" + slug,
         tip: "Listen from the café or ask about signing up. Call 718-884-7127 for the cover and door rules.",
