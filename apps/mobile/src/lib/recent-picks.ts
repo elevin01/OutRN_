@@ -64,7 +64,7 @@ function intent(q: RecommendationRequest) {
     q.areaId, q.origin?.lat, q.origin?.lon, q.travelMode,
     q.windowMinutes, q.at, q.backBy,
     q.budget ?? { kind: "any" }, q.mood, q.company, q.youngestAge,
-    q.visitStyle ?? "dine_in",
+    q.visitStyle ?? "dine_in", q.eventsOnly ?? false,
     sorted(q.categories), sorted(q.cuisines), sorted(q.diets), sorted(q.features),
   ]);
 }
@@ -85,7 +85,6 @@ export function createRecentPicks() {
   function prepare(body: RecommendationsBody, now = Date.now()) {
     if ("cursor" in body) return { request: body, query: undefined };
     const { seenIds: _old, ...query } = body;
-    if (query.eventsOnly) return { query, request: query };
     const key = intent(query);
     if (key !== active) {
       shown.clear();
