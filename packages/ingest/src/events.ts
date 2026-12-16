@@ -59,6 +59,8 @@ const EventInput = z
     selfPaced: z.literal(true).optional(),
     outdoors: z.literal(true).optional(),
     tip: text(125).optional(),
+    /** Local guide estimate for a set without a published finish. */
+    typicalMinutes: z.number().int().min(1).max(480).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
@@ -155,7 +157,7 @@ function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId:
   });
   const out: FactInput[] = [];
   if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
-  if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip }, 0.6), evidenceClass: "estimate" });
+  if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forKids) out.push(pub("audience", { kids: true }, 0.8));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));

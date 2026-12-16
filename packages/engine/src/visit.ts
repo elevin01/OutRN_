@@ -96,7 +96,7 @@ export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visi
   const min = t.minUsefulMinutes;
   if (c.kind === "occurrence" && c.occurrence) {
     const o = c.occurrence;
-    const length = o.end ? minutesBetween(o.start, o.end) : TYPICAL_MINUTES[c.category];
+    const length = t.closesAt ? minutesBetween(o.start, t.closesAt) : TYPICAL_MINUTES[c.category];
     return { style: "event", minMinutes: min, typicalMinutes: Math.max(min, length), isEstimate: !o.end };
   }
   if (isTakeout(c, ctx)) return { style: "takeout", minMinutes: min, typicalMinutes: Math.max(min, TAKEOUT_TYPICAL_MINUTES), isEstimate: true };
@@ -108,7 +108,7 @@ export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visi
   // A sourced session length is more useful than the generic category duration.
   const tip = hasOutingTipAt(c, t.arrival) ? c.facts.outing_tip : undefined;
   const suggested = (tip?.value as { typical?: number } | undefined)?.typical;
-  if (tip && !t.minUsefulIsEstimate) {
+  if (tip && suggested === undefined && !t.minUsefulIsEstimate) {
     return { style: "visit", minMinutes: min, typicalMinutes: min, isEstimate: true };
   }
   const hour = localClock(t.arrival, ctx.timezone).hour;

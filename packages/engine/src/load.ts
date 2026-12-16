@@ -132,6 +132,7 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
     const venueFacts = toFacts(v.facts, now);
     const facts = { ...venueFacts };
     delete facts.opening_hours; // an occurrence has its own times
+    delete facts.outing_tip; // the host's drop-in idea and duration do not describe its show
     for (const f of factsByOccurrence.get(o.id) ?? []) {
       if (f.valid_until && f.valid_until <= now) continue; // expiry enforced at request time, as for venue facts
       facts[f.attribute] = { value: f.value, confidence: Number(f.confidence), evidenceClass: f.evidence_class, validUntil: f.valid_until, independentSources: f.independent_sources, sources: f.source_ids, conflict: f.conflict, verifiedAt: f.verified_at };

@@ -10,7 +10,7 @@ import { applyGuideClosures } from "../src/guide-closures.js";
 import { expireGuideFacts, ingestGuide } from "../src/guide.js";
 import { GUIDE } from "../src/guide-data.js";
 import { ingestOsmArea } from "../src/pipeline.js";
-import { seasonalEvents } from "../src/seasonal.js";
+import { guideEvents } from "../src/seasonal.js";
 
 const BASE = process.env["DATABASE_URL"] ?? "postgres://outrn@127.0.0.1:54329/outrn";
 const available = await testDatabaseAvailable(BASE);
@@ -35,7 +35,7 @@ describe.skipIf(!available)("local guide replay", () => {
     const area = "white_plains";
     const before = await getArea(db, "yonkers");
     const n = GUIDE.filter((v) => v.area === area).length;
-    const listing = seasonalEvents(now);
+    const listing = guideEvents(now);
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
     expect(initial.inserted).toBeGreaterThan(0);
@@ -44,9 +44,9 @@ describe.skipIf(!available)("local guide replay", () => {
       `select s.raw->'tags'->>'website' as identity_url, fp.id as registered, v.facts_doc->'website'->'value'->>'value' as card_url
          from source_entities s join entity_links l on l.source_entity_id = s.id and l.superseded_by is null
          join venues v on v.id = l.venue_id left join firstparty_sites fp on fp.venue_id = v.id
-        where s.source_id = 'local_guide' and s.external_id = 'vash_church_street'`,
+        where s.source_id = 'local_guide' and s.external_id in ('city_center_atrium_art', 'vash_church_street') order by s.external_id`,
     );
-    expect(mural.rows).toEqual([{ identity_url: null, registered: null, card_url: GUIDE.find((v) => v.key === "vash_church_street")!.url }]);
+    expect(mural.rows).toEqual(["city_center_atrium_art", "vash_church_street"].map((key) => ({ identity_url: null, registered: null, card_url: GUIDE.find((v) => v.key === key)!.url })));
     expect(await ingestGuide(db, area, now)).toMatchObject({ inserted: 0, retired: 0 });
     expect((await db.query("select id from occurrences where recurrence_key like 'local_guide:%'")).rowCount).toBe(listing.length);
     expect((await db.query("select id from venues where publish_state='eligible' and facts_doc ? 'outing_tip'")).rowCount).toBe(n);

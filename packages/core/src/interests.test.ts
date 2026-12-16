@@ -8,6 +8,25 @@ describe("interests", () => {
     for (const k of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", ""]) expect(isInterest(k), k).toBe(false);
   });
 
+  it("recognizes the activity even at an unlikely host", () => {
+    for (const subtype of ["pottery_painting", "plaster_painting", "art_cafe"]) {
+      expect(interestsOf({ category: "activity", subtype })).toEqual({ art: 1, games: 0.5 });
+    }
+    for (const title of ["Paint-your-own pottery", "Hand-building with clay", "Wheel throwing", "Ceramics workshop"]) {
+      expect(interestsOf({ category: "cafe", title }).art).toBe(1);
+    }
+    for (const subtype of ["archery", "pickleball", "roller_skating", "badminton"]) {
+      expect(interestsOf({ category: "activity", subtype }).sports).toBe(1);
+    }
+    expect(interestsOfTitle("Intro to archery").sports).toBe(1);
+    for (const title of ["Pop-up band on the pier", "Acoustic jam session", "Live set at the bakery"]) {
+      expect(interestsOfTitle(title).live_music).toBe(1);
+    }
+    for (const title of ["Resistance bands class", "Rubber band printing", "Ceramics sale", "Pottery Barn"]) {
+      expect(interestsOfTitle(title)).toEqual({});
+    }
+  });
+
   it("map every category, and only onto interests", () => {
     for (const category of CATEGORIES) {
       for (const [k, v] of Object.entries(interestsOf({ category }))) {

@@ -43,7 +43,7 @@ describe("Westchester seasonal visits", () => {
 
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
-    for (const date of ["2026-12-21", "2026-12-22", "2026-12-24", "2026-12-31", "2027-01-01"]) {
+    for (const date of ["2026-12-21", "2026-12-24", "2026-12-31", "2027-01-01"]) {
       expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
     }
     expect(on("2027-01-03")).toHaveLength(2);
@@ -54,8 +54,8 @@ describe("Westchester seasonal visits", () => {
   });
 
   it("splits the rink's day and night sessions and makes no claim that skaters can walk in", () => {
-    const skating = visits.filter((e) => e.kinds?.includes("sports"));
-    expect(skating).toHaveLength(8);
+    const skating = visits.filter((e) => e.id.startsWith("murray-"));
+    expect(skating).toHaveLength(10);
     expect(skating.every((e) => e.admission === undefined)).toBe(true);
     expect(skating.slice(3)).toMatchObject([
       { start: "2026-12-18T15:00:00.000Z", end: "2026-12-18T17:00:00.000Z", price: { min: 14, currency: "USD" } },
@@ -63,6 +63,20 @@ describe("Westchester seasonal visits", () => {
       { start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T19:00:00.000Z" },
       { start: "2026-12-20T01:30:00.000Z", end: "2026-12-20T03:30:00.000Z" },
       { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z" },
+      { start: "2026-12-22T15:00:00.000Z", end: "2026-12-22T17:00:00.000Z" },
+      { start: "2026-12-23T15:00:00.000Z", end: "2026-12-23T17:00:00.000Z" },
     ]);
+  });
+
+  it("only includes unrestricted Ebersole sessions and ends the discount at the end of the hour", () => {
+    const skating = visits.filter((e) => e.id.startsWith("ebersole-"));
+    expect(skating.every((e) => e.admission === undefined && e.outdoors && e.selfPaced)).toBe(true);
+    expect(skating).toMatchObject([
+      { start: "2026-12-18T22:50:00.000Z", end: "2026-12-18T23:50:00.000Z", price: { min: 6 } },
+      { start: "2026-12-19T01:15:00.000Z", end: "2026-12-19T03:15:00.000Z", price: { min: 12 } },
+      { start: "2026-12-19T18:00:00.000Z", end: "2026-12-19T20:00:00.000Z", price: { min: 12 } },
+      { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z", price: { min: 12 } },
+    ]);
+    expect(seasonalEvents(new Date(skating[0]!.end!)).some((e) => e.id === skating[0]!.id)).toBe(false);
   });
 });

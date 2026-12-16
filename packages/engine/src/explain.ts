@@ -72,6 +72,23 @@ function checkInFor(e: Evaluation) {
   return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
 }
 
+/** The actual window in which a full session would fit, not a claim about
+ * the operator's booking calendar. Check-in already precedes t.arrival. */
+function startWindow(e: Evaluation, tz: string): string {
+  const t = e.timing;
+  const c = e.candidate;
+  if (!t || c.kind !== "venue" || t.minUsefulIsEstimate ||
+      (c.category !== "activity" && c.category !== "arcade" && c.category !== "bowling" && !checkInFor(e))) return "";
+  const admission = (c.facts.admission?.value as { requirement?: string })?.requirement;
+  if (admission !== "ticket" && admission !== "reservation" && admission !== "reservation_available") return "";
+  const byDuration = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  const latest = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
+  if (latest < t.arrival) return "";
+  const from = fmtTime(t.arrival, tz);
+  const until = fmtTime(latest, tz);
+  return from === until ? ` Only a ${from} start fits. Confirm first.` : ` Check for a start between ${from} and ${until}.`;
+}
+
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
 export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
@@ -105,7 +122,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
       pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
     const suggestion = company === "alone" && idea.solo ? idea.solo : idea.text;
-    add("OUTING_IDEA", (fits ? session.text : suggestion) + pair);
+    add("OUTING_IDEA", (fits ? session.text : suggestion + startWindow(e, tz)) + pair);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
@@ -169,7 +186,9 @@ export function caveatNotes(e: Evaluation): Note[] {
   const age = ageLimitOf(e.candidate)?.minAge ?? 0;
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
-  const own: Partial<Record<ReasonCode, string>> = { AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
+  const own: Partial<Record<ReasonCode, string>> = {
+    ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
+    AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
     code,
     text: own[code] ?? UNRESOLVED_TEXT[code] ?? code.toLowerCase().replace(/_/g, " "),
@@ -279,7 +298,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   // With a back-by time, the deadline already leaves room for the (estimated) trip back.
   const forTripBack = !byClose && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
   const byDeadline = f.getTime() === t.deadline.getTime();
-  const why = byClose ? (o ? ", when it ends" : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const why = byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });

@@ -8,7 +8,7 @@ import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
-import { FOOD_CATEGORIES, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -41,12 +41,12 @@ function daylightOn(c: Candidate, at: Date): { rise: Date; set: Date } | null {
  * A daylight visit to a park with no hours of its own: from arrival (or sunrise, if that still fits)
  * to sunset or the user's deadline. Null when the visit does not fit in daylight.
  */
-function daylightVisit(c: Candidate, arrival: Date, deadline: Date, minUsefulMinutes: number): { opensAt: Date | null; dusk: Date } | null {
+function daylightVisit(c: Candidate, arrival: Date, deadline: Date, minimumAt: (at: Date) => number): { opensAt: Date | null; dusk: Date } | null {
   const sun = daylightOn(c, arrival);
   if (!sun || arrival >= sun.set) return null;
   const opensAt = arrival < sun.rise ? sun.rise : null;
   const end = sun.set < deadline ? sun.set : deadline;
-  return minutesBetween(opensAt ?? arrival, end) >= minUsefulMinutes ? { opensAt, dusk: sun.set } : null;
+  return minutesBetween(opensAt ?? arrival, end) >= minimumAt(opensAt ?? arrival) ? { opensAt, dusk: sun.set } : null;
 }
 
 /**
@@ -318,7 +318,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const minPub = fact<{ minutes: number }>(c, "min_useful_minutes");
   const takingOut = isTakeout(c, ctx);
   const categoryMinutes = unlistedProgramme ? Math.max(policy.minUsefulMinutes, ownValue(UNLISTED_PROGRAMME_MINUTES, c.category) ?? 0) : policy.minUsefulMinutes;
-  const minUsefulMinutes = takingOut ? TAKEOUT_MINUTES : minPub && !minPub.isEstimate ? minPub.value.minutes : categoryMinutes;
+  // Waiting for the building, kitchen or daylight may cross a local midnight.
+  // The shortened visit is available only on the day the activity runs.
+  const minimumAt = (at: Date) => {
+    if (takingOut) return TAKEOUT_MINUTES;
+    if (minPub && !minPub.isEstimate) return minPub.value.minutes;
+    const tip = c.kind === "venue" && hasOutingTipAt(c, at) ? c.facts.outing_tip : undefined;
+    return (tip?.value as { suggestedMinimum?: number })?.suggestedMinimum ?? categoryMinutes;
+  };
   const minUsefulIsEstimate = takingOut || !(minPub && !minPub.isEstimate);
 
   let closesAt: Date | null = null;
@@ -346,12 +353,13 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
       if (o.lateEntry !== true && (o.entryCutoff || o.lateEntry === false || !walkInPopUp)) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
-    const end = o.end ?? addMinutes(o.start, 120);
+    const estimatedMinutes = (c.facts.outing_tip?.value as { typical?: number })?.typical;
+    const end = o.end ?? addMinutes(o.start, estimatedMinutes ?? 120);
     if (!o.end) unresolved.push("HOURS_APPROXIMATE");
-    // A small overrun of the user's own deadline is tolerated, and a walk-in pop-up is left when it is
+    // Only a flexible window has grace. A return deadline is firm. A walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
-    if ((end > addMinutes(userDeadline, 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
+    if ((end > addMinutes(userDeadline, ctx.backBy ? 0 : 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
     // Arriving early is waiting, not useful time: useful time starts at the event.
     const effectiveStart = arrival < o.start ? o.start : arrival;
     latestFinish = end < deadline ? end : deadline;
@@ -364,7 +372,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    const timing: TimingBase = { travel, departAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    const timing: TimingBase = { travel, departAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 
@@ -375,7 +383,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (k === null) return { latestArrival: null };
     if (k === "closed") return "KITCHEN_CLOSED";
     if (k.opensAt && k.opensAt > arrival) {
-      if (minutesBetween(k.opensAt, deadline) < minUsefulMinutes) return "KITCHEN_CLOSED";
+      if (minutesBetween(k.opensAt, deadline) < minimumAt(k.opensAt)) return "KITCHEN_CLOSED";
       arrival = k.opensAt;
       reasons.push("WAIT_FOR_OPENING");
     }
@@ -384,7 +392,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Daylight limits viewing even if a second source supplies building hours.
   const art = isStreetArt(c);
-  const viewing = art ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null;
+  const viewing = art ? daylightVisit(c, arrival, deadline, minimumAt) : null;
   if (art && !viewing) return out("NOT_ENOUGH_TIME");
   const hoursFact = fact(c, "opening_hours");
   if (!hoursFact || !isHoursValue(hoursFact.value)) {
@@ -393,11 +401,12 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // names, and the visit ends by dusk. After dark, or with too little daylight left,
     // its hours stay unknown: a city park open till 1am is still an option to check. A garden is not
     // assumed open: a community garden opens on the days it posts.
-    const daylight = viewing ?? (openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minUsefulMinutes) : null);
+    const daylight = viewing ?? (openDawnToDusk(c) ? daylightVisit(c, arrival, deadline, minimumAt) : null);
     if (daylight) {
       if (daylight.opensAt) reasons.push("WAIT_FOR_OPENING");
       reasons.push("DAWN_TO_DUSK");
       const at = daylight.opensAt ?? arrival;
+      const minUsefulMinutes = minimumAt(at);
       const finishAt = daylight.dusk < deadline ? daylight.dusk : deadline;
       const useful = minutesBetween(at, finishAt);
       if (useful < minUsefulMinutes + 20 && finishAt < userDeadline) reasons.push("CLOSES_SOON");
@@ -410,6 +419,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const kitchen = kitchenGate();
     if (typeof kitchen === "string") return out(kitchen);
     // No closing constraint known: useful time is bounded by the deadline only.
+    const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
     if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
@@ -431,6 +441,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     unresolved.push("HOURS_UNKNOWN");
     const kitchen = kitchenGate();
     if (typeof kitchen === "string") return out(kitchen);
+    const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
     if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
     return finish(c, ctx, reasons, unresolved, { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot }, 0);
@@ -443,7 +454,13 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // would put the session just after opening. Travel can happen before opening.
     const earliestStart = lead ? addMinutes(ev.interval.open, lead) : ev.interval.open;
     if (earliestStart > arrival) {
-      if (minutesBetween(ev.interval.open, deadline) < minUsefulMinutes) return out("CLOSED_ON_ARRIVAL");
+      // The dining room can open before midnight and the kitchen after it.
+      // Only reject early when the final start couldn't unlock a shorter visit.
+      if (minutesBetween(ev.interval.open, deadline) < minimumAt(earliestStart)) {
+        const service = kitchenAt(c, earliestStart);
+        if (!service || service === "closed" || !service.opensAt ||
+            minutesBetween(service.opensAt, deadline) < minimumAt(service.opensAt)) return out("CLOSED_ON_ARRIVAL");
+      }
       arrival = earliestStart;
       if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
     }
@@ -478,6 +495,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     }
     latestFinish = effectiveClose < deadline ? effectiveClose : deadline;
   }
+  const minUsefulMinutes = minimumAt(arrival);
   const useful = minutesBetween(arrival, latestFinish);
   if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
   // A binding closure is this visit's closing time, shown and reasoned about like one.

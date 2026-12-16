@@ -22,7 +22,7 @@ import { categoryEvidence, categoryFromOsmTags, subtypeFromOsmTags } from "@outr
  * facts, or store them differently (per-record claims): the next ingest then re-normalizes every
  * record in its capture, not only the edited ones.
  */
-export const OSM_NORMALIZE_VERSION = "2026-10-29.3";
+export const OSM_NORMALIZE_VERSION = "2026-12-15.1";
 
 export interface OsmRecord {
   externalId: string;
@@ -577,6 +577,8 @@ export function normalizeOsm(rec: OsmRecord, now = new Date()): OsmNormalized {
   else if (t["leisure"] === "escape_game") est("admission", { requirement: "reservation" }, 0.6); // escape rooms are booked by the slot
   else if (t["amenity"] === "karaoke_box") est("admission", { requirement: "reservation_available" }, 0.45);
   else if (category && ["cafe", "bar", "dessert", "bookshop", "library", "park", "viewpoint", "waterfront", "market", "community"].includes(category)) est("admission", { requirement: "walk_in" }, 0.55);
+  // Public access says nothing about open sessions, equipment or available slots.
+  else if (category === "activity" && t["leisure"] === "sports_centre" && subtype !== "climbing") est("admission", { requirement: "unknown" }, 0.2);
   else if (category && ["bowling", "arcade", "nightclub", "activity"].includes(category)) est("admission", { requirement: "walk_in" }, 0.45);
   // A commercial art gallery is open to walk in during its hours (a charge or fee=yes made it a ticket above).
   else if (category === "gallery" && t["tourism"] === "gallery") est("admission", { requirement: "walk_in" }, 0.5);

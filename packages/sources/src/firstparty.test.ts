@@ -148,6 +148,34 @@ describe("a venue's own events: where its site lists them, and what each says", 
     expect(eventsFeedOf('<a href="/broome/events.ICS">All events</a>', home)).toEqual({ format: "ical", url: home + "broome/events.ICS", inferred: true });
   });
 
+  it("finds public studio sessions and small-room gigs while preferring a full calendar", () => {
+    const featured = '<a href="/workshop/make-a-mug">Book</a>';
+    for (const path of ["pottery/classes", "workshops", "drop-ins", "class-schedule", "open-play", "public-skating", "live-music", "lineup", "pop-ups"]) {
+      const html = featured + `<a href="/${path}">Dates</a>`;
+      expect(eventsFeedOf(html, home)).toEqual({ format: "page", url: home + path });
+      expect(eventsFeedOf(html + '<a href="/events">All</a>', home)).toEqual({ format: "page", url: home + "events" });
+      expect(eventsFeedOf(html + '<a href="/classes.ics">Subscribe</a>', home)).toEqual({ format: "ical", url: home + "classes.ics", inferred: true });
+    }
+    for (const path of ["/private/classes", "/private-workshops", "/classes.ics?class_id=1", "/workshops.ics?workshop_id=42", "//elsewhere.org/drop-ins"]) {
+      expect(eventsFeedOf(`<a href="${path}">Link</a>`, home)).toBeUndefined();
+    }
+  });
+
+  it("never lets a single session download displace the venue's listing page", () => {
+    const listing = '<a href="/events">All events</a>';
+    for (const href of [
+      "/classes.ics?class=42", "/workshops.ics?workshop=123", "/gigs.ics?gigId=5",
+      "/drop-ins.ics?v=2&amp;session_id=9", "/live-music.ics?gig=3", "/classes.ics?class%5Fid=1",
+    ]) {
+      for (const link of [`<a href="${href}">Save</a>`, `<link type="text/calendar" href="${href}">`]) {
+        expect(eventsFeedOf(link, home), link).toBeUndefined();
+        expect(eventsFeedOf(link + listing, home), link).toEqual({ format: "page", url: home + "events" });
+      }
+    }
+    expect(eventsFeedOf('<a href="/classes.ics?category=42">All classes</a>', home))
+      .toEqual({ format: "ical", url: home + "classes.ics?category=42", inferred: true });
+  });
+
   it("ignores individual downloads, credentials, other origins, private pages and malformed links", () => {
     for (const href of [
       "/event/hamlet.ics", "/events.ics?event_id=42", "/private/events.ics", "/private/calendar", "/events/private-hire",

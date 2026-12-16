@@ -1,11 +1,19 @@
 import type { GuideVenue } from "./guide.js";
 
+import { CRAFT_GUIDE } from "./guide-crafts.js";
+import { RECREATION_GUIDE } from "./guide-recreation.js";
+import { QUICK_GUIDE } from "./guide-quick.js";
+import { SHORT_GUIDE } from "./guide-short.js";
 import { FOOD_GUIDE } from "./guide-food.js";
 import { EXTRA_GUIDE } from "./guide-extras.js";
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
   ...FOOD_GUIDE,
+  ...CRAFT_GUIDE,
+  ...RECREATION_GUIDE,
+  ...SHORT_GUIDE,
+  ...QUICK_GUIDE,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",
@@ -13,16 +21,18 @@ export const GUIDE: GuideVenue[] = [
     sources: ["https://gutterbarbowl.com/gutter-faq", "https://gutterbarbowl.com/les-party-info"],
     hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 19,
-    tip: "Put your name down for a bowling lane, up to six players. Bring physical ID. Ages 21+ from 7pm.",
+    minimum: 30,
+    solo: "Ask the wait for a half-hour lane. With shoes, $50 Sun–Wed or $58 Thu–Sat. Physical ID. 21+ from 7pm.",
+    tip: "Walk in for a lane, up to six. $42 Sun–Wed or $50 Thu–Sat per half hour, plus $8 shoes each. Physical ID. 21+ from 7pm.",
   },
   {
     key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "sports_bar",
     lat: 40.7188557, lon: -73.9883675, pin: "LES capture, OpenStreetMap node 11918630622",
-    url: "https://www.sourmousenyc.com/play",
+    url: "https://www.sourmousenyc.com/play", sources: ["https://www.sourmousenyc.com/contact"],
     hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
     solo: "Try to clear a rack of pool in 15 shots. Tables are first come, first served, $25/hour Sun–Thu. Expect 21+ after 8pm.",
-    tip: "Play pool, then challenge the winners at ping pong. Tables are first come, first served. Expect 21+ after 8pm.",
+    tip: "Play doubles pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for other rates. 21+ after 8pm.",
   },
   {
     key: "monster_mini_golf_yonkers",
