@@ -100,6 +100,7 @@ export function ActivityExperience({
     toggleSaved,
     hydrated,
     storageError,
+    tasteError,
     setOuting,
     query,
     search,
@@ -181,7 +182,7 @@ export function ActivityExperience({
       ),
     [name, category?.label, representative],
   );
-  // Category shortcuts on the deck (not on a place opened from Saved).
+  // Only Now owns this search. Saved and Happening have their own responses.
   const groups = useMemo(
     () =>
       areas
@@ -190,7 +191,7 @@ export function ActivityExperience({
     [areas],
   );
   const strip =
-    item && response && query && groups.length > 1 ? (
+    onRefresh && item && response && query && groups.length > 1 ? (
       <CategoryStrip
         groups={groups}
         active={activeGroup(groups, query.categories)}
@@ -438,8 +439,8 @@ export function ActivityExperience({
               <Copy style={styles.label}>Sources</Copy>
             </Pressable>
           </View>
-          {storageError && (
-            <Copy accessibilityRole="alert">{storageError}</Copy>
+          {(storageError || tasteError) && (
+            <Copy accessibilityRole="alert">{storageError ?? tasteError}</Copy>
           )}
           {linkError && (
             <Copy accessibilityRole="alert">

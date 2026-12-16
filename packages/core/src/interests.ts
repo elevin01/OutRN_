@@ -151,14 +151,15 @@ export function isDrinkTitle(title: string): boolean {
 
 /**
  * The interests of a place (its category, or its subtype when that says more) or of an event at it.
- * An event is what its title says first; the place it is held at counts for half when the title says
- * anything, and in full when it says nothing ("The Tenement Follies" at a museum is a museum outing).
+ * An event's published kinds and title describe the outing. The host counts for half when
+ * either identifies it, and in full when neither does.
  */
-export function interestsOf(x: { category: Category; subtype?: string | null; title?: string | null }): InterestStrengths {
+export function interestsOf(x: { category: Category; subtype?: string | null; title?: string | null; kinds?: readonly Interest[] }): InterestStrengths {
   const place: InterestStrengths = {};
   add(place, (x.subtype ? ownValue(INTERESTS_OF_SUBTYPE, x.subtype) : undefined) ?? INTERESTS_OF_CATEGORY[x.category]);
-  if (!x.title) return place;
-  const out = interestsOfTitle(x.title);
+  if (!x.title && !x.kinds?.length) return place;
+  const out = x.title ? interestsOfTitle(x.title) : {};
+  for (const kind of x.kinds ?? []) out[kind] = 1;
   add(out, place, Object.keys(out).length ? 0.5 : 1);
   return out;
 }
