@@ -28,18 +28,19 @@ describe("opening hours evaluation", () => {
 
   it("skips unconfirmed intervals before and during them, preserving the next published opening", () => {
     const osm = "Mo-We 08:00-20:00; Th-Sa 08:00-21:00; Su 10:00-18:00; 2026 Dec 24 unknown; 2026 Dec 25 off";
-    for (const when of [at("2026-12-23", 22, 30), at("2026-12-24", 0), at("2026-12-24", 12)]) {
-      expect(evaluateHours({ osm }, when, TZ)).toMatchObject({ openNow: false, interval: null, parseError: null });
+    expect(evaluateHours({ osm }, at("2026-12-23", 22, 30), TZ)).toMatchObject({ openNow: false, interval: null });
+    for (const when of [at("2026-12-24", 0), at("2026-12-24", 12)]) {
+      expect(evaluateHours({ osm }, when, TZ)).toMatchObject({ openNow: null, interval: null, parseError: null });
     }
     expect(evaluateHours({ osm }, at("2026-12-24", 23), TZ)).toMatchObject({
-      openNow: false, interval: { open: at("2026-12-26", 8) },
+      openNow: null, interval: { open: at("2026-12-26", 8) },
     });
   });
 
   it("also skips unknown sun-relative openings without losing the next day", () => {
     const osm = "Mo-Su sunrise-sunset; 2026 Dec 24 unknown";
     const next = evaluateHours({ osm }, at("2026-12-24", 12), TZ);
-    expect(next.openNow).toBe(false);
+    expect(next.openNow).toBeNull();
     expect(next.interval?.open.getTime()).toBeGreaterThan(at("2026-12-25", 7).getTime());
     expect(next.interval?.open.getTime()).toBeLessThan(at("2026-12-25", 8).getTime());
   });
@@ -152,7 +153,7 @@ describe("sun-relative hours: the real sun where the place is", () => {
     const noon = fromLocal("2026-06-21", 12 * 60, "Europe/Oslo");
     // The parser marks a commented range unknown unless explicitly marked open.
     expect(evaluateHours({ osm: 'Mo-Su 09:00-17:00 "after sunset"' }, noon, "Europe/Oslo", tromso))
-      .toMatchObject({ openNow: false, interval: null, parseError: null });
+      .toMatchObject({ openNow: null, interval: null, parseError: null });
     const ev = evaluateHours({ osm: 'Mo-Su 09:00-17:00 open "after sunset"' }, noon, "Europe/Oslo", tromso);
     expect(ev.parseError).toBeNull();
     expect(ev.interval!.open.getTime()).toBe(fromLocal("2026-06-21", 9 * 60, "Europe/Oslo").getTime());

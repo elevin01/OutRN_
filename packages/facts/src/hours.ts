@@ -21,7 +21,7 @@ export type HoursValue = { osm: string } | { weekly: WeeklyIntervals };
 const NOMINATIM = { lat: 40.7185, lon: -73.988, address: { country_code: "us", state: "New York" } };
 
 export interface HoursEvaluation {
-  /** Is the venue open at `at`? null when the rule string is unparseable. */
+  /** Is the venue open at `at`? null for an unknown interval or an unparseable rule. */
   openNow: boolean | null;
   /** The interval containing `at` if open, else the next opening interval within 36h, else null. */
   interval: OpenInterval | null;
@@ -219,16 +219,19 @@ export function evaluateHours(value: HoursValue, at: Date, timeZone: string, geo
     if (!wide) return { openNow: null, interval: null, always: false, parseError: "no sunrise or sunset that day", approximate: false };
     const lo = shifted.getTime() - 24 * 3_600_000;
     const hi = shifted.getTime() + 36 * 3_600_000;
+    let openNow: boolean | null = false;
     const its: [Date, Date][] = [];
     for (const [from, to, unknown] of wide) {
       // opening_hours also returns unknown periods (including open-ended guesses).
       // Neither an arrival nor a wait for a later opening can rely on those.
-      if (unknown) continue;
+      if (unknown) {
+        if (from <= shifted && shifted < to) openNow = null;
+        continue;
+      }
       const f = Math.max(from.getTime(), lo);
       const t = Math.min(to.getTime(), hi);
       if (t > f) its.push([new Date(f), new Date(t)]);
     }
-    let openNow = false;
     let interval: OpenInterval | null = null;
     for (const [from, to] of its) {
       if (from <= shifted && shifted < to) {
