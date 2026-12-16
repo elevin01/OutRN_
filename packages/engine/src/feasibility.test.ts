@@ -748,6 +748,25 @@ describe("selection: diversity and fewer than three", () => {
     expect(shown(hall, {})).toHaveLength(1);
   });
 
+  it("preserves a nearby twin's age warning when its own hours cannot be verified", () => {
+    const restaurant = venue({ id: "brew-rest", name: "Captain Lawrence Brewing", category: "restaurant", hours: "Mo-Su 09:00-22:00", point: FAR });
+    const bar = venue({ id: "brew-bar", name: "Captain Lawrence Brewing Co.", category: "bar", hours: null,
+      point: { ...FAR, lat: FAR.lat + 40 / 111_000 } });
+    for (const time of ["10:00", "19:30"]) {
+      const trip = ctx("2026-12-15 " + time, 180, { mode: "drive", maxTravelMinutes: 45 });
+      for (const party of [{ company: "family" as const }, { youngestAge: 8 }]) {
+        const x = { ...trip, ...party };
+        const result = recommend([bar, restaurant], x, POLICIES);
+        expect(result.items.map((e) => e.candidate.id)).toEqual(["brew-rest", "brew-bar"]);
+        expect(result.items[1]!.unresolved).toEqual(expect.arrayContaining(["KIDS_UNCERTAIN", "HOURS_UNKNOWN"]));
+        expect(recommend([bar], x, POLICIES).items).toHaveLength(0);
+        const otherBranch = { ...restaurant, point: NEAR };
+        expect(recommend([otherBranch, bar], x, POLICIES).items.map((e) => e.candidate.id)).toEqual(["brew-rest"]);
+      }
+      expect(recommend([bar, restaurant], { ...trip, company: "friends" }, POLICIES).items.map((e) => e.candidate.id)).toEqual(["brew-rest"]);
+    }
+  });
+
   it("a narrowed request respects the category and skips activity diversity", () => {
     const cands = [venue({ id: "r1", category: "restaurant", hours: "Mo-Su 11:00-23:00" }), venue({ id: "r2", category: "restaurant", hours: "Mo-Su 11:00-23:00" }), venue({ id: "r3", category: "restaurant", hours: "Mo-Su 11:00-23:00" }), venue({ id: "p1", category: "park" })];
     const s = recommend(cands, ctx("2026-10-03 15:00", 180, { categories: ["restaurant"] }), POLICIES);
