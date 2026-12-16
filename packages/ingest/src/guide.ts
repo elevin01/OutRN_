@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type FactInput } from "@outrn/core";
+import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type LaneRates } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -33,7 +33,7 @@ export interface GuideVenue {
   friends?: string;
   subtype?: string;
   minAge?: number;
-  price?: { free: true } | { min: number; max?: number; forTwo?: {
+  price?: { free: true } | { unknown: true; lane: LaneRates } | { min: number; max?: number; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   } };
   minimum?: number;

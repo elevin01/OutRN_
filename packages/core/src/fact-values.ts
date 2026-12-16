@@ -35,6 +35,13 @@ const weeklyInterval = z
   .strict()
   .refine((iv) => iv.endMin > iv.startMin, "interval must end after it starts");
 
+// One half-hour lane, Sunday first. Shoe rental is per player.
+const laneRates = z.object({
+  halfHourByDay: z.array(z.number().positive()).length(7),
+  shoes: z.number().nonnegative(),
+}).strict();
+export type LaneRates = z.infer<typeof laneRates>;
+
 const price = z
   .object({
     currency: z.string().length(3),
@@ -44,6 +51,7 @@ const price = z
     paid: z.boolean().optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
+    lane: laneRates.optional(),
     /** Per-person rates when booking for two. Peak hours are local to the venue. */
     forTwo: z.object({
       standard: z.number().positive(),
@@ -56,6 +64,8 @@ const price = z
     tier: z.number().int().min(1).max(4).optional(),
   })
   .strict()
+  .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&
+    p.min === undefined && p.max === undefined), "lane rates need a party size before quoting per person")
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
     p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
     p.forTwo.peak <= p.max), "two-person rate must be within the published per-person range")

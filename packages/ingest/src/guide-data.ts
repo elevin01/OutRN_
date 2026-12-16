@@ -26,8 +26,9 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 19,
     minimum: 30,
-    date: "A half-hour lane and shoes for two cost $58 Sun–Wed or $66 Thu–Sat. Walk in with physical ID. 21+ from 7pm.",
-    solo: "Ask the wait for a half-hour lane. With shoes, $50 Sun–Wed or $58 Thu–Sat. Physical ID. 21+ from 7pm.",
+    price: { unknown: true, lane: { halfHourByDay: [42, 42, 42, 42, 50, 50, 50], shoes: 8 } },
+    date: "Split a half-hour lane and rent shoes for two. Check the wait at the desk. Bring physical ID. 21+ from 7pm.",
+    solo: "Ask the wait for a half-hour lane with shoe rental. Bring physical ID. 21+ from 7pm.",
     tip: "Walk in for a lane, up to six. $42 Sun–Wed or $50 Thu–Sat per half hour, plus $8 shoes each. Physical ID. 21+ from 7pm.",
   },
   {
