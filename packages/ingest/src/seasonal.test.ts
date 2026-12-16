@@ -43,7 +43,7 @@ describe("Westchester seasonal visits", () => {
 
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
-    for (const date of ["2026-12-21", "2026-12-24"]) {
+    for (const date of ["2026-12-21", "2026-12-24", "2027-01-01"]) {
       expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
     }
     expect(on("2027-01-03")).toHaveLength(3);
@@ -78,7 +78,7 @@ describe("Westchester seasonal visits", () => {
       { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z", price: { min: 12 } },
     ]);
     expect(skating.slice(4)).toMatchObject(["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29",
-      "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"].map((date) => ({
+      "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"].map((date) => ({
       start: date + "T18:00:00.000Z", end: date + "T20:00:00.000Z", price: { min: 12 },
     })));
     expect(seasonalEvents(new Date(skating[0]!.end!)).some((e) => e.id === skating[0]!.id)).toBe(false);
