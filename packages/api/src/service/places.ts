@@ -93,7 +93,7 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
   if (isHoursValue(hours)) {
     const ev = evaluateHours(hours, now, tz, point);
     const summary = hoursToday(hours, now, tz, point);
-    if (ev.parseError) hoursNow = { state: "unknown", closesAt: null, opensAt: null, summary: null };
+    if (ev.openNow === null) hoursNow = { state: "unknown", closesAt: null, opensAt: null, summary: null };
     else if (ev.always) hoursNow = { state: "always_open", closesAt: null, opensAt: null, summary };
     else if (ev.openNow && ev.interval) hoursNow = { state: "open", closesAt: ev.interval.close.toISOString(), opensAt: null, summary };
     else hoursNow = { state: "closed", closesAt: null, opensAt: ev.interval?.open.toISOString() ?? null, summary };

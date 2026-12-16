@@ -277,7 +277,7 @@ export function ageLabel(f: FactRecord, tz: string, now: Date): string | null {
 export function hoursToday(value: unknown, now: Date, tz: string, point: LatLon): string | null {
   if (!isHoursValue(value)) return null;
   const ev = evaluateHours(value, now, tz, point);
-  if (ev.parseError) return null;
+  if (ev.openNow === null) return null;
   if (ev.always) return "Open 24/7";
   if (ev.openNow && ev.interval) return `Open now until ${fmtTime(ev.interval.close, tz)}`;
   if (ev.interval) {

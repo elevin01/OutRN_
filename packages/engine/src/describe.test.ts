@@ -19,6 +19,12 @@ describe("detail page facts", () => {
     expect(formatFactValue("mystery", { a: 1 })).not.toMatch(/[{}"]/);
   });
 
+  it("keeps unconfirmed hours distinct from a published closure", () => {
+    const hours = { osm: "Mo-Su 09:00-17:00; 2026 Dec 24 unknown; 2026 Dec 25 off" };
+    expect(hoursToday(hours, fromLocal("2026-12-24", 720, TZ), TZ, P)).toBeNull();
+    expect(hoursToday(hours, fromLocal("2026-12-25", 720, TZ), TZ, P)).toContain("Closed");
+  });
+
   it("hours today, including overnight intervals", () => {
     expect(hoursToday({ osm: "Mo-Su 16:00-04:00" }, NOW, TZ, P)).toBe("Open now until 4am");
     expect(hoursToday({ osm: "Mo-Fr 06:00-15:00; Sa 08:00-14:00; Su off" }, NOW, TZ, P)).toBe("Closed now · opens Mon 6am");

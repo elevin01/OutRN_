@@ -44,9 +44,8 @@ function reference(rule: string, at: Date, timeZone: string, lat: number, lon: n
   } catch {
     return { openNow: null, interval: null };
   }
-  const current = its.find(([f, t]) => f <= shifted && shifted < t);
-  const next = current ?? its.find(([f]) => f > shifted);
-  return { openNow: oh.getState(shifted), interval: next ? { open: back(next[0]), close: back(next[1]) } : null };
+  const next = its.find(([, end, unknown]) => !unknown && end > shifted);
+  return { openNow: oh.getUnknown(shifted) ? null : oh.getState(shifted), interval: next ? { open: back(next[0]), close: back(next[1]) } : null };
 }
 
 function rulesFrom(file: string): string[] {
