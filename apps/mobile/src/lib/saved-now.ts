@@ -5,8 +5,7 @@ import type {
   RecommendationResponse,
 } from "@outrn/contracts";
 import type { api } from "./api";
-import { outingStatus, unavailable } from "./outing";
-import { isExpired } from "./presentation";
+import { departureExpiresAt, outingStatus, unavailable } from "./outing";
 
 export type SavedMatch = {
   item: RecommendationItem;
@@ -16,6 +15,11 @@ export type SavedMatches = {
   matches: Record<string, SavedMatch>;
   response: RecommendationResponse;
 };
+
+/** A venue can stop fitting before the rest of its frozen search expires. */
+export function savedMatchCurrent(match: SavedMatch | undefined, now = Date.now(), demo = false) {
+  return !!match && (demo || now < departureExpiresAt(match.response.expiresAt, match.item));
+}
 
 /** A match in a frozen search can outlive the venue's latest hours. Use the
  * same departure gate as the detail screen, with fresh place information only. */
@@ -44,7 +48,7 @@ export function savedTile(
     summary,
     open: !!fresh && !closed &&
       (hours?.state === "open" || hours?.state === "always_open"),
-    status: match && !closed && (demo || !isExpired(match.response, now))
+    status: match && !closed && savedMatchCurrent(match, now, demo)
       ? outingStatus(match.item, match.response, fresh)
       : undefined,
   };

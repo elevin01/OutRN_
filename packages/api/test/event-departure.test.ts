@@ -35,6 +35,8 @@ function boundary(c: Candidate, lastArrival: Date, endAt = at(180), from = now) 
   const expiry = new Date(lastDeparture + 1);
   expect(card.event!.departureExpiresAt).toBe(expiry.toISOString());
   expect(card.event!.arrivalExpiresAt).toBe(new Date(+lastArrival + 1).toISOString());
+  expect(card.departureExpiresAt).toBe(card.event!.departureExpiresAt);
+  expect(card.arrivalExpiresAt).toBe(card.event!.arrivalExpiresAt);
   expect(Date.parse(card.event!.arrivalExpiresAt!)).toBeGreaterThan(+expiry);
   expect(run(new Date(lastDeparture))?.event?.departureExpiresAt).toBe(expiry.toISOString());
   if (c.occurrence?.lateEntry && lastArrival <= (c.occurrence.entryCutoff ?? c.occurrence.start)) {

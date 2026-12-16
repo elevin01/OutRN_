@@ -20,6 +20,10 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
   const copy = explain(e, ctx.timezone, ctx.cuisines, ctx.company, ctx.budget);
   const o = c.occurrence;
   const steps = planSteps(e, ctx);
+  // A booked venue's internal arrival is the session start. The public arrival
+  // is check-in, so someone already on the way must reach it that much earlier.
+  const arriveAt = steps.find((s) => s.kind === "arrive")?.at ?? t.arrival;
+  const checkInOffset = Math.max(0, +t.arrival - +arriveAt);
   return {
     id: c.id,
     kind: c.kind === "occurrence" ? "event" : "venue",
@@ -42,6 +46,8 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
     status: e.class,
     callToAction: e.cta ?? "check",
     location: { lat: c.point.lat, lon: c.point.lon },
+    ...(t.departureExpiresAt && { departureExpiresAt: t.departureExpiresAt.toISOString() }),
+    ...(t.arrivalExpiresAt && { arrivalExpiresAt: new Date(+t.arrivalExpiresAt - checkInOffset).toISOString() }),
     event: o ? {
       startsAt: o.start.toISOString(),
       endsAt: o.end?.toISOString() ?? null,
@@ -58,7 +64,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
         parkingMinutes: t.travel.mode === "drive" ? (t.parkingMinutes ?? ctx.parkingBufferMinutes ?? DEFAULT_PARKING_BUFFER_MINUTES) : null,
       },
       leaveAt: t.departAt.toISOString(),
-      arriveAt: (steps.find((s) => s.kind === "arrive")?.at ?? t.arrival).toISOString(),
+      arriveAt: arriveAt.toISOString(),
       usefulMinutes: t.usefulMinutes,
       finishBy: t.latestFinish.toISOString(),
       // A closing time only when it is known: an inferred dusk is finishBy, named by DAWN_TO_DUSK.

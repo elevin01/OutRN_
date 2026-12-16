@@ -10,7 +10,7 @@ against the base branch (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Routes
 
-All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.13.0`).
+All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.14.0`).
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -24,6 +24,13 @@ All JSON. A non-2xx response is always `ApiError`. Every response carries `x-out
 Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consumer screens.
 
 ## Changelog
+
+- **1.14.0** adds optional `RecommendationItem.departureExpiresAt` and `arrivalExpiresAt`
+  for venue and event plans. Refresh at these instants when closing, last entry, last orders,
+  or the time available no longer supports the original visit. Departure includes the plan's
+  travel and admission buffers; arrival applies after the trip begins. Both remain capped by
+  the search's `expiresAt`. A refresh may still offer a revised plan. Existing event fields
+  remain available for older clients; older responses may omit the item fields.
 
 - **1.13.0** (additive). An image for every place:
   - `RecommendationItem.aerial` and `PlaceDetails.aerial`: an aerial photo of the spot the place is at, from New York State's orthoimagery (`url`, `width`, `height`, `credit`, `sourceUrl`). Every place in New York has one; it is `null` outside the state (Greenwich, across the Hudson) and while its source is switched off.

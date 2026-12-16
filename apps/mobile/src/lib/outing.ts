@@ -12,13 +12,17 @@ function planDeadline(
   phase: "departureExpiresAt" | "arrivalExpiresAt",
 ): number {
   const snapshot = Date.parse(expiresAt);
+  // The server issues venue deadlines too: last entry, last orders and the
+  // useful visit must still fit when someone actually leaves. Event aliases
+  // remain readable for older responses and can only shorten the item limit.
+  const issued = [item?.[phase], item?.kind === "event" ? item.event?.[phase] : undefined]
+    .filter((timestamp): timestamp is string => timestamp !== undefined);
+  if (issued.length) {
+    const limits = issued.map(Date.parse);
+    return limits.every(Number.isFinite) ? Math.min(snapshot, ...limits) : 0;
+  }
   if (item?.kind !== "event" || !item.event) return snapshot;
   const { event, timing } = item;
-  const timestamp = event[phase];
-  if (timestamp !== undefined) {
-    const issued = Date.parse(timestamp);
-    return Number.isFinite(issued) ? Math.min(snapshot, issued) : 0;
-  }
 
   // Older snapshots lack this field. Use the trip and admission times they
   // already supplied, including an arrival after the start if approved.
