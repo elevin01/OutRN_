@@ -111,3 +111,44 @@ describe("venue ticket availability", () => {
     }
   });
 });
+
+describe("calendar admission", () => {
+  it.each([
+    ["Drop-in Art", "Advance registration is required.", "reservation"],
+    ["Drop-in Art", "Tickets required at the door.", "reservation"],
+    ["Gallery Talk", "No registration required. Please register for a timed slot.", "reservation"],
+    ["Gallery Talk", "No registration required for members. Tickets required for others.", "reservation"],
+    ["Gallery Talk", "No registration fee.", undefined],
+    ["Gallery Talk", "No registration slots remain.", undefined],
+    ["Gallery Talk", "No registration required for members.", undefined],
+    ["Drop-in Art", "No drop-ins allowed.", undefined],
+    ["Gallery Talk", "No drop-in allowed.", undefined],
+    ["Gallery Talk", "Registration not required.", "walk_in"],
+    ["Gallery Talk", "No registration required. Space is limited.", "walk_in"],
+    ["Gallery Talk", "No registration", "walk_in"],
+    ["Drop-in Art", "No tickets required. No sign-up required.", "walk_in"],
+    ["Gallery Talk", "No registration required. No RSVP needed.", "walk_in"],
+    ["Gallery Talk", "No registration required. Reservations required.", "reservation"],
+    ["Drop-in Art", "Members only.", undefined],
+    ["Drop-in Art", "No preregistration required.", "walk_in"],
+    ["Drop-in Art", "No walk-ins.", undefined],
+    ["Drop-in Art", "Registration is full.", undefined],
+    ["Drop-in Art", "Bring a sketchbook.", "walk_in"],
+  ] as const)("reads %s / %s the same live and from a minimal capture", (title, text, admission) => {
+    const event = { ...show([]), title, text };
+    const input = read(event);
+    expect(input).not.toHaveProperty("skip");
+    expect("admission" in input ? input.admission : undefined).toBe(admission);
+    const replay = reviveCalendarEvents(JSON.parse(JSON.stringify([captureCalendarEvent(event)])))!;
+    expect(read(replay[0]!)).toEqual(input);
+  });
+
+  it("keeps a required booking across duplicate copies in either order without losing a cancellation", () => {
+    const walk = { ...show([]), text: "No registration required." };
+    const book = { ...walk, text: "Please register." };
+    for (const pair of [[walk, book], [book, walk]]) {
+      expect(selected(...pair)).toMatchObject([{ admission: "reservation" }]);
+      expect(selected(...pair, { ...walk, cancelled: true })).toMatchObject([{ status: "cancelled" }]);
+    }
+  });
+});

@@ -161,7 +161,10 @@ export function siteEventWindow(feed: Pick<CalendarFeed, "id" | "venue">, events
     const prior = eligible.get(input.id);
     if (prior) {
       skipped.duplicate = (skipped.duplicate ?? 0) + 1;
-      if (statusPriority(input.status) <= statusPriority(prior.input.status)) continue;
+      if (statusPriority(input.status) <= statusPriority(prior.input.status)) {
+        if (input.admission === "reservation") prior.input.admission = input.admission;
+        continue;
+      }
     }
     eligible.set(input.id, { input, location: event.location });
   }
@@ -193,7 +196,7 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
   const until = new Date(now.getTime() + CALENDAR_DAYS * 86_400_000);
   const own: Placed = { venueId: site.venueId, area: venue.area };
   const memo = new Map<string, Placed | null>();
-  const seen = new Set<string>();
+  const seen = new Map<string, EventInput>();
   const byArea = new Map<string, EventInput[]>();
   const { soonest, through, skipped } = siteEventWindow(feed, events, now, until);
   summary.skipped = skipped;
@@ -212,12 +215,15 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
     }
     const place = placed ?? own;
     const twin = `${place.venueId}|${matchKey(calendarTitle(input.title))}|${input.start}`;
-    if (seen.has(twin)) {
+    const prior = seen.get(twin);
+    if (prior) {
+      if (input.admission === "reservation") prior.admission = input.admission;
       skip("duplicate");
       continue;
     }
-    seen.add(twin);
-    byArea.set(place.area, [...(byArea.get(place.area) ?? []), { ...input, place: { venue: place.venueId } }]);
+    const placedEvent = { ...input, place: { venue: place.venueId } };
+    seen.set(twin, placedEvent);
+    byArea.set(place.area, [...(byArea.get(place.area) ?? []), placedEvent]);
   }
   // The way this job once wrote a site's JSON-LD events: straight into occurrences, keyed by its host.
   const oldKeys = `${site.host.replace(/[\\%_]/g, (c) => `\\${c}`)}:%`;
