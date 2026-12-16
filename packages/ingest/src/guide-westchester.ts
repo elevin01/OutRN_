@@ -2,6 +2,19 @@ import type { GuideVenue } from "./guide.js";
 
 export const WESTCHESTER: GuideVenue[] = [
   {
+    key: "ridge_hill_park_plaza", area: "yonkers", name: "Park Plaza at Ridge Hill", category: "park",
+    lat: 40.9662, lon: -73.85694, pin: "Park Plaza near LEGOLAND, OpenStreetMap way 1350298668",
+    url: "https://ridgehill.com/amenities/park-plaza/",
+    sources: ["https://mapcarta.com/W1350298668", "https://ridgehill.com/about/directions-parking/",
+      "https://ridgehill.com/code-of-conduct/"],
+    // The center lists the turf and its hours, but no admission price or holiday exceptions.
+    hours: "dawn-dusk; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-10", admission: "unknown", suggestedMinimum: 15, typical: 25,
+    tip: "Walk a lap under the trees by LEGOLAND, then share a table beside the turf. Garage parking is $5 for 31 min to 3 hr.",
+    solo: "Take a reading break at a café table under the trees near LEGOLAND. Garage parking is $5 for 31 min to 3 hr.",
+    family: "Find the turf near LEGOLAND. Take turns leading a game of I Spy under the trees. Garage parking is $5 for 31 min to 3 hr.",
+  },
+  {
     key: "battle_of_white_plains_park", area: "white_plains", name: "Battle of White Plains Park", category: "park",
     lat: 41.0300814, lon: -73.7798671, pin: "White Plains capture, OpenStreetMap way 651415881 at Battle and Whitney",
     url: "https://cityofwhiteplains.com/Facilities/Facility/Details/Battle-of-White-Plains-Park-33?mobile=ON",

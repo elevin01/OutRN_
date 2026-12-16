@@ -104,6 +104,27 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(gallery, 20).text).toContain("$20");
   });
 
+  it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
+    const plaza = venue("ridge_hill_park_plaza");
+    const park: CategoryPolicy = { category: "park", minUsefulMinutes: 45, admissionBufferMinutes: 5,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "outdoors" };
+    function walk(start: string, budget: number | "free" = 20) {
+      const at = new Date("2026-12-" + start + ":00-05:00");
+      const ctx: RequestContext = { origin: { lat: 40.967, lon: -73.857 }, now: at, timezone, mode: "walk",
+        company: "family", youngestAge: 6, budget, windowMinutes: 60, backBy: new Date(+at + 3_600_000) };
+      const e = evaluateAll([plaza], ctx, new Map([[park.category, park]]))[0]!;
+      return { e, item: e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx)) };
+    }
+    for (const start of ["19T12:30", "30T12:30"]) {
+      const { e, item } = walk(start);
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+      expect(e.unresolved).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"]));
+      expect(item?.copy.sentence).toContain("I Spy");
+      expect(walk(start, "free").e.excludedBy).toBe("NOT_FREE");
+    }
+    for (const start of ["19T18:00", "24T12:30", "25T12:30", "31T12:30"]) expect(walk(start).item).toBeNull();
+  });
+
   it("uses the day-of ticket rate for an immediate family visit", () => {
     const c = venue("legoland_discovery_center_westchester");
     const request: RequestContext = { origin: c.point, now, timezone, mode: "walk", company: "family",
