@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -7,7 +6,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -18,7 +16,7 @@ import {
   type LayoutChangeEvent,
   type ScrollViewInstance,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type {
@@ -29,7 +27,8 @@ import type {
 } from "@outrn/contracts";
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
-import { outingStatus, outingTip, unavailable } from "../lib/outing";
+import { departureExpiresAt, outingStatus, outingTip, unavailable } from "../lib/outing";
+import { usePlanClock } from "../state/plan-clock";
 import { ideasForCard } from "../lib/scout";
 import {
   ageLabel,
@@ -126,20 +125,10 @@ export function ActivityExperience({
   const heroHeight = useRef(viewport);
   const scroll = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
-  const [now, setNow] = useState(() => Date.now());
-  const [focused, setFocused] = useState(true);
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      setNow(Date.now());
-      const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") setNow(Date.now());
-      });
-      return () => {
-        subscription.remove();
-        setFocused(false);
-      };
-    }, []),
+  const deadline = response ? departureExpiresAt(response.expiresAt, item) : Infinity;
+  const { now, focused, refreshClock } = usePlanClock(
+    deadline,
+    response ? Date.parse(response.expiresAt) : Infinity,
   );
   const place = resource?.id === placeId ? resource.place : undefined;
   const error = resource?.id === placeId ? resource.error : undefined;
@@ -156,7 +145,9 @@ export function ActivityExperience({
         ).getDemoContent(category?.id || "")
       : undefined;
   /* eslint-enable @typescript-eslint/no-require-imports */
-  const expired = !!response && !demoMode && isExpired(response, now);
+  const cannotDepart = !demoMode && now >= deadline;
+  const missedEntry = cannotDepart && response && !isExpired(response, now);
+  const expired = cannotDepart && !(missedEntry && response.request.atIsExplicit);
   // The place's own photos (the card's at once, the details' once loaded); else representative ones.
   const representative = representativePhotos(category?.id || "");
   const photos = useMemo(
@@ -206,7 +197,7 @@ export function ActivityExperience({
     ) : undefined;
   const status =
     item && response && !expired
-      ? outingStatus(item, response, place)
+      ? outingStatus(item, response, place, demoMode ? Date.parse(response.asOf) : now)
       : undefined;
   const closed = unavailable(place) || status === "Closed now";
   const tip = item && !expired && !closed ? outingTip(item) : undefined;
@@ -225,7 +216,9 @@ export function ActivityExperience({
     [item, response, taste, saved, closed, expired, selection],
   );
   const ideaIndex = selection?.index ?? 0;
-  const planNow = demoMode && response ? Date.parse(response.asOf) : now;
+  const planNow = response && (demoMode || response.request.atIsExplicit)
+    ? Date.parse(response.asOf)
+    : now;
   const plan = planDetails(item, mode, expired || closed, planNow);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
@@ -234,9 +227,8 @@ export function ActivityExperience({
       ? item.actions.directionsUrl
       : undefined);
   const goMaps = () => {
-    if (!demoMode && response && isExpired(response)) {
-      setNow(Date.now());
-      setSheet("maps");
+    if (!demoMode && Date.now() >= deadline) {
+      refreshClock();
       return;
     }
     setLinkError(false);
@@ -270,18 +262,10 @@ export function ActivityExperience({
       });
     return () => controller.abort();
   }, [placeId, attempt, expired]);
-  useEffect(() => {
-    if (!focused || !response || demoMode || expired) return;
-    // Revisit event wording periodically, but never wait another tick after expiry.
-    const remaining = Date.parse(response.expiresAt) - Date.now();
-    const delay = remaining < 15_000 ? Math.max(0, remaining) : 15_000;
-    const timer = setTimeout(() => setNow(Date.now()), delay);
-    return () => clearTimeout(timer);
-  }, [focused, response, expired, now]);
   const start = () => {
     if (!item || !response || !place || closed || !status) return;
-    if (!demoMode && isExpired(response)) {
-      setNow(Date.now());
+    if (!demoMode && Date.now() >= deadline) {
+      refreshClock();
       return;
     }
     setOuting({
@@ -310,7 +294,12 @@ export function ActivityExperience({
     return (
       <Screen>
         <Panel warm>
-          <Copy accessibilityRole="alert">This recommendation has expired.</Copy>
+          <Copy accessibilityRole="alert">
+            {missedEntry
+              ? "This event needs a fresh time check."
+              : "This recommendation has expired."}
+          </Copy>
+          {missedEntry && onNext && <Button label="Next activity" onPress={onNext} />}
           <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
           {onBack && <Button label="Back" secondary onPress={onBack} />}
         </Panel>
@@ -378,7 +367,7 @@ export function ActivityExperience({
             height={viewport}
             saved={saved.some((p) => p.id === placeId)}
             saveDisabled={!hydrated || !category}
-            mapsDisabled={!directions || !safeExternalUrl(directions)}
+            mapsDisabled={cannotDepart || !directions || !safeExternalUrl(directions)}
             onSave={() => {
               if (!category) return;
               if (item)
@@ -468,6 +457,7 @@ export function ActivityExperience({
               at {clock(response.asOf, zone)}.
             </Copy>
           )}
+          {missedEntry && <Copy accessibilityRole="alert">This event needs a fresh time check.</Copy>}
           {item && (
             <>
               {status && <Copy style={styles.admission}>{status}</Copy>}
@@ -618,7 +608,7 @@ export function ActivityExperience({
             label="Open directions"
             secondary
             icon="arrow-up-right"
-            disabled={!directions}
+            disabled={cannotDepart || !directions}
             onPress={maps}
           />
         </View>
@@ -677,7 +667,7 @@ export function ActivityExperience({
               phone
             />
           )}
-          {item && !closed ? (
+          {item && !closed && !cannotDepart ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
@@ -862,7 +852,7 @@ export function ActivityExperience({
                     )}
                     <Button
                       label="Continue to Maps"
-                      disabled={!directions}
+                      disabled={cannotDepart || !directions}
                       onPress={goMaps}
                     />
                     {linkError && (

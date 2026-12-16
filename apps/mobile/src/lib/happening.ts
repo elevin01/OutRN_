@@ -1,4 +1,5 @@
 import type { RecommendationItem, RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
+import { departureExpiresAt } from "./outing";
 
 export function foodOnly(query: RecommendationRequest): boolean {
   return !!(query.cuisines?.length || query.diets?.length || query.visitStyle === "takeout");
@@ -33,8 +34,7 @@ export function happeningSoon(
   const soon = response.items.filter((i) => {
     if (i.kind !== "event" || !i.event) return false;
     const starts = Date.parse(i.event.startsAt);
-    const ends = Date.parse(i.event.endsAt ?? i.timing.finishBy);
-    if (!Number.isFinite(ends) || ends <= now) return false;
+    if (now >= departureExpiresAt(response.expiresAt, i)) return false;
     return Number.isFinite(starts) && starts - now <= SOON_MINUTES * 60_000;
   });
   return (

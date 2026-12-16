@@ -203,6 +203,10 @@ export const EventTimes = z.object({
   endsAt: IsoDateTime.nullable(),
   /** Last admission, when the source gives one. */
   entryCutoffAt: IsoDateTime.nullable(),
+  /** First instant a new departure needs a fresh plan. Absent on older responses. */
+  departureExpiresAt: IsoDateTime.optional(),
+  /** First instant an arrival needs a fresh check for someone already on the way. */
+  arrivalExpiresAt: IsoDateTime.optional(),
   lateEntry: z.boolean().nullable(),
 });
 

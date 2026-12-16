@@ -237,6 +237,10 @@ export interface Visit {
 export interface TimingBase {
   travel: TravelEstimate;
   departAt: Date;
+  /** Exclusive departure deadline for a scheduled event under this plan's travel estimate. */
+  departureExpiresAt?: Date;
+  /** Exclusive deadline for arriving after the trip has begun. */
+  arrivalExpiresAt?: Date;
   arrival: Date;
   latestArrival: Date | null;
   latestArrivalIsEstimate: boolean;

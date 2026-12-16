@@ -10,7 +10,7 @@ against the base branch (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Routes
 
-All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.10.0`).
+All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.11.0`).
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -24,6 +24,14 @@ All JSON. A non-2xx response is always `ApiError`. Every response carries `x-out
 Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consumer screens.
 
 ## Changelog
+
+- **1.11.0** adds optional `event.departureExpiresAt` to an event card. At this instant the
+  original plan requires a fresh check for admission or enough time for a useful visit. The engine
+  accounts for travel, entry buffers, late entry and the end of the outing. Use the optional
+  `event.arrivalExpiresAt` for someone already on the way. Starting the journey and confirming
+  arrival have separate deadlines. Both are capped by the search's `expiresAt` on live screens.
+  Pinned searches are evaluated at the requested time. An expired trip cannot be started as a
+  live outing. Older snapshots and fixtures can omit both fields.
 
 - **1.10.0** (additive). Happening soon:
   - A request may ask for events only (`eventsOnly: true`): what is on, ranked as any search is (taste, age rules for a party with a minor, a walk-in pop-up joined late). It is for a "happening soon" nudge beside the main search; the apps run it with the same choices as the main search.
