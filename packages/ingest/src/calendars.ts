@@ -77,17 +77,18 @@ const VENUE_MATCH_M = 1_500;
 export const OFF_SITE_M = 3_000;
 
 /** Not something to go out to: a meeting, a closing, a service, a class of service, anything online. */
-const NOT_AN_OUTING = /\b(boards?(?![ -]games?\b)|meetings?(?! room)|commission|committee|hearings?|(?:common|town|city|village|senior) council|council meeting|closed|closings?|closures?|court|work session|budget|elections?|voting|deadline|office hours|collection|pick-?up|drop-?off|recycl\w*|tax(?:es)?|filing|applications?|blood drive|vaccin\w*|flu shots?|medicare|citizenship|esl|english (?:as a (?:second|new) language|class(?:es)?)|tutoring|homework|test prep|jobs?|careers?|resumes?|interview|notary|passports?|orientation|volunteer\w*|volunteen\w*|info(?:rmation)? session|postponed|tech help|computer help|(?:safe|defensive) driving)\b/i;
+const NOT_AN_OUTING = /\b(boards?(?![ -]games?\b)|meetings?(?! room)|commission|committee|hearings?|(?:common|town|city|village|senior) council|council meeting|closed|closings?|closures?|court|work session|budget|elections?|voting|deadline|office hours|collection|pick-?up|drop-?off|recycl\w*|tax(?:es)?|filing|applications?|blood drive|vaccin\w*|flu shots?|medicare|citizenship|esl|english (?:as a (?:second|new) language|class(?:es)?)|tutoring|homework|test prep|jobs?|careers?|resumes?|interview|notary|passports?|orientation|volunteer\w*|volunteen\w*|info(?:rmation)? session|tech help|computer help|(?:safe|defensive) driving)\b/i;
 const PUBLIC_SERVICE = /\b(civil service exams?|public notices?|bid openings?|street sweeping|hydrant flushing|alternate side parking|sanitation schedules?|(?:health|vision|hearing|cancer|blood pressure|diabetes|dental) screenings?|blood pressure checks?)\b/i;
 const NOT_AN_OUTING_CATEGORY = /^(closings?|holidays?|language learning|computers?(?: & technology)?|college prep|business & jobs|civic engagement|meetings?|government|public meetings?)$/i;
 const ONLINE = /\b(online|virtual|zoom|webinar|live-?stream(?:ed)?)\b/i;
 // A label at an edge of a title, not a reference to a past sellout or to one ticket tier.
 const CANCELLED = /^\W*cancell?ed\b[)\]!:–— -]*|(?:[(\[]|[-–—:]\s*)cancell?ed[)\]!\s]*$/i;
+const CHANGED_START = /^\W*(?:postponed|moved (?:to )?online)(?:\s*[-–—:!\])][)\]!:–— -]*|$)|(?:[(\[]|[-–—:]\s*)(?:postponed|moved (?:to )?online)[)\]!\s]*$/i;
 const SOLD_OUT = /^\W*sold[ -]out(?:\s*[-–—:!\])][)\]!:–— -]*|$)|(?:[(\[]|[-–—:]\s*)sold[ -]out[)\]!\s]*$/i;
 
 /** Match the same start across a plain listing and an update with a status label. */
 export function calendarTitle(title: string): string {
-  return title.replace(CANCELLED, "").replace(SOLD_OUT, "").trim() || title;
+  return title.replace(CANCELLED, "").replace(CHANGED_START, "").replace(SOLD_OUT, "").trim() || title;
 }
 
 export function statusPriority(status: EventInput["status"]): number {
@@ -136,14 +137,34 @@ const JUST_FREE = /^\s*free(?:\s+(?:admission|entry|event|program|of charge))?(?
 /**
  * "$5", "$10 - $15", "Free"; anything else says nothing. A "free" with anything more ("Free for
  * members", "Free with paid admission", "Free for kids; $15 adults") is free for some, not for
- * whoever is going: unknown. Every amount named is the range ("$10 members / $15 non-members").
+ * whoever is going: unknown. A fixed amount has no max in EventInput. An explicit lower
+ * bound needs max: null, including when another tier quotes a fixed amount.
  */
 function statedPrice(cost: string): EventInput["price"] | undefined {
   if (/(?<![\w-])free\b(?!-)/i.test(cost)) return JUST_FREE.test(cost) ? { free: true } : undefined;
-  const amounts = [...cost.matchAll(/\$\s?(\d{1,4}(?:\.\d{1,2})?)/g)].map((m) => Number(m[1]));
-  if (!amounts.length) return undefined;
-  const min = Math.min(...amounts);
-  const max = Math.max(...amounts);
+  // A calendar has no reliable head count for a group rate or a shared package.
+  if (/\b(?:group|family|couple|pair|table|team|vehicle|car|household|package|bundle)\b|\bfor\s+(?:two|three|four|[2-9]\d*)\b/i.test(cost)) return undefined;
+  // A ceiling alone, or a separate mandatory fee, isn't a ticket range.
+  if (/\bup to\s*\$|(?:\+|\bplus)\s*\$/i.test(cost)) return undefined;
+  const quotes = cost.matchAll(/\$\s*(\d+(?:[.,]\d+)?)(?:\s*(?:[-–—]|to)\s*\$?\s*(\d+(?:[.,]\d+)?))?/gi);
+  let min = Infinity;
+  let max = 0;
+  let starting = false;
+  for (const quote of quotes) {
+    // Reject malformed or oversized amounts rather than reading a numeric prefix.
+    if (quote.slice(1).some((amount) => amount && !/^\d{1,4}(?:\.\d{1,2})?$/.test(amount))) return undefined;
+    const low = Number(quote[1]);
+    const high = quote[2] ? Number(quote[2]) : low;
+    if (high < low) return undefined;
+    min = Math.min(min, low);
+    max = Math.max(max, high);
+    const before = cost.slice(0, quote.index);
+    const after = cost.slice(quote.index + quote[0].length);
+    if ((!quote[2] && /\b(?:from|(?:starts?|starting|begins?|beginning)\s+at|as low as)\s*:?\s*$/i.test(before)) ||
+        /^\s*(?:\+|(?:and up|or more|plus fees?)\b)/i.test(after)) starting = true;
+  }
+  if (!Number.isFinite(min)) return undefined;
+  if (starting) return { min, max: null, currency: "USD" };
   return max > min ? { min, max, currency: "USD" } : { min, currency: "USD" };
 }
 
@@ -158,10 +179,16 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   if (start > until) return { skip: "later" };
   if (e.allDay) return { skip: "all_day" };
   if (end && end.getTime() - start.getTime() > MAX_EVENT_DAYS * 86_400_000) return { skip: "long" };
-  if (ONLINE.test(e.title) || e.location.some((l) => ONLINE.test(l))) return { skip: "online" };
   const title = clip(e.title.replace(IN_PERSON_TAG, ""), 200);
   if (!title) return { skip: "not_an_outing" };
-  const status = e.cancelled || CANCELLED.test(title) ? "cancelled" : e.soldOut === true || SOLD_OUT.test(title) ? "sold_out" : undefined;
+  // A partial read cannot retire the old in-person start by omission. Keep a
+  // cancellation even when the updated title or location now says "online".
+  const cancelled = e.cancelled || CANCELLED.test(title) || CHANGED_START.test(title);
+  if (!cancelled) {
+    if (ONLINE.test(e.title) || e.location.some((l) => ONLINE.test(l))) return { skip: "online" };
+    if (/\bpostponed\b/i.test(title)) return { skip: "not_an_outing" };
+  }
+  const status = cancelled ? "cancelled" : e.soldOut === true || SOLD_OUT.test(title) ? "sold_out" : undefined;
   if (NOT_AN_OUTING.test(title) || PUBLIC_SERVICE.test(title) || e.categories.some((c) => NOT_AN_OUTING_CATEGORY.test(c.trim()))) return { skip: "not_an_outing" };
   const about = [...e.categories, ...(feed.venue ? e.location : [])].join(" · ");
   const kinds = [...new Set(KIND_WORDS.filter(([re]) => re.test(e.categories.join(" · "))).map(([, k]) => k))].slice(0, 4);
