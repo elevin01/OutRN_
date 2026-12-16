@@ -19,7 +19,8 @@ import {
   priceLabel,
   travelLabel,
 } from "../../lib/presentation";
-import { byId, loadSavedMatches, savedTile, type SavedMatches } from "../../lib/saved-now";
+import { byId, loadSavedMatches, savedMatchCurrent, savedTile, type SavedMatches } from "../../lib/saved-now";
+import { departureExpiresAt } from "../../lib/outing";
 import {
   MAX_COLLECTIONS,
   type RemovedSave,
@@ -95,6 +96,8 @@ export default function SavedScreen() {
   const fitData = fitState?.key === fitKey ? fitState.data : undefined;
   const fitError = fitState?.key === fitKey ? fitState.error : undefined;
   const expired = !!fitData && !demoMode && isExpired(fitData.response, now);
+  const expiredMatches = !!fitData && !demoMode && Object.values(fitData.matches)
+    .some((match) => !savedMatchCurrent(match, now));
   const { width, fontScale } = useWindowDimensions();
   const columns = fontScale > 1.5 ? 1 : 2;
   const tileWidth = (Math.min(width, 600) - 40 - (columns - 1) * 13) / columns;
@@ -129,13 +132,20 @@ export default function SavedScreen() {
   }, [focused]);
   useEffect(() => {
     if (!fitData || demoMode) return;
-    const delay = new Date(fitData.response.expiresAt).getTime() - Date.now();
+    const next = Math.min(
+      Date.parse(fitData.response.expiresAt),
+      ...Object.values(fitData.matches)
+        .map((match) => departureExpiresAt(match.response.expiresAt, match.item))
+        .filter((deadline) => deadline > now),
+    );
+    if (next <= now) return;
+    const delay = next - Date.now();
     const timer = setTimeout(
       () => setNow(Date.now()),
       Math.max(0, Math.min(delay, 2_147_483_647)),
     );
     return () => clearTimeout(timer);
-  }, [fitData]);
+  }, [fitData, now]);
   useEffect(() => {
     // Opening a place and coming back should not start the whole page chain
     // again. The key includes the plan, preferences, save IDs and refresh count.
@@ -167,7 +177,7 @@ export default function SavedScreen() {
       `${p.name} ${categoryLabel(p.category)}`
         .toLocaleLowerCase()
         .includes(text.trim().toLocaleLowerCase())) &&
-    (!fits || (!expired && !!byId(fitData?.matches, p.id)));
+    (!fits || (!expired && savedMatchCurrent(byId(fitData?.matches, p.id), now, demoMode)));
   const matching = saved.filter((p) => matches(p));
   if (sort === "name") matching.sort((a, b) => a.name.localeCompare(b.name));
   const entries: Entry[] = collectionView
@@ -222,8 +232,7 @@ export default function SavedScreen() {
   const viewConfig = useMemo(() => ({ itemVisiblePercentThreshold: 1 }), []);
   const open = (place: SavedPlace) => {
     const match = fits ? byId(fitData?.matches, place.id) : undefined;
-    const current =
-      match && (demoMode || !isExpired(match.response)) ? match : undefined;
+    const current = match && (demoMode || savedMatchCurrent(match)) ? match : undefined;
     setSavedPlan(current);
     router.push({
       pathname: "/place/[id]",
@@ -458,14 +467,18 @@ export default function SavedScreen() {
       />
     ) : (
       <Empty
-        title={fits ? "Another time, then." : "No matches yet."}
+        title={fits ? expiredMatches ? "Time for a fresh look." : "Another time, then." : "No matches yet."}
         copy={
           fits
-            ? "None of these saves were confirmed ready for your current plans. Your places are still here."
+            ? expiredMatches
+              ? "These visits need a fresh time check. Your places are still saved."
+              : "None of these saves were confirmed ready for your current plans. Your places are still here."
             : "Try another name or clear your filters."
         }
-        action={fits ? "See all saved" : "Clear filters"}
-        onPress={clear}
+        action={fits ? expiredMatches ? "Check again" : "See all saved" : "Clear filters"}
+        onPress={fits && expiredMatches ? () => setRefresh((r) => r + 1) : clear}
+        secondary={fits && expiredMatches ? "See all saved" : undefined}
+        onSecondary={fits && expiredMatches ? clear : undefined}
       />
     )
   ) : undefined;

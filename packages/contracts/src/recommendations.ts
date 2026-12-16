@@ -271,6 +271,10 @@ export const RecommendationItem = z.object({
   status: z.enum(["ready", "check_first"]),
   callToAction: z.enum(["go", "check", "book"]),
   location: LatLon,
+  /** First instant a new departure requires a fresh plan, for venues and events. */
+  departureExpiresAt: IsoDateTime.optional(),
+  /** First instant an arrival needs a fresh check for someone already on the way. */
+  arrivalExpiresAt: IsoDateTime.optional(),
   /** Present for kind "event". */
   event: EventTimes.nullable(),
   timing: Timing,

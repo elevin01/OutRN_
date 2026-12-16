@@ -146,8 +146,8 @@ export function ActivityExperience({
       : undefined;
   /* eslint-enable @typescript-eslint/no-require-imports */
   const cannotDepart = !demoMode && now >= deadline;
-  const missedEntry = cannotDepart && response && !isExpired(response, now);
-  const expired = cannotDepart && !(missedEntry && response.request.atIsExplicit);
+  const needsTimeCheck = cannotDepart && response && !isExpired(response, now);
+  const expired = cannotDepart && !(needsTimeCheck && response.request.atIsExplicit);
   // The place's own photos (the card's at once, the details' once loaded); else its stand-ins: an
   // aerial photo of its spot and representative ones, each labelled as what it is.
   const representative = representativePhotos(category?.id || "", item?.cuisines);
@@ -299,11 +299,11 @@ export function ActivityExperience({
       <Screen>
         <Panel warm>
           <Copy accessibilityRole="alert">
-            {missedEntry
-              ? "This event needs a fresh time check."
+            {needsTimeCheck
+              ? (item?.kind === "event" ? "This event needs a fresh time check." : "This visit needs a fresh time check.")
               : "This recommendation has expired."}
           </Copy>
-          {missedEntry && onNext && <Button label="Next activity" onPress={onNext} />}
+          {needsTimeCheck && onNext && <Button label="Next activity" onPress={onNext} />}
           <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
           {onBack && <Button label="Back" secondary onPress={onBack} />}
         </Panel>
@@ -461,7 +461,11 @@ export function ActivityExperience({
               at {clock(response.asOf, zone)}.
             </Copy>
           )}
-          {missedEntry && <Copy accessibilityRole="alert">This event needs a fresh time check.</Copy>}
+          {needsTimeCheck && (
+            <Copy accessibilityRole="alert">
+              {item?.kind === "event" ? "This event needs a fresh time check." : "This visit needs a fresh time check."}
+            </Copy>
+          )}
           {item && (
             <>
               {status && <Copy style={styles.admission}>{status}</Copy>}

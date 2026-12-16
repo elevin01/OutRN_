@@ -46,7 +46,7 @@ function daylightVisit(c: Candidate, arrival: Date, deadline: Date, minimumAt: (
   if (!sun || arrival >= sun.set) return null;
   const opensAt = arrival < sun.rise ? sun.rise : null;
   const end = sun.set < deadline ? sun.set : deadline;
-  return minutesBetween(opensAt ?? arrival, end) >= minimumAt(opensAt ?? arrival) ? { opensAt, dusk: sun.set } : null;
+  return +(opensAt ?? arrival) <= +addMinutes(end, -minimumAt(opensAt ?? arrival)) ? { opensAt, dusk: sun.set } : null;
 }
 
 /**
@@ -153,7 +153,7 @@ export function kitchenAt(c: Candidate, at: Date): { opensAt: Date | null; lastO
   if (!ev.interval || (!ev.openNow && ev.interval.open <= at)) return "closed";
   const lastOrder = addMinutes(ev.interval.close, -ORDER_MINUTES);
   const opensAt = ev.openNow ? null : ev.interval.open;
-  if (lastOrder <= (opensAt ?? at)) return "closed";
+  if (lastOrder < (opensAt ?? at)) return "closed";
   return { opensAt, lastOrder };
 }
 
@@ -402,7 +402,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (k === null) return { latestArrival: null };
     if (k === "closed") return "KITCHEN_CLOSED";
     if (k.opensAt && k.opensAt > arrival) {
-      if (minutesBetween(k.opensAt, deadline) < minimumAt(k.opensAt)) return "KITCHEN_CLOSED";
+      if (k.opensAt > addMinutes(deadline, -minimumAt(k.opensAt))) return "KITCHEN_CLOSED";
       arrival = k.opensAt;
       reasons.push("WAIT_FOR_OPENING");
     }
@@ -440,7 +440,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // No closing constraint known: useful time is bounded by the deadline only.
     const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
-    if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
+    if (arrival > addMinutes(deadline, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, 0);
   }
@@ -462,7 +462,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (typeof kitchen === "string") return out(kitchen);
     const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
-    if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
+    if (arrival > addMinutes(deadline, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
     return finish(c, ctx, reasons, unresolved, { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot }, 0);
   }
   if (ev.approximate) unresolved.push("HOURS_APPROXIMATE");
@@ -484,10 +484,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (earliestStart > arrival) {
       // The dining room can open before midnight and the kitchen after it.
       // Only reject early when the final start couldn't unlock a shorter visit.
-      if (minutesBetween(ev.interval.open, deadline) < minimumAt(earliestStart)) {
+      if (ev.interval.open > addMinutes(deadline, -minimumAt(earliestStart))) {
         const service = kitchenAt(c, earliestStart);
         if (!service || service === "closed" || !service.opensAt ||
-            minutesBetween(service.opensAt, deadline) < minimumAt(service.opensAt)) return out("CLOSED_ON_ARRIVAL");
+            service.opensAt > addMinutes(deadline, -minimumAt(service.opensAt))) return out("CLOSED_ON_ARRIVAL");
       }
       arrival = earliestStart;
       if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
@@ -525,7 +525,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   }
   const minUsefulMinutes = minimumAt(arrival);
   const useful = minutesBetween(arrival, latestFinish);
-  if (useful < minUsefulMinutes) return out("NOT_ENOUGH_TIME");
+  if (arrival > addMinutes(latestFinish, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
   // A binding closure is this visit's closing time, shown and reasoned about like one.
   if (closureBinds && (!closesAt || closureAt! < closesAt)) closesAt = closureAt;
   const duskBinds = !!viewing && (!closesAt || viewing.dusk < closesAt);
@@ -577,6 +577,19 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
 }
 
 function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number): FeasibilityOutcome {
+  if (c.kind === "venue") {
+    // A cached venue plan can stop fitting before the search expires. Reuse the
+    // same closing, useful-time, return and entry constraints as this evaluation.
+    let lastArrival = addMinutes(base.latestFinish, -base.minUsefulMinutes);
+    // An estimated cutoff already passed is covered by Check first. Before it,
+    // refresh at that transition rather than keeping an earlier Ready claim.
+    if (base.latestArrival && (!base.latestArrivalIsEstimate || base.arrival <= base.latestArrival) && base.latestArrival < lastArrival) {
+      lastArrival = base.latestArrival;
+    }
+    const arrivalExpiresAt = new Date(+lastArrival + 1);
+    base = { ...base, arrivalExpiresAt,
+      departureExpiresAt: new Date(+arrivalExpiresAt - (+base.arrival - +base.departAt)) };
+  }
   const visit = visitFor(c, ctx, base);
   const timing: Timing = { ...base, visit, conditions: conditionsFor(c, ctx, base, visit) };
   const bail = (excludedBy: ExclusionCode): FeasibilityOutcome => ({ class: "ineligible", excludedBy, reasons, unresolved, timing, cta: null, price: priceOf(c, ctx).price, evidenceConfidence: 0 });
