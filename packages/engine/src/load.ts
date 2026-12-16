@@ -129,12 +129,19 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
   for (const f of occFactRows) factsByOccurrence.set(f.subject_id, [...(factsByOccurrence.get(f.subject_id) ?? []), f]);
   for (const o of occ) {
     const v = byVenue.get(o.venue_id)!;
-    const venueFacts = toFacts(v.facts, now);
-    const facts = { ...venueFacts };
+    const facts = toFacts(v.facts, now);
     delete facts.opening_hours; // an occurrence has its own times
     delete facts.outing_tip; // the host's drop-in idea and duration do not describe its show
+    // A free venue may charge for a show. Keep house restrictions (age, members
+    // only, tickets, closures), but only the event can grant entry or quote a price.
+    delete facts.price;
+    const door = (facts.admission?.value as { requirement?: string } | undefined)?.requirement;
+    if (door === "walk_in" || door === "reservation_available") delete facts.admission;
+    if ((facts.admission_status?.value as { status?: string } | undefined)?.status === "confirmed") delete facts.admission_status;
     for (const f of factsByOccurrence.get(o.id) ?? []) {
       if (f.valid_until && f.valid_until <= now) continue; // expiry enforced at request time, as for venue facts
+      // Walk-in or ticketed can describe a members' event. Neither opens a private venue to the public.
+      if (f.attribute === "admission" && door === "members_only") continue;
       facts[f.attribute] = { value: f.value, confidence: Number(f.confidence), evidenceClass: f.evidence_class, validUntil: f.valid_until, independentSources: f.independent_sources, sources: f.source_ids, conflict: f.conflict, verifiedAt: f.verified_at };
     }
     kept.push({
