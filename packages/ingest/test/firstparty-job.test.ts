@@ -302,6 +302,11 @@ describe.skipIf(!available)("events on a venue's own page", () => {
       await add(category, category);
       expect(EVENT_VENUES.has(category)).toBe(false);
     }
+    // A stale registration from before installation_art was marked card-only
+    // must not let its publisher into the live queue.
+    const article = await add("publisher", "gallery", "local_guide");
+    await db.query(`update venues set facts_doc = '{"subtype":{"value":{"value":"installation_art"}}}' where id = $1`, [article.id]);
+    await registerSite(db, article.id, article.url, "auto: local guide venue's own website for listings", true);
     const guide = await add("games", "bar", "local_guide");
     const cafe = await add("cafe", "cafe");
     await expire(cafe.id, "opening_hours");

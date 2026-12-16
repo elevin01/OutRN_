@@ -2708,6 +2708,24 @@ describe("entry requirements for planned outings", () => {
     expect(explain(trade, TZ).sentence).toContain("Trade a book.");
   });
 
+  it("uses the visit day for a short stop after waiting past midnight in either direction", () => {
+    for (const c of [
+      venue({ category: "bookshop", hours: "Th 00:10-01:00", admission: "walk_in" }),
+      venue({ category: "restaurant", hours: "24/7", kitchen: "Th 00:10-01:00", admission: "walk_in" }),
+    ]) {
+      const atNight = ctx("2026-12-16 23:50", 35);
+      const visit = (weekday: number) => {
+        c.facts.outing_tip = { ...c.facts.name!, value: { text: "Try the short visit.", weekdays: [weekday], suggestedMinimum: 10, typical: 15 } };
+        return one(c, atNight);
+      };
+      expect(visit(3).class).toBe("ineligible");
+      const thursday = visit(4);
+      expect(thursday.class).not.toBe("ineligible");
+      expect(thursday.reasons).toContain("OUTING_IDEA");
+      expect(thursday.timing).toMatchObject({ minUsefulMinutes: 10, usefulMinutes: 15, minUsefulIsEstimate: true });
+    }
+  });
+
   it("reserves solo suggestions for an explicit solo plan", () => {
     const c = venue({ category: "bowling" });
     c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play a team match.", solo: "Try for a personal best." } };
@@ -2971,6 +2989,9 @@ describe("variety and refresh on Now", () => {
     const idea = (x: RequestContext) => reasonNotes(one(sport, x), TZ).find((r) => r.code === "OUTING_IDEA")!.text;
     expect(idea(tight)).toContain("Confirm first");
     expect(idea(search)).toContain("Check for a start between");
+    sport.facts.last_entry_offset = { ...sport.facts.name!, value: { minutes: 7 * 60 } };
+    expect(idea(search)).toContain("and 3pm.");
+    delete sport.facts.last_entry_offset;
     const cafes = ["Oak", "Pine", "Elm"].map((id) => venue({ id, category: "cafe" }));
     const result = recommend([...cafes, sport], tight, POLICIES);
     expect(result.items.every((e) => e.class === "ready")).toBe(true);

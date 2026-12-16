@@ -156,6 +156,9 @@ const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "galler
 const TRANSIENT_FAILURE = "error: transient page failure";
 const GUIDE_SITE = "auto: local guide venue's own website for listings";
 const HOURS_SITE = "auto: its own website; no source publishes its hours";
+// Links to an art publisher are for readers. Check existing automatic
+// registrations too, including ones created before a subtype was known.
+const OWNS_SITE_SQL = "coalesce(v.facts_doc #>> '{subtype,value,value}', '') not in ('public_art', 'installation_art')";
 const OCCASIONAL_SITE = "auto: check for occasional gigs or classes";
 // A clue for deciding which sites to check, never evidence of an event.
 const PROGRAM_HINT = "(^|[^a-z])(jazz|live[ -]?music|comedy|open[ -]?mic|brewery|brewing|taproom|pottery|ceramics|workshops|drop-ins|classes|events|gigs)([^a-z]|$)";
@@ -210,7 +213,7 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
         where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
           and (w.valid_until is null or w.valid_until > now())
           -- A municipal news story about a mural cannot supply opening hours or events for the sidewalk.
-          and (p.id <> 'local_guide' or coalesce(v.facts_doc #>> '{subtype,value,value}', '') not in ('public_art', 'installation_art'))
+          and ${OWNS_SITE_SQL}
           and (g.id is null or ${WEBSITE_KEY_SQL} <> rtrim(g.url, '/'))
           and not exists (select 1 from firstparty_sites f where f.venue_id = v.id and f.id is distinct from g.id)
       )
@@ -540,6 +543,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
             and ($2 or f.last_fetched_at is null
               or f.last_fetched_at <= $8::timestamptz - make_interval(hours => f.fetch_interval_h)
               or (f.last_status = $9 and f.last_fetched_at <= $8::timestamptz - make_interval(mins => $10)))
+            and (not f.auto or ${OWNS_SITE_SQL})
             and ($7 or not f.auto or f.reason <> $11)
             and (not f.auto or f.reason not in ($5, $11) or exists (
               select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]

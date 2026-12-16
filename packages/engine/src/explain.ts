@@ -81,7 +81,8 @@ function startWindow(e: Evaluation, tz: string): string {
       (c.category !== "activity" && c.category !== "arcade" && c.category !== "bowling" && !checkInFor(e))) return "";
   const admission = (c.facts.admission?.value as { requirement?: string })?.requirement;
   if (admission !== "ticket" && admission !== "reservation" && admission !== "reservation_available") return "";
-  const latest = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  const byDuration = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  const latest = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   if (latest < t.arrival) return "";
   const from = fmtTime(t.arrival, tz);
   const until = fmtTime(latest, tz);

@@ -93,7 +93,7 @@ function activity(e: Evaluation): string {
 // A library with a talk is a plan. Opening hours on their own shouldn't earn a
 // library or community building the culture slot ahead of somewhere to go out.
 function shortStop(e: Evaluation, ctx: RequestContext): boolean {
-  return e.candidate.kind === "venue" && !!e.timing && e.timing.visit.typicalMinutes <= 25 &&
+  return e.candidate.kind === "venue" && e.reasons.includes("OUTING_IDEA") && !!e.timing && e.timing.visit.typicalMinutes <= 25 &&
     !!(e.candidate.facts.outing_tip?.value as { suggestedMinimum?: number })?.suggestedMinimum &&
     +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
 }
