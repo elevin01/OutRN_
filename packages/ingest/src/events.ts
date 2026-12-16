@@ -55,6 +55,8 @@ const EventInput = z
     kinds: z.array(z.string()).min(1).max(4).optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
+    /** A ticketed guide event that requires an adult and a child to enter together. */
+    familyOnly: z.literal(true).optional(),
     /** An open session where a shorter visit is meaningful. No permission for late entry. */
     selfPaced: z.literal(true).optional(),
     outdoors: z.literal(true).optional(),
@@ -67,7 +69,8 @@ const EventInput = z
      * with no age stated, it is probably 21+ for a party with a minor (an estimate, never an exclusion). */
     atBar: z.literal(true).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
-    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).optional(), currency: z.literal("USD") }).strict()]).optional(),
+    /** Omit max for a fixed price. Explicit null means the source lists only a starting price. */
+    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(), currency: z.literal("USD") }).strict()]).optional(),
     place: Place,
     /** How much demand there is for it, 0 to 1, as the source measures it (SeatGeek's score). */
     popularity: z.number().min(0).max(1).optional(),
@@ -111,6 +114,10 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   const parsed = EventInput.safeParse(raw);
   if (!parsed.success) return fail(parsed.error.issues.map((i) => `${i.path.join(".") || "event"}: ${i.message}`).join("; "));
   const e = parsed.data;
+  // A separate event site has no venue rules to inherit. Never overwrite a real venue's rules.
+  if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
+    return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
+  }
   if (ctx.source === "founder" && !e.evidence) return fail("evidence: say how you know about this event");
   const start = new Date(e.start);
   const end = e.end ? new Date(e.end) : null;
@@ -124,7 +131,7 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   const unknown = kinds.filter((k) => !isInterest(k));
   if (unknown.length) return fail(`kinds: not interests: ${unknown.join(", ")}`);
   if (new Set(kinds).size !== kinds.length) return fail("kinds: listed twice");
-  if (e.price && "max" in e.price && e.price.max !== undefined && e.price.max < e.price.min) return fail("price: max below min");
+  if (e.price && "max" in e.price && e.price.max != null && e.price.max < e.price.min) return fail("price: max below min");
   let venueId: string | null = null;
   if ("venue" in e.place) {
     try {
@@ -162,10 +169,13 @@ function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId:
   if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
-  if (e.forKids) out.push(pub("audience", { kids: true }, 0.8));
+  if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
+  if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
-  if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : { currency: "USD", min: e.price.min, max: e.price.max ?? e.price.min }, 0.8));
+  if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {
+    currency: "USD", min: e.price.min, ...(e.price.max !== null && { max: e.price.max ?? e.price.min }),
+  }, 0.8));
   if (e.popularity !== undefined) out.push(pub("popularity", { score: e.popularity, source: sourceId }, 0.7));
   const titleAge = TITLE_AGE.exec(e.title);
   if (e.minAge !== undefined) out.push(pub("age_limit", { minAge: e.minAge }, 0.9));

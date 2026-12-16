@@ -59,6 +59,19 @@ describe("dated local programs", () => {
     expect(sky.some((e) => e.start >= "2026-12-26" && e.start < "2027-01-09")).toBe(false);
   });
 
+  it("uses the 2026 family ticket pages and special event prices for the two countdowns", () => {
+    const visits = localShows(now, "white_plains").filter((e) => /^show:(lego-noon|wcm-countdown):/.test(e.id));
+    expect(visits).toMatchObject([
+      { start: "2026-12-31T14:30:00.000Z", end: "2026-12-31T17:00:00.000Z", price: { min: 25 }, url: expect.stringMatching(/3167776$/) },
+      { start: "2026-12-31T16:00:00.000Z", end: "2026-12-31T18:00:00.000Z", price: { min: 29.99, max: null }, url: expect.stringContaining("noon-year-s-eve") },
+      { start: "2026-12-31T18:00:00.000Z", end: "2026-12-31T20:30:00.000Z", price: { min: 25 }, url: expect.stringMatching(/3167884$/) },
+    ]);
+    for (const e of visits) {
+      expect(e).toMatchObject({ admission: "ticket", familyOnly: true });
+      expect(e.tip).toContain("Adults and kids must enter together");
+    }
+  });
+
   it("treats a billed start as the last opportunity when no finish was published", () => {
     const gig = localShows(now, "les").find((e) => e.kinds?.includes("live_music"))!;
     expect(gig).toMatchObject({ end: null, minAge: 21 });

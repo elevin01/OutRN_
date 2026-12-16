@@ -147,6 +147,30 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // These ticket windows stand on their own after the venues' regular schedules expire.
+    show("lego-noon", "2026-12-31", 11 * 60, 13 * 60, {
+      place: { name: "LEGOLAND Discovery Center", lat: 40.966804, lon: -73.8567669 }, // OSM node 13396547793
+      title: "Watch the LEGO ball drop at noon and toast with apple cider",
+      kinds: ["festivals", "games"], familyOnly: true, admission: "ticket", price: { min: 29.99, max: null, currency: "USD" },
+      url: "https://www.legolanddiscoverycenter.com/westchester/whats-inside/events/noon-year-s-eve-celebration/",
+      tip: "Book the 11am visit, from $29.99. Adults and kids must enter together. Check tickets before leaving.",
+      evidence: "Dec 31, 2026 event runs 11am–1pm, included with admission. Adult and child required per https://www.legolanddiscoverycenter.com/westchester/plan-your-day/information/faqs/",
+    });
+    // The overview also links to 2025 tickets. Use the two 2026 registration pages for times and rates.
+    for (const [open, link] of [
+      [9 * 60 + 30, "nye-non-member-morning-session-2026/3167776"],
+      [13 * 60, "nye-non-member-afternoon-session/3167884"],
+    ] as const) {
+      show("wcm-countdown", "2026-12-31", open, open + 150, {
+        place: { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }, // North Bathhouse on Playland Boardwalk
+        title: "Decorate a cupcake and dance to the kids’ confetti countdown",
+        kinds: ["festivals", "art"], familyOnly: true, admission: "ticket", price: { min: 25, currency: "USD" },
+        url: "https://discoverwcm.doubleknot.com/event/" + link,
+        tip: "Book ahead. Adults and kids must enter together. $25 per nonmember, free under age 1. Allow 2½ hours.",
+        evidence: "Dec 31, 2026 nonmember registration, 2½ hours per session. Program at https://www.discoverwcm.org/kids-countdown and entry policy at https://www.discoverwcm.org/faq",
+      });
+    }
+
     // Grace Episcopal Church, OSM way 329210730. Use each event's published calendar block.
     function lunch(date: string, slug: string, title: string, tip: string) {
       show(slug, date, 12 * 60 + 10, 13 * 60, {
