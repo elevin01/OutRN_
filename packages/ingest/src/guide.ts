@@ -33,6 +33,7 @@ export interface GuideVenue {
   family?: string;
   friends?: string;
   subtype?: string;
+  wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
   price?: { free: true } | { unknown: true; lane: LaneRates } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
@@ -98,6 +99,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   }, true);
   // A listing is not proof that a business is operating. A reported closure wins.
   add("business_status", { status: "operating" }, true);
+  if (v.wheelchair) add("wheelchair", { value: v.wheelchair });
   if (v.subtype) add("subtype", { value: v.subtype });
   const { familyOnly, requiresGroup, leadMinutes, adultsFromHour } = v;
   if (familyOnly || requiresGroup || leadMinutes || adultsFromHour || v.minAge) {

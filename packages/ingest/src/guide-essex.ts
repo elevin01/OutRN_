@@ -1,8 +1,40 @@
 import type { GuideVenue } from "./guide.js";
 
 // Short visits from Essex Market. The times are planning estimates.
-// Admission covers the exhibition, never the optional recording or photo strips.
+// Hours for the hall cover browsing only. Vendor schedules and purchases are separate.
+// Autophoto admission covers the exhibition, never the optional recording or photo strips.
 export const ESSEX: GuideVenue[] = [
+  {
+    key: "essex_market", area: "les", name: "Essex Market", category: "market",
+    lat: 40.7179202, lon: -73.9880505, pin: "88 Essex Street, LES capture, OpenStreetMap way 690624940",
+    url: "https://www.essexmarket.nyc/visit",
+    sources: ["https://www.seenewyork.nyc/guide/essex-market/", "https://www.openstreetmap.org/way/690624940"],
+    // The market lists both holiday closures. Leave the two eves unconfirmed.
+    hours: "Mo-We 08:00-20:00; Th-Sa 08:00-21:00; Su 10:00-18:00; 2026 Dec 24 unknown; 2026 Dec 25 off; 2026 Dec 31 unknown; 2027 Jan 01 off",
+    through: "2027-01-10", admission: "walk_in", suggestedMinimum: 20, typical: 30, price: { free: true },
+    tip: "Browse the stalls at 88 Essex. Each pick a picnic ingredient and see if they go together. Food costs extra.",
+    solo: "Browse the stalls at 88 Essex for free. Find one ingredient you’ve never cooked with and plan a dish. Food costs extra.",
+    family: "Walk the aisles at 88 Essex. Let the kids spot a food for every color of the rainbow. Food costs extra.",
+  },
+  {
+    key: "broken_kilometer", area: "les", name: "The Broken Kilometer (DIA)", category: "gallery", subtype: "installation_art",
+    lat: 40.7240871, lon: -74.0021462, pin: "393 West Broadway, LES capture, OpenStreetMap node 2547223676",
+    url: "https://www.diaart.org/visit/visit-our-locations-sites/walter-de-maria-the-broken-kilometer-new-york-united-states",
+    sources: ["https://www.openstreetmap.org/node/2547223676"],
+    hours: "We-Su 12:00-15:00,15:30-18:00; 2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
+    through: "2027-01-10", admission: "walk_in", wheelchair: "no", suggestedMinimum: 15, typical: 20, price: { free: true },
+    tip: "Guess how many brass rods fill the five rows at 393 West Broadway. Three steps up, no wheelchair access.",
+    solo: "Follow the widening gaps between 500 brass rods at 393 West Broadway. Three steps up, no wheelchair access.",
+  },
+  {
+    key: "astor_place_cube", area: "les", name: "Astor Place Cube", category: "viewpoint", subtype: "public_art",
+    lat: 40.729872, lon: -73.991024, pin: "Astor Place Plaza, LES capture, Overture 7c1ff5d3-75f4-44b0-bd80-c4e59fb44b53",
+    url: "https://tonyrosenthal.com/the-alamo/",
+    sources: ["https://www.nyc.gov/html/dot/downloads/pdf/dotart-permanent-art-projects.pdf#page=2"],
+    hours: null, through: "2027-01-31", admission: "walk_in", price: { free: true },
+    tip: "Circle Tony Rosenthal’s Alamo in Astor Place Plaza. Take turns framing a photo where the cube looks like it floats.",
+    solo: "Circle the steel cube in Astor Place Plaza. Find an angle where the edges line up with the buildings behind it.",
+  },
   {
     key: "autophoto_orchard", area: "les", name: "Autophoto", category: "gallery",
     lat: 40.7195, lon: -73.9897, pin: "Booth Beacon, 121 Orchard St",

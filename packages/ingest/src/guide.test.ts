@@ -95,6 +95,29 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(icp, "test", "run", fromLocal("2027-01-12", 0, zone))).toEqual([]);
   });
 
+  it("separates Essex hall hours from Dia’s afternoon break and holiday closures", () => {
+    const dia = GUIDE.find((v) => v.key === "broken_kilometer")!;
+    const hall = GUIDE.find((v) => v.key === "essex_market")!;
+    const open = (v: typeof dia, date: string, minute: number) =>
+      evaluateHours({ osm: v.hours }, fromLocal(date, minute, zone), zone, v).openNow;
+    for (const v of [dia, hall]) {
+      expect(open(v, "2026-12-27", 13 * 60)).toBe(true);
+      for (const date of ["2026-12-25", "2027-01-01"]) {
+        expect(open(v, date, 13 * 60), v.name + " " + date).toBe(false);
+      }
+      expect(guideFacts(v, "test", "run", now).find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+    }
+    for (const eve of ["2026-12-24", "2026-12-31"]) {
+      expect(open(dia, eve, 13 * 60)).toBe(false);
+      expect(open(hall, eve, 13 * 60)).toBeNull();
+    }
+    expect(open(dia, "2026-12-27", 15 * 60)).toBe(false);
+    expect(open(dia, "2026-12-27", 15 * 60 + 30)).toBe(true);
+    expect(open(hall, "2026-12-27", 15 * 60)).toBe(true);
+    expect(open(hall, "2026-12-27", 18 * 60)).toBe(false);
+    expect(guideFacts(dia, "test", "run", now).find((f) => f.attribute === "wheelchair")?.value).toEqual({ value: "no" });
+  });
+
   it("publishes free bitforms admission without assuming the gallery opens over the holidays", () => {
     const gallery = GUIDE.find((v) => v.key === "bitforms")!;
     const facts = guideFacts(gallery, "test", "run", fromLocal("2026-12-23", 720, zone));

@@ -49,6 +49,8 @@ const scenarios = [
   { ...bronxville, start: "15T18:00", windowMinutes: 90, company: "alone" },
   { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "17T13:00", windowMinutes: 120, company: "alone", budget: { kind: "free" } },
   { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "20T13:00", windowMinutes: 180, company: "date" },
+  { areaId: "les", origin: { lat: 40.719, lon: -73.988 }, start: "27T13:00", windowMinutes: 90, company: "alone",
+    budget: { kind: "free" }, mood: "culture", taste: [{ interest: "art", weight: 1 }] },
   { ...bronxville, start: "18T20:15", windowMinutes: 120, company: "date" },
 ];
 
@@ -148,6 +150,24 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(counter?.timing.visit).toMatchObject({ style: "counter", isEstimate: true });
     expect(counter?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-19T03:00:00.000Z" }));
   }, 30_000);
+
+  it("adds the free market walk and Dia stop to their existing LES map records", async () => {
+    const { rows } = await db.query<{ id: string; guide: string; osm: string }>(`
+      select gl.venue_id as id, g.external_id as guide, o.external_id as osm
+      from source_entities g join entity_links gl on gl.source_entity_id = g.id and gl.superseded_by is null
+      join entity_links ol on ol.venue_id = gl.venue_id and ol.superseded_by is null
+      join source_entities o on o.id = ol.source_entity_id and o.source_id = 'osm'
+      where g.source_id = 'local_guide' and g.external_id in ('essex_market', 'broken_kilometer')
+      order by g.external_id`);
+    expect(rows).toMatchObject([
+      { guide: "broken_kilometer", osm: "node/2547223676" },
+      { guide: "essex_market", osm: "way/690624940" },
+    ]);
+    const hall = (day: number) => placeDetails(db, rows[1]!.id, { clock: () => new Date(`2026-12-${day}T13:00:00-05:00`) });
+    expect((await hall(24)).hoursNow).toMatchObject({ state: "unknown", summary: null });
+    expect((await hall(25)).hoursNow.state).toBe("closed");
+    expect((await hall(27)).hoursNow.state).toBe("open");
+  });
 
   it("retires the former Market Line beer bar even after overlapping area imports", async () => {
     const { rows } = await db.query(`select v.publish_state from facts f join venues v on v.id = f.subject_id
