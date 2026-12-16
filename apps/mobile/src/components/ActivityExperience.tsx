@@ -317,7 +317,11 @@ export function ActivityExperience({
     );
   const layout = (e: LayoutChangeEvent) =>
     setViewport(e.nativeEvent.layout.height);
-  const facts = place?.facts || [];
+  // A ticket or timed visit may cost more than ordinary admission. Even an
+  // unknown outing price takes precedence over the venue's usual rate.
+  const facts = place?.facts.filter((f) => !item || f.attribute !== "price") ?? [];
+  // Keep source and conflict notices for the venue rate behind a visit.
+  const sources = item?.kind === "venue" ? place?.facts ?? [] : facts;
   const missing = [
     ...(!/park|garden|waterfront|viewpoint/.test(category?.id || "") &&
     !facts.some((f) => /wait|queue/.test(f.attribute))
@@ -515,7 +519,7 @@ export function ActivityExperience({
                     <FactValue
                       icon="tag"
                       label="Price"
-                      value={priceLabel(place.price)}
+                      value={priceLabel(item?.price ?? place.price)}
                     />
                   </View>
                 )}
@@ -779,7 +783,7 @@ export function ActivityExperience({
                 Demo sources from invented fixtures.
               </Copy>
             )}
-            {facts.map((f, i) => (
+            {sources.map((f, i) => (
               <View style={styles.sourceRow} key={`${f.attribute}-${i}`}>
                 <Copy style={styles.strong}>{f.label}</Copy>
                 <Copy>
@@ -797,11 +801,13 @@ export function ActivityExperience({
                 )}
               </View>
             ))}
-            {!facts.length && (
+            {!sources.length && (
               <Copy>
                 {error
                   ? "Sources couldn’t be loaded. Try the details again."
-                  : "Sources are loading with the place details."}
+                  : place
+                    ? "No matching sources are available for this outing."
+                    : "Sources are loading with the place details."}
               </Copy>
             )}
             <Copy style={styles.caption}>
