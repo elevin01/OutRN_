@@ -99,6 +99,7 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
     else hoursNow = { state: "closed", closesAt: null, opensAt: ev.interval?.open.toISOString() ?? null, summary };
   }
 
+  const visitorAddress = facts["address"];
   const status = (facts["business_status"]?.value as { status?: string } | undefined)?.status;
   // The nearest public parking, with its hours: there is no visit here to check them against.
   const parking = (await loadNearbyParking(q, [row.id])).get(row.id)?.[0];
@@ -113,7 +114,8 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
     subtype: subtypeFrom(facts["subtype"]?.value),
     timezone: tz,
     location: point,
-    address: address(tags),
+    address: visitorAddress?.evidenceClass === "published" && !visitorAddress.conflict
+      ? textFrom(visitorAddress.value) : address(tags),
     photos,
     aerial,
     status: status === "operating" || status === "closed_temporarily" || status === "closed_permanently" ? status : "unknown",

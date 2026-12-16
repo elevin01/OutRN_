@@ -169,6 +169,20 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect((await hall(27)).hoursNow.state).toBe("open");
   });
 
+  it("corrects the existing Krause pin without showing a second address or dropping its phone", async () => {
+    const { rows } = await db.query<{ id: string }>(`
+      select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
+       where se.source_id = 'osm' and se.external_id = 'node/2555126629' and el.superseded_by is null`);
+    expect(rows).toHaveLength(1);
+    const detail = (day: number) => placeDetails(db, rows[0]!.id, { clock: () => new Date(`2026-12-${day}T13:00:00-05:00`) });
+    const friday = await detail(18);
+    expect(friday.address).toBe("149 Orchard Street, New York, NY 10002");
+    expect(friday.contact.phone?.replace(/\D/g, "")).toContain("2127777799");
+    expect(friday.facts.some((f) => f.attribute === "address")).toBe(false);
+    expect(friday.hoursNow).toMatchObject({ state: "open", closesAt: "2026-12-18T22:00:00.000Z" });
+    expect((await detail(20)).hoursNow.state).toBe("unknown");
+  });
+
   it("retires the former Market Line beer bar even after overlapping area imports", async () => {
     const { rows } = await db.query(`select v.publish_state from facts f join venues v on v.id = f.subject_id
       where f.source_id = 'local_guide' and f.source_record = 'closure:osm:node/7191405785'
@@ -242,6 +256,7 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
         expect(name).not.toMatch(/growlers|ernie.s wine bar/i);
         expect(item.plan.find((p) => p.kind === "arrive")?.at).toBe(item.timing.arriveAt);
         if (start === "20T13:00") expect(name).not.toMatch(/bitforms/i);
+        if (input.areaId === "les" && start === "27T13:00") expect(name).not.toMatch(/Krause|Ki Smith/i);
         if (request.budget?.kind === "free") expect(item.price.kind).toBe("free");
         if (start.slice(3) >= "18:00") expect(name).not.toMatch(/opus.*lobby lounge/i);
         if (request.company !== "family") expect(name).not.toMatch(/legoland/i);

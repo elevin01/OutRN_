@@ -36,6 +36,29 @@ export const ESSEX: GuideVenue[] = [
     solo: "Circle the steel cube in Astor Place Plaza. Find an angle where the edges line up with the buildings behind it.",
   },
   {
+    // The map pin and gallery phone match. The captured street and Sunday hours do not.
+    key: "krause_orchard", area: "les", name: "Krause Gallery", category: "gallery",
+    lat: 40.720719, lon: -73.9892808, pin: "LES capture, OpenStreetMap node 2555126629",
+    address: "149 Orchard Street, New York, NY 10002",
+    url: "https://www.krausegallery.com/about",
+    sources: ["https://www.krausegallery.com/", "https://www.openstreetmap.org/node/2555126629"],
+    // Monday and Tuesday are by appointment. No posted Sunday or holiday walk-in hours.
+    hours: "We-Fr 12:00-17:00; Sa 12:00-18:00; Su-Tu unknown; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-10", admission: "unknown",
+    tip: "At 149 Orchard, each pick a piece you’d hang at home. Call ahead to check what’s on view.",
+    solo: "At 149 Orchard, pick a contemporary work and sketch its outline in a minute. Call ahead to check what’s on view.",
+  },
+  {
+    key: "ki_smith_forsyth", area: "les", name: "Ki Smith Gallery", category: "gallery",
+    lat: 40.7212881, lon: -73.9912165, pin: "170 Forsyth Street, LES capture, OpenStreetMap node 12852178435",
+    url: "https://www.kismithgallery.com/",
+    sources: ["https://www.kismithgallery.com/about", "https://www.openstreetmap.org/node/12852178435"],
+    // Exhibition dates do not establish holiday access. Leave the break unconfirmed.
+    hours: "We-Su 12:00-18:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-03", admission: "unknown",
+    tip: "Find a familiar face in Gerard Malanga’s 130 photos at 170 Forsyth. Catch part of his looping Film Notebooks.",
+  },
+  {
     key: "autophoto_orchard", area: "les", name: "Autophoto", category: "gallery",
     lat: 40.7195, lon: -73.9897, pin: "Booth Beacon, 121 Orchard St",
     url: "https://www.autophoto.org/on-the-record",
