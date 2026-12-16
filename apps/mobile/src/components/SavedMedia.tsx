@@ -16,6 +16,7 @@ import { Copy, colors } from "./ui";
 export function SavedMedia({
   photos,
   aerial,
+  cuisines,
   category,
   categoryLabel,
   name,
@@ -23,6 +24,7 @@ export function SavedMedia({
 }: {
   photos?: readonly Photo[];
   aerial?: Aerial | null;
+  cuisines?: readonly { id: string }[];
   category: string;
   categoryLabel: string;
   name: string;
@@ -36,7 +38,7 @@ export function SavedMedia({
     name,
     categoryLabel,
     undefined,
-    representativePhotos(category),
+    representativePhotos(category, cuisines),
     remote,
     { aerial, categoryId: category },
   );

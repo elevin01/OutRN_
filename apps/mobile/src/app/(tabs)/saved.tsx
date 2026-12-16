@@ -580,6 +580,7 @@ export default function SavedScreen() {
                         detail?.photos.length ? detail.photos : match?.photos
                       }
                       aerial={detail ? detail.aerial : match?.aerial}
+                      cuisines={match?.cuisines}
                       height={width < 360 ? 110 : 124}
                     />
                     <Copy style={styles.category}>
