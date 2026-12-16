@@ -109,8 +109,27 @@ const KIND_WORDS: readonly [RegExp, Interest][] = [
   [/\b(markets?|bazaars?|craft fairs?|pop[- ]?up shops?)\b/i, "markets"],
 ];
 
-const REGISTER_NOT_NEEDED = /\b(no registration|registration is not required|drop[- ]in)\b/i;
-const REGISTER = /\b(registration (?:is )?(?:required|requested|needed|necessary)|please register|register (?:online|in advance|below|here|to attend)|rsvp|sign[- ]?up (?:is )?required|tickets? (?:are )?required|space is limited)\b/i;
+// Remove waivers before looking for a requirement ("no registration required"
+// contains "registration required"). Only an unconditional waiver grants walk-in.
+const WAIVER = /\b(?:no (?:advance |pre[- ]?)?registration(?: (?:is )?(?:required|needed|necessary))?|(?:pre[- ]?)?registration (?:is )?not (?:required|needed|necessary))\b/gi;
+const NEGATED_BOOKING = /\b(?:no (?:tickets?|rsvp|sign[- ]?up|reservations?)(?: (?:are |is )?(?:required|needed|necessary))?|(?:tickets?|rsvp|sign[- ]?up|reservations?) (?:are |is )?not (?:required|needed|necessary))\b/gi;
+const REGISTER = /\b((?:pre[- ]?)?registration (?:is )?(?:required|requested|needed|necessary)|please register|must (?:pre[- ]?)?register|register (?:online|in advance|below|here|to attend)|rsvp|sign[- ]?up (?:is )?required|(?:tickets?|reservations?) (?:are |is )?required)\b/i;
+const UNCLEAR_ADMISSION = "Admission unclear";
+const RESTRICTED_ENTRY = /\b(?:no (?:walk|drop)[- ]?ins?|(?:walk|drop)[- ]?ins? (?:are |is )?not (?:accepted|allowed|permitted|available)|members?[- ]only|registration (?:is )?(?:full|closed))\b/i;
+
+function calendarAdmission(words: string): EventInput["admission"] {
+  let waived = false;
+  let qualified = false;
+  const remaining = words.replace(WAIVER, (phrase: string, offset: number) => {
+    if (/^\s*(?:[.!;]|$)/.test(words.slice(offset + phrase.length))) waived = true;
+    else qualified = true;
+    return " ";
+  });
+  if (REGISTER.test(remaining.replace(NEGATED_BOOKING, " "))) return "reservation";
+  if (qualified || RESTRICTED_ENTRY.test(words)) return undefined;
+  if (waived || /\bdrop[- ]in\b/i.test(words)) return "walk_in";
+  return /\bspace is limited\b/i.test(words) ? "reservation" : undefined;
+}
 
 /** A calendar's tag for how to attend, ahead of the title ("[IN-PERSON] Book Club", "[HYBRID] Talk"): says nothing on a card that only lists what you can go to. */
 const IN_PERSON_TAG = /^\s*[[(]\s*(?:in[- ]?person|hybrid|on[- ]?site)\s*[\])]\s*[:\-–]?\s*/i;
@@ -194,7 +213,7 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   // nor one that states it admits only adults.
   const forKids = (FOR_KIDS.test(title) || FOR_KIDS.test(about)) && !isDrinkTitle(title) && !(minAge !== undefined && minAge >= 18);
   const words = `${title}. ${e.text}`;
-  const admission = REGISTER_NOT_NEEDED.test(words) ? "walk_in" : REGISTER.test(words) ? "reservation" : undefined;
+  const admission = e.text === UNCLEAR_ADMISSION ? undefined : calendarAdmission(words);
   // A feed's own cost field decides; only without one is its description read for "free".
   const price = e.cost?.trim() ? statedPrice(e.cost) : listedFree(words) ? { free: true as const } : undefined;
   const url = e.url && /^https:\/\//i.test(e.url) && e.url.length <= 2000 ? e.url : undefined;
@@ -219,8 +238,8 @@ export function captureCalendarEvent(event: CalendarEvent): CalendarEvent {
   const at = new Date(event.start);
   const fields = calendarEventInput({ id: "capture" }, event, at, at);
   if ("skip" in fields) return { ...event, text: "" };
-  // Controlled labels understood by both current and older replay readers.
-  const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : "";
+  // Preserve a warning that overruled a walk-in title without saving publisher prose.
+  const text = fields.admission === "reservation" ? "Registration required" : fields.admission === "walk_in" ? "No registration" : calendarAdmission(event.title) ? UNCLEAR_ADMISSION : "";
   const cost = fields.price && "free" in fields.price ? "Free" : event.cost;
   return { ...event, text, cost };
 }
@@ -467,6 +486,7 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
       const prior = seen.get(twin);
       if (prior) {
         if (input.status && statusPriority(input.status) > statusPriority(prior.status)) prior.status = input.status;
+        if (input.admission === "reservation") prior.admission = input.admission;
         summary.skipped.duplicate++;
         continue;
       }
