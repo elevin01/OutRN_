@@ -14,6 +14,7 @@ import {
   Screen,
   s,
 } from "../../components/ui";
+import { Wordmark } from "../../components/Wordmark";
 import { ActivityExperience } from "../../components/ActivityExperience";
 import { HappeningPill } from "../../components/HappeningPill";
 import { happeningSoon } from "../../lib/happening";
@@ -97,7 +98,7 @@ export default function NowScreen() {
   return (
     <Screen>
       <Row style={s.between}>
-        <Heading>OutRN</Heading>
+        <Wordmark />
         <IconButton
           name="sliders"
           label="Plans & preferences"

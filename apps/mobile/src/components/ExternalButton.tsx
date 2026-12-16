@@ -6,11 +6,13 @@ export function ExternalButton({
   url,
   label,
   phone,
+  beforeOpen,
   secondary = true,
 }: {
   url: string;
   label: string;
   phone?: boolean;
+  beforeOpen?: () => boolean;
   secondary?: boolean;
 }) {
   const [error, setError] = useState(false);
@@ -23,6 +25,7 @@ export function ExternalButton({
         secondary={secondary}
         disabled={!safe}
         onPress={() => {
+          if (beforeOpen && !beforeOpen()) return;
           setError(false);
           void Linking.openURL(safe!).catch(() => setError(true));
         }}
