@@ -47,9 +47,10 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     key: "bitforms", area: "les", name: "bitforms gallery", category: "gallery",
     lat: 40.7200826, lon: -73.990232, pin: "LES capture, OpenStreetMap node 6236928057",
     url: "https://www.bitforms.art/about", sources: ["https://www.bitforms.art/exhibition/to-see-for-oneself"],
-    hours: "Tu-Sa 11:00-18:00",
-    // The show runs to Jan 9. Holiday opening dates are unconfirmed.
-    through: "2026-12-23", admission: "walk_in", price: { free: true },
+    // Keep the map's older Sunday hours from resurfacing during the exhibition.
+    // The gallery lists regular hours, but no dates for the holiday break.
+    hours: "Tu-Sa 11:00-18:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-09", admission: "walk_in", price: { free: true },
     solo: "Find the living sculpture in LaJuné McMillian’s To See for Oneself. What changes when you return to the virtual world?",
     tip: "Compare the plants in LaJuné McMillian’s hydroponic sculpture with the virtual world beside it. Which feels more alive?",
   },

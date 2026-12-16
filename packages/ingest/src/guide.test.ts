@@ -142,7 +142,11 @@ describe("time-limited venue guide", () => {
     const facts = guideFacts(gallery, "test", "run", fromLocal("2026-12-23", 720, zone));
     expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
     expect(facts.find((f) => f.attribute === "outing_tip")?.evidence).toContain("exhibition/to-see-for-oneself");
-    expect(guideFacts(gallery, "test", "run", fromLocal("2026-12-24", 0, zone))).toEqual([]);
+    const open = (date: string) => evaluateHours({ osm: gallery.hours }, fromLocal(date, 780, zone), zone, gallery).openNow;
+    for (const date of ["2026-12-24", "2026-12-27", "2026-12-31", "2027-01-01"]) expect(open(date)).toBeNull();
+    expect(open("2027-01-03")).toBe(false);
+    expect(open("2027-01-09")).toBe(true);
+    expect(guideFacts(gallery, "test", "run", fromLocal("2027-01-10", 0, zone))).toEqual([]);
   });
 
   it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {
