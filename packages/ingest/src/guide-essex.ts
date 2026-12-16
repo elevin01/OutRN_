@@ -10,6 +10,10 @@ export const ESSEX: GuideVenue[] = [
     sources: ["https://www.autophoto.org/newyork", "https://boothbeacon.org/booth/autophoto-new-york-usa"],
     hours: "Tu-Su 12:00-22:00", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 20, typical: 30, price: { free: true },
+    tipBudget: { perPerson: 20, alternatives: [{
+      perPerson: 0, text: "Browse the free show at 121 Orchard. Pick an album cover for each other, then listen to vintage recorded letters.",
+      solo: "Listen to vintage voice letters at 121 Orchard. Find a musician’s photo strip you’d use as an album cover. Free entry.",
+    }] },
     tip: "See musicians’ photo strips for free at 121 Orchard. For $20, record a two-minute duet on vinyl in a 1950s booth.",
     solo: "Browse album art for free at 121 Orchard. Record a two-minute letter to your future self on vinyl for $20.",
   },
@@ -45,6 +49,11 @@ export const ESSEX: GuideVenue[] = [
     // Retain the midday break listed in the area capture. The menu prices are per bowl, before tax and tip.
     hours: "Mo-Sa 12:00-16:00,17:30-22:00", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 35, typical: 45,
+    tipBudget: { perPerson: 19, alternatives: [{
+      perPerson: 15, text: "Try the tofu ramen salad at 122 Ludlow with ginger dressing or sesame mayo. $15 before tax and tip.",
+    }, {
+      perPerson: 5, text: "For a snack at 122 Ludlow, ask if you can order the $5 chāshū rice appetizer on its own. Tax and tip extra.",
+    }] },
     tip: "Compare Tokyo shōyu with the yuzu shio at 122 Ludlow. $19 each before tax and tip. The tiny counter suits pairs.",
     solo: "Ask for one counter seat at 122 Ludlow. Try the $19 Tokyo shōyu. Taste the clear broth before stirring in the truffle.",
   },

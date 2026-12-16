@@ -77,7 +77,8 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     admission: "ticket",
     familyOnly: true,
     tip: "Build and race a LEGO car, then catch a 4D movie. Adults need a child. Last entry is 90 minutes before close.",
-    price: { min: 24.99 },
+    // Dec 16 ticket page: the same-day rate, not the advance starting price.
+    price: { min: 27.99 },
     minimum: 120,
   },
   {

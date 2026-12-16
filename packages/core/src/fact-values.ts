@@ -35,6 +35,17 @@ const weeklyInterval = z
   .strict()
   .refine((iv) => iv.endMin > iv.startMin, "interval must end after it starts");
 
+// The cost of the suggested order or activity, never an admission price.
+const ideaBudget = z.object({
+  perPerson: z.number().positive().max(10000),
+  alternatives: z.array(z.object({
+    perPerson: z.number().min(0).max(10000),
+    text: z.string().trim().min(3).max(125),
+    solo: z.string().trim().min(3).max(125).optional(),
+  }).strict()).max(5).optional(),
+}).strict().refine((b) => !b.alternatives || b.alternatives.every((alt) => alt.perPerson < b.perPerson), "alternative must cost less");
+export type IdeaBudget = z.infer<typeof ideaBudget>;
+
 // One half-hour lane, Sunday first. Shoe rental is per player.
 const laneRates = z.object({
   halfHourByDay: z.array(z.number().positive()).length(7),
@@ -140,6 +151,7 @@ export const FACT_VALUE_SCHEMAS = {
     adultsFromHour: z.number().int().min(12).max(23).optional(),
   }).strict(),
   outing_tip: z.object({
+    budget: ideaBudget.optional(),
     text: z.string().trim().min(3).max(125),
     weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     solo: z.string().trim().min(3).max(125).optional(),
