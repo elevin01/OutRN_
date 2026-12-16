@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Wordmark } from "./Wordmark";
 import { Copy, Icon, colors } from "./ui";
 import { isPicked, type InterestChoice, type Taste } from "../lib/onboarding";
 import { demoMode } from "../lib/api";
@@ -98,9 +99,7 @@ export function OnboardingChrome({
             ) : (
               <View style={styles.back} />
             )}
-            <Copy style={styles.brand}>
-              OutRN<Copy style={styles.brandArrow}>↗</Copy>
-            </Copy>
+            <Wordmark />
             <Copy style={styles.step}>{step}</Copy>
           </View>
           {demoMode && (
@@ -323,18 +322,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   back: { width: 48, minHeight: 48, justifyContent: "center" },
-  brand: {
-    fontSize: 21,
-    lineHeight: 27,
-    fontWeight: "700",
-    letterSpacing: -0.7,
-  },
-  brandArrow: {
-    fontSize: 21,
-    lineHeight: 27,
-    color: colors.signal,
-    fontWeight: "700",
-  },
   step: {
     width: 48,
     textAlign: "right",
