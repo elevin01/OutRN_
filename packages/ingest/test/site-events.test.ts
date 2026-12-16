@@ -162,6 +162,17 @@ describe.skipIf(!available)("a venue's own events", () => {
       expect(s.skipped.duplicate).toBe(1);
       const own = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-own-word.example/"));
       expect(own.map((o) => `${o.title}: ${o.status}`)).toEqual(["Comedy Night (Cancelled): cancelled", "Jazz Trio - Sold Out: sold_out", "Poetry Slam: cancelled"]);
+      // The venue can correct its own status: same UID for comedy, a new UID
+      // for jazz. A partial update must leave the unrelated poetry cancellation.
+      const restored = await writeSiteEvents(db, site, [
+        event({ uid: "c", title: "Comedy Night", start: "2026-10-06T23:00:00Z" }),
+        event({ uid: "j-new", title: "Jazz Trio", start: "2026-10-07T23:00:00Z" }),
+      ], NOW);
+      expect(restored.written).toBe(2);
+      const after = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-own-word.example/"));
+      expect(after.map((o) => `${o.title}: ${o.status}`)).toEqual([
+        "Comedy Night: scheduled", "Jazz Trio: scheduled", "Jazz Trio - Sold Out: withdrawn", "Poetry Slam: cancelled",
+      ]);
     } finally {
       await db.query("delete from occurrences where recurrence_key like 'venue_events:site-own-word.example/%' or recurrence_key like 'calendars:town/%'");
     }
