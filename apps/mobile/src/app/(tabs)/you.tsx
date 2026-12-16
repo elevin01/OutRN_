@@ -71,6 +71,10 @@ export default function YouScreen() {
           OutRN stores it with your search results like your interests. Exact
           coordinates never leave this device.
         </Copy>
+        <Copy>
+          An outing’s map loads from OpenStreetMap, which sees this device’s IP
+          address and the map area around your start and the place.
+        </Copy>
       </Panel>
       <Copy style={[s.muted, { fontSize: 13 }]}>
         Account sync and community reports are coming later. For now, check a
