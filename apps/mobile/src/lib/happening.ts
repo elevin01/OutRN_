@@ -1,8 +1,18 @@
 import type { RecommendationItem, RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
 
-/** Events cannot satisfy a cuisine, diet or takeout search. Preserve all must-haves. */
+export function foodOnly(query: RecommendationRequest): boolean {
+  return !!(query.cuisines?.length || query.diets?.length || query.visitStyle === "takeout");
+}
+
+/** Change the Now deck without silently removing selected venue types or other requirements. */
+export function eventFilter(query: RecommendationRequest, only: boolean): RecommendationRequest {
+  const { eventsOnly: _previous, ...plan } = query;
+  return only ? { ...plan, eventsOnly: true } : plan;
+}
+
+/** A separate nudge is useful only for mixed searches without food-specific requirements. */
 export function happeningRequest(query: RecommendationRequest): RecommendationRequest | null {
-  if (query.cuisines?.length || query.diets?.length || query.visitStyle === "takeout") return null;
+  if (query.eventsOnly || foodOnly(query)) return null;
   const { categories: _categories, seenIds: _seen, ...rest } = query;
   return { ...rest, eventsOnly: true };
 }

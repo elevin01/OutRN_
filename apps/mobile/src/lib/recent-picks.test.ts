@@ -11,8 +11,6 @@ describe("recent Now cards", () => {
     const recent = createRecentPicks();
     expect(recent.prepare(plan).request).toEqual(plan);
     recent.record(id(1));
-    const events = { ...plan, eventsOnly: true };
-    expect(recent.prepare(events).request).toEqual(events);
     const cursor = { cursor: "next-page" };
     expect(recent.prepare(cursor)).toEqual({ request: cursor, query: undefined });
     recent.record(id(4));
@@ -20,6 +18,20 @@ describe("recent Now cards", () => {
     expect(request).toEqual({ ...plan, seenIds: [id(1), id(4)] });
     expect(query).toEqual(plan);
     expect(RecommendationRequest.safeParse(request).success).toBe(true);
+  });
+
+  it("refreshes the events deck independently of the mixed search", () => {
+    const recent = createRecentPicks();
+    recent.prepare(plan);
+    recent.record(id(1));
+    const events = { ...plan, eventsOnly: true };
+    expect(recent.prepare({ ...events, seenIds: [id(1)] }).request).toEqual(events);
+    recent.record(id(2));
+    expect(recent.prepare(events)).toEqual({
+      request: { ...events, seenIds: [id(2)] },
+      query: events,
+    });
+    expect(recent.prepare(plan).request).toEqual(plan);
   });
 
   it("never restores stale seen IDs from a restart or treats a dismissal as a soft hint", () => {

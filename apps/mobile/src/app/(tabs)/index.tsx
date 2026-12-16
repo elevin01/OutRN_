@@ -16,9 +16,9 @@ import {
 } from "../../components/ui";
 import { Wordmark } from "../../components/Wordmark";
 import { ActivityExperience } from "../../components/ActivityExperience";
-import { HappeningPill } from "../../components/HappeningPill";
+import { EventsOnlyPill, HappeningPill } from "../../components/HappeningPill";
 import { deckSelection, walkingAlternative } from "../../lib/recent-picks";
-import { happeningSoon } from "../../lib/happening";
+import { eventFilter, happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
 import { FirstPickLoading } from "../../components/OnboardingChrome";
@@ -186,6 +186,13 @@ function ActivityDeck({
     else setSelected(null);
   };
   const more = result.page.nextCursor;
+  const includePlaces = query?.eventsOnly
+    ? () => {
+        dismissArrival();
+        void search(eventFilter(query, false));
+      }
+    : undefined;
+  const noEvents = !!includePlaces && !result.items.length && !more;
   const walk = walkingAlternative(query, result);
   const walkAction = walk ? (
     <Button
@@ -222,30 +229,43 @@ function ActivityDeck({
         onPrevious={previous}
         onNext={next}
         onRefresh={refresh}
-        banner={banner}
+        banner={
+          includePlaces ? <EventsOnlyPill onClear={includePlaces} /> : banner
+        }
       />
     );
   return (
     <Screen>
       <Heading>
-        {items.length
-          ? "That’s your shortlist"
-          : result.items.length
-            ? "You’ve passed on these picks."
-            : walk
-              ? "Nothing fits by car"
-              : "Let’s try a little differently."}
+        {noEvents
+          ? "No events fit this plan"
+          : items.length
+            ? "That’s your shortlist"
+            : result.items.length
+              ? "You’ve passed on these picks."
+              : walk
+                ? "Nothing fits by car"
+                : "Let’s try a little differently."}
       </Heading>
       <Copy>
-        {walk
-          ? "Keep your time and filters. See what fits on foot."
-          : !items.length && more
-            ? "There are more options in this search."
-            : items.length && !seenPage
-              ? "Revisit an activity or find some fresh options."
-              : "Try a different time, budget, or kind of place."}
+        {noEvents
+          ? "Try a different time or area, or include places with the same filters."
+          : walk
+            ? "Keep your time and filters. See what fits on foot."
+            : !items.length && more
+              ? "There are more options in this search."
+              : items.length && !seenPage
+                ? "Revisit an activity or find some fresh options."
+                : "Try a different time, budget, or kind of place."}
       </Copy>
       {walkAction}
+      {includePlaces && (
+        <Button
+          label="Include places"
+          onPress={includePlaces}
+          secondary={!noEvents}
+        />
+      )}
       {!items.length && more && (
         <Button label="See more options" onPress={() => page(more, false)} />
       )}
@@ -253,7 +273,11 @@ function ActivityDeck({
         <Button label="Previous activity" onPress={previous} secondary />
       )}
       {!seenPage && (
-        <Button label="Find fresh options" onPress={refresh} secondary={!!walk} />
+        <Button
+          label="Find fresh options"
+          onPress={refresh}
+          secondary={!!walk || noEvents}
+        />
       )}
       <Button
         label="Plans & preferences"
