@@ -2221,6 +2221,24 @@ describe("taste: what this person likes leads", () => {
     expect(park.reasons).not.toContain("TASTE_MATCH");
   });
 
+  it("recommends a mural to an art lover only in daylight, respecting outdoor skips", () => {
+    const mural = venue({ id: "mural", category: "viewpoint", subtype: "public_art", hours: null, price: { free: true } });
+    const places = [venue({ category: "restaurant" }), venue({ category: "bookshop" }), venue({ category: "cafe" }), mural];
+    const search = (at: string, taste?: RequestContext["taste"]) => recommend(places, ctx("2026-12-20 " + at, 120, {
+      sunset: fromLocal("2026-12-20", 16 * 60 + 32, TZ), mood: "culture", taste,
+    }), POLICIES);
+    const day = search("13:00", like([["art", 1]]));
+    expect(day.items[0]).toMatchObject({ candidate: { id: "mural" }, tasteLead: "art", class: "ready" });
+    expect(day.items[0]!.reasons).toContain("DAWN_TO_DUSK");
+    const mood = search("13:00").items[0]!;
+    expect(mood.candidate.id).toBe("mural");
+    expect(mood.reasons).not.toContain("TASTE_MATCH");
+    const skip = search("13:00", like([["outdoors", -1]]));
+    expect(skip.items.map((e) => e.candidate.id)).not.toContain("mural");
+    expect(skip.ordered.map((e) => e.candidate.id)).toContain("mural");
+    expect(search("16:30", like([["art", 1]])).ordered.map((e) => e.candidate.id)).not.toContain("mural");
+  });
+
   it("sinks what this person skips, and variety never brings it back", () => {
     const evening = () => [
       venue({ id: "r1", category: "restaurant", hours: "Mo-Su 11:00-23:30" }),
