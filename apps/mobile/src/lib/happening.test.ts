@@ -24,19 +24,33 @@ describe("happening soon", () => {
   });
 
   it("prefers one this person loves over the engine's first", () => {
-    const first = startingIn(show, 20);
+    // The API's journey to this show includes 32 minutes for travel and admission.
+    const first = startingIn(show, 40);
     const loved = startingIn(show, 90, true);
     expect(happeningSoon(withItems([first, loved]), asOf)?.id).toBe(loved.id);
     expect(happeningSoon(withItems([first, startingIn(show, 90)]), asOf)?.id).toBe(first.id);
   });
 
   it("keeps one on now that the engine still offers (a walk-in pop-up joined late)", () => {
-    expect(happeningSoon(withItems([startingIn(show, -20)]), asOf)).not.toBeNull();
+    const popUp: RecommendationItem = {
+      ...startingIn(show, -20),
+      category: { id: "event_site", label: "Happening" },
+      callToAction: "go",
+      status: "ready",
+      caveats: [],
+    };
+    expect(happeningSoon(withItems([popUp]), asOf)).toBe(popUp);
+    const expired = { ...popUp, event: { ...popUp.event!, departureExpiresAt: events.asOf } };
+    expect(happeningSoon(withItems([expired]), asOf)).toBeNull();
   });
 
   it("stops nudging expired searches and events that have ended", () => {
     expect(happeningSoon(events, Date.parse(events.expiresAt))).toBeNull();
-    const ended = { ...startingIn(show, -20), event: { ...show.event!, startsAt: new Date(asOf - 20 * 60_000).toISOString(), endsAt: new Date(asOf).toISOString() } };
+    const ended = {
+      ...startingIn(show, -20),
+      event: { ...show.event!, departureExpiresAt: undefined, lateEntry: true,
+        startsAt: new Date(asOf - 20 * 60_000).toISOString(), endsAt: new Date(asOf).toISOString() },
+    };
     expect(happeningSoon(withItems([ended]), asOf)).toBeNull();
   });
 });

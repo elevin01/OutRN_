@@ -41,7 +41,13 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
     status: e.class,
     callToAction: e.cta ?? "check",
     location: { lat: c.point.lat, lon: c.point.lon },
-    event: o ? { startsAt: o.start.toISOString(), endsAt: o.end?.toISOString() ?? null, entryCutoffAt: o.entryCutoff?.toISOString() ?? null, lateEntry: o.lateEntry } : null,
+    event: o ? {
+      startsAt: o.start.toISOString(),
+      endsAt: o.end?.toISOString() ?? null,
+      entryCutoffAt: o.entryCutoff?.toISOString() ?? null,
+      lateEntry: o.lateEntry,
+      ...(t.departureExpiresAt && { departureExpiresAt: t.departureExpiresAt.toISOString() }),
+    } : null,
     timing: {
       travel: {
         mode: t.travel.mode,

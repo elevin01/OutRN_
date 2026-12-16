@@ -352,10 +352,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // A walk-in pop-up in the open (a band on the lawn, a street fair, fireworks, a festival in the
     // park) has no door: one can come after it starts and leave before it ends.
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
+    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false);
     if (arrival > cutoff) {
-      // Joining late qualifies only if the source says late entry is allowed, or it is a walk-in
-      // pop-up. The plan still says it has started.
-      if (o.lateEntry !== true && (o.entryCutoff || o.lateEntry === false || !walkInPopUp)) return out("EVENT_STARTED");
+      if (!canJoinLate) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
     const estimatedMinutes = (c.facts.outing_tip?.value as { typical?: number })?.typical;
@@ -373,11 +372,16 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // allowance for a timed performance, an unknown end or a posted cutoff.
     const flexible = walkInPopUp && o.end && !o.entryCutoff && minutesBetween(o.start, end) >= 120;
     const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, Math.ceil(minutesBetween(o.start, end) / 2)));
-    if (useful < need) return out("NOT_ENOUGH_TIME");
+    // Check the actual interval. The rounded card minutes can overstate a short visit.
+    const lastUsefulArrival = addMinutes(latestFinish, -need);
+    if (effectiveStart > lastUsefulArrival) return out("NOT_ENOUGH_TIME");
+    const lastArrival = canJoinLate || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
+    // Equality is still reachable. Include every buffer in the original arrival estimate.
+    const departureExpiresAt = new Date(+lastArrival - (+arrival - +departAt) + 1);
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    const timing: TimingBase = { travel, departAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    const timing: TimingBase = { travel, departAt, departureExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 

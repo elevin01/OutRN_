@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { router, useFocusEffect } from "expo-router";
 import type { RecommendationResponse } from "@outrn/contracts";
 import { useApp } from "../../state/app";
@@ -21,6 +21,8 @@ import { deckSelection, walkingAlternative } from "../../lib/recent-picks";
 import { eventFilter, happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
+import { departureExpiresAt } from "../../lib/outing";
+import { usePlanClock } from "../../state/plan-clock";
 import { FirstPickLoading } from "../../components/OnboardingChrome";
 
 export default function NowScreen() {
@@ -40,11 +42,10 @@ export default function NowScreen() {
     hideNudge,
   } = useApp();
   const [backPage, setBackPage] = useState<string>();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
+  const { now, refreshClock } = usePlanClock(
+    result ? Date.parse(result.expiresAt) : Infinity,
+    ...(happening?.items.map((item) => departureExpiresAt(happening.expiresAt, item)) ?? []),
+  );
   const refresh = () => {
     dismissArrival();
     setBackPage(undefined);
@@ -81,12 +82,16 @@ export default function NowScreen() {
               item={nudge}
               timezone={happening.area.timezone}
               now={happeningNow}
-              onOpen={() =>
+              onOpen={() => {
+                if (!demoMode && Date.now() >= departureExpiresAt(happening.expiresAt, nudge)) {
+                  refreshClock();
+                  return;
+                }
                 router.push({
                   pathname: "/happening",
                   params: { id: nudge.id },
-                })
-              }
+                });
+              }}
               onHide={() => hideNudge(nudge.id)}
             />
           ) : undefined

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Image,
   Linking,
@@ -12,12 +12,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useApp, type Outing } from "../state/app";
 import { demoMode } from "../lib/api";
-import { outingTip } from "../lib/outing";
+import { departureExpiresAt, outingTip } from "../lib/outing";
+import { usePlanClock } from "../state/plan-clock";
 import { photosFor } from "../lib/photos";
 import {
   ageLabel,
   clock,
-  isExpired,
   priceLabel,
   tagLabels,
   travelLabel,
@@ -41,14 +41,11 @@ const modes = { walk: "Walking", drive: "Driving", transit: "Transit" };
 
 export default function OutingScreen() {
   const { outing, setOuting, query, search } = useApp();
-  const [now, setNow] = useState(() => Date.now());
+  const deadline = outing ? departureExpiresAt(outing.expiresAt, outing.item) : Infinity;
+  const { now, refreshClock } = usePlanClock(deadline);
   const [expanded, setExpanded] = useState(false);
   const { height, width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
   if (!outing)
     return (
       <Screen>
@@ -58,10 +55,10 @@ export default function OutingScreen() {
       </Screen>
     );
   const { item, arrived, place, origin, originIsDefault } = outing;
-  const expired = !demoMode && isExpired(outing, now);
+  const expired = !demoMode && now >= deadline;
   const stillCurrent = () => {
-    if (demoMode || !isExpired(outing)) return true;
-    setNow(Date.now());
+    if (demoMode || Date.now() < deadline) return true;
+    refreshClock();
     return false;
   };
   const split = !expanded && width >= 660 && height < 520;
