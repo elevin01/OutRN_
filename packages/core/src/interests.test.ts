@@ -42,6 +42,9 @@ describe("interests", () => {
   });
 
   it("read a subtype when it says more than the category, and never a prototype key", () => {
+    expect(interestsOf({ category: "viewpoint", subtype: "public_art" })).toEqual({ art: 1, outdoors: 1 });
+    expect(interestsOf({ category: "viewpoint" })).toEqual({ outdoors: 1 });
+    expect(interestsOf({ category: "gallery", subtype: "installation_art" })).toEqual({ art: 1 });
     expect(interestsOf({ category: "activity", subtype: "climbing" })).toEqual({ sports: 1 });
     expect(interestsOf({ category: "attraction", subtype: "zoo" })).toEqual({ outdoors: 1, museums: 0.5 });
     // A casino is a night out first: an "active" mood (games) only half matches it.
