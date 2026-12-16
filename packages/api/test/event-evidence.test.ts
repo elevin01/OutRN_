@@ -68,8 +68,10 @@ describe("an event at a venue with its own admission policy", () => {
     const run = await listing({ price: free, admission: walkIn }, { price: { min: 20, currency: "USD" }, age_limit: { minAge: 21 } });
     expect(run({ budget: "free" }).card).toMatchObject({ status: "ready", price: { kind: "free" }, ageLimit: { minAge: 21 } });
     expect(run({ youngestAge: 19 }).result.excludedBy).toBe("AGE_RESTRICTED");
-    const club = await listing({}, { admission: { requirement: "members_only" } });
-    expect(club().result.excludedBy).toBe("MEMBERS_ONLY");
+    for (const event of [{}, { price: free, admission: walkIn }, { admission: { requirement: "ticket" } }]) {
+      const club = await listing(event, { admission: { requirement: "members_only" } });
+      expect(club().result.excludedBy).toBe("MEMBERS_ONLY");
+    }
     const ticket = await listing({}, { admission: { requirement: "ticket" } });
     expect(ticket().result.unresolved).toContain("ADMISSION_UNCONFIRMED");
   });
