@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { haversineMetres, isDrinkTitle, matchKey, ownValue, type Interest, type LatLon } from "@outrn/core";
+import { CANCELLED_LABEL, CHANGED_START_LABEL, haversineMetres, isDrinkTitle, matchKey, ownValue, SOLD_OUT_LABEL, withoutStatusLabel, type Interest, type LatLon } from "@outrn/core";
 import { assertSourceAllowed, getArea, listAreas, loadParkingRule, type Db, type Queryable, type ServiceAreaRow } from "@outrn/db";
 import { parseCalendarCapture, readCalendar, type CalendarCapture, type CalendarEvent, type CalendarFeedRef, type CalendarRead } from "@outrn/sources";
 import type { RobotsPolicy } from "@outrn/sources";
@@ -81,15 +81,9 @@ const NOT_AN_OUTING = /\b(boards?(?![ -]games?\b)|meetings?(?! room)|commission|
 const PUBLIC_SERVICE = /\b(civil service exams?|public notices?|bid openings?|street sweeping|hydrant flushing|alternate side parking|sanitation schedules?|(?:health|vision|hearing|cancer|blood pressure|diabetes|dental) screenings?|blood pressure checks?)\b/i;
 const NOT_AN_OUTING_CATEGORY = /^(closings?|holidays?|language learning|computers?(?: & technology)?|college prep|business & jobs|civic engagement|meetings?|government|public meetings?)$/i;
 const ONLINE = /\b(online|virtual|zoom|webinar|live-?stream(?:ed)?)\b/i;
-// A label at an edge of a title, not a reference to a past sellout or to one ticket tier.
-const CANCELLED = /^\W*cancell?ed\b[)\]!:–— -]*|(?:[(\[]|[-–—:]\s*)cancell?ed[)\]!\s]*$/i;
-const CHANGED_START = /^\W*(?:postponed|moved (?:to )?online)(?:\s*[-–—:!\])][)\]!:–— -]*|$)|(?:[(\[]|[-–—:]\s*)(?:postponed|moved (?:to )?online)[)\]!\s]*$/i;
-const SOLD_OUT = /^\W*sold[ -]out(?:\s*[-–—:!\])][)\]!:–— -]*|$)|(?:[(\[]|[-–—:]\s*)sold[ -]out[)\]!\s]*$/i;
 
-/** Match the same start across a plain listing and an update with a status label. */
-export function calendarTitle(title: string): string {
-  return title.replace(CANCELLED, "").replace(CHANGED_START, "").replace(SOLD_OUT, "").trim() || title;
-}
+/** Match the same start across a plain listing and an update with a status label (shared with the loader). */
+export const calendarTitle = withoutStatusLabel;
 
 export function statusPriority(status: EventInput["status"]): number {
   return status === "cancelled" ? 2 : status === "sold_out" ? 1 : 0;
@@ -183,12 +177,12 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   if (!title) return { skip: "not_an_outing" };
   // A partial read cannot retire the old in-person start by omission. Keep a
   // cancellation even when the updated title or location now says "online".
-  const cancelled = e.cancelled || CANCELLED.test(title) || CHANGED_START.test(title);
+  const cancelled = e.cancelled || CANCELLED_LABEL.test(title) || CHANGED_START_LABEL.test(title);
   if (!cancelled) {
     if (ONLINE.test(e.title) || e.location.some((l) => ONLINE.test(l))) return { skip: "online" };
     if (/\bpostponed\b/i.test(title)) return { skip: "not_an_outing" };
   }
-  const status = cancelled ? "cancelled" : e.soldOut === true || SOLD_OUT.test(title) ? "sold_out" : undefined;
+  const status = cancelled ? "cancelled" : e.soldOut === true || SOLD_OUT_LABEL.test(title) ? "sold_out" : undefined;
   if (NOT_AN_OUTING.test(title) || PUBLIC_SERVICE.test(title) || e.categories.some((c) => NOT_AN_OUTING_CATEGORY.test(c.trim()))) return { skip: "not_an_outing" };
   const about = [...e.categories, ...(feed.venue ? e.location : [])].join(" · ");
   const kinds = [...new Set(KIND_WORDS.filter(([re]) => re.test(e.categories.join(" · "))).map(([, k]) => k))].slice(0, 4);

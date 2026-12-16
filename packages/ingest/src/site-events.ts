@@ -223,7 +223,8 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
   const oldKeys = `${site.host.replace(/[\\%_]/g, (c) => `\\${c}`)}:%`;
   const siteKeys = `${VENUE_EVENTS_SOURCE}:${feed.id.replace(/[\\%_]/g, (c) => `\\${c}`)}/%`;
   // What another source already lists (a library's LibCal feed in calendars, a town's) at the same
-  // place and start is that event: not written twice.
+  // place and start is that event: not written twice. Unless this venue says it is cancelled or
+  // sold out: its own word is kept, and loading gives every listing of the show that status.
   const places = [...new Set([...byArea.values()].flat().map((e) => (e.place as { venue: string }).venue))];
   if (places.length) {
     const listed = await db.query<{ venue_id: string; title: string; start_at: Date }>(
@@ -234,7 +235,7 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
     );
     const other = new Set(listed.rows.map((r) => `${r.venue_id}|${matchKey(calendarTitle(r.title))}|${r.start_at.toISOString().slice(0, 16)}`));
     for (const [area, list] of byArea) {
-      const kept = list.filter((e) => !other.has(`${(e.place as { venue: string }).venue}|${matchKey(calendarTitle(e.title))}|${e.start.slice(0, 16)}`));
+      const kept = list.filter((e) => e.status === "cancelled" || e.status === "sold_out" || !other.has(`${(e.place as { venue: string }).venue}|${matchKey(calendarTitle(e.title))}|${e.start.slice(0, 16)}`));
       for (let i = kept.length; i < list.length; i++) skip("duplicate");
       if (kept.length) byArea.set(area, kept);
       else byArea.delete(area);

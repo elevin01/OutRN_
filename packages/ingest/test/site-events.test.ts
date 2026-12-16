@@ -141,6 +141,32 @@ describe.skipIf(!available)("a venue's own events", () => {
     }
   });
 
+  it("keeps the venue's own cancellation or sell-out of a show another source still lists", async () => {
+    const playhouse = await venueId("Delancey Playhouse");
+    const site = { venueId: playhouse, host: "own-word.example" };
+    const town = [
+      { id: "town/comedy", title: "Comedy Night", start: "2026-10-06T23:00:00.000Z" },
+      { id: "town/jazz", title: "Jazz Trio", start: "2026-10-07T23:00:00.000Z" },
+      { id: "town/poetry", title: "Poetry Slam", start: "2026-10-08T23:00:00.000Z" },
+      { id: "town/mic", title: "Open Mic", start: "2026-10-09T23:00:00.000Z" },
+    ];
+    try {
+      await ingestEvents(db, { source: "calendars", events: town.map((e) => ({ ...e, place: { venue: playhouse } })) }, { areaSlug: "les", now: NOW });
+      const s = await writeSiteEvents(db, site, [
+        event({ uid: "c", title: "Comedy Night (Cancelled)", start: "2026-10-06T23:00:00Z" }),
+        event({ uid: "j", title: "Jazz Trio - Sold Out", start: "2026-10-07T23:00:00Z" }),
+        event({ uid: "p", title: "Poetry Slam", start: "2026-10-08T23:00:00Z", cancelled: true }),
+        // What both list as on is still written once.
+        event({ uid: "m", title: "Open Mic", start: "2026-10-09T23:00:00Z" }),
+      ], NOW);
+      expect(s.skipped.duplicate).toBe(1);
+      const own = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-own-word.example/"));
+      expect(own.map((o) => `${o.title}: ${o.status}`)).toEqual(["Comedy Night (Cancelled): cancelled", "Jazz Trio - Sold Out: sold_out", "Poetry Slam: cancelled"]);
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-own-word.example/%' or recurrence_key like 'calendars:town/%'");
+    }
+  });
+
   it("retires a sold-out set's prior listing even when the feed and page have different IDs", async () => {
     const site = { venueId: await venueId("Delancey Playhouse"), host: "availability.example" };
     const set = event({ uid: "feed", title: "Winter quartet", start: "2026-10-11T21:00:00Z" });
