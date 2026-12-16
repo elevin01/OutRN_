@@ -157,6 +157,16 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(await lookup(19)).toBeUndefined();
   }, 30_000);
 
+  it("keeps a brewery's class with no stated age off a family's first page, as at the bar itself", async () => {
+    const now = new Date("2026-12-22T18:25:00-05:00");
+    const page = async (party: Record<string, unknown>) => (await search(db, RecommendationRequest.parse({
+      areaId: "yonkers", origin: { lat: 40.935, lon: -73.9015 }, windowMinutes: 150, travelMode: "walk", ...party,
+    }), { clock: () => now })).items;
+    const cookies = (items: { name: string }[]) => items.find((i) => i.name.startsWith("Decorate four sugar cookies"));
+    expect(cookies(await page({ company: "friends" }))).toBeDefined();
+    expect(cookies(await page({ company: "family", youngestAge: 10 }))).toBeUndefined();
+  }, 30_000);
+
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
     it(label, async () => {
