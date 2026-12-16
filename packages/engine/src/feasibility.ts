@@ -371,9 +371,15 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // A long walk-in exhibition can be enjoyed for a half hour. Keep the full
     // allowance for a timed performance, an unknown end or a posted cutoff.
     const flexible = walkInPopUp && o.end && !o.entryCutoff && minutesBetween(o.start, end) >= 120;
-    const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, Math.ceil(minutesBetween(o.start, end) / 2)));
+    const estimatedNeed = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, Math.ceil(minutesBetween(o.start, end) / 2)));
+    // A whole published session is worthwhile even when shorter than a normal
+    // visit to its host (a 45-minute workshop in an 80-minute museum). Do not
+    // shorten the requirement from a guessed end or admit invalid/tiny listings.
+    const requiredMs = o.end ? Math.min(estimatedNeed * 60_000, +o.end - +o.start) : estimatedNeed * 60_000;
+    const need = Math.floor(requiredMs / 60_000);
+    if (!Number.isFinite(need) || need < 1) return out("NOT_ENOUGH_TIME");
     // Check the actual interval. The rounded card minutes can overstate a short visit.
-    const lastUsefulArrival = addMinutes(latestFinish, -need);
+    const lastUsefulArrival = new Date(+latestFinish - requiredMs);
     if (effectiveStart > lastUsefulArrival) return out("NOT_ENOUGH_TIME");
     // Crossing the door time changes an on-time performance to Check first. Refresh
     // before that transition, even if a new plan could still suggest joining late.
