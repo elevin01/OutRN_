@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isInterest, websiteUrl } from "@outrn/core";
+import { haversineMetres, isInterest, websiteUrl } from "@outrn/core";
+import { ingestExtentFor } from "./pipeline.js";
 import { localShows } from "./local-shows.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
 import { guideReview } from "./guide-review.js";
@@ -24,8 +25,25 @@ describe("dated local programs", () => {
     }
   });
 
+  it("uses the actual capture radius for each local calendar", () => {
+    const centers = [
+      { area: "white_plains", lat: 41.034, lon: -73.764, radius_m: 3000, travel_mode: "drive" },
+      { area: "yonkers", lat: 40.936, lon: -73.878, radius_m: 4500, travel_mode: "drive" },
+      { area: "bronxville", lat: 40.941, lon: -73.835, radius_m: 1500, travel_mode: "drive" },
+      { area: "les", lat: 40.7185, lon: -73.988, radius_m: 1500, travel_mode: "walk" },
+    ] as const;
+    for (const center of centers) {
+      const { radiusM } = ingestExtentFor(center, center.area === "bronxville"
+        ? { defaultMinutes: 8, byHour: [{ from: 18, to: 6, minutes: 5 }] } : { defaultMinutes: 10, byHour: [] });
+      for (const event of guideEvents(now, center.area)) {
+        if ("venue" in event.place) continue;
+        expect(haversineMetres(center, event.place), event.id).toBeLessThanOrEqual(radiusM);
+      }
+    }
+  });
+
   it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
-    const sky = localShows(now).filter((e) => e.id.startsWith("show:little-skywatchers:"));
+    const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
     expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
       end: "2026-12-20T17:00:00.000Z", forKids: true, admission: "ticket",
     });

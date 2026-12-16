@@ -122,7 +122,7 @@ export async function registerSite(q: Queryable, venueId: string, url: string, r
  * a map, a booking or ordering service, or a link page. Their pages are someone else's words about
  * many places, and most of their terms forbid reading them this way.
  */
-const NOT_OWN_SITE = /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|yelp|tripadvisor|google|goo|foursquare|zomato|doordash|grubhub|ubereats|seamless|postmates|caviar|slicelife|opentable|resy|exploretock|sevenrooms|toasttab|squareup|square|clover|menufy|chownow|beyondmenu|allmenus|menupages|linktr|carrd|eventbrite|ticketmaster|wikipedia|wikidata|apple|amazon)\.[a-z.]+$/i;
+const NOT_OWN_SITE = /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|yelp|restaurantji|tripadvisor|google|goo|foursquare|zomato|doordash|grubhub|ubereats|seamless|postmates|caviar|slicelife|opentable|resy|exploretock|sevenrooms|toasttab|squareup|square|clover|menufy|chownow|beyondmenu|allmenus|menupages|linktr|carrd|eventbrite|ticketmaster|wikipedia|wikidata|apple|amazon)\.[a-z.]+$/i;
 
 export function ownSiteUrl(raw: string | null | undefined): string | null {
   const url = websiteUrl(raw);

@@ -4,6 +4,39 @@ import type { GuideVenue } from "./guide.js";
 // pass still needs a slot, so neither is represented as a walk-in or event.
 export const RECREATION_GUIDE: GuideVenue[] = [
   {
+    key: "homefield_bowl", area: "yonkers", name: "Homefield Bowl", category: "bowling",
+    lat: 40.967079, lon: -73.869236, pin: "938 Saw Mill River Road, Yonkers. ChIJ49a9wxntwokRSzuxa0KuzFg",
+    url: "https://homefieldbowl.com/open-bowling-schedule/",
+    sources: ["https://homefieldbowl.com/hours/", "https://homefieldbowl.com/reserve-a-lane/",
+      "https://opengovny.com/place/ChIJ49a9wxntwokRSzuxa0KuzFg"],
+    // These are open bowling hours. The building stays open through league blocks.
+    hours: "Mo 13:00-17:30,21:30-24:00; Tu 09:00-18:00,21:30-24:00; We 09:00-17:00,21:30-24:00; " +
+      "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00",
+    through: "2026-12-23", admission: "reservation_available", minimum: 60,
+    tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
+  },
+  {
+    key: "corner_pocket_yonkers", area: "yonkers", name: "The Corner Pocket", category: "bar", subtype: "billiards",
+    lat: 40.910771, lon: -73.883791, pin: "453 McLean Ave, Yonkers. ChIJ4RjxouvzwokRtuldkXjm0bo",
+    url: "https://www.restaurantji.com/ny/yonkers/the-corner-pocket-/",
+    sources: ["https://www.poolhalls.org/bar/the-corner-pocket-yonkers-ny/",
+      "https://maps.roadtrippers.com/us/yonkers/entertainment/the-corner-pocket-yonkers"],
+    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00", through: "2026-12-23", admission: "walk_in",
+    tip: "Play a race to three on McLean Ave, then switch to darts. Call 914-613-8322 for table rates, waits and door rules.",
+    solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
+  },
+  {
+    key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
+    lat: 40.93453, lon: -73.90172, pin: "72 Main St, Yonkers, on the waterfront",
+    url: "https://www.franceybradys.com/events/",
+    sources: ["https://www.franceybradys.com/location/francey-bradys/",
+      "https://www.franceybradys.com/event/wednesday-karaoke/", "https://www.franceybradys.com/event/thursday-dj/",
+      "https://www.northamericanassociation.com/yonkers/biz/francey-bradys-72-main-st/"],
+    // The venue posts weekdays but no set times. Don't create a dated show.
+    hours: "Mo-Su 11:00-04:00", through: "2026-12-23", admission: "unknown", tipDays: [3, 4],
+    tip: "Wednesday karaoke or a Thursday DJ on Main Street. Call 914-226-8644 to check the start time, cover and age rules.",
+  },
+  {
     key: "gotham_archery_manhattan", area: "les", name: "Gotham Archery Manhattan", category: "activity", subtype: "archery",
     lat: 40.717740, lon: -73.991503, pin: "73 Allen St, 2nd floor, Manhattan. Yelp vljhgudoOZ4zjG2dlexiAA",
     url: "https://www.got-archery.com/nyc-archery-and-rentals/intro-archery-classes-in-new-york-city/",
@@ -36,7 +69,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     lat: 41.029735, lon: -73.763529, pin: "197 E Post Rd, White Plains. Yelp pSp6AEBy6XU2r2VhrhW9tw",
     url: "https://www.hardluckpool.com/pool-tables",
     sources: ["https://www.hardluckpool.com/"],
-    hours: "Mo-Th 15:00-01:00; Fr-Sa 12:00-02:00; Su 12:00-01:00",
+    hours: "Mo-Th 15:00-01:00, Fr-Sa 12:00-02:00, Su 12:00-01:00",
     through: "2026-12-23", admission: "unknown",
     tip: "Play best of three on one of twelve nine-foot pool tables. Call 914-607-2200 to check rates, age rules and the wait.",
     solo: "Try to clear a nine-foot table in 15 shots. Call 914-607-2200 to check rates, age rules and the wait.",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fromLocal, validateFactValue } from "@outrn/core";
 import { evaluateHours } from "@outrn/facts";
 import { GUIDE } from "./guide-data.js";
+import { ownSiteUrl } from "./firstparty-job.js";
 import { guideFacts } from "./guide.js";
 
 const zone = "America/New_York";
@@ -32,6 +33,24 @@ describe("time-limited venue guide", () => {
       }
       expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
     }
+  });
+
+  it("keeps a directory on the card without treating it as the bar's website", () => {
+    const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
+    expect(ownSiteUrl(venue.url)).toBeNull();
+    expect(guideFacts(venue, "test", "run", now).find((f) => f.attribute === "website")?.value).toEqual({ value: venue.url });
+  });
+
+  it("uses open lanes, including the Tuesday league break and the later Thursday start", () => {
+    const bowl = GUIDE.find((v) => v.key === "homefield_bowl")!;
+    const open = (date: string, at: number) => evaluateHours({ osm: bowl.hours }, fromLocal(date, at, zone), zone, bowl).openNow;
+    expect(evaluateHours({ osm: bowl.hours }, now, zone, bowl).approximate).toBe(false);
+    expect(open("2026-12-19", 30)).toBe(true);
+    expect(open("2026-12-15", 17 * 60)).toBe(true);
+    expect(open("2026-12-15", 20 * 60)).toBe(false);
+    expect(open("2026-12-15", 21 * 60 + 30)).toBe(true);
+    expect(open("2026-12-17", 21 * 60 + 30)).toBe(false);
+    expect(open("2026-12-17", 22 * 60)).toBe(true);
   });
 
   it("honors published exceptions and keeps the age floor separate from slot availability", () => {

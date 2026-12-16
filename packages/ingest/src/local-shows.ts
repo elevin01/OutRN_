@@ -88,6 +88,42 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: `The venue lists ${bands} student bands and an all-ages RSVP. No ticket price stated.`,
       });
     }
+
+    // Riverdale is within the Yonkers capture. A fixed start makes no promise
+    // of late admission, a free seat or a slot on the running order.
+    for (const [date, slug] of [
+      ["2026-12-15", "43wdyeazdzbdl25blefmbrfdd53b7m"],
+      ["2026-12-22", "edan8m3c9k2nxwzjb4lfxg6g9fxl3m"],
+    ] as const) {
+      show("riverdale-open-mic", date, 21 * 60, 23 * 60 + 59, {
+        place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 },
+        title: "Catch Eric Sullivan’s open mic in Riverdale",
+        kinds: ["live_music", "nightlife"], url: "https://www.anbealbochtcafe.com/events-programs/" + slug,
+        tip: "Listen from the café or ask about signing up. Call 718-884-7127 for the cover and door rules.",
+        evidence: "Dated open mic at 445 W 238th Street, Bronx. Calendar at https://www.anbealbochtcafe.com/events-programs",
+      });
+    }
+
+    const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // The museum's dated calendar skips the two holiday weekends.
+    for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
+      show("little-skywatchers", date, 690, 720, {
+        place: museum, title: "Sing about stars under the planetarium dome with kids ages 3–6",
+        kinds: ["museums", "theatre"], forKids: true, admission: "ticket", price: { min: 23, currency: "USD" },
+        url: "https://www.hrm.org/events/little-skywatchers-a-cosmic-adventure/",
+        tip: "Book Little Skywatchers before going. Museum entry and show together cost $23 per adult and $14 per child ages 3–18.",
+        evidence: "Dated 11:30 am program at https://www.hrm.org/calendar/ and museum plus planetarium fees at https://www.hrm.org/plan-your-visit/",
+      });
+    }
+    for (const date of ["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27"]) {
+      show("origami-box", date, 720, 960, {
+        place: museum, title: "Fold a gift box from paper at a family origami workshop",
+        kinds: ["art"], forKids: true, selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/family-art-workshop-origami-gift-box/",
+        tip: "Best for ages 6+. Find the Greene Education Center. Supplies included with admission. Kids ages 3–18 pay $8.",
+        evidence: "Weekend noon–4 pm workshop with materials. Museum admission at https://www.hrm.org/plan-your-visit/",
+      });
+    }
   }
 
   if (area === undefined || area === "bronxville") {
@@ -109,27 +145,6 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
-    const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
-    // The museum's dated calendar skips the two holiday weekends.
-    for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
-      show("little-skywatchers", date, 690, 720, {
-        place: museum, title: "Sing about stars under the planetarium dome with kids ages 3–6",
-        kinds: ["museums", "theatre"], forKids: true, admission: "ticket", price: { min: 23, currency: "USD" },
-        url: "https://www.hrm.org/events/little-skywatchers-a-cosmic-adventure/",
-        tip: "Book Little Skywatchers before going. Museum entry and show together cost $23 per adult and $14 per child ages 3–18.",
-        evidence: "Dated 11:30 am program at https://www.hrm.org/calendar/ and museum plus planetarium fees at https://www.hrm.org/plan-your-visit/",
-      });
-    }
-    for (const date of ["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27"]) {
-      show("origami-box", date, 720, 960, {
-        place: museum, title: "Fold a gift box from paper at a family origami workshop",
-        kinds: ["art"], forKids: true, selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
-        url: "https://www.hrm.org/events/family-art-workshop-origami-gift-box/",
-        tip: "Best for ages 6+. Find the Greene Education Center. Supplies included with admission. Kids ages 3–18 pay $8.",
-        evidence: "Weekend noon–4 pm workshop with materials. Museum admission at https://www.hrm.org/plan-your-visit/",
-      });
-    }
-
     // Grace Episcopal Church, OSM way 329210730. Use each event's published calendar block.
     function lunch(date: string, slug: string, title: string, tip: string) {
       show(slug, date, 12 * 60 + 10, 13 * 60, {
