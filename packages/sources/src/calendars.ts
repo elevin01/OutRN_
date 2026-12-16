@@ -29,6 +29,8 @@ export interface CalendarEvent {
   categories: string[];
   url: string | null;
   cancelled: boolean;
+  /** A venue explicitly reports that no ticket tier remains. Missing in older captures. */
+  soldOut?: true;
   /** From a rule (RRULE). A live read can resolve a bounded weekly schedule. */
   recurring: boolean;
   /** The price as written ("Free", "$10"), when the feed has a field for it. */

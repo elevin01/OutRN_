@@ -81,7 +81,18 @@ const NOT_AN_OUTING = /\b(boards?(?![ -]games?\b)|meetings?(?! room)|commission|
 const PUBLIC_SERVICE = /\b(civil service exams?|public notices?|bid openings?|street sweeping|hydrant flushing|alternate side parking|sanitation schedules?|(?:health|vision|hearing|cancer|blood pressure|diabetes|dental) screenings?|blood pressure checks?)\b/i;
 const NOT_AN_OUTING_CATEGORY = /^(closings?|holidays?|language learning|computers?(?: & technology)?|college prep|business & jobs|civic engagement|meetings?|government|public meetings?)$/i;
 const ONLINE = /\b(online|virtual|zoom|webinar|live-?stream(?:ed)?)\b/i;
-const CANCELLED = /^\W*(?:cancell?ed|canceled)\b/i;
+// A label at an edge of a title, not a reference to a past sellout or to one ticket tier.
+const CANCELLED = /^\W*cancell?ed\b[)\]!:–— -]*|(?:[(\[]|[-–—:]\s*)cancell?ed[)\]!\s]*$/i;
+const SOLD_OUT = /^\W*sold[ -]out(?:\s*[-–—:!\])][)\]!:–— -]*|$)|(?:[(\[]|[-–—:]\s*)sold[ -]out[)\]!\s]*$/i;
+
+/** Match the same start across a plain listing and an update with a status label. */
+export function calendarTitle(title: string): string {
+  return title.replace(CANCELLED, "").replace(SOLD_OUT, "").trim() || title;
+}
+
+export function statusPriority(status: EventInput["status"]): number {
+  return status === "cancelled" ? 2 : status === "sold_out" ? 1 : 0;
+}
 
 /** Made for children, in its title, categories or room ("Children's Program Room", "Teenburgh"). */
 const FOR_KIDS = /\b(story ?times?|toddlers?|bab(?:y|ies)|infants?|preschool(?:ers)?|pre-?k|kids?|children'?s?|tweens?|teens?|teenburgh|lego|homeschool(?:ers)?|young readers?|grades? [k\d]|family|families)\b/i;
@@ -150,6 +161,7 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
   if (ONLINE.test(e.title) || e.location.some((l) => ONLINE.test(l))) return { skip: "online" };
   const title = clip(e.title.replace(IN_PERSON_TAG, ""), 200);
   if (!title) return { skip: "not_an_outing" };
+  const status = e.cancelled || CANCELLED.test(title) ? "cancelled" : e.soldOut === true || SOLD_OUT.test(title) ? "sold_out" : undefined;
   if (NOT_AN_OUTING.test(title) || PUBLIC_SERVICE.test(title) || e.categories.some((c) => NOT_AN_OUTING_CATEGORY.test(c.trim()))) return { skip: "not_an_outing" };
   const about = [...e.categories, ...(feed.venue ? e.location : [])].join(" · ");
   const kinds = [...new Set(KIND_WORDS.filter(([re]) => re.test(e.categories.join(" · "))).map(([, k]) => k))].slice(0, 4);
@@ -170,7 +182,7 @@ export function calendarEventInput(feed: Pick<CalendarFeed, "id" | "venue">, e: 
     title,
     start: start.toISOString(),
     end: end && end > start ? end.toISOString() : null,
-    ...(e.cancelled || CANCELLED.test(title) ? { status: "cancelled" as const } : {}),
+    ...(status ? { status } : {}),
     ...(url ? { url } : {}),
     ...(kinds.length ? { kinds } : {}),
     ...(forKids ? { forKids: true as const } : {}),
@@ -430,12 +442,10 @@ export async function ingestCalendars(db: Db, opts: CalendarsIngestOptions = {})
         continue;
       }
       // The same event in two calendars (the library's and the town's) is one event.
-      const sameTitle = input.title.replace(CANCELLED, "").trim();
-      const twin = `${place.venueId}|${matchKey(sameTitle || input.title)}|${input.start}`;
+      const twin = `${place.venueId}|${matchKey(calendarTitle(input.title))}|${input.start}`;
       const prior = seen.get(twin);
       if (prior) {
-        // One explicit cancellation beats a syndicator still advertising the show.
-        if (input.status === "cancelled") prior.status = "cancelled";
+        if (input.status && statusPriority(input.status) > statusPriority(prior.status)) prior.status = input.status;
         summary.skipped.duplicate++;
         continue;
       }
