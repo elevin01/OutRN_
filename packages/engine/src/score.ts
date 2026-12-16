@@ -9,7 +9,7 @@ import { AMENITIES, KID_FACILITY_REASON, kidFacilitiesFor, restroomOf, youngestU
 import { happyHourAt, OFFERS, outdoorSeatingWeather } from "./offers.js";
 import { TASTE, tasteMatch, tasteWeights } from "./taste.js";
 import { cuisinesOf } from "./cuisine.js";
-import { hasOutingTipAt } from "./visit.js";
+import { hasOutingTipAt, timeBeforeEvent } from "./visit.js";
 import { LIKELY_OPEN } from "./likely.js";
 
 /**
@@ -317,11 +317,13 @@ export function compareEvaluations(a: Evaluation, b: Evaluation): number {
   const wa = merit(a);
   const wb = merit(b);
   if (wb !== wa) return wb - wa;
-  // Equal on merit: the better evidenced, then the nearer, then by name. The same search always gives
+  // Equal on merit: better evidence, shorter travel, less waiting, then name. The same search always gives
   // the same order, whatever order the places were loaded in (ids are random).
   if (b.scores.evidence !== a.scores.evidence) return b.scores.evidence - a.scores.evidence;
   const ta = a.timing?.travel.minutes ?? Number.POSITIVE_INFINITY;
   const tb = b.timing?.travel.minutes ?? Number.POSITIVE_INFINITY;
   if (ta !== tb) return ta - tb;
+  const wait = timeBeforeEvent(a) - timeBeforeEvent(b);
+  if (wait) return wait;
   return a.candidate.name.localeCompare(b.candidate.name, "en") || (a.candidate.id < b.candidate.id ? -1 : a.candidate.id > b.candidate.id ? 1 : 0);
 }
