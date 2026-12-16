@@ -65,6 +65,14 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Pick the noon family party when you reserve a table. Check costs with the brewery before going.",
       evidence: "Family Noon Year’s Eve, all ages. Noon to 3 pm with the countdown at 2. No admission price posted.",
     });
+    // Dec 16 check. Only the dated class, even though the organizer mentions a series.
+    show("pilates", "2027-01-05", 1080, 1140, {
+      place, atBar: true, title: "Take Sheila’s 45-minute mat Pilates class at Yonkers Brewing",
+      kinds: ["sports"], minAge: 18, admission: "ticket", price: { min: 28, currency: "USD" },
+      url: "https://www.eventbrite.com/e/pilates-pints-fresh-start-strong-core-tickets-2005825688630",
+      tip: "Doors at 5:50. Bring ID and check mat requirements and ticket fees. Ages 18+ for class, 21+ for beer.",
+      evidence: "https://www.yonkersbrewing.com/events lists $28 for the 6–7 pm event. Eventbrite confirms ages 18+ and doors.",
+    });
     show("westford", "2027-01-09", 19 * 60, 19 * 60 + 50, {
       place, atBar: true, title: "Watch John Westford perform close-up magic at your table",
       kinds: ["theatre", "comedy"], admission: "ticket", price: { min: 27.90, currency: "USD" },
@@ -107,6 +115,20 @@ export function localShows(now: Date, area?: string): EventInput[] {
     }
 
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // Dec 16 check. The museum lists a different program and running time each night.
+    for (const [date, slug, minutes, artist] of [
+      ["2026-12-29", "gaga", 54, "Lady Gaga"],
+      ["2026-12-30", "floyd-the-wall", 55, "Pink Floyd’s The Wall"],
+      ["2026-12-31", "zeppelin", 54, "Led Zeppelin"],
+    ] as const) {
+      show("laser-" + slug, date, 1020, 1020 + minutes, {
+        place: museum, title: "Watch a planetarium laser show set to " + artist,
+        kinds: ["museums", "art"], admission: "ticket", price: { min: 25, currency: "USD" },
+        url: "https://www.hrm.org/events/planetarium-laser-show-laser-" + slug + "/",
+        tip: "Book ahead. Museum entry included. Members and ages 3–18 pay $16. Check the museum’s laser sensitivity warning.",
+        evidence: "Hudson River Museum lists a 5 pm start, running time and $25 general ticket. Additional-show discounts excluded.",
+      });
+    }
     // The museum's dated calendar skips the two holiday weekends.
     for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
       show("little-skywatchers", date, 690, 720, {

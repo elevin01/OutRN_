@@ -51,6 +51,19 @@ describe("dated local programs", () => {
     }
   });
 
+  it("keeps the three laser shows timed and the adults-only Pilates class ticketed", () => {
+    const shows = localShows(now, "yonkers");
+    expect(shows.filter((e) => e.id.startsWith("show:laser-"))).toMatchObject(
+      ["29", "30", "31"].map((day) => ({
+        start: "2026-12-" + day + "T22:00:00.000Z", end: "2026-12-" + day + (day === "30" ? "T22:55:00.000Z" : "T22:54:00.000Z"),
+        admission: "ticket", price: { min: 25 }, kinds: ["museums", "art"],
+      })),
+    );
+    expect(shows.filter((e) => e.id.startsWith("show:pilates:"))).toMatchObject([{
+      start: "2027-01-05T23:00:00.000Z", end: "2027-01-06T00:00:00.000Z", minAge: 18, admission: "ticket", price: { min: 28 },
+    }]);
+  });
+
   it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
     const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
     expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
