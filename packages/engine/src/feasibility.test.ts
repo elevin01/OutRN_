@@ -2712,8 +2712,9 @@ describe("entry requirements for planned outings", () => {
     for (const c of [
       venue({ category: "bookshop", hours: "Th 00:10-01:00", admission: "walk_in" }),
       venue({ category: "restaurant", hours: "24/7", kitchen: "Th 00:10-01:00", admission: "walk_in" }),
+      venue({ category: "restaurant", hours: "We 23:58-01:00", kitchen: "Th 00:10-01:00", admission: "walk_in" }),
     ]) {
-      const atNight = ctx("2026-12-16 23:50", 35);
+      const atNight = c.category === "restaurant" ? ctx("2026-12-16 23:40", 45) : ctx("2026-12-16 23:50", 35);
       const visit = (weekday: number) => {
         c.facts.outing_tip = { ...c.facts.name!, value: { text: "Try the short visit.", weekdays: [weekday], suggestedMinimum: 10, typical: 15 } };
         return one(c, atNight);

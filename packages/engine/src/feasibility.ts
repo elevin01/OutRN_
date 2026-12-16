@@ -454,7 +454,13 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // would put the session just after opening. Travel can happen before opening.
     const earliestStart = lead ? addMinutes(ev.interval.open, lead) : ev.interval.open;
     if (earliestStart > arrival) {
-      if (minutesBetween(ev.interval.open, deadline) < minimumAt(earliestStart)) return out("CLOSED_ON_ARRIVAL");
+      // The dining room can open before midnight and the kitchen after it.
+      // Only reject early when the final start couldn't unlock a shorter visit.
+      if (minutesBetween(ev.interval.open, deadline) < minimumAt(earliestStart)) {
+        const service = kitchenAt(c, earliestStart);
+        if (!service || service === "closed" || !service.opensAt ||
+            minutesBetween(service.opensAt, deadline) < minimumAt(service.opensAt)) return out("CLOSED_ON_ARRIVAL");
+      }
       arrival = earliestStart;
       if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
     }
