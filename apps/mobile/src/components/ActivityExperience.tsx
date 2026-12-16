@@ -126,7 +126,10 @@ export function ActivityExperience({
   const scroll = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const deadline = response ? departureExpiresAt(response.expiresAt, item) : Infinity;
-  const { now, focused, refreshClock } = usePlanClock(deadline);
+  const { now, focused, refreshClock } = usePlanClock(
+    deadline,
+    response ? Date.parse(response.expiresAt) : Infinity,
+  );
   const place = resource?.id === placeId ? resource.place : undefined;
   const error = resource?.id === placeId ? resource.error : undefined;
   const name = item?.name || place?.name || "Activity";
@@ -142,8 +145,9 @@ export function ActivityExperience({
         ).getDemoContent(category?.id || "")
       : undefined;
   /* eslint-enable @typescript-eslint/no-require-imports */
-  const expired = !demoMode && now >= deadline;
-  const missedEntry = expired && response && !isExpired(response, now);
+  const cannotDepart = !demoMode && now >= deadline;
+  const missedEntry = cannotDepart && response && !isExpired(response, now);
+  const expired = cannotDepart && !(missedEntry && response.request.atIsExplicit);
   // The place's own photos (the card's at once, the details' once loaded); else representative ones.
   const representative = representativePhotos(category?.id || "");
   const photos = useMemo(
@@ -193,7 +197,7 @@ export function ActivityExperience({
     ) : undefined;
   const status =
     item && response && !expired
-      ? outingStatus(item, response, place, demoMode ? undefined : now)
+      ? outingStatus(item, response, place, demoMode ? Date.parse(response.asOf) : now)
       : undefined;
   const closed = unavailable(place) || status === "Closed now";
   const tip = item && !expired && !closed ? outingTip(item) : undefined;
@@ -212,7 +216,9 @@ export function ActivityExperience({
     [item, response, taste, saved, closed, expired, selection],
   );
   const ideaIndex = selection?.index ?? 0;
-  const planNow = demoMode && response ? Date.parse(response.asOf) : now;
+  const planNow = response && (demoMode || response.request.atIsExplicit)
+    ? Date.parse(response.asOf)
+    : now;
   const plan = planDetails(item, mode, expired || closed, planNow);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
@@ -290,7 +296,7 @@ export function ActivityExperience({
         <Panel warm>
           <Copy accessibilityRole="alert">
             {missedEntry
-              ? "There’s no longer time to reach this event from your starting point."
+              ? "This event needs a fresh time check."
               : "This recommendation has expired."}
           </Copy>
           {missedEntry && onNext && <Button label="Next activity" onPress={onNext} />}
@@ -361,7 +367,7 @@ export function ActivityExperience({
             height={viewport}
             saved={saved.some((p) => p.id === placeId)}
             saveDisabled={!hydrated || !category}
-            mapsDisabled={!directions || !safeExternalUrl(directions)}
+            mapsDisabled={cannotDepart || !directions || !safeExternalUrl(directions)}
             onSave={() => {
               if (!category) return;
               if (item)
@@ -451,6 +457,7 @@ export function ActivityExperience({
               at {clock(response.asOf, zone)}.
             </Copy>
           )}
+          {missedEntry && <Copy accessibilityRole="alert">This event needs a fresh time check.</Copy>}
           {item && (
             <>
               {status && <Copy style={styles.admission}>{status}</Copy>}
@@ -601,7 +608,7 @@ export function ActivityExperience({
             label="Open directions"
             secondary
             icon="arrow-up-right"
-            disabled={!directions}
+            disabled={cannotDepart || !directions}
             onPress={maps}
           />
         </View>
@@ -660,7 +667,7 @@ export function ActivityExperience({
               phone
             />
           )}
-          {item && !closed ? (
+          {item && !closed && !cannotDepart ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
@@ -845,7 +852,7 @@ export function ActivityExperience({
                     )}
                     <Button
                       label="Continue to Maps"
-                      disabled={!directions}
+                      disabled={cannotDepart || !directions}
                       onPress={goMaps}
                     />
                     {linkError && (

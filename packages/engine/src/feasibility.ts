@@ -375,13 +375,17 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // Check the actual interval. The rounded card minutes can overstate a short visit.
     const lastUsefulArrival = addMinutes(latestFinish, -need);
     if (effectiveStart > lastUsefulArrival) return out("NOT_ENOUGH_TIME");
-    const lastArrival = canJoinLate || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
+    // Crossing the door time changes an on-time performance to Check first. Refresh
+    // before that transition, even if a new plan could still suggest joining late.
+    const lateAlreadyCovered = canJoinLate && (walkInPopUp || arrival > cutoff);
+    const lastArrival = lateAlreadyCovered || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
     // Equality is still reachable. Include every buffer in the original arrival estimate.
-    const departureExpiresAt = new Date(+lastArrival - (+arrival - +departAt) + 1);
+    const arrivalExpiresAt = new Date(+lastArrival + 1);
+    const departureExpiresAt = new Date(+arrivalExpiresAt - (+arrival - +departAt));
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    const timing: TimingBase = { travel, departAt, departureExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    const timing: TimingBase = { travel, departAt, departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 

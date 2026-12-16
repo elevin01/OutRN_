@@ -3,7 +3,7 @@ import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { createApi } from "./api";
 import { happeningSoon } from "./happening";
-import { departureExpiresAt, outingStatus } from "./outing";
+import { arrivalExpiresAt, departureExpiresAt, outingStatus } from "./outing";
 
 const sample = scenarios.find((s) => s.id === "events")!.pages[0]!;
 const show = sample.items.find((i) => i.kind === "event")!;
@@ -36,17 +36,50 @@ const deadline = (i: RecommendationItem) => departureExpiresAt(response.expiresA
 
 describe("the event's last reachable departure", () => {
   it("uses the exact server cutoff through the mobile HTTP client", async () => {
-    const issued = { ...item, event: { ...event, departureExpiresAt: iso(1) } };
+    const issued = {
+      ...item, event: { ...event, departureExpiresAt: iso(1), arrivalExpiresAt: iso(9) },
+    };
     const api = createApi("https://api.example", async () =>
       new Response(JSON.stringify({ ...response, items: [issued] })),
     );
     const page = await api.recommend({ areaId: "les", windowMinutes: 120 });
     const card = page.items[0]!;
     expect(deadline(card)).toBe(at(1));
+    expect(arrivalExpiresAt(page.expiresAt, card)).toBe(at(9));
     expect(outingStatus(card, page, venue, at(1) - 1)).toBe("Ready now");
     expect(outingStatus(card, page, venue, at(1))).toBeUndefined();
     expect(happeningSoon(page, at(1))).toBeNull();
     expect(happeningSoon(page, at(1) - 1)).toBe(card);
+  });
+
+  it("allows a traveler who already left at 7 to check in at 7:08 until last entry", () => {
+    const started = {
+      ...item,
+      event: {
+        ...event,
+        departureExpiresAt: new Date(at(2) + 1).toISOString(),
+        arrivalExpiresAt: new Date(at(10) + 1).toISOString(),
+      },
+    };
+    // New and old responses agree. The eight-minute journey has already been made.
+    for (const card of [started, item]) {
+      expect(outingStatus(card, response, venue, at(8))).toBeUndefined();
+      expect(deadline(card)).toBe(at(2) + 1);
+      expect(arrivalExpiresAt(response.expiresAt, card)).toBe(at(10) + 1);
+      expect(arrivalExpiresAt(iso(9), card)).toBe(at(9));
+    }
+    expect(arrivalExpiresAt(iso(20), { ...item, kind: "venue", event: null })).toBe(at(20));
+  });
+
+  it("keeps an explicit past plan visible without authorizing a new departure", () => {
+    const pinned = {
+      ...response, generatedAt: iso(12), expiresAt: iso(32),
+      request: { ...response.request, atIsExplicit: true },
+    };
+    expect(outingStatus(item, pinned, venue, at(12))).toBe("Planned");
+    expect(departureExpiresAt(pinned.expiresAt, item)).toBeLessThan(at(12));
+    expect(outingStatus(item, pinned, venue, at(32))).toBeUndefined();
+    expect(happeningSoon(pinned, at(12))).toBeNull();
   });
 
   it("follows an approved late arrival across categories and retains admission checks", () => {
@@ -115,6 +148,7 @@ describe("the event's last reachable departure", () => {
       },
     };
     expect(deadline(popup)).toBe(start + 1);
+    expect(arrivalExpiresAt(response.expiresAt, popup)).toBe(at(5) + 1);
     expect(happeningSoon({ ...response, items: [popup] }, start)).toBe(popup);
     expect(happeningSoon({ ...response, items: [popup] }, at(1))).toBeNull();
   });

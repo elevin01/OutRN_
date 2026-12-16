@@ -20,7 +20,7 @@ function event(overrides: Partial<OccurrenceView> = {}, popUp = false): Candidat
 
 // Re-run the same outing on both sides of the advertised boundary. Fix the end of
 // the original window so a new search does not grant the party extra free time.
-function boundary(c: Candidate, lastArrival: Date, endAt = at(180)) {
+function boundary(c: Candidate, lastArrival: Date, endAt = at(180), from = now) {
   function run(instant: Date) {
     const ctx: RequestContext = { now: instant, origin, timezone, endAt, mode: "walk", eventsOnly: true };
     const policy = { category: c.category, minUsefulMinutes: 0, admissionBufferMinutes: c.category === "event_site" ? 5 : 15,
@@ -29,13 +29,21 @@ function boundary(c: Candidate, lastArrival: Date, endAt = at(180)) {
     const item = result.items[0];
     return item && RecommendationItem.parse(toItem(item, ctx));
   }
-  const card = run(now)!;
-  const trip = Date.parse(card.timing.arriveAt) - +now;
+  const card = run(from)!;
+  const trip = Date.parse(card.timing.arriveAt) - +from;
   const lastDeparture = +lastArrival - trip;
   const expiry = new Date(lastDeparture + 1);
   expect(card.event!.departureExpiresAt).toBe(expiry.toISOString());
+  expect(card.event!.arrivalExpiresAt).toBe(new Date(+lastArrival + 1).toISOString());
+  expect(Date.parse(card.event!.arrivalExpiresAt!)).toBeGreaterThan(+expiry);
   expect(run(new Date(lastDeparture))?.event?.departureExpiresAt).toBe(expiry.toISOString());
-  expect(run(expiry)).toBeUndefined();
+  if (c.occurrence?.lateEntry && lastArrival <= (c.occurrence.entryCutoff ?? c.occurrence.start)) {
+    const refreshed = run(expiry)!;
+    expect(refreshed.status).toBe("check_first");
+    expect(refreshed.caveats.some((note) => note.code === "LATE_ENTRY_UNCERTAIN")).toBe(true);
+  } else {
+    expect(run(expiry)).toBeUndefined();
+  }
   return card;
 }
 
@@ -54,7 +62,12 @@ describe("the last reachable departure for a live event", () => {
     boundary(event({ entryCutoff: at(50) }, true), at(50));
   });
   it("keeps source-permitted late entry and uses the estimated end if necessary", () => {
-    boundary(event({ lateEntry: true }), at(115));
-    boundary(event({ lateEntry: true, end: null }), at(115));
+    const show = event({ lateEntry: true });
+    show.facts.admission = published({ requirement: "walk_in" });
+    show.facts.price = published({ currency: "USD", free: true });
+    expect(boundary(show, at(40)).status).toBe("ready");
+    boundary(event({ lateEntry: true, entryCutoff: at(32) }), at(32));
+    boundary(show, at(115), at(180), at(41));
+    boundary(event({ lateEntry: true, end: null }), at(115), at(180), at(41));
   });
 });

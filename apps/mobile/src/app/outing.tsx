@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useApp, type Outing } from "../state/app";
 import { demoMode } from "../lib/api";
-import { departureExpiresAt, outingTip } from "../lib/outing";
+import { arrivalExpiresAt, departureExpiresAt, outingTip } from "../lib/outing";
 import { usePlanClock } from "../state/plan-clock";
 import { photosFor } from "../lib/photos";
 import {
@@ -41,8 +41,9 @@ const modes = { walk: "Walking", drive: "Driving", transit: "Transit" };
 
 export default function OutingScreen() {
   const { outing, setOuting, query, search } = useApp();
-  const deadline = outing ? departureExpiresAt(outing.expiresAt, outing.item) : Infinity;
-  const { now, refreshClock } = usePlanClock(deadline);
+  const departure = outing ? departureExpiresAt(outing.expiresAt, outing.item) : Infinity;
+  const arrival = outing ? arrivalExpiresAt(outing.expiresAt, outing.item) : Infinity;
+  const { now, refreshClock } = usePlanClock(departure, arrival);
   const [expanded, setExpanded] = useState(false);
   const { height, width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
@@ -55,8 +56,9 @@ export default function OutingScreen() {
       </Screen>
     );
   const { item, arrived, place, origin, originIsDefault } = outing;
-  const expired = !demoMode && now >= deadline;
-  const stillCurrent = () => {
+  const expired = !demoMode && now >= arrival;
+  const arrivalOnly = !demoMode && now >= departure && !expired;
+  const stillCurrent = (deadline: number) => {
     if (demoMode || Date.now() < deadline) return true;
     refreshClock();
     return false;
@@ -123,7 +125,9 @@ export default function OutingScreen() {
             <Copy style={styles.strong} numberOfLines={1}>
               {item.name}
             </Copy>
-            <Copy style={styles.sub}>{expired ? "Plan expired" : travelLabel(item)}</Copy>
+            <Copy style={styles.sub}>
+              {arrived ? "Arrived" : expired ? "Plan expired" : arrivalOnly ? "Your outing" : travelLabel(item)}
+            </Copy>
           </View>
           <Icon name="chevron-up" />
         </Pressable>
@@ -135,7 +139,7 @@ export default function OutingScreen() {
             { paddingBottom: inset.bottom + 24, paddingRight: inset.right + 22 },
           ]}
         >
-          <Summary outing={outing} expired={expired} />
+          <Summary outing={outing} expired={expired} arrivalOnly={arrivalOnly} />
           {expired && !arrived ? (
             <Panel warm>
               <Copy>This plan has expired. Refresh your options before heading out.</Copy>
@@ -154,8 +158,8 @@ export default function OutingScreen() {
                   <Panel warm>
                     <Copy>
                       {booking
-                        ? "Confirm admission with the venue before leaving. OutRN hasn’t booked anything for you."
-                        : "Check with the venue before heading out."}
+                        ? "Confirm admission with the venue. OutRN hasn’t booked anything for you."
+                        : "Check admission with the venue."}
                     </Copy>
                     {!demoMode && website && (
                       <ExternalButton
@@ -168,7 +172,9 @@ export default function OutingScreen() {
                     )}
                   </Panel>
                 )}
-                {demoMode ? (
+                {arrivalOnly ? (
+                  <Copy>If you’re already on your way, you can still mark your arrival.</Copy>
+                ) : demoMode ? (
                   <Copy style={styles.sub}>
                     These places and times are examples. Directions are off in demo mode.
                   </Copy>
@@ -177,26 +183,28 @@ export default function OutingScreen() {
                     url={item.actions.directionsUrl}
                     label={modes[item.timing.travel.mode] + " directions"}
                     secondary={false}
-                    beforeOpen={stillCurrent}
+                    beforeOpen={() => stillCurrent(departure)}
                   />
                 )}
-                <View style={styles.plan}>
-                  {item.plan.map((step, index) => (
-                    <Row key={index}>
-                      <Icon
-                        name={index === 0 ? "navigation" : "clock"}
-                        color={colors.green}
-                        size={16}
-                      />
-                      <Copy style={[styles.fill, styles.sub]}>{step.text}</Copy>
-                    </Row>
-                  ))}
-                </View>
+                {!arrivalOnly && (
+                  <View style={styles.plan}>
+                    {item.plan.map((step, index) => (
+                      <Row key={index}>
+                        <Icon
+                          name={index === 0 ? "navigation" : "clock"}
+                          color={colors.green}
+                          size={16}
+                        />
+                        <Copy style={[styles.fill, styles.sub]}>{step.text}</Copy>
+                      </Row>
+                    ))}
+                  </View>
+                )}
                 <Button
                   label="I’m here"
                   secondary
                   onPress={() => {
-                    if (stillCurrent()) setOuting({ ...outing, arrived: true });
+                    if (stillCurrent(arrival)) setOuting({ ...outing, arrived: true });
                   }}
                 />
                 <Copy style={styles.sub}>
@@ -212,7 +220,11 @@ export default function OutingScreen() {
   );
 }
 
-function Summary({ outing, expired }: { outing: Outing; expired: boolean }) {
+function Summary({ outing, expired, arrivalOnly }: {
+  outing: Outing;
+  expired: boolean;
+  arrivalOnly: boolean;
+}) {
   const { item, place, idea, arrived, plannedFor, timezone, status } = outing;
   const { timing } = item;
   const [failed, setFailed] = useState(false);
@@ -246,7 +258,7 @@ function Summary({ outing, expired }: { outing: Outing; expired: boolean }) {
         <View style={[styles.fill, { gap: 5 }]}>
           <Copy style={styles.kind}>
             {item.category.label} · {priceLabel(item.price)}
-            {!arrived && !expired && "  ·  " + status}
+            {!arrived && !expired && !arrivalOnly && "  ·  " + status}
           </Copy>
           <Copy accessibilityRole="header" style={styles.name}>
             {item.name}
@@ -293,18 +305,22 @@ function Summary({ outing, expired }: { outing: Outing; expired: boolean }) {
               at {clock(plannedFor, timezone)}
             </Copy>
           )}
-          <View style={styles.times}>
-            {schedule.map(([label, value]) => (
-              <View style={styles.time} key={label}>
-                <Copy style={styles.sub}>{label}</Copy>
-                <Copy style={styles.strong}>{value}</Copy>
+          {!arrivalOnly && (
+            <>
+              <View style={styles.times}>
+                {schedule.map(([label, value]) => (
+                  <View style={styles.time} key={label}>
+                    <Copy style={styles.sub}>{label}</Copy>
+                    <Copy style={styles.strong}>{value}</Copy>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Copy style={styles.sub}>
-            {outing.originIsDefault ? "From the area center" : "From your chosen starting point"} ·
-            Leaving at {clock(timing.leaveAt, timezone)}
-          </Copy>
+              <Copy style={styles.sub}>
+                {outing.originIsDefault ? "From the area center" : "From your chosen starting point"} ·
+                Leaving at {clock(timing.leaveAt, timezone)}
+              </Copy>
+            </>
+          )}
           {item.event && (
             <Copy>
               Starts {clock(item.event.startsAt, timezone)}

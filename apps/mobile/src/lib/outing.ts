@@ -4,24 +4,26 @@ import { actionLabel } from "./presentation";
 export const unavailable = (place?: PlaceDetails) =>
   place?.status === "closed_permanently" || place?.status === "closed_temporarily";
 
-/** The server gives the first instant this departure is stale. A longer
- * event window can never extend the life of the whole search. */
-export function departureExpiresAt(
+/** An outing already underway needs time for admission, not a second trip.
+ * Neither server deadline can extend the life of the search snapshot. */
+function planDeadline(
   expiresAt: string,
-  item?: RecommendationItem,
+  item: RecommendationItem | undefined,
+  phase: "departureExpiresAt" | "arrivalExpiresAt",
 ): number {
   const snapshot = Date.parse(expiresAt);
   if (item?.kind !== "event" || !item.event) return snapshot;
   const { event, timing } = item;
-  if (event.departureExpiresAt !== undefined) {
-    const issued = Date.parse(event.departureExpiresAt);
+  const timestamp = event[phase];
+  if (timestamp !== undefined) {
+    const issued = Date.parse(timestamp);
     return Number.isFinite(issued) ? Math.min(snapshot, issued) : 0;
   }
 
   // Older snapshots lack this field. Use the trip and admission times they
   // already supplied, including an arrival after the start if approved.
   const arrival = Date.parse(timing.arriveAt);
-  const trip = Math.max(
+  const trip = phase === "arrivalExpiresAt" ? 0 : Math.max(
     timing.travel.minutes * 60_000,
     arrival - Date.parse(timing.leaveAt),
   );
@@ -44,6 +46,12 @@ export function departureExpiresAt(
   return Number.isFinite(deadline) ? deadline : 0;
 }
 
+export const departureExpiresAt = (expiresAt: string, item?: RecommendationItem) =>
+  planDeadline(expiresAt, item, "departureExpiresAt");
+
+export const arrivalExpiresAt = (expiresAt: string, item: RecommendationItem) =>
+  planDeadline(expiresAt, item, "arrivalExpiresAt");
+
 // Venue tips can include a session window, a price for two or pickup instructions.
 // Keep them intact in details even when they're too long for the thought bubble.
 export function outingTip(item: RecommendationItem) {
@@ -58,7 +66,11 @@ export function outingStatus(
   place?: PlaceDetails,
   now = Date.parse(response.generatedAt),
 ) {
-  if (now >= departureExpiresAt(response.expiresAt, item)) return undefined;
+  // A pinned search describes its requested time even if it's too late to leave now.
+  const deadline = response.request.atIsExplicit
+    ? Date.parse(response.expiresAt)
+    : departureExpiresAt(response.expiresAt, item);
+  if (now >= deadline) return undefined;
   if (unavailable(place)) return "Closed";
   // Status gates Go Now. Never use a free-text departure step as that status.
   const admission = actionLabel({ status: item.status, callToAction: item.callToAction });

@@ -47,6 +47,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [])
       entryCutoffAt: o.entryCutoff?.toISOString() ?? null,
       lateEntry: o.lateEntry,
       ...(t.departureExpiresAt && { departureExpiresAt: t.departureExpiresAt.toISOString() }),
+      ...(t.arrivalExpiresAt && { arrivalExpiresAt: t.arrivalExpiresAt.toISOString() }),
     } : null,
     timing: {
       travel: {
