@@ -65,6 +65,15 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Pick the noon family party when you reserve a table. Check costs with the brewery before going.",
       evidence: "Family Noon Year’s Eve, all ages. Noon to 3 pm with the countdown at 2. No admission price posted.",
     });
+    // One ticket covers all seven countdowns. A shorter visit can catch the
+    // first one, but the listing gives no assurance of entry after 6 pm.
+    show("every-midnight", "2026-12-31", 18 * 60, 25 * 60 + 30, {
+      place, atBar: true, title: "Catch Italy’s 6 pm countdown with DJ Panda in Yonkers",
+      kinds: ["nightlife", "festivals"], selfPaced: true, admission: "ticket", price: { min: 11.16, currency: "USD" },
+      url: base + "new-years-eve-every-midnight-in-yonkers-1",
+      tip: "Pick the evening event. $11.16 with fees covers seven countdowns, no table. Check age rules before booking.",
+      evidence: "Yonkers Brewing lists a $10 cover, $0.89 sales tax and $0.27 service fee. Italy at 6 pm, Ireland at 7 pm, Portugal at 8 pm.",
+    });
     // Dec 16 check. Only the dated class, even though the organizer mentions a series.
     show("pilates", "2027-01-05", 1080, 1140, {
       place, atBar: true, title: "Take Sheila’s 45-minute mat Pilates class at Yonkers Brewing",
@@ -170,6 +179,29 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 897 S Columbus Ave, Mount Vernon. Pin from https://www.topozone.com/new-york/westchester-ny/park/saint-pauls-church-national-historic-site/
+    const stPauls = { name: "Saint Paul’s Church National Historic Site", lat: 40.8928351, lon: -73.8257728 };
+    const schedule = "https://www.nps.gov/sapa/sapaprogsched.htm";
+    const details = "https://www.nps.gov/planyourvisit/event-details.htm?id=";
+    for (const [date, start, end, title, tip, link] of [
+      ["2026-12-19", 870, 930, "Hear Kathryn Jones play the historic Erben pipe organ",
+        "Listen for the sopranos singing with the organ. The concert starts at 2:30 and lasts an hour.",
+        details + "DC88005C-DE36-0495-BDFF6F1CDE73128E"],
+      ["2026-12-26", 780, 840, "Hear a Bronx choir sing a cappella carols in Mount Vernon",
+        "Catch an hour of seasonal songs at 897 S Columbus Ave. No reservation needed for the live concert.",
+        details + "5F6B93F3-C36A-61FC-3CDB8D7D666C6C31"],
+      ["2027-01-02", 780, null, "Sing along to three centuries of American songs",
+        "David Osborn shares the history behind the songs. Call 914-667-4116 for the finish time.", schedule],
+      ["2027-01-09", 780, null, "Hear harp and French horn together for Twelfth Night",
+        "Listen to Alyssa and Peter Reit at the historic church. Call 914-667-4116 to check when the music ends.", schedule],
+    ] as const) {
+      // The concerts need no reservation, but no late entry is published.
+      show("st-pauls", date, start, end, {
+        place: stPauls, url: link, title, tip, kinds: ["live_music"], price: { free: true },
+        evidence: `NPS lists in-person performances without reservations. ${schedule} https://www.nps.gov/sapa/planyourvisit/fees.htm`,
+      });
+    }
+
     // ChurchesList, Saint Joseph’s Church, 15 Cedar Street, Bronxville.
     const place = { name: "Church of St. Joseph, Bronxville", lat: 40.93831, lon: -73.834317 };
     const url = "https://www.saintjosephsbronxville.org/music-ministry";

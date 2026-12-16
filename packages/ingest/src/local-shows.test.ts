@@ -107,6 +107,31 @@ describe("dated local programs", () => {
     }
   });
 
+  it("lists the free Mount Vernon concerts at their scheduled starts without assuming late entry or an end", () => {
+    const concerts = localShows(now, "bronxville").filter((e) => e.id.startsWith("show:st-pauls:"));
+    expect(concerts.map(({ start, end }) => [start, end])).toEqual([
+      ["2026-12-19T19:30:00.000Z", "2026-12-19T20:30:00.000Z"],
+      ["2026-12-26T18:00:00.000Z", "2026-12-26T19:00:00.000Z"],
+      ["2027-01-02T18:00:00.000Z", null],
+      ["2027-01-09T18:00:00.000Z", null],
+    ]);
+    for (const e of concerts) {
+      expect(e).toMatchObject({ kinds: ["live_music"], price: { free: true } });
+      expect(e.admission).toBeUndefined();
+    }
+  });
+
+  it("keeps the evening DJ ticket separate from the noon family party and includes posted fees", () => {
+    const parties = localShows(now, "yonkers").filter((e) => e.atBar && e.start.startsWith("2026-12-31"));
+    expect(parties).toMatchObject([
+      { start: "2026-12-31T17:00:00.000Z", admission: "reservation", forKids: true },
+      { start: "2026-12-31T23:00:00.000Z", end: "2027-01-01T06:30:00.000Z", admission: "ticket",
+        price: { min: 11.16 }, selfPaced: true },
+    ]);
+    expect(parties[1]!.minAge).toBeUndefined();
+    expect(parties[1]!.forKids).toBeUndefined();
+  });
+
   it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
     expect(sets).toHaveLength(7);
