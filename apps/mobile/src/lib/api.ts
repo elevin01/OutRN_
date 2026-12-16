@@ -84,8 +84,17 @@ export function createApi(baseUrl: string, transport: typeof fetch = fetch) {
   return {
     areas: (signal?: AbortSignal) =>
       request("/v1/areas", AreasResponse, undefined, signal),
-    recommend: (body: RecommendationsBody, signal?: AbortSignal) =>
-      request("/v1/recommendations", RecommendationResponse, body, signal),
+    recommend: (
+      body: RecommendationsBody,
+      signal?: AbortSignal,
+      options?: { includeReadyVenuePages: boolean },
+    ) => {
+      // Older servers ignore the query option and still accept the exact same JSON.
+      const path = options?.includeReadyVenuePages && "areaId" in body
+        ? "/v1/recommendations?include=readyVenuePages"
+        : "/v1/recommendations";
+      return request(path, RecommendationResponse, body, signal);
+    },
     place: (id: string, signal?: AbortSignal) =>
       request(
         `/v1/places/${encodeURIComponent(id)}`,

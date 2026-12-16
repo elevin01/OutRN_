@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "contract": "1.11.0",
+  "contract": "1.12.0",
   "routes": {
     "areas": {
       "method": "GET",
@@ -1982,6 +1982,39 @@
                     "type": "null"
                   }
                 ]
+              },
+              "readyVenuePages": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 300
+                    },
+                    "cursor": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "placeIds": {
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "offset",
+                    "cursor",
+                    "placeIds"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [

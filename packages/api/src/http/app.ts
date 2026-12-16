@@ -99,7 +99,10 @@ export function createApp(opts: AppOptions): Hono {
     const raw = await readJson(c);
     // Parse by shape so a bad field gets a precise error instead of "no union member matched".
     const body = raw && typeof raw === "object" && "cursor" in raw ? parse(PageRequest, raw) : parse(RecommendationRequest, raw);
-    return send(c, ROUTES.recommendations.response, await recommendations(opts.db(), body, service));
+    return send(c, ROUTES.recommendations.response, await recommendations(opts.db(), body, {
+      ...service,
+      includeReadyVenuePages: c.req.query("include") === "readyVenuePages",
+    }));
   });
 
   app.get(ROUTES.place.path, async (c) => send(c, ROUTES.place.response, await placeDetails(opts.db(), c.req.param("id"), service)));
