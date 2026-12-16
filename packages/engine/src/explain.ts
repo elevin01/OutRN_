@@ -29,6 +29,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   HOURS_UNKNOWN: "hours not listed",
   HOURS_DOUBTFUL: "the hours listed look mistyped",
   HOURS_UNVERIFIED: "hours not checked recently",
+  NIGHT_ACCESS_UNCONFIRMED: "confirm park access after dark",
   HOURS_APPROXIMATE: "hours are approximate",
   ADMISSION_UNCONFIRMED: "admission not confirmed",
   ADMISSION_UNKNOWN: "walk-in status unknown",

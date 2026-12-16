@@ -460,6 +460,15 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     return finish(c, ctx, reasons, unresolved, { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot }, 0);
   }
   if (ev.approximate) unresolved.push("HOURS_APPROXIMATE");
+  // An all-day map tag alone is weak evidence of overnight access. Keep a
+  // specific closing time, a corroborated schedule or a dated event intact.
+  const hours = c.facts.opening_hours;
+  if (ev.always && (c.category === "park" || c.category === "garden") &&
+      hours?.sources?.length === 1 && hours.sources[0] === "osm" &&
+      hours.independentSources < 2 && !hours.verifiedAt) {
+    const sun = daylightOn(c, arrival);
+    if (sun && (arrival < sun.rise || arrival >= sun.set)) unresolved.push("NIGHT_ACCESS_UNCONFIRMED");
+  }
   if (!ev.always) {
     if (!ev.interval) return out("CLOSED_ON_ARRIVAL");
     if (!ev.openNow && ev.interval.open <= arrival) return out("CLOSED_ON_ARRIVAL");
