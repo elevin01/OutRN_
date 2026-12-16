@@ -3,8 +3,6 @@ import { fromLocal, localClock } from "@outrn/core";
 import type { EventInput } from "./events.js";
 
 const ZONE = "America/New_York";
-// No gallery holiday hours confirmed for these dates. Leave them out rather than infer openings.
-const GALLERY_EXCEPTIONS = new Set(["2026-11-26", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
 
 /** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
 export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
@@ -37,7 +35,9 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
     }
 
     // World Builders runs Oct 17 through Jan 17. Include only the public gallery hours.
-    if ((weekday === 0 || weekday >= 3) && !GALLERY_EXCEPTIONS.has(date)) {
+    // The exhibition notice checked Dec 16 confirms reopening Jan 2.
+    const galleryClosed = date === "2026-11-26" || (date >= "2026-12-24" && date < "2027-01-02");
+    if ((weekday === 0 || weekday >= 3) && !galleryClosed) {
       visit("world-builders", 12 * 60, 17 * 60, {
         title: "Explore art about AI at World Builders",
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
@@ -46,7 +46,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         tip: "See art about AI surveillance in a former bank. Free entry. City Center Garage at 237 Martine has $1.25/hr meters.",
         admission: "walk_in",
         price: { free: true },
-        evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/ https://artswestchester.org/contact-us/ https://www.cityofwhiteplains.com/332/Metered-Parking",
+        evidence: "Exhibition calendar and gallery hours. Closed Dec 24 through Jan 1. Admission is free with an optional donation. https://artswestchester.org/gallery/ https://artswestchester.org/contact-us/ https://www.cityofwhiteplains.com/332/Metered-Parking",
       });
     }
 

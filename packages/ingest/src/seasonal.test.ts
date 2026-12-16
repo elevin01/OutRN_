@@ -41,6 +41,14 @@ describe("Westchester seasonal visits", () => {
     expect(active("2026-12-20T00:30:00.000Z")).toEqual([overlap[1]]);
   });
 
+  it("keeps Peckham Gallery off the list throughout its holiday closure, then resumes at noon on Jan 2", () => {
+    const gallery = visits.filter((e) => e.id.startsWith("world-builders:"));
+    expect(gallery.filter((e) => e.start >= "2026-12-23" && e.start < "2027-01-03").map((e) => e.start)).toEqual([
+      "2026-12-23T17:00:00.000Z", "2027-01-02T17:00:00.000Z",
+    ]);
+    expect(on("2026-12-26").map((e) => e.id)).toContain("untermyer-lights:2026-12-26");
+  });
+
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
     for (const date of ["2026-12-21", "2026-12-24", "2027-01-01"]) {
