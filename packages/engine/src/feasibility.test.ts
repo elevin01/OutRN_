@@ -121,6 +121,41 @@ describe("guide coverage at arrival", () => {
   });
 });
 
+describe("a guide's age limit at and after its expiry", () => {
+  const until = fromLocal("2026-12-24", 0, TZ);
+  const gym = (expired = false) => {
+    const c = venue({ category: "activity", hours: "Mo-Su 10:00-02:00", admission: "walk_in", point: ORIGIN });
+    c.facts.name!.sources = ["osm"];
+    c.facts.entry_rules = { ...c.facts.name!, sources: ["local_guide"], value: { ageFloor: 14, reviewAfter: until.toISOString() } };
+    if (!expired) {
+      c.facts.age_limit = { ...c.facts.name!, sources: ["local_guide"], validUntil: until, value: { minAge: 14 } };
+      c.facts.outing_tip = { ...c.facts.name!, sources: ["local_guide"], evidenceClass: "estimate", validUntil: until, value: { text: "Try the short walls." } };
+    }
+    return c;
+  };
+
+  it("keeps the limit when the last night's visit runs past the guide", () => {
+    for (const time of ["2026-12-23 22:00", "2026-12-23 23:15", "2026-12-23 23:40"]) {
+      const family = one(gym(), ctx(time, 120, { company: "family" }));
+      expect(family.class).toBe("check_first");
+      expect(family.unresolved).toContain("AGE_LIMIT_UNCERTAIN");
+      expect(one(gym(), ctx(time, 120, { company: "family", youngestAge: 10 })).excludedBy).toBe("AGE_RESTRICTED");
+      expect(one(gym(), ctx(time, 120, { company: "family", youngestAge: 15 })).unresolved).not.toContain("AGE_LIMIT_UNCERTAIN");
+      expect(one(gym(), ctx(time, 120, { company: "friends" })).unresolved).not.toContain("AGE_LIMIT_UNCERTAIN");
+    }
+    const late = one(gym(), ctx("2026-12-23 23:40", 120, { company: "friends" }));
+    expect(late.class).toBe("ready");
+    expect(late.reasons).not.toContain("OUTING_IDEA");
+  });
+
+  it("still names the age rule once the guide's own limit is withdrawn", () => {
+    const family = one(gym(true), ctx("2026-12-26 14:00", 120, { company: "family" }));
+    expect(family.unresolved).toEqual(expect.arrayContaining(["AGE_LIMIT_UNCERTAIN", "ADMISSION_UNCONFIRMED"]));
+    expect(one(gym(true), ctx("2026-12-26 14:00", 120, { company: "family", youngestAge: 10 })).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(gym(true), ctx("2026-12-26 14:00", 120, { company: "friends" })).unresolved).not.toContain("AGE_LIMIT_UNCERTAIN");
+  });
+});
+
 describe("feasibility: opening hours", () => {
   it("bounds a street-art visit by daylight without advertising building hours or a sunset lookout", () => {
     const art = venue({ category: "viewpoint", subtype: "public_art", hours: null });
