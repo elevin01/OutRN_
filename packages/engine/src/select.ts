@@ -470,7 +470,8 @@ function unverifiedOffHours(e: Evaluation): boolean {
 /** Display order for all pages. Pages ("More options") are slices of this. */
 export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluation[] {
   const narrowed = Boolean(ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length);
-  const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || !unverifiedOffHours(e))).sort(compareEvaluations);
+  // Age warnings wait for the last pass, when we know whether the other record is shown.
+  const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || hasAgeDoubt(e) || !unverifiedOffHours(e))).sort(compareEvaluations);
   const ordered: Evaluation[] = [];
   const taken = new Set<Evaluation>();
   const usedVenues = new Set<string>();
@@ -490,10 +491,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   };
   // A record that warns the party of an age limit is never held back behind one of its name that does
   // not: the warning is what this party most needs to see (a brewpub OSM files as a bar and Overture as a restaurant).
-  const shownAlready = (e: Evaluation) => {
-    const doubt = hasAgeDoubt(e);
+  const shownAlready = (e: Evaluation, requireWarning = hasAgeDoubt(e)) => {
     return keysOf(e).some(({ key, within }) => shownNames.get(key)?.some((p) =>
-      (p.ageDoubt || !doubt) && haversineMetres(p.point, e.candidate.point) <= Math.max(p.within, within)));
+      (p.ageDoubt || !requireWarning) && haversineMetres(p.point, e.candidate.point) <= Math.max(p.within, within)));
   };
   // A museum café is not a destination while the museum itself qualifies: hold children back when their parent is eligible.
   const eligibleVenueIds = new Set(eligible.map((e) => e.candidate.venueId));
@@ -514,6 +514,8 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;
     const parent = e.candidate.parentVenueId;
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
+    // Preserve the warning for a displayed twin without recommending an unverified stop on its own.
+    if (!narrowed && hasAgeDoubt(e) && unverifiedOffHours(e) && !shownAlready(e, false)) return false;
     if (parent && (usedVenues.has(parent) || (!pass.releaseChildren && eligibleVenueIds.has(parent)))) return false;
     if ((pass.freshOnly || pass.diverse) && (!goodFit(e) || kidsOnly(e, ctx))) return false;
     if (pass.freshOnly && viewed(e, ctx)) return false;
