@@ -73,33 +73,50 @@ export const INTERESTS_OF_SUBTYPE: Readonly<Record<string, InterestStrengths>> =
   miniature_golf: { games: 1, outdoors: 0.5 },
   ice_rink: { sports: 1, games: 0.5 },
   climbing: { sports: 1 },
+  candle_making: { art: 1, games: 0.5 },
+  bouldering: { sports: 1 },
+  archery: { sports: 1 },
+  ice_skating: { sports: 1, games: 0.5 },
+  roller_skating: { sports: 1, games: 0.5 },
+  pickleball: { sports: 1, games: 0.5 },
+  badminton: { sports: 1, games: 0.5 },
+  billiards: { games: 1, sports: 0.5 },
+  pottery_painting: { art: 1, games: 0.5 },
+  plaster_painting: { art: 1, games: 0.5 },
+  art_cafe: { art: 1, games: 0.5 },
   zoo: { outdoors: 1, museums: 0.5 },
   aquarium: { museums: 1 },
   theme_park: { games: 1, outdoors: 0.5 },
   // A theatre whose shows are stand-up or improv, and bars whose evening is games or comedy.
   comedy_club: { comedy: 1, nightlife: 0.5 },
   comedy_bar: { comedy: 1, drinks: 0.5, nightlife: 0.5 },
+  bowling_bar: { games: 1, sports: 0.5, drinks: 0.5 },
   arcade_bar: { games: 1, drinks: 1, nightlife: 0.5 },
 };
 
 /**
  * What an event's title says it is ("Jazz on the Lawn", "Comedy Night", "Fireworks"). Whole words,
- * plain alternations: linear on any input. An estimate from a name, so it only ever ranks.
+ * bounded phrases. Town calendars often supply no category. Keep hints here, separate from the
+ * source's event kinds. A screening may be a health check and rock climbing isn't a concert.
  */
 const TITLE_INTERESTS: readonly [RegExp, InterestStrengths][] = [
-  [/\b(comedy|stand-?up|improv)\b/i, { comedy: 1 }],
+  [/\b(comedy|stand-?up(?![- ]paddle)|improv)\b/i, { comedy: 1 }],
   [/\bopen mic\b/i, { comedy: 0.5, live_music: 0.5 }],
-  [/\b(jazz|blues|concerts?|bands?|live music|dj|orchestra|symphony|quartet|gig|rock|hip-?hop|folk|choir|recital|salsa)\b/i, { live_music: 1 }],
-  [/\b(films?|screenings?|movies?|cinema)\b/i, { film: 1 }],
+  [/\b(jazz|blues|concerts?|(?<!rubber |resistance |elastic |wedding )bands?|live[- ](?:music|sets?)|jam sessions?|battle of the bands|dj|orchestra|symphony|quartet|gig|rock(?![- ](?:climb|painting|garden|wall))|hip-?hop|folk|choir|recital|salsa(?![- ](?:making|tasting)))\b/i, { live_music: 1 }],
+  [/\b(films?|movies?|cinema|documentar(?:y|ies)|(?:outdoor|special|advance|sneak preview) screenings?|screening of)\b|^screening:/i, { film: 1 }],
   [/\b(musical|theat(?:re|er)|dance|ballet|opera|cabaret|burlesque|drag)\b/i, { theatre: 1 }],
   [/\b(exhibit(?:ion)?s?|art|opening reception|artist talk)\b/i, { art: 1 }],
+  [/\b(arts and crafts|(?:crafts?|knitting|pottery|painting|drawing|watercolor) (?:workshop|circle|class|club|night)|paint[- ]along|origami|(?:pumpkin|rock) painting)\b/i, { art: 1 }],
+  [/\b(paint[- ]your[- ]own (?:pottery|ceramics)|wheel[- ]throwing|hand[- ]?building with clay|paint (?:and|&) sip|(?:pottery|ceramics?|clay|mosaic|printmaking|candle[- ]making|watercolou?r) (?:studio|painting|workshops?|class(?:es)?|night|sessions?)|open (?:art|clay) studio)\b/i, { art: 1 }],
   [/\b(tours?|history|historic)\b/i, { museums: 1 }],
-  [/\b(trivia|quiz|game night|bingo|board games?)\b/i, { games: 1 }],
-  [/\b(readings?|authors?|books?|poetry|lectures?|talks?|panel|storytime)\b/i, { books: 1 }],
+  [/\b(trivia|quiz|games? night|bingo|(?:board|tabletop|card)[- ]games?|chess|mah[- ]?jongg?|dungeons (?:and|&) dragons|lego club)\b/i, { games: 1 }],
+  [/\b(readings?|authors?|books?|poetry|lectures?|talks?|panel|story[- ]?times?)\b/i, { books: 1 }],
   [/\b(markets?|flea|bazaar|craft fair|pop-?up shop)\b/i, { markets: 1 }],
   [/\b(festivals?|fairs?|parades?|block party|carnival|celebration)\b/i, { festivals: 1 }],
   [/\bfireworks\b/i, { festivals: 1, outdoors: 0.5 }],
+  [/\b((?:nature|bird|wildflower|trail|garden|guided) walks?|(?:guided|family|nature|trail|sunset|winter) hikes?|hiking|birding|bird[- ]?watching|kayaking|canoeing|paddle[- ]?boarding)\b/i, { outdoors: 1 }],
   [/\b(yoga|5k|10k|race|marathon|baseball|basketball|soccer|football|hockey|tennis)\b/i, { sports: 1 }],
+  [/\b((?:public|open|ice|roller)[- ]skat(?:e|ing)|rock[- ]climbing|bouldering|archery|pickleball|badminton|tai chi|zumba|pilates|fun run)\b/i, { sports: 1 }],
   // Drink is the outing (a wine tasting, a beer garden, a bar crawl); a tasting is one unless it says
   // it is food or coffee. isDrinkTitle reads this row: such an event is probably 21+ (engine ageLimitOf).
   [/\b(wine|beer|cocktails?|whisk(?:e)?y|bourbon|brew(?:ery|eries|fest)|(?:bar|pub) crawl|happy hour|(?<!\b(?:cheese|chocolate|ice cream|dessert|food|olive oil|honey|tea|coffee)\s)tastings?)\b/i, { drinks: 1 }],

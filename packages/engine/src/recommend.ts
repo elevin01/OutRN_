@@ -1,7 +1,8 @@
 import { maxTravelFor } from "./destination.js";
 import { markDetours } from "./detour.js";
 import type { Candidate, CategoryPolicy, Evaluation, RequestContext, Shortlist } from "./types.js";
-import { evaluateFeasibility } from "./feasibility.js";
+import { deadlineOf, evaluateFeasibility } from "./feasibility.js";
+import { readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { markLikelyOpen, openShares } from "./likely.js";
 import { ageDoubtIn, scoreCandidate } from "./score.js";
 import { tasteWeights } from "./taste.js";
@@ -36,5 +37,24 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
 
 export function recommend(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>, opts: { size?: number; offset?: number; maxOffset?: number } = {}): Shortlist {
   const all = evaluateAll(candidates, ctx, policies);
-  return selectShortlist(all, ctx, opts);
+  const result = selectShortlist(all, ctx, opts);
+  if (!result.fewerThanThree || ctx.mode !== "drive" || ctx.requireWheelchair || !candidates.length) return result;
+
+  // Parking can cost more time than the walk. Only suggest a switch after checking
+  // what the first walking page would actually show under the same constraints.
+  const end = Math.min(deadlineOf(ctx).getTime(), ctx.backBy?.getTime() ?? Infinity);
+  const remaining = end - ctx.now.getTime();
+  if (remaining <= 0 || remaining > 90 * 60_000) return result;
+  const { rainy, cold, hot } = readWeather(ctx.weather);
+  if (rainy || cold || hot || (ctx.weather && ctx.weather.temperatureF >= WEATHER_LIMITS.hotF)) return result;
+
+  const walking: RequestContext = { ...ctx, mode: "walk" };
+  const onFoot = selectShortlist(evaluateAll(candidates, walking, policies), walking, opts);
+  const shown = new Set(ctx.seenIds);
+  for (const e of result.items) shown.add(e.candidate.venueId);
+  const admits = onFoot.items.filter(({ candidate, class: status, dayPart }) =>
+    status === "ready" && dayPart !== "off" && !shown.has(candidate.id) && !shown.has(candidate.venueId),
+  ).length;
+  if (admits) result.relaxations = [{ code: "walk_instead", text: "try walking", admits }, ...result.relaxations].slice(0, 3);
+  return result;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Note, RecommendationItem } from "@outrn/contracts";
 import { scenarios } from "@outrn/contracts/fixtures";
-import { activityHighlight, outingIdea } from "./activity-highlight";
+import { activityHighlight, cardHighlight, outingIdea } from "./activity-highlight";
 import { actionLabel } from "./presentation";
 
 const zone = "America/New_York";
@@ -14,6 +14,18 @@ const highlight = (patch: Partial<RecommendationItem>) =>
   activityHighlight({ ...venue, ...patch }, zone);
 
 describe("Now card highlight", () => {
+  it("keeps the hero clear for Scout and full venue tips in the details", () => {
+    const destination = { ...venue, reasons: [reason("DESTINATION", "a lakeside trail")] };
+    expect(cardHighlight(destination, zone, false)).toBe("A lakeside trail");
+    expect(cardHighlight(destination, zone, true)).toBeUndefined();
+    const guide = { ...venue, reasons: [reason("OUTING_IDEA", "Paint a mug. Pick it up next week.")] };
+    expect(cardHighlight(guide, zone, false)).toBeUndefined();
+    expect(cardHighlight(guide, zone, true)).toBeUndefined();
+    const delayed = { ...guide, reasons: [...guide.reasons, reason("WAIT_FOR_OPENING", "opens at 11am")] };
+    expect(cardHighlight(delayed, zone, true)).toBe("Opens at 11am");
+    expect(cardHighlight(show, zone, true, 0)).toBe("7:30 PM · Delancey Playhouse");
+  });
+
   it("shows the scheduled departure and opening ahead of the venue pitch without hiding booking or checks", () => {
     const waiting: RecommendationItem = {
       ...venue, status: "ready", callToAction: "go",

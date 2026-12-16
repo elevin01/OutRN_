@@ -9,6 +9,8 @@ import {
 } from "react";
 import type {
   AreasResponse,
+  PlaceDetails,
+  ResolvedRequest,
   RecommendationItem,
   RecommendationRequest,
   RecommendationResponse,
@@ -31,6 +33,12 @@ import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks
 export type SavedPlace = { id: string; name: string; category: string };
 export type Outing = {
   item: RecommendationItem;
+  place: Pick<PlaceDetails, "address" | "ageLimit" | "photos" | "contact">;
+  origin: ResolvedRequest["origin"];
+  originIsDefault: boolean;
+  idea?: string;
+  status: string;
+  plannedFor?: string;
   timezone: string;
   expiresAt: string;
   arrived: boolean;

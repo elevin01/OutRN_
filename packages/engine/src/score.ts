@@ -1,5 +1,5 @@
 import { cuisineFromName, isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
-import { destinationOf, type DestinationView } from "./destination.js";
+import { destinationOf, isStreetArt, type DestinationView } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores } from "./types.js";
 import { waitFloorMinutes } from "./conditions.js";
 import { isOutdoor, readWeather, WEATHER_LIMITS } from "./forecast.js";
@@ -9,6 +9,7 @@ import { AMENITIES, KID_FACILITY_REASON, kidFacilitiesFor, restroomOf, youngestU
 import { happyHourAt, OFFERS, outdoorSeatingWeather } from "./offers.js";
 import { TASTE, tasteMatch, tasteWeights } from "./taste.js";
 import { cuisinesOf } from "./cuisine.js";
+import { hasOutingTipAt } from "./visit.js";
 import { LIKELY_OPEN } from "./likely.js";
 
 /**
@@ -23,7 +24,7 @@ const LATE_NIGHT = new Set(["bar", "nightclub", "restaurant"]);
  * An event is pushed: it happens now and not tomorrow, and it is what someone out tonight is looking
  * for. It competes with places on one list (a strong boost, not a lane); one starting soon a little more.
  */
-export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.05, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
+export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.08, outingIdea: 0.1, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
 /**
  * An event is popular right now from this score up, as its source measures demand (0 to 1): a film
  * among TMDB's ten most popular, a SeatGeek event in its top band. Ranking only, never a gate.
@@ -139,6 +140,18 @@ export function scoreCandidate(
 
   // Appeal: modest prior + permitted signals + distinct occurrences + overrides + context rules
   let appeal = 0.5;
+  // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
+  // general venue suggestions to a specific performance.
+  if (!adultForMinor && hasOutingTipAt(c, t.arrival) && (c.kind === "venue" || c.category === "event_site")) {
+    extra.push("OUTING_IDEA");
+    // A concrete order helps on a short break. When friends have the evening
+    // free, a snack should not outrank a full outing just because it has a menu tip.
+    const quickStop = t.visit.style === "counter" && t.visit.typicalMinutes <= 30;
+    const broad = !ctx.categories?.length && !ctx.cuisines?.length && !ctx.diets?.length && !ctx.mood;
+    const minutes = ctx.backBy ? Math.min(windowMinutes, minutesBetween(ctx.now, ctx.backBy)) : windowMinutes;
+    const weight = quickStop && broad ? Math.max(0, Math.min(1, (150 - minutes) / 60)) : 1;
+    if (c.kind === "venue") appeal += APPEAL_WEIGHTS.outingIdea * weight;
+  }
   if (c.hasLandmarkId) {
     appeal += 0.1;
     extra.push("LANDMARK");
@@ -173,7 +186,7 @@ export function scoreCandidate(
   if (c.kind === "venue" && c.category === "bar" && !adultForMinor) {
     const style = subtypeOf(c);
     const forTwo = ctx.company === "date" && (style === "wine_bar" || style === "cocktail_bar");
-    const forFriends = ctx.company === "friends" && (style === "arcade_bar" || style === "sports_bar" || style === "pub");
+    const forFriends = ctx.company === "friends" && (style === "arcade_bar" || style === "bowling_bar" || style === "sports_bar" || style === "pub");
     if (forTwo || forFriends) appeal += APPEAL_WEIGHTS.socialVenue;
   }
   // A franchise is the same everywhere; prefer the local place unless the user asked for that kind of place.
@@ -193,7 +206,7 @@ export function scoreCandidate(
     extra.push("HOURS_CONFIRMED");
   }
   // Not once the place is dark for the day ("off": a park or waterfront after sunset), which the window would contradict.
-  if (ctx.sunset && outdoor && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
+  if (ctx.sunset && outdoor && !isStreetArt(c) && part !== "off" && (c.category === "viewpoint" || c.category === "waterfront" || c.category === "park")) {
     const m = minutesBetween(t.arrival, ctx.sunset);
     // No forecast keeps the window as before; a forecast must say it is dry, not merely not say rain.
     const clear = !ctx.weather || dry;

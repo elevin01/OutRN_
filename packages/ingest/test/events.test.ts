@@ -104,6 +104,24 @@ describe.skipIf(!available)("events from a file", () => {
     expect(await fact("occurrence", occ!.id, "age_limit")).toMatchObject({ value: { minAge: 21 }, evidence_class: "estimate", source_ids: ["category_policy"] });
   });
 
+  it("takes an event held in a bar, with no age stated, as probably 21+, while a stated age stands", async () => {
+    const taproom = { name: "Taproom on Grand", lat: 40.7138, lon: -73.979 };
+    const ingest = (over: Record<string, unknown> = {}) => ingestEvents(db, { source: "founder", events: [{
+      id: "bar-class-1", title: "Decorate four sugar cookies", start: "2026-10-03T19:00:00-04:00", end: "2026-10-03T21:00:00-04:00",
+      place: taproom, evidence: "venue page", ...over,
+    }] }, { areaSlug: "les", now: NOW });
+    // A site is only a name and a point: atBar is what keeps a bar's caution for a party with a minor.
+    await ingest({ atBar: true });
+    const [occ] = await occurrence("founder:bar-class-1");
+    expect(await fact("occurrence", occ!.id, "age_limit")).toMatchObject({ value: { minAge: 21 }, evidence_class: "estimate", source_ids: ["category_policy"] });
+    // The listing's own "all ages" stands over the estimate.
+    await ingest({ atBar: true, minAge: 0 });
+    expect(await fact("occurrence", occ!.id, "age_limit")).toMatchObject({ value: { minAge: 0 }, evidence_class: "published" });
+    // Not held in a bar, and nothing about drink: no estimate.
+    await ingest();
+    expect(await fact("occurrence", occ!.id, "age_limit")).toBeUndefined();
+  });
+
   it("withdraws what the next file no longer says, and an age estimate the event no longer justifies", async () => {
     const tasting = (over: Record<string, unknown> = {}) => ({ id: "tasting-1", title: "Wine Tasting", start: "2026-10-10T19:00:00-04:00", end: "2026-10-10T21:00:00-04:00", place: PIER, evidence: "flyer", ...over });
     const ingest = (over: Record<string, unknown> = {}) => ingestEvents(db, { source: "founder", events: [tasting(over)] }, { areaSlug: "les", now: NOW });

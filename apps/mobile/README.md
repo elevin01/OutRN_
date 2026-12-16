@@ -40,9 +40,23 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
 - A two-step first run: photo interest choices (or “Surprise me”), then foreground location or a
   supported area. Choices and progress are saved locally; the first result uses the existing API.
   Interests can be changed from You → What you like.
-- One activity per screen, a right-side Save / Maps / Next rail, swipes between photos, scrolling details, hidden filters, API-generated
+- One activity per screen, a right-side Idea / Save / Maps / Next rail, swipes between photos, scrolling details, hidden filters, API-generated
   area choices, frozen cursor paging, pull to refresh,
   low-supply explanations, expired searches, connection errors, and loading states.
+- Tap the bird to see a suggestion for this specific outing. Scout ranks short ideas on the device
+  using interests, feedback, other saved places, company, and the activity's details and conditions.
+  A new user gets suggestions based on the activity and search. Similar profiles can see the same
+  idea. Another idea cycles through up to three matches. Saving keeps the revealed choice intact.
+  No separate profile, suggestion history, or external text generation service is required.
+- Go Now opens a map and place summary with the chosen idea and the API's planned times. The
+  card directs the user to details for booking, admission checks or later departures. Directions
+  open the recommendation's travel-mode link in Maps. The API supplies endpoints and timed plan
+  steps, so street-by-street routing stays in Maps. Demo places have no directions handoff.
+- The map uses visible raster tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+  Opening or expanding the map requests the displayed area's tile indices from
+  `tile.openstreetmap.org`, which can reveal an approximate area and the device's IP address.
+  Pins use the search origin and venue coordinates locally. No additional location permission
+  is requested. The place summary and directions remain usable if the tiles fail.
 - Details with every required caveat, age restriction, unknown price, per-fact evidence, and source
   attribution. Estimates remain estimates. Clock times use the response area's timezone.
 - Saved place identities in device storage; current details are fetched when opened. Saving does not
@@ -94,7 +108,7 @@ under the SIL Open Font License; see `assets/fonts/OFL.txt`.
 ## Remaining product slices
 
 Account sync, submission of venue corrections, persistent outings,
-representative photos for more categories, community feeds, live conditions and a geographic map view need separate PRs.
+representative photos for more categories, community feeds and live conditions need separate PRs.
 There are no simulated successful sign-ins or report submissions. Filters are session-only.
 Interests, area and travel mode persist. Manual entry starts from the area center; device entry
 passes a foreground fix to the API. A returning device-location user is never prompted on launch:

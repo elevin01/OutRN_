@@ -1,5 +1,5 @@
-import { addMinutes, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
-import { destinationOf } from "./destination.js";
+import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
+import { destinationOf, isStreetArt } from "./destination.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
 import { leadCuisine } from "./cuisine.js";
@@ -7,12 +7,19 @@ import { ageLimitOf } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
-import type { Evaluation, ReasonCode, RequestContext } from "./types.js";
+import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
 
 /**
  * Explanations are rendered from reason codes and timing facts, never free text. A sentence
  * appears only when its inputs are valid. Estimates keep their tilde.
  */
+
+/** Minutes in each direction on a shorter walk. Allow ten minutes to get
+ * back to the entrance and round down to a five-minute turnaround. */
+function shortWalkLeg(t: Timing): number | null {
+  if (t.visit.style !== "walk" || t.usefulMinutes >= t.visit.typicalMinutes || t.usefulMinutes < 30) return null;
+  return Math.floor((t.usefulMinutes - 10) / 10) * 5;
+}
 
 export { fmtDuration, fmtTime } from "./format.js";
 
@@ -56,8 +63,34 @@ export interface CardCopy {
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
+/** For a booked activity, timing.arrival is the session start, after check-in. */
+function checkInFor(e: Evaluation) {
+  const rules = e.candidate.facts.entry_rules;
+  if (!e.timing || e.candidate.kind === "occurrence" || !rules || rules.evidenceClass === "estimate") return null;
+  const { leadMinutes: lead, reviewAfter } = rules.value as { leadMinutes?: number; reviewAfter?: string };
+  if (reviewAfter && +e.timing.arrival >= Date.parse(reviewAfter)) return null;
+  return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
+}
+
+/** The actual window in which a full session would fit, not a claim about
+ * the operator's booking calendar. Check-in already precedes t.arrival. */
+function startWindow(e: Evaluation, tz: string): string {
+  const t = e.timing;
+  const c = e.candidate;
+  if (!t || c.kind !== "venue" || t.minUsefulIsEstimate ||
+      (c.category !== "activity" && c.category !== "arcade" && c.category !== "bowling" && !checkInFor(e))) return "";
+  const admission = (c.facts.admission?.value as { requirement?: string })?.requirement;
+  if (admission !== "ticket" && admission !== "reservation" && admission !== "reservation_available") return "";
+  const byDuration = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  const latest = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
+  if (latest < t.arrival) return "";
+  const from = fmtTime(t.arrival, tz);
+  const until = fmtTime(latest, tz);
+  return from === until ? ` Only a ${from} start fits. Confirm first.` : ` Check for a start between ${from} and ${until}.`;
+}
+
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
-export function reasonNotes(e: Evaluation, tz: string): Note[] {
+export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
   if (!t) return [];
   const out: Note[] = [];
@@ -65,6 +98,32 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const add = (code: ReasonCode, text: string, params: Note["params"] = {}) => out.push({ code, text, params });
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
+  const idea = e.candidate.facts.outing_tip?.value as {
+    text?: string; solo?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
+  } | undefined;
+  if (has("OUTING_IDEA") && idea?.text) {
+    const session = idea.session;
+    const date = localClock(t.arrival, tz).date;
+    const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
+    // Leave time to enter and find the room. The regular visit remains the fallback.
+    const fitsTime = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    const price = e.candidate.facts.price;
+    const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
+    const extra = session?.extraPerPerson ?? 0;
+    const fits = fitsTime && (!extra || budget === undefined ||
+      (typeof budget === "number" && amount?.min !== undefined && amount.min + extra <= budget));
+    // The budget is still per person. Price a pair only from an explicit
+    // per-person rate, never a group price, inferred cost, or menu item.
+    let pair = "";
+    if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
+        amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
+      const total = Math.round((amount.min + (fits ? extra : 0)) * 100) * 2;
+      const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
+      pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
+    }
+    const suggestion = company === "alone" && idea.solo ? idea.solo : idea.text;
+    add("OUTING_IDEA", (fits ? session.text : suggestion + startWindow(e, tz)) + pair);
+  }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
     const p = e.candidate.facts.popularity?.value as { source?: string; rank?: number } | undefined;
@@ -74,7 +133,11 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   const dest = has("DESTINATION") ? destinationOf(e.candidate) : null;
   if (dest) {
     const beyond = t.travel.minutes > DEFAULT_MAX_TRAVEL_MINUTES[t.travel.mode];
-    const why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    let why = dest.note ?? DESTINATION_LABEL[dest.kind];
+    const turn = shortWalkLeg(t);
+    if (turn !== null) {
+      why = `try a shorter walk and turn back by ${fmtTime(addMinutes(t.arrival, turn), tz)}. ${why.charAt(0).toUpperCase()}${why.slice(1)}`;
+    }
     add("DESTINATION", beyond ? `worth the ${t.travel.mode === "drive" ? "drive" : t.travel.mode === "walk" ? "walk" : "trip"}: ${why}` : why, { kind: dest.kind, note: dest.note, beyondEveryday: beyond });
   }
   if (has("SHORT_TRAVEL")) add("SHORT_TRAVEL", t.travel.mode === "walk" ? "a short walk" : t.travel.mode === "drive" ? "a short drive" : "a short trip", { mode: t.travel.mode, minutes: t.travel.minutes });
@@ -83,9 +146,11 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
   // A park's dawn to dusk is inferred: its opening is sunrise and its close dusk, both estimates
   // that say so, never a posted time.
   const dawnToDusk = has("DAWN_TO_DUSK");
+  const art = dawnToDusk && isStreetArt(e.candidate);
   if (has("WAIT_FOR_OPENING")) {
-    if (dawnToDusk) add("WAIT_FOR_OPENING", `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
-    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(t.arrival, tz)}`, { opensAt: iso(t.arrival) });
+    const opensAt = checkInFor(e)?.at ?? t.arrival;
+    if (dawnToDusk) add("WAIT_FOR_OPENING", art ? `view from about ${fmtTime(t.arrival, tz)}` : `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
+    else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
   else if (has("CLOSES_SOON")) {
@@ -93,7 +158,7 @@ export function reasonNotes(e: Evaluation, tz: string): Note[] {
     else add("CLOSES_SOON", "closes soon", { closesAt: iso(t.closesAt) });
   }
   if (has("OPEN_LATE")) add("OPEN_LATE", "open late", { closesAt: iso(t.closesAt) });
-  if (dawnToDusk) add("DAWN_TO_DUSK", "usually open dawn to dusk", { duskAt: t.closesAtIsEstimate ? iso(t.closesAt) : null, isEstimate: true });
+  if (dawnToDusk) add("DAWN_TO_DUSK", art ? "view from the sidewalk in daylight" : "usually open dawn to dusk", { duskAt: t.closesAtIsEstimate ? iso(t.closesAt) : null, isEstimate: true });
   // Its own hours stay unknown (the caveat says so); this is why it is offered anyway.
   if (has("LIKELY_OPEN") && e.likelyOpen) add("LIKELY_OPEN", `most places like it nearby are open then (${e.likelyOpen.open} of ${e.likelyOpen.listed} that list hours)`, { open: e.likelyOpen.open, listed: e.likelyOpen.listed, isEstimate: true });
   if (has("HOURS_CONFIRMED")) add("HOURS_CONFIRMED", "hours confirmed", { verifiedAt: iso(e.candidate.facts.opening_hours?.verifiedAt) });
@@ -121,7 +186,9 @@ export function caveatNotes(e: Evaluation): Note[] {
   const age = ageLimitOf(e.candidate)?.minAge ?? 0;
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
-  const own: Partial<Record<ReasonCode, string>> = { AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
+  const own: Partial<Record<ReasonCode, string>> = {
+    ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
+    AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
     code,
     text: own[code] ?? UNRESOLVED_TEXT[code] ?? code.toLowerCase().replace(/_/g, " "),
@@ -136,7 +203,7 @@ export function caveatNotes(e: Evaluation): Note[] {
   }));
 }
 
-export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = []): CardCopy {
+export function explain(e: Evaluation, tz: string, cuisines: readonly string[] = [], company?: RequestContext["company"], budget?: RequestContext["budget"]): CardCopy {
   if (e.class === "ineligible" || !e.timing) {
     return { factLine: "", sentence: "", caveat: e.excludedBy ? `Excluded: ${e.excludedBy.toLowerCase().replace(/_/g, " ")}` : null, cta: null };
   }
@@ -148,8 +215,14 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
     const o = e.candidate.occurrence;
     parts.push(`starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
   } else {
-    // What the visit takes, not how long the user may stay: their time is theirs.
-    parts.push(t.visit.style === "takeout" ? `to go, about ${fmtDuration(t.visit.typicalMinutes)}` : t.visit.style === "walk" ? `a walk, about ${fmtDuration(t.visit.typicalMinutes)}` : `takes about ${fmtDuration(t.visit.typicalMinutes)}`);
+    // Keep the duration consistent with the recommended turnaround. Typical
+    // length stays available as metadata even when this outing must be shorter.
+    const turn = shortWalkLeg(t);
+    if (turn !== null) parts.push(`short walk, about ${fmtDuration(turn * 2)} round trip`);
+    else if (t.visit.typicalMinutes <= t.usefulMinutes) {
+      const label = t.visit.style === "takeout" ? "to go, about" : t.visit.style === "walk" ? "a walk, about" : "takes about";
+      parts.push(`${label} ${fmtDuration(t.visit.typicalMinutes)}`);
+    } else parts.push(`up to ${fmtDuration(t.usefulMinutes)} here`);
     // A wait is time the visit costs on top: its usual range, or what a report saw.
     const wait = t.conditions.find((x) => x.kind === "wait");
     if (wait?.minutes) parts.push(`~${wait.minutes.min}–${wait.minutes.max} min wait`);
@@ -165,8 +238,11 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);
   const factLine = parts.join(" · ");
 
-  const s = reasonNotes(e, tz).map((n) => n.text);
-  const sentence = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const notes = reasonNotes(e, tz, company, budget);
+  const idea = notes.find((n) => n.code === "OUTING_IDEA")?.text;
+  const s = notes.filter((n) => n.code !== "OUTING_IDEA").map((n) => n.text);
+  const summary = s.length ? s[0]!.charAt(0).toUpperCase() + s.join(", ").slice(1) + "." : "";
+  const sentence = [idea, summary].filter(Boolean).join(" ");
 
   const caveats = caveatNotes(e).map((n) => n.text);
   const caveat = caveats.length ? `Check first: ${caveats.join("; ")}` : null;
@@ -205,7 +281,10 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const la = t.latestArrival && t.latestArrival >= t.arrival ? t.latestArrival : null;
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const note = startedBefore ? ` (it started at ${at(o!.start)}; joining late)` : missed === "last_entry" ? " (last entry may have passed)" : missed === "event_entry" ? " (the entry cutoff may have passed)" : "";
-  steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
+  const checkIn = checkInFor(e);
+  if (checkIn) {
+    steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
+  } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise && isStreetArt(e.candidate) ? `Arrive around ${at(t.arrival)}` : atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
   if (la && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });
@@ -219,7 +298,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   // With a back-by time, the deadline already leaves room for the (estimated) trip back.
   const forTripBack = !byClose && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
   const byDeadline = f.getTime() === t.deadline.getTime();
-  const why = byClose ? (o ? ", when it ends" : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const why = byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });

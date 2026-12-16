@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { haversineMetres, isInterest, websiteUrl } from "@outrn/core";
+import { ingestExtentFor } from "./pipeline.js";
+import { localShows } from "./local-shows.js";
+import { guideEvents, seasonalEvents } from "./seasonal.js";
+import { guideReview } from "./guide-review.js";
+
+const areas = ["white_plains", "bronxville", "yonkers", "les"];
+const now = new Date("2026-12-15T19:00:00Z");
+
+describe("dated local programs", () => {
+  it("keeps each event in one area and imports it alongside that area's existing sessions", () => {
+    const records = areas.flatMap((area) => guideEvents(now, area));
+    expect(records).toHaveLength(localShows(now).length + areas.flatMap((a) => seasonalEvents(now, a)).length);
+    expect(new Set(records.map((r) => r.id)).size).toBe(records.length);
+    for (const e of localShows(now)) {
+      expect(websiteUrl(e.url!)).toBeTruthy();
+      expect(e.evidence).toBeTruthy();
+      expect(e.kinds?.every(isInterest)).toBe(true);
+      expect(e.tip!.length).toBeLessThanOrEqual(125);
+      expect(e.admission).not.toBe("walk_in");
+      const expiry = new Date(e.end ?? e.start);
+      expect(localShows(new Date(+expiry - 1)).some((r) => r.id === e.id)).toBe(true);
+      expect(localShows(expiry).some((r) => r.id === e.id)).toBe(false);
+    }
+  });
+
+  it("marks every listing held in a bar, so an unstated age stays a question for a party with a minor", () => {
+    const atBars = localShows(now).filter((e) => "name" in e.place && /^(Yonkers Brewing|An Beal Bocht)/.test(e.place.name));
+    expect(atBars.length).toBeGreaterThan(10);
+    for (const e of atBars) expect(e.atBar, e.id).toBe(true);
+    // These state no age and are neither drink nor nightlife: only atBar keeps them from reading as all ages.
+    const unstated = atBars.filter((e) => e.minAge === undefined && !e.kinds?.some((k) => k === "nightlife" || k === "drinks"));
+    expect(new Set(unstated.map((e) => e.id.split(":")[1]))).toEqual(new Set(["icing", "westford"]));
+  });
+
+  it("uses the actual capture radius for each local calendar", () => {
+    const centers = [
+      { area: "white_plains", lat: 41.034, lon: -73.764, radius_m: 3000, travel_mode: "drive" },
+      { area: "yonkers", lat: 40.936, lon: -73.878, radius_m: 4500, travel_mode: "drive" },
+      { area: "bronxville", lat: 40.941, lon: -73.835, radius_m: 1500, travel_mode: "drive" },
+      { area: "les", lat: 40.7185, lon: -73.988, radius_m: 1500, travel_mode: "walk" },
+    ] as const;
+    for (const center of centers) {
+      const { radiusM } = ingestExtentFor(center, center.area === "bronxville"
+        ? { defaultMinutes: 8, byHour: [{ from: 18, to: 6, minutes: 5 }] } : { defaultMinutes: 10, byHour: [] });
+      for (const event of guideEvents(now, center.area)) {
+        if ("venue" in event.place) continue;
+        expect(haversineMetres(center, event.place), event.id).toBeLessThanOrEqual(radiusM);
+      }
+    }
+  });
+
+  it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
+    const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
+    expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
+      end: "2026-12-20T17:00:00.000Z", forKids: true, admission: "ticket",
+    });
+    expect(sky.some((e) => e.start >= "2026-12-26" && e.start < "2027-01-09")).toBe(false);
+  });
+
+  it("treats a billed start as the last opportunity when no finish was published", () => {
+    const gig = localShows(now, "les").find((e) => e.kinds?.includes("live_music"))!;
+    expect(gig).toMatchObject({ end: null, minAge: 21 });
+    const last = localShows(now, "les").filter((e) => e.title === gig.title).at(-1)!;
+    expect(guideReview(new Date(last.start)).items.find((r) => r.name === last.title)).toMatchObject({ expired: true, area: "les" });
+    const set = localShows(now, "white_plains").find((e) => e.typicalMinutes)!;
+    expect(set).toMatchObject({ end: null, typicalMinutes: 60 });
+  });
+});

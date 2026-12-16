@@ -1,3 +1,4 @@
+import { openDawnToDusk } from "./destination.js";
 import { addMinutes } from "@outrn/core";
 import { evaluateHours, isHoursValue, type HoursValue } from "@outrn/facts";
 import { doubtfulClose } from "./feasibility.js";
@@ -54,7 +55,7 @@ function availablePeer(c: Candidate, at: Date): boolean {
 export function openShares(candidates: readonly Candidate[], policies: Map<string, CategoryPolicy>, fallbackMinUseful: number): (category: string, arrival: Date) => OpenShare {
   const listed = new Map<string, Candidate[]>();
   for (const c of candidates) {
-    if (c.kind === "occurrence") continue;
+    if (c.kind === "occurrence" || (c.category === "park" && !openDawnToDusk(c))) continue;
     const f = c.facts.opening_hours;
     if (!f || f.evidenceClass === "estimate" || !isHoursValue(f.value)) continue;
     const list = listed.get(c.category) ?? [];
@@ -88,6 +89,7 @@ export function markLikelyOpen(evals: Evaluation[], shareAt: (category: string, 
   for (const e of evals) {
     if (e.class !== "check_first" || e.candidate.kind === "occurrence" || !e.timing) continue;
     if (e.unresolved.length !== 1 || e.unresolved[0] !== "HOURS_UNKNOWN") continue;
+    if (e.candidate.category === "park" && !openDawnToDusk(e.candidate)) continue;
     const status = e.candidate.facts.business_status;
     if (!status || status.evidenceClass === "estimate" || (status.value as { status?: unknown } | null)?.status !== "operating") continue;
     const s = shareAt(e.candidate.category, e.timing.arrival);

@@ -1,7 +1,7 @@
 import type { Attribute, Category, EvidenceClass, Interest, LatLon, TravelEstimate, TravelMode } from "@outrn/core";
 
 export const ENGINE_VERSION = "0.7.0";
-export const WEIGHTS_VERSION = "2026-12-15.1";
+export const WEIGHTS_VERSION = "2026-12-15.3";
 
 export type Mood = "relaxed" | "active" | "food" | "culture";
 export type Company = "alone" | "date" | "friends" | "family";
@@ -136,6 +136,7 @@ export type ReasonCode =
   | "ENOUGH_TIME"
   | "OPEN_LATE"
   | "DESTINATION"
+  | "OUTING_IDEA"
   /** A park with no listed hours, in daylight: usually open dawn to dusk (an estimate). */
   | "DAWN_TO_DUSK"
   /** No hours listed, but most places of its kind nearby that list theirs are open then (an estimate, ranking only). */
@@ -220,6 +221,7 @@ export type ExclusionCode =
   | "CHILD_OF_SHOWN_PARENT"
   | "NO_PROGRAMME"
   | "AGE_RESTRICTED"
+  | "GROUP_REQUIRED"
   | "MEMBERS_ONLY";
 
 /** How a visit is done, what it needs at least, and how long it typically takes. */

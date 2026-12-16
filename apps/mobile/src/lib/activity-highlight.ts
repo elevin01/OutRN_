@@ -1,12 +1,13 @@
 import type { RecommendationItem } from "@outrn/contracts";
 import { clock, nowFacts } from "./presentation";
+import { outingTip } from "./outing";
 
 const key = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, "");
 
 /** An editorial suggestion, separate from the venue’s hours, availability and admission. */
 export function outingIdea(item?: RecommendationItem): string | undefined {
   if (!item) return;
-  const text = item.reasons.find((r) => r.code === "OUTING_IDEA" && !r.required)?.text.trim();
+  const text = outingTip(item);
   return text ? `OutRN idea · ${text}` : undefined;
 }
 
@@ -59,4 +60,19 @@ export function activityHighlight(
     reason("TASTE_MATCH"),
   ].find(distinct)?.trim();
   return highlight && highlight.charAt(0).toUpperCase() + highlight.slice(1);
+}
+
+/** Keep the bird's idea behind its button, with full instructions in Before you go.
+ * Times remain visible even when there's a suggestion to reveal. */
+export function cardHighlight(
+  item: RecommendationItem,
+  timezone: string,
+  hasScout: boolean,
+  now = Date.now(),
+): string | undefined {
+  if (item.kind === "event") return activityHighlight(item, timezone, now);
+  const waiting = item.reasons.some((r) => r.code === "WAIT_FOR_OPENING" && !r.required);
+  if (!waiting && (hasScout || outingTip(item))) return;
+  const detail = activityHighlight(item, timezone, now);
+  return detail && detail.length <= 90 ? detail : undefined;
 }

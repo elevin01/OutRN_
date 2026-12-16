@@ -28,8 +28,9 @@ import type {
 } from "@outrn/contracts";
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
+import { outingStatus, outingTip, unavailable } from "../lib/outing";
+import { ideasForCard } from "../lib/scout";
 import {
-  actionLabel,
   ageLabel,
   clock,
   isExpired,
@@ -39,11 +40,11 @@ import {
   travelLabel,
 } from "../lib/presentation";
 import { useApp } from "../state/app";
-import { outingIdea } from "../lib/activity-highlight";
 import { activeGroup, groupsFor } from "../lib/categories";
 import { photosFor } from "../lib/photos";
 import { representativePhotos } from "../lib/representative";
 import { ActivityProfile } from "./ActivityProfile";
+import { ScoutButton } from "./ScoutButton";
 import { CategoryStrip } from "./CategoryStrip";
 import { Community } from "./Community";
 import { ExternalButton } from "./ExternalButton";
@@ -93,6 +94,7 @@ export function ActivityExperience({
 }) {
   const {
     saved,
+    taste,
     toggleSaved,
     hydrated,
     storageError,
@@ -192,12 +194,29 @@ export function ActivityExperience({
         }}
       />
     ) : undefined;
-  const closed =
-    place?.status === "closed_permanently" ||
-    place?.status === "closed_temporarily";
+  const status =
+    item && response && !expired
+      ? outingStatus(item, response, place)
+      : undefined;
+  const closed = unavailable(place) || status === "Closed now";
+  const tip = item && !expired && !closed ? outingTip(item) : undefined;
+  // A Save can change the ranking. Hold the revealed set until the card changes.
+  const [revealed, setRevealed] = useState<{
+    item: RecommendationItem;
+    ideas: string[];
+    index: number;
+  }>();
+  const selection = revealed && revealed.item === item ? revealed : undefined;
+  const ideas = useMemo(
+    () =>
+      item && response && !closed && !expired
+        ? (selection?.ideas ?? ideasForCard(item, response, { taste, saved }))
+        : [],
+    [item, response, taste, saved, closed, expired, selection],
+  );
+  const ideaIndex = selection?.index ?? 0;
   const planNow = demoMode && response ? Date.parse(response.asOf) : now;
   const plan = planDetails(item, mode, expired || closed, planNow);
-  const idea = !expired && !closed && outingIdea(item);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
@@ -205,12 +224,17 @@ export function ActivityExperience({
       ? item.actions.directionsUrl
       : undefined);
   const goMaps = () => {
+    if (!demoMode && response && isExpired(response)) {
+      setNow(Date.now());
+      setSheet("maps");
+      return;
+    }
     setLinkError(false);
     const safe = directions && safeExternalUrl(directions);
     if (safe) void Linking.openURL(safe).catch(() => setLinkError(true));
   };
   const maps = () => {
-    if (demoMode || (item && item.callToAction !== "go") || closed || expired)
+    if (demoMode || (item && status !== "Ready now") || closed || expired)
       setSheet("maps");
     else goMaps();
   };
@@ -240,13 +264,24 @@ export function ActivityExperience({
     return () => clearInterval(timer);
   }, []);
   const start = () => {
-    if (!item || !response || !place || closed) return;
+    if (!item || !response || !place || closed || !status) return;
     if (!demoMode && isExpired(response)) {
       setNow(Date.now());
       return;
     }
     setOuting({
       item,
+      place: {
+        address: place.address,
+        ageLimit: place.ageLimit,
+        photos: place.photos,
+        contact: place.contact,
+      },
+      origin: response.request.origin,
+      originIsDefault: response.request.originIsDefault,
+      status,
+      plannedFor: response.request.atIsExplicit ? response.asOf : undefined,
+      idea: ideas[ideaIndex],
       timezone: zone,
       expiresAt: response.expiresAt,
       arrived: false,
@@ -327,6 +362,27 @@ export function ActivityExperience({
               });
             }}
             onMaps={maps}
+            status={status}
+            scout={
+              item && ideas.length ? (
+                <ScoutButton
+                  key={item?.id}
+                  ideas={ideas}
+                  index={ideaIndex}
+                  onReveal={() =>
+                    setRevealed({ item, ideas, index: ideaIndex })
+                  }
+                  onNext={() =>
+                    setRevealed({
+                      item,
+                      ideas,
+                      index: (ideaIndex + 1) % ideas.length,
+                    })
+                  }
+                />
+              ) : undefined
+            }
+            onStart={status === "Ready now" ? start : undefined}
             onNext={onNext}
             onBack={onBack}
             onDetails={() =>
@@ -363,9 +419,11 @@ export function ActivityExperience({
           {(closed || expired) && (
             <Panel warm>
               <Copy>
-                {closed
-                  ? "This place is no longer listed as operating."
-                  : "This recommendation has expired."}
+                {status === "Closed now"
+                  ? place?.hoursNow.summary || "This place is closed right now."
+                  : closed
+                    ? "This place is no longer listed as operating."
+                    : "This recommendation has expired."}
               </Copy>
               <Button label="Find fresh options" onPress={findFresh} />
             </Panel>
@@ -383,8 +441,9 @@ export function ActivityExperience({
           )}
           {item && (
             <>
-              <Copy style={styles.admission}>{actionLabel(item)}</Copy>
+              {status && <Copy style={styles.admission}>{status}</Copy>}
               <RequiredNotes item={item} />
+              {!!tip && <Copy>{tip}</Copy>}
               {/* What to expect at the arrival, in the API's words: the crowd, a wait, the weather. */}
               {item.conditions.map((c, i) => (
                 <Copy key={`${c.kind}-${i}`} style={styles.sub}>
@@ -560,7 +619,6 @@ export function ActivityExperience({
                 : "Refresh your options for current timing."}
             </Copy>
           )}
-          {idea && <Copy style={styles.strong}>{idea}</Copy>}
           <Copy style={styles.sub}>Check the hours and admission first.</Copy>
           {response?.request.backBy && (
             <Copy>
@@ -741,7 +799,7 @@ export function ActivityExperience({
               <>
                 {item && (
                   <>
-                    <Copy style={styles.admission}>{actionLabel(item)}</Copy>
+                    {status && <Copy style={styles.admission}>{status}</Copy>}
                     <RequiredNotes item={item} />
                   </>
                 )}

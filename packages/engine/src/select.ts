@@ -1,9 +1,9 @@
-import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, matchKey, ownValue, websiteUrl, type LatLon } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl, type LatLon } from "@outrn/core";
 import type { Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
-import { minorInParty } from "./feasibility.js";
-import { TASTE } from "./taste.js";
+import { deadlineOf, minorInParty } from "./feasibility.js";
+import { candidateInterests, TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
 
 /**
@@ -75,7 +75,9 @@ function selectionPasses(refresh: boolean): Pass[] {
 const likes = (e: Evaluation) => (e.scores.taste ?? 0.5) > 0.5;
 const loved = (e: Evaluation) => (e.scores.taste ?? 0) >= TASTE.loved;
 const goodFit = (e: Evaluation) => e.dayPart !== "off" && (e.scores.taste ?? 0.5) >= 0.5;
-const viewed = (e: Evaluation) => e.scores.novelty < 1;
+// Seeing a venue slightly lowers its other sessions' merit. It does not mean
+// the user has seen a different performance at the same address.
+const viewed = (e: Evaluation, ctx: RequestContext) => ctx.seenIds?.includes(e.candidate.id) === true;
 const kidsOnly = (e: Evaluation, ctx: RequestContext) =>
   e.candidate.kind === "occurrence" && (e.candidate.facts.audience?.value as { kids?: boolean })?.kids === true && !minorInParty(ctx);
 
@@ -83,19 +85,29 @@ const kidsOnly = (e: Evaluation, ctx: RequestContext) =>
 // full meal from a quick stop, without giving chains a guaranteed slot.
 function activity(e: Evaluation): string {
   const c = e.candidate;
-  if (c.category === "bar" && subtypeOf(c) === "arcade_bar") return "entertainment";
+  if (c.category === "bar" && (subtypeOf(c) === "arcade_bar" || subtypeOf(c) === "bowling_bar")) return "entertainment";
   if (c.category === "dessert") return "dessert";
   return ACTIVITY_OF_CATEGORY[c.category];
 }
 
 // A library with a talk is a plan. Opening hours on their own shouldn't earn a
 // library or community building the culture slot ahead of somewhere to go out.
+function shortStop(e: Evaluation, ctx: RequestContext): boolean {
+  return e.candidate.kind === "venue" && e.reasons.includes("OUTING_IDEA") && !!e.timing && e.timing.visit.typicalMinutes <= 25 &&
+    !!(e.candidate.facts.outing_tip?.value as { suggestedMinimum?: number })?.suggestedMinimum &&
+    +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
+}
+
 function incidental(e: Evaluation, ctx: RequestContext): boolean {
   const c = e.candidate;
   if (c.kind === "occurrence" || likes(e) || ctx.budget === "free" || ctx.features?.includes("wifi") || ctx.company === "alone") return false;
+  if (shortStop(e, ctx)) return true;
   // For variety alone, don't send someone on a longer round trip than the stop itself.
   if (c.category === "dessert") return !!c.brand || !!(e.timing && 2 * e.timing.travel.minutes > e.timing.visit.typicalMinutes);
-  return c.category === "library" || c.category === "community" || (c.category === "bookshop" && !!c.brand);
+  if (c.category === "library" || c.category === "community") {
+    return !e.reasons.includes("OUTING_IDEA") || +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
+  }
+  return c.category === "bookshop" && !!c.brand;
 }
 
 /** Options on the first page. */
@@ -120,7 +132,14 @@ function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void 
   for (const e of ordered.slice(FIRST_PAGE)) {
     if (promoted.length >= open.length) break;
     // Nor one the party may not be let into (a 16+ arcade, children's ages unknown): a love does not lift that.
-    if (!loved(e) || viewed(e) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx) || shown.has(e.tasteLead)) continue;
+    if (!loved(e) || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx) || shown.has(e.tasteLead)) continue;
+    if (e.candidate.category === "market" && e.unresolved.includes("HOURS_UNKNOWN")) {
+      // A named weekly market isn't an everyday store. Don't pin it on another day.
+      const days = e.candidate.name.toLowerCase().match(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g);
+      const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][localClock(e.timing!.arrival, ctx.timezone).weekday]!;
+      if (days && !days.includes(day)) continue;
+    }
+    if (e.unresolved.length > 1 && !e.candidate.facts.website && !e.candidate.facts.phone) continue;
     shown.add(e.tasteLead);
     promoted.push(e);
   }
@@ -152,16 +171,30 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
   const alreadyChecking = page.some((p) => p.class === "check_first");
   const social = ctx.company === "friends" || ctx.company === "date" || ctx.company === "family";
   const index = ordered.findIndex((e, i) => {
-    if (i < FIRST_PAGE || viewed(e) || !goodFit(e) || hasAgeDoubt(e) || (ctx.mood && !likes(e))) return false;
+    if (i < FIRST_PAGE || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || (ctx.mood && !likes(e))) return false;
     if (e.class === "check_first" && alreadyChecking) return false;
     const c = e.candidate;
-    if (c.kind !== "occurrence" && (hasActivity || activity(e) !== "entertainment" || subtypeOf(c) === "casino")) return false;
     const site = (c.facts.website?.value as { value?: unknown })?.value;
     const canCheck = e.unresolved.length === 1 && typeof site === "string" && !!websiteUrl(site);
     if (c.kind === "occurrence") {
-      if (!e.reasons.includes("EVENT_STARTS_SOON") || kidsOnly(e, ctx)) return false;
-      return e.class === "ready" || (canCheck && e.unresolved[0] === "ADMISSION_UNCONFIRMED");
+      if (kidsOnly(e, ctx)) return false;
+      // A drop-in exhibit or light walk can be joined after it opens.
+      const running = c.category === "event_site" && e.class === "ready" &&
+        c.occurrence && c.occurrence.start <= ctx.now && (c.facts.admission?.value as { requirement?: string })?.requirement === "walk_in";
+      if (running) return true;
+      if (!e.reasons.includes("EVENT_STARTS_SOON")) return false;
+      // A dated paid session with published price and a direct schedule may
+      // still require a call. Never turn missing admission into a ticket claim.
+      const checkAdmission = e.unresolved[0] === "ADMISSION_UNCONFIRMED" ||
+        (e.unresolved[0] === "ADMISSION_UNKNOWN" && c.facts.price?.evidenceClass === "published" && !!c.occurrence?.end);
+      return e.class === "ready" || (canCheck && checkAdmission);
     }
+    // An explicitly requested culture outing should not be crowded out by
+    // restaurants and parks if a nearby gallery's hours are all that is missing.
+    if (ctx.mood === "culture" && c.category === "gallery" && !page.some(likes) && !c.brand &&
+        e.dayPart === "prime" && canCheck && e.unresolved[0] === "HOURS_UNKNOWN" && e.timing &&
+        e.timing.travel.minutes <= 20 && 2 * e.timing.travel.minutes <= e.timing.visit.typicalMinutes) return true;
+    if (hasActivity || activity(e) !== "entertainment" || subtypeOf(c) === "casino") return false;
     if (e.class === "ready") return true;
     // For a social outing, a nearby game with a site to check can be worth
     // one slot. No unlisted shows, uncertain admission, price or age issues.
@@ -174,6 +207,165 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
   const displaced = ordered[slot]!;
   ordered[slot] = pick!;
   ordered.splice(FIRST_PAGE, 0, displaced);
+}
+
+/**
+ * A nearby, specific outing can fill a gap in a broad search. Do not displace
+ * a personal match, reinsert something seen, or hide an admission question.
+ * These are swaps within the already eligible, deduplicated list.
+ */
+function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
+  if (ctx.mood || ordered.length <= FIRST_PAGE) return;
+  const category = (e: Evaluation) => e.candidate.category;
+  const game = (e: Evaluation) => ["activity", "bowling", "arcade"].includes(category(e));
+  const family = (e: Evaluation) => (e.candidate.facts.entry_rules?.value as { familyOnly?: boolean })?.familyOnly;
+  const specific = (e: Evaluation) => e.reasons.includes("OUTING_IDEA");
+  const snack = (e: Evaluation) => category(e) === "dessert" || category(e) === "cafe";
+  const replace = (slot: number, fits: (e: Evaluation) => boolean) => {
+    if (slot < 0 || likes(ordered[slot]!)) return;
+    const i = ordered.findIndex((e, i) => i >= FIRST_PAGE && !viewed(e, ctx) && !hasAgeDoubt(e) &&
+      goodFit(e) && specific(e) && e.timing && e.timing.travel.minutes <= 25 && fits(e));
+    if (i < 0) return;
+    const [pick] = ordered.splice(i, 1);
+    const [old] = ordered.splice(slot, 1, pick!);
+    ordered.splice(FIRST_PAGE, 0, old!);
+  };
+  const first = () => ordered.slice(0, FIRST_PAGE);
+  // Dinner for one should not be two snacks when a real meal is close by.
+  if (ctx.company === "alone" && first().filter(snack).length > 1) {
+    const slot = first().findIndex((e) => category(e) === "dessert");
+    replace(slot, (e) => category(e) === "restaurant" && e.class === "ready" && e.dayPart === "prime" &&
+      e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= 60);
+  }
+  if (first().some((e) => e.class === "check_first")) return;
+  // One ticket or reservation is worth checking when it is the only
+  // uncertainty and there is time for the full visit. Keep every caveat.
+  const openAfternoon = !ctx.company && first().some((e) => category(e) === "park") &&
+    first().some(game) && !first().some((e) => activity(e) === "culture");
+  const slot = first().findIndex((e, i) => i > 0 && (minorInParty(ctx)
+    ? e.candidate.kind === "occurrence" && !likes(e) && !(e.candidate.facts.audience?.value as { kids?: boolean })?.kids
+    : (!specific(e) || openAfternoon) && e.candidate.kind === "venue" &&
+      (category(e) === "restaurant" || snack(e) || (ctx.company === "date" && category(e) === "gallery"))));
+  replace(slot, (e) => {
+    if (e.class !== "check_first" || e.unresolved.length !== 1 || e.unresolved[0] !== "ADMISSION_UNCONFIRMED" ||
+        e.timing!.usefulMinutes < e.timing!.visit.typicalMinutes || e.dayPart !== "prime") return false;
+    const site = (e.candidate.facts.website?.value as { value?: unknown })?.value;
+    if (typeof site !== "string" || !websiteUrl(site)) return false;
+    if (minorInParty(ctx)) return !!family(e) && !!e.candidate.facts.price;
+    if (category(e) === "bar") return ctx.company === "date" && subtypeOf(e.candidate) === "cocktail_bar" &&
+      !first().some((p) => category(p) === "bar");
+    return category(e) === "museum" && !!e.candidate.facts.price && e.timing!.visit.typicalMinutes >= 60;
+  });
+}
+
+/** An activity and its host can share one venue id. Pick the actual performance
+ * when it fits, even if an ordinary visit to the bar scored higher. Retain the
+ * host when we can't make a credible plan from the listing. */
+function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
+  const c = e.candidate;
+  if (c.kind !== "occurrence" || !c.occurrence || !e.timing || !e.reasons.includes("EVENT_STARTS_SOON") ||
+      !goodFit(e) || viewed(e, ctx) || hasAgeDoubt(e) || kidsOnly(e, ctx)) return false;
+  // A bar is nightlife, but a lecture in that bar is still a lecture.
+  const interests = candidateInterests({ ...c, category: "event_site", facts: c.facts.event_kind ? { event_kind: c.facts.event_kind } : {} });
+  if (!(interests.live_music || interests.theatre || interests.comedy || interests.festivals || interests.nightlife ||
+        interests.art || interests.sports || interests.games || interests.markets)) return false;
+  const url = (c.facts.website?.value as { value?: string })?.value;
+  if (!url || !websiteUrl(url) || c.facts.website?.conflict) return false;
+  if (e.class === "ready") return true;
+  // With only a start, keep both caveats. Include the estimate only if there's
+  // slack after the estimated finish and a published cost on the source page.
+  const uncertainEnd = !c.occurrence.end && e.unresolved.includes("HOURS_APPROXIMATE");
+  if (uncertainEnd && (!e.timing.closesAt || +e.timing.deadline - +e.timing.closesAt < 30 * 60_000 ||
+      c.facts.price?.evidenceClass !== "published")) return false;
+  return e.unresolved.every((u) => u === "ADMISSION_UNCONFIRMED" || (u === "HOURS_APPROXIMATE" && uncertainEnd) ||
+    (u === "ADMISSION_UNKNOWN" && c.facts.price?.evidenceClass === "published" && !!c.occurrence?.end));
+}
+
+/** Give a concrete thing to do the lead over an interchangeable stop. If
+ * there's room, pair a performance with something people can do themselves,
+ * or two substantially different activities. No new eligibility or labels. */
+function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: RequestContext): void {
+  if (!ordered.length || ctx.mood === "food" || ctx.mood === "relaxed") return;
+  const page = () => ordered.slice(0, FIRST_PAGE);
+  const stop = (e: Evaluation) => e.candidate.kind === "venue" &&
+    ["food", "dessert", "drink", "browse"].includes(activity(e));
+  const hand = (e: Evaluation) => {
+    const c = e.candidate;
+    if (shortStop(e, ctx) || c.kind !== "venue" || !e.reasons.includes("OUTING_IDEA") || subtypeOf(c) === "casino") return null;
+    if (!["activity", "arcade", "bowling"].includes(c.category) &&
+        !(c.category === "bar" && ["bowling_bar", "arcade_bar", "billiards"].includes(subtypeOf(c) ?? ""))) return null;
+    const interests = candidateInterests(c);
+    return interests.art ? "make" : interests.sports === 1 ? "sport" : "play";
+  };
+  const available = (e: Evaluation) => !likes(e) && !hand(e) &&
+    (stop(e) || shortStop(e, ctx) || (e.candidate.kind === "venue" && ["library", "community"].includes(e.candidate.category)));
+  // Prefer displacing an anonymous stop over one with a specific local idea.
+  const slot = () => {
+    let fallback = -1;
+    for (let i = Math.min(FIRST_PAGE, ordered.length) - 1; i >= 0; i--) {
+      const e = ordered[i]!;
+      if (!available(e)) continue;
+      if (!e.reasons.includes("OUTING_IDEA")) return i;
+      if (fallback < 0) fallback = i;
+    }
+    // A mood can match every park on the block. Keep the strongest one,
+    // but let a different match replace a repeat with no outing of its own.
+    if (fallback < 0 && (ctx.mood === "active" || ctx.mood === "culture")) {
+      const first = page();
+      for (let i = first.length - 1; i > 0; i--) {
+        const e = first[i]!;
+        if (e.candidate.kind !== "venue" || e.tasteLead || e.reasons.includes("OUTING_IDEA")) continue;
+        if (first.slice(0, i).some((p) => p.candidate.category === e.candidate.category)) return i;
+      }
+    }
+    return fallback;
+  };
+  const swapIn = (e: Evaluation, i: number) => {
+    const index = ordered.indexOf(e);
+    if (index >= FIRST_PAGE) {
+      ordered.splice(index, 1);
+      const displaced = ordered.splice(i, 1, e)[0]!;
+      ordered.splice(FIRST_PAGE, 0, displaced);
+    }
+  };
+  // A show blocked by its host is absent from ordered. Only substitute for
+  // that same host, never bypass a blocked parent or sibling venue.
+  if (!page().some((e) => featuredShow(e, ctx))) {
+    for (const show of eligible) {
+      if (!featuredShow(show, ctx) || (ctx.mood && !likes(show))) continue;
+      const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
+      if (host < 0 || (ordered[host] !== show && !available(ordered[host]!))) continue;
+      const i = host < FIRST_PAGE ? host : slot();
+      if (i < 0 || (show.class !== "ready" && page().some((p, j) => i !== j && p.class !== "ready"))) continue;
+      ordered[host] = show;
+      swapIn(show, i);
+      break;
+    }
+  }
+  const kinds = new Set(page().map(hand).filter(Boolean));
+  const i = slot();
+  if (i >= 0 && kinds.size < 2 && (!kinds.size || ctx.mood === "active" || page().filter(stop).length >= 2)) {
+    const checkable = !page().some((p, j) => i !== j && p.class !== "ready");
+    const next = ordered.slice(FIRST_PAGE).find((e) => {
+      const kind = hand(e);
+      if (!kind || kinds.has(kind) || (ctx.mood && !likes(e)) || !goodFit(e) || hasAgeDoubt(e) || viewed(e, ctx) || !e.timing ||
+          e.timing.usefulMinutes < e.timing.visit.typicalMinutes || e.timing.travel.minutes > 25) return false;
+      if (e.class === "ready") return true;
+      const url = (e.candidate.facts.website?.value as { value?: string })?.value;
+      return checkable && e.timing.usefulMinutes >= e.timing.visit.typicalMinutes + 15 && e.unresolved.length === 1 && e.unresolved[0] === "ADMISSION_UNCONFIRMED" &&
+        !!url && !!websiteUrl(url) && !e.candidate.facts.website?.conflict;
+    });
+    if (next) swapIn(next, i);
+  }
+  const lead = ordered[0]!;
+  if (!likes(lead) && (available(lead) || lead.class !== "ready")) {
+    const index = page().findIndex((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
+      !hasAgeDoubt(e) && (!ctx.mood || likes(e)) && (hand(e) || featuredShow(e, ctx)));
+    if (index > 0) ordered.unshift(ordered.splice(index, 1)[0]!);
+    else if (lead.class !== "ready" && (featuredShow(lead, ctx) || hand(lead)) && page().some((p) => p.class === "ready")) {
+      ordered.splice(page().length - 1, 0, ordered.shift()!);
+    }
+  }
 }
 
 /**
@@ -222,7 +414,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   };
   // A single save (+0.1) can nudge the order without turning All into food only.
   const strongLike = (e: Evaluation) => (e.scores.taste ?? 0.5) >= 0.5 + TASTE.reasonFrom / 2;
-  const likedIn = new Set(eligible.filter((e) => !viewed(e) && strongLike(e) && !hasAgeDoubt(e) && !kidsOnly(e, ctx)).map(standing));
+  const likedIn = new Set(eligible.filter((e) => !viewed(e, ctx) && strongLike(e) && !hasAgeDoubt(e) && !kidsOnly(e, ctx)).map(standing));
   const admissible = (e: Evaluation, pass: Pass): boolean => {
     if ((pass.cls !== "any" && standing(e) !== pass.cls) || taken.has(e)) return false;
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
@@ -232,7 +424,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
     if (parent && (usedVenues.has(parent) || (!pass.releaseChildren && eligibleVenueIds.has(parent)))) return false;
     if ((pass.freshOnly || pass.diverse) && (!goodFit(e) || kidsOnly(e, ctx))) return false;
-    if (pass.freshOnly && viewed(e)) return false;
+    if (pass.freshOnly && viewed(e, ctx)) return false;
     if (pass.diverse && (incidental(e, ctx) || usedActivities.has(activity(e)))) return false;
     if (pass.diverse && likedIn.has(standing(e)) && !strongLike(e)) return false;
     return true;
@@ -247,7 +439,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (key !== "") shownNames.set(key, [...(shownNames.get(key) ?? []), { point: e.candidate.point, within: sameWithin(e), ageDoubt: hasAgeDoubt(e) }]);
   };
 
-  for (const pass of selectionPasses(eligible.some(viewed))) {
+  for (const pass of selectionPasses(!!ctx.seenIds?.length)) {
     if (narrowed && pass.diverse) continue;
     // One of each activity, best first; and the leftovers, in merit order.
     if (pass.diverse || pass.cls === "any") {
@@ -280,7 +472,11 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
   keepLovedOnFirstPage(ordered, ctx);
-  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) keepActivityOnFirstPage(ordered, ctx);
+  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
+    keepActivityOnFirstPage(ordered, ctx);
+    roundOutPage(ordered, ctx);
+    featureOutings(ordered, eligible, ctx);
+  }
   return ordered;
 }
 

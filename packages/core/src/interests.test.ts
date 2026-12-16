@@ -8,6 +8,25 @@ describe("interests", () => {
     for (const k of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", ""]) expect(isInterest(k), k).toBe(false);
   });
 
+  it("recognizes the activity even at an unlikely host", () => {
+    for (const subtype of ["pottery_painting", "plaster_painting", "art_cafe"]) {
+      expect(interestsOf({ category: "activity", subtype })).toEqual({ art: 1, games: 0.5 });
+    }
+    for (const title of ["Paint-your-own pottery", "Hand-building with clay", "Wheel throwing", "Ceramics workshop"]) {
+      expect(interestsOf({ category: "cafe", title }).art).toBe(1);
+    }
+    for (const subtype of ["archery", "pickleball", "roller_skating", "badminton"]) {
+      expect(interestsOf({ category: "activity", subtype }).sports).toBe(1);
+    }
+    expect(interestsOfTitle("Intro to archery").sports).toBe(1);
+    for (const title of ["Pop-up band on the pier", "Acoustic jam session", "Live set at the bakery"]) {
+      expect(interestsOfTitle(title).live_music).toBe(1);
+    }
+    for (const title of ["Resistance bands class", "Rubber band printing", "Ceramics sale", "Pottery Barn"]) {
+      expect(interestsOfTitle(title)).toEqual({});
+    }
+  });
+
   it("map every category, and only onto interests", () => {
     for (const category of CATEGORIES) {
       for (const [k, v] of Object.entries(interestsOf({ category }))) {
@@ -50,6 +69,28 @@ describe("interests", () => {
     }
     expect(interestsOfTitle("Stand-up at Eight")).toEqual({ comedy: 1 });
     expect(interestsOfTitle("Open mic")).toEqual({ comedy: 0.5, live_music: 0.5 });
+  });
+
+  it("match specific activities at a community venue even when the calendar gives no category", () => {
+    const examples = {
+      games: ["Board-Game Night", "Tabletop Games", "Chess Club", "Mah Jongg", "Dungeons & Dragons"],
+      live_music: ["Live Music at the Waterfront", "Live-Music Sundays", "Jazz on the Lawn"],
+      sports: ["Public Skate", "Join a public ice skating session ($7 skate rentals)", "Rock Climbing", "Pickleball"],
+      film: ["Film Screening", "Movies in the Park", "Outdoor Screening", "Screening of The Red Shoes"],
+      outdoors: ["Bird Walk", "Family Hike", "Stand-up Paddleboarding", "Kayaking on the Hudson"],
+      art: ["Rock Painting", "Pottery Workshop", "Knitting Circle"],
+      books: ["Story Time", "Family Storytime"],
+    };
+    for (const [interest, titles] of Object.entries(examples)) {
+      for (const title of titles) expect(interestsOf({ category: "community", title }), title).toEqual({ [interest]: 1 });
+    }
+    expect(interestsOf({ category: "library", title: "Chess Club" })).toEqual({ games: 1, books: 0.5 });
+  });
+
+  it("do not read municipal business or health services as recreation", () => {
+    for (const title of ["Health Screenings", "Vision Screening", "Planning Board", "Tax Hike", "Community Walk-In Clinic", "Hearing Screening", "Skate Park Renovation"]) {
+      expect(interestsOfTitle(title), title).toEqual({});
+    }
   });
 
   it("read drink as the outing, and a food tasting as food", () => {

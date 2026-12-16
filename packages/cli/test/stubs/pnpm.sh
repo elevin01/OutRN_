@@ -4,6 +4,7 @@
 #   STUB_AREAS          the service areas that exist (space-separated)
 #   STUB_PHOTOS         set: this checkout has `outrn ingest photos`
 #   STUB_FAIL_OSM       areas whose `ingest osm` fails (after --save has written, like the real CLI)
+#   STUB_FAIL_GUIDE     areas whose `ingest guide` fails
 #   STUB_FAIL_PHOTOS    areas whose `ingest photos` fails (after --save has written)
 #   STUB_FAIL_OVERTURE  areas whose `ingest overture` fails (--save writes before anything else, like the real CLI)
 #   STUB_FAIL_DESTINATIONS areas whose `ingest destinations` fails (--save writes before anything else)
@@ -45,6 +46,7 @@ save=""
 help=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --state) shift 2 ;;
     --area) area="$2"; shift 2 ;;
     --from-file) from="$2"; shift 2 ;;
     --save) save="$2"; shift 2 ;;
@@ -115,6 +117,11 @@ case "$group $cmd" in
     fi
     echo "  places     10 Overture places · 4 of 5 venues matched"
     echo "  claims     4 operating · 0 closed · 1 websites · 1 phones"
+    ;;
+  "ingest guide")
+    known
+    if listed "$area" "${STUB_FAIL_GUIDE:-}"; then exit 1; fi
+    echo "guide loaded"
     ;;
   "ingest destinations")
     known

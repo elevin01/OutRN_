@@ -137,6 +137,62 @@ describe("a venue's own events: where its site lists them, and what each says", 
     expect(performance.now() - t0).toBeLessThan(1000);
   });
 
+  it("prefers a full events index to featured shows, and a venue's calendar export to either", () => {
+    const featured = '<a href="/event/hamlet">Hamlet</a><a href="/shows?event_id=123">Tickets</a>';
+    expect(eventsFeedOf(featured, home)).toEqual({ format: "page", url: home + "event/hamlet" });
+    for (const path of ["events", "shows/", "upcoming-events", "en/calendar", "events/index.html", "event-calendar"]) {
+      const html = featured + `<a href="/${path}#days">Calendar</a>`;
+      expect(eventsFeedOf(html, home)).toEqual({ format: "page", url: home + path });
+      expect(eventsFeedOf(html + '<a href="calendar.ics?v=2#subscribe">Subscribe</a>', home)).toEqual({ format: "ical", url: home + "calendar.ics?v=2", inferred: true });
+    }
+    expect(eventsFeedOf('<a href="/broome/events.ICS">All events</a>', home)).toEqual({ format: "ical", url: home + "broome/events.ICS", inferred: true });
+  });
+
+  it("finds public studio sessions and small-room gigs while preferring a full calendar", () => {
+    const featured = '<a href="/workshop/make-a-mug">Book</a>';
+    for (const path of ["pottery/classes", "workshops", "drop-ins", "class-schedule", "open-play", "public-skating", "live-music", "lineup", "pop-ups"]) {
+      const html = featured + `<a href="/${path}">Dates</a>`;
+      expect(eventsFeedOf(html, home)).toEqual({ format: "page", url: home + path });
+      expect(eventsFeedOf(html + '<a href="/events">All</a>', home)).toEqual({ format: "page", url: home + "events" });
+      expect(eventsFeedOf(html + '<a href="/classes.ics">Subscribe</a>', home)).toEqual({ format: "ical", url: home + "classes.ics", inferred: true });
+    }
+    for (const path of ["/private/classes", "/private-workshops", "/classes.ics?class_id=1", "/workshops.ics?workshop_id=42", "//elsewhere.org/drop-ins"]) {
+      expect(eventsFeedOf(`<a href="${path}">Link</a>`, home)).toBeUndefined();
+    }
+  });
+
+  it("never lets a single session download displace the venue's listing page", () => {
+    const listing = '<a href="/events">All events</a>';
+    for (const href of [
+      "/classes.ics?class=42", "/workshops.ics?workshop=123", "/gigs.ics?gigId=5",
+      "/drop-ins.ics?v=2&amp;session_id=9", "/live-music.ics?gig=3", "/classes.ics?class%5Fid=1",
+    ]) {
+      for (const link of [`<a href="${href}">Save</a>`, `<link type="text/calendar" href="${href}">`]) {
+        expect(eventsFeedOf(link, home), link).toBeUndefined();
+        expect(eventsFeedOf(link + listing, home), link).toEqual({ format: "page", url: home + "events" });
+      }
+    }
+    expect(eventsFeedOf('<a href="/classes.ics?category=42">All classes</a>', home))
+      .toEqual({ format: "ical", url: home + "classes.ics?category=42", inferred: true });
+  });
+
+  it("ignores individual downloads, credentials, other origins, private pages and malformed links", () => {
+    for (const href of [
+      "/event/hamlet.ics", "/events.ics?event_id=42", "/private/events.ics", "/private/calendar", "/events/private-hire",
+      "https://theatre.example.org/events.ics", "//elsewhere.example.org/calendar.ics", "//www.theatre.example.org:8443/events.ics",
+      "https://user:pass@www.theatre.example.org/calendar.ics", "https://[", "javascript:/calendar", "file:///events.ics",
+    ]) {
+      const link = `<a href="${href}">Subscribe</a>`;
+      expect(eventsFeedOf(link, home), href).toBeUndefined();
+      expect(eventsFeedOf(link + '<a href="/calendar">Calendar</a>', home), href).toEqual({ format: "page", url: home + "calendar" });
+    }
+    expect(eventsFeedOf('<a href="/events#top">Events</a>', home + "events#days")).toBeUndefined();
+    expect(eventsFeedOf('<a data-href="/events.ics" href="/about">About</a>', home)).toBeUndefined();
+    for (const bad of ["not a URL", "file:///tmp/theatre", "http://127.0.0.1/", "https://user@www.theatre.example.org"]) {
+      expect(eventsFeedOf('<body class="tribe-events"></body>', bad)).toBeUndefined();
+    }
+  });
+
   it("reads a date and time with no offset on the venue's clock, a date alone as the whole day", () => {
     const TZ = "America/New_York";
     expect(schemaDate("2026-10-24T19:30", TZ)).toEqual({ at: new Date("2026-10-24T23:30:00.000Z"), allDay: false });

@@ -1,0 +1,114 @@
+import { localShows } from "./local-shows.js";
+import { fromLocal, localClock } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const ZONE = "America/New_York";
+// No gallery holiday hours confirmed for these dates. Leave them out rather than infer openings.
+const GALLERY_EXCEPTIONS = new Set(["2026-11-26", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
+
+/** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
+export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
+  if (area === "yonkers") {
+    const start = fromLocal("2027-01-01", 630, ZONE);
+    const end = fromLocal("2027-01-01", 780, ZONE);
+    return now >= end ? [] : [{
+      id: "saw-mill-first-day:2027-01-01", title: "Follow the buried Saw Mill River on a New Year’s Day hike",
+      place: { name: "Philipse Manor Hall, 29 Warburton Ave", lat: 40.93556, lon: -73.89972 },
+      start: start.toISOString(), end: end.toISOString(), kinds: ["outdoors"], outdoors: true,
+      price: { free: true }, url: "https://www.philipsemanorhall.com/programs-and-events/2027-yonkers-first-day-hike-saw-mill-river-history",
+      tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
+      evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
+    }];
+  }
+  if (area !== "white_plains") return [];
+  const events: EventInput[] = [];
+  const today = localClock(now, ZONE).date;
+  // UTC here is just a calendar counter. Resolve each opening and closing separately in New York.
+  for (let day = Date.UTC(2026, 9, 17); day <= Date.UTC(2027, 0, 17); day += 86_400_000) {
+    const calendar = new Date(day);
+    const date = calendar.toISOString().slice(0, 10);
+    if (date < today) continue;
+    const weekday = calendar.getUTCDay();
+    function visit(key: string, open: number, close: number, listing: Omit<EventInput, "id" | "start" | "end">) {
+      const end = fromLocal(date, close, ZONE);
+      if (end <= now) return;
+      const start = fromLocal(date, open, ZONE);
+      events.push({ ...listing, id: `${key}:${date}`, start: start.toISOString(), end: end.toISOString() });
+    }
+
+    // World Builders runs Oct 17 through Jan 17. Include only the public gallery hours.
+    if ((weekday === 0 || weekday >= 3) && !GALLERY_EXCEPTIONS.has(date)) {
+      visit("world-builders", 12 * 60, 17 * 60, {
+        title: "Explore art about AI at World Builders",
+        place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
+        url: "https://artswestchester.org/gallery-exhibit/world-builders/",
+        kinds: ["art"],
+        tip: "Visit the former bank to see how artists portray AI and surveillance. Donations are optional.",
+        admission: "walk_in",
+        price: { free: true },
+        evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/",
+      });
+    }
+
+    // Dec 11 had a separate opening ceremony. The dated schedule explicitly excludes Christmas Day.
+    if (date >= "2026-12-12" && date <= "2027-01-03" && date !== "2026-12-25") {
+      visit("untermyer-lights", 16 * 60 + 30, 20 * 60, {
+        title: "Walk the Walled Garden under 150,000 holiday lights",
+        place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
+        url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
+        kinds: ["festivals", "outdoors"],
+        outdoors: true,
+        tip: "Head for the Walled Garden. Check for weather closures and allow time to park. Last entry is 7:30pm.",
+        admission: "walk_in",
+        price: { free: true },
+        evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
+      });
+    }
+
+    // Use the cities' public skate calendars only, stopping before school holiday hours.
+    if (date >= "2026-12-15" && date <= "2026-12-23") {
+      const skate = (session: string, open: number) => visit(`murray-${session}`, open, open + 120, {
+        title: "Join a public ice skating session ($7 skate rentals)",
+        place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
+        url: "https://www.yonkersny.gov/463/Public-Skating",
+        kinds: ["sports"],
+        selfPaced: true,
+        tip: "Confirm the public session with the rink. Arrive early to rent skates and allow time to return them.",
+        price: { min: 14, currency: "USD" },
+        evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
+      });
+      if (weekday >= 2 && weekday <= 5) skate("morning", 10 * 60);
+      if (weekday === 6) skate("afternoon", 12 * 60);
+      if (weekday === 0) skate("afternoon", 13 * 60);
+      if (weekday === 5 || weekday === 6) skate("evening", 20 * 60 + 30);
+
+      // Ebersole's earlier Friday slot is residents-only and Sunday morning is adults-only.
+      const ebersole = (session: "half-price" | "late" | "afternoon", open: number) => {
+        const discount = session === "half-price";
+        visit(`ebersole-${session}`, open, open + (discount ? 60 : 120), {
+          title: discount ? "Skate for half price at Ebersole" : "Ice skate under the roof at Delfino Park",
+          place: { name: "Ebersole Ice Rink", lat: 41.038501, lon: -73.755776 },
+          url: "https://www.cityofwhiteplains.com/facilities/facility/details/Ebersole-Ice-Rink-40",
+          kinds: ["sports"], selfPaced: true, outdoors: true,
+          tip: discount
+            ? "Catch the one-hour Friday skate. Half-price adult entry is $6. Rentals are listed separately at $6. Confirm before leaving."
+            : "Dress for the covered outdoor rink. Adults $12, youth $10, seniors $7. Skate rentals add $6. Confirm the session first.",
+          price: { min: discount ? 6 : 12, currency: "USD" },
+          evidence: "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
+        });
+      };
+      if (weekday === 5) {
+        ebersole("half-price", 17 * 60 + 50);
+        ebersole("late", 20 * 60 + 15);
+      }
+      if (weekday === 0 || weekday === 6) ebersole("afternoon", 13 * 60);
+    }
+  }
+  return events.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** A single complete snapshot per area so importing shows cannot retire seasonal visits. */
+export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
+  return [...seasonalEvents(now, area), ...localShows(now, area)]
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
+}
