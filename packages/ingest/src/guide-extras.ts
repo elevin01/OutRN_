@@ -30,7 +30,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     sources: ["https://www.nypl.org/locations/seward-park", "https://www.openstreetmap.org/way/108235836"],
     hours: "Mo-Su 06:00-22:00", through: "2026-12-23", admission: "walk_in", price: { free: true },
     solo: "Start at the East Broadway library and take a lap of Seward Park. Photograph one detail you missed on the way in.",
-    tip: "Walk a lap from the East Broadway library. Each take one picture and compare what caught your eye.",
+    tip: "Walk from the East Broadway library to the site of America’s first permanent city-built playground. Take the long loop back.",
   },
   {
     key: "icp_ludlow", area: "les", name: "International Center of Photography", category: "museum",
@@ -52,10 +52,11 @@ export const EXTRA_GUIDE: GuideVenue[] = [
   {
     key: "white_plains_library", area: "white_plains", name: "White Plains Public Library", category: "library",
     lat: 41.0303466, lon: -73.769955, pin: "White Plains capture, OpenStreetMap way 329212157",
-    url: "https://whiteplainslibrary.org/", sources: ["https://calendar.whiteplainslibrary.org/event/17784186"],
+    url: "https://whiteplainslibrary.org/", sources: ["https://calendar.whiteplainslibrary.org/event/17784186",
+      "https://www.cityofwhiteplains.com/332/Metered-Parking", "https://www.cityofwhiteplains.com/facilities/facility/details/Library-Garage-4"],
     hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-17:00; Su 13:00-17:00",
     through: "2026-12-23", admission: "walk_in", price: { free: true },
-    tip: "Look in the Museum Gallery, then find a photography book on the same subject. Check gallery access at the desk.",
+    tip: "Ask for the Museum Gallery, then find a book on the same theme. Library Garage meters at 100 Martine cost $1.25/hr.",
   },
   {
     key: "legoland_discovery_center_westchester",
@@ -144,10 +145,10 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     category: "viewpoint", subtype: "public_art",
     lat: 41.033972, lon: -73.76703, pin: "Hamilton Avenue side of 70 Church Street, White Plains",
     url: "https://www.cityofwhiteplains.com/m/NewsFlash/Home/Detail/2239",
-    sources: ["https://www.cityofwhiteplains.com/m/newsflash/Home/Detail/2236",
+    sources: ["https://www.cityofwhiteplains.com/332/Metered-Parking", "https://www.cityofwhiteplains.com/m/newsflash/Home/Detail/2236",
       "https://www.google.com/maps/search/?api=1&query=41.033972,-73.76703&query_place_id=ChIJFS_ntDaUwokR6vVT5bAmcZ4"],
     hours: null, through: "2027-01-31", admission: "walk_in", price: { free: true },
-    tip: "Walk the Hamilton Avenue side of 70 Church St. Find the daffodils and cherry blossoms VASH painted into the city.",
+    tip: "Find VASH’s painted daffodils along the Hamilton Ave side of 70 Church St. Downtown street meters cost $1.50/hr.",
   },
   {
     key: "carpet_mills_murals", area: "yonkers", name: "Carpet Mills murals",

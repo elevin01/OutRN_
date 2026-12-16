@@ -44,10 +44,21 @@ const price = z
     paid: z.boolean().optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
+    /** Per-person rates when booking for two. Peak hours are local to the venue. */
+    forTwo: z.object({
+      standard: z.number().positive(),
+      peak: z.number().positive(),
+      peakAfterHour: z.array(z.object({
+        weekday: z.number().int().min(0).max(6), hour: z.number().int().min(0).max(23),
+      }).strict()).min(1).max(7),
+    }).strict().optional(),
     /** priceRange "$$" → 2 (first-party JSON-LD). */
     tier: z.number().int().min(1).max(4).optional(),
   })
   .strict()
+  .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
+    p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
+    p.forTwo.peak <= p.max), "two-person rate must be within the published per-person range")
   .refine((p) => p.min === undefined || p.max === undefined || p.min <= p.max, "price min is above max")
   .refine((p) => p.free === true || p.unknown === true || p.min !== undefined || p.max !== undefined, "price needs free, unknown, or an amount");
 
@@ -122,6 +133,9 @@ export const FACT_VALUE_SCHEMAS = {
     text: z.string().trim().min(3).max(125),
     weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     solo: z.string().trim().min(3).max(125).optional(),
+    date: z.string().trim().min(3).max(125).optional(),
+    family: z.string().trim().min(3).max(125).optional(),
+    friends: z.string().trim().min(3).max(125).optional(),
     typical: z.number().int().min(1).max(480).optional(),
     suggestedMinimum: z.number().int().min(1).max(480).optional(),
     session: z.object({

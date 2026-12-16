@@ -26,11 +26,11 @@ describe("dated local programs", () => {
   });
 
   it("marks every listing held in a bar, so an unstated age stays a question for a party with a minor", () => {
-    const atBars = localShows(now).filter((e) => "name" in e.place && /^(Yonkers Brewing|An Beal Bocht)/.test(e.place.name));
+    const atBars = localShows(now).filter((e) => "name" in e.place && /^(Yonkers Brewing|An Beal Bocht|The Bayou|Garcia’s)/.test(e.place.name));
     expect(atBars.length).toBeGreaterThan(10);
     for (const e of atBars) expect(e.atBar, e.id).toBe(true);
     // These state no age and are neither drink nor nightlife: only atBar keeps them from reading as all ages.
-    const unstated = atBars.filter((e) => e.minAge === undefined && !e.kinds?.some((k) => k === "nightlife" || k === "drinks"));
+    const unstated = atBars.filter((e) => e.id.startsWith("show:") && e.minAge === undefined && !e.kinds?.some((k) => k === "nightlife" || k === "drinks"));
     expect(new Set(unstated.map((e) => e.id.split(":")[1]))).toEqual(new Set(["icing", "westford"]));
   });
 

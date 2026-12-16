@@ -1,5 +1,6 @@
 import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf, isStreetArt } from "./destination.js";
+import { subtypeOf } from "./daypart.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
 import { leadCuisine } from "./cuisine.js";
@@ -72,6 +73,12 @@ function checkInFor(e: Evaluation) {
   return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
 }
 
+/** latestFinish already accounts for closing, a return trip and any age cutoff. */
+function latestStart(t: Timing): Date {
+  const byDuration = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  return t.latestArrival && t.latestArrival <= byDuration ? t.latestArrival : byDuration;
+}
+
 /** The actual window in which a full session would fit, not a claim about
  * the operator's booking calendar. Check-in already precedes t.arrival. */
 function startWindow(e: Evaluation, tz: string): string {
@@ -81,12 +88,45 @@ function startWindow(e: Evaluation, tz: string): string {
       (c.category !== "activity" && c.category !== "arcade" && c.category !== "bowling" && !checkInFor(e))) return "";
   const admission = (c.facts.admission?.value as { requirement?: string })?.requirement;
   if (admission !== "ticket" && admission !== "reservation" && admission !== "reservation_available") return "";
-  const byDuration = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
-  const latest = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
+  const latest = latestStart(t);
   if (latest < t.arrival) return "";
   const from = fmtTime(t.arrival, tz);
   const until = fmtTime(latest, tz);
   return from === until ? ` Only a ${from} start fits. Confirm first.` : ` Check for a start between ${from} and ${until}.`;
+}
+
+/** Give the visitor a decision at the door. A queue runs from arrival to
+ * the start of the visit, so don't subtract the estimated wait a second time. */
+function walkInCutoff(e: Evaluation, tz: string): string {
+  const t = e.timing;
+  const c = e.candidate;
+  const admission = c.facts.admission;
+  if (!t || c.kind !== "venue" || !admission || admission.evidenceClass === "estimate" ||
+      admission.conflict || checkInFor(e) || e.unresolved.some((r) => r.startsWith("HOURS_") ||
+        r.startsWith("ADMISSION_") || r === "LATE_ENTRY_UNCERTAIN")) return "";
+  const req = (admission.value as { requirement?: string }).requirement;
+  if (req !== "walk_in" && req !== "reservation_available") return "";
+
+  const subtype = subtypeOf(c);
+  const lane = c.category === "bowling" || subtype === "bowling_bar";
+  const table = t.visit.style === "dine_in" || subtype === "billiards";
+  const order = t.visit.style === "counter" || t.visit.style === "takeout";
+  if (!lane && !table && !order && subtype !== "sports_bar" && c.category !== "activity" && c.category !== "arcade") return "";
+
+  const latest = latestStart(t);
+  const slack = (+latest - +t.arrival) / 60_000;
+  const wait = waitCeilingMinutes(t.conditions);
+  // A wide-open afternoon needs no countdown. Lanes can have longer queues.
+  if (slack > Math.max(lane ? 60 : 30, wait)) return "";
+  if (slack < 5) return ` Skip it if there’s a line. Wrap up by ${fmtUntil(t.latestFinish, t.arrival, tz)}.`;
+
+  // Round down so a convenient clock time never steals minutes from the visit.
+  const fiveMinutes = 5 * 60_000;
+  const by = fmtUntil(new Date(Math.floor(+latest / fiveMinutes) * fiveMinutes), t.arrival, tz);
+  const gate = t.latestArrival === latest ? t.latestArrivalKind : null;
+  const action = gate === "last_entry" ? "get in" : order || gate === "last_order" ? "order" :
+    lane ? "get a lane" : table ? "get a table" : "start";
+  return wait > slack ? ` Skip it if you can’t ${action} by ${by}.` : ` Aim to ${action} by ${by}.`;
 }
 
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
@@ -99,8 +139,10 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   // What this person likes comes first: it is why this option is on their list.
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
   const idea = e.candidate.facts.outing_tip?.value as {
-    text?: string; solo?: string; session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
+    text?: string; solo?: string; date?: string; family?: string; friends?: string;
+    session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   } | undefined;
+  let timingAdvice = "";
   if (has("OUTING_IDEA") && idea?.text) {
     const session = idea.session;
     const date = localClock(t.arrival, tz).date;
@@ -121,8 +163,10 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
       const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
       pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
-    const suggestion = company === "alone" && idea.solo ? idea.solo : idea.text;
-    add("OUTING_IDEA", (fits ? session.text : suggestion + startWindow(e, tz)) + pair);
+    const tailored = company && idea[company === "alone" ? "solo" : company];
+    const suggestion = tailored || idea.text;
+    if (!fits) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
+    add("OUTING_IDEA", (fits ? session.text : suggestion + timingAdvice) + pair);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
@@ -152,7 +196,8 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
     if (dawnToDusk) add("WAIT_FOR_OPENING", art ? `view from about ${fmtTime(t.arrival, tz)}` : `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
     else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
-  if (has("ENOUGH_TIME")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
+  // The minimum may fit comfortably even when the suggested visit or the line won't.
+  if (has("ENOUGH_TIME") && !timingAdvice && !e.unresolved.includes("WAIT_MAY_NOT_FIT")) add("ENOUGH_TIME", "plenty of time", { usefulMinutes: t.usefulMinutes });
   else if (has("CLOSES_SOON")) {
     if (t.closesAtIsEstimate) add("CLOSES_SOON", "dusk soon", { duskAt: iso(t.closesAt), isEstimate: true });
     else add("CLOSES_SOON", "closes soon", { closesAt: iso(t.closesAt) });

@@ -27,6 +27,8 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
     if (f.class === "ineligible" || !f.timing || ageDoubt) {
       return { candidate: c, class: "ineligible", excludedBy: f.excludedBy ?? "AGE_RESTRICTED", reasons: f.reasons, unresolved: f.unresolved, timing: f.timing, scores: { evidence: 0, fit: 0, appeal: 0, novelty: 0 }, cta: null, price: f.price };
     }
+    // Propagate the same per-person quote to card text, the API and saved snapshots.
+    if (f.visitPrice) c = { ...c, facts: { ...c.facts, price: f.visitPrice } };
     const { scores, extraReasons, dayPart, tasteLead } = scoreCandidate(c, ctx, f, policy, maxTravelFor(c, ctx), weights);
     return { candidate: c, class: f.class, excludedBy: null, reasons: [...f.reasons, ...extraReasons], unresolved: f.unresolved, timing: f.timing, scores, cta: f.cta, price: f.price, dayPart, tasteLead };
   });

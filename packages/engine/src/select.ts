@@ -237,6 +237,27 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
     replace(slot, (e) => category(e) === "restaurant" && e.class === "ready" && e.dayPart === "prime" &&
       e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= 60);
   }
+  // A second bar game should earn its place against a different local activity.
+  // Keep both if nothing nearby has a real plan and room for the whole visit.
+  const gameBar = (e: Evaluation) => category(e) === "bar" && e.candidate.kind === "venue" &&
+    ["arcade_bar", "bowling_bar", "billiards", "sports_bar"].includes(subtypeOf(e.candidate) ?? "");
+  if (first().filter(gameBar).length > 1) {
+    const second = first().findIndex((e, i) => gameBar(e) && first().slice(0, i).some(gameBar));
+    replace(second, (e) => e.candidate.kind === "venue" && e.class === "ready" &&
+      (category(e) === "gallery" || (category(e) === "activity" && candidateInterests(e.candidate).art === 1)) &&
+      e.timing!.travel.minutes <= 15 && e.timing!.usefulMinutes >= e.timing!.visit.typicalMinutes &&
+      e.timing!.visit.typicalMinutes >= 30);
+  }
+  // After work, keep a nearby meal among two short stops and a far-away
+  // attraction. A quick lunch or explicitly narrowed search is unaffected.
+  const hour = localClock(ctx.now, ctx.timezone).hour;
+  if (ctx.company === "alone" && hour >= 17 && hour < 21 && ctx.budget !== "free" &&
+      first().some(snack) && first().every((e) => category(e) !== "restaurant") &&
+      first().filter((e) => (e.timing?.visit.typicalMinutes ?? Infinity) <= 30).length >= 2) {
+    const slot = first().findIndex((e) => e.candidate.kind === "venue" && (category(e) === "dessert" || category(e) === "cafe"));
+    replace(slot, (e) => e.candidate.kind === "venue" && category(e) === "restaurant" && e.class === "ready" &&
+      e.dayPart === "prime" && e.timing!.travel.minutes <= 10 && e.timing!.usefulMinutes >= e.timing!.visit.typicalMinutes);
+  }
   if (first().some((e) => e.class === "check_first")) return;
   // One ticket or reservation is worth checking when it is the only
   // uncertainty and there is time for the full visit. Keep every caveat.
@@ -272,13 +293,17 @@ function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
   const url = (c.facts.website?.value as { value?: string })?.value;
   if (!url || !websiteUrl(url) || c.facts.website?.conflict) return false;
   if (e.class === "ready") return true;
-  // With only a start, keep both caveats. Include the estimate only if there's
-  // slack after the estimated finish and a published cost on the source page.
+  // Small rooms often list a bill without a cover. A linked guide entry
+  // can still be worth a call nearby. Never assume admission or a price.
+  const linkedGig = ctx.budget === undefined && (interests.live_music === 1 || interests.games === 1) && e.timing.travel.minutes <= 20 &&
+    c.facts.website?.evidenceClass === "published" && c.facts.outing_tip?.sources?.includes("local_guide");
+  const priced = c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
+  // With no published end, require slack and either a price or a ticket link.
   const uncertainEnd = !c.occurrence.end && e.unresolved.includes("HOURS_APPROXIMATE");
   if (uncertainEnd && (!e.timing.closesAt || +e.timing.deadline - +e.timing.closesAt < 30 * 60_000 ||
-      c.facts.price?.evidenceClass !== "published")) return false;
+      (!priced && !(linkedGig && e.cta === "book")))) return false;
   return e.unresolved.every((u) => u === "ADMISSION_UNCONFIRMED" || (u === "HOURS_APPROXIMATE" && uncertainEnd) ||
-    (u === "ADMISSION_UNKNOWN" && c.facts.price?.evidenceClass === "published" && !!c.occurrence?.end));
+    (u === "ADMISSION_UNKNOWN" && (priced || linkedGig) && !!c.occurrence?.end));
 }
 
 /** Give a concrete thing to do the lead over an interchangeable stop. If
@@ -335,7 +360,11 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
       if (!featuredShow(show, ctx) || (ctx.mood && !likes(show))) continue;
       const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
       if (host < 0 || (ordered[host] !== show && !available(ordered[host]!))) continue;
-      const i = host < FIRST_PAGE ? host : slot();
+      // Prefer a dated listing to an unconfirmed generic venue. Keep the
+      // existing limit of one Check first card when promoting a show.
+      const unverified = page().findIndex((p) => p.class === "check_first" && p.candidate.kind === "venue" &&
+        !likes(p) && !p.reasons.includes("OUTING_IDEA") && p.unresolved.includes("HOURS_UNKNOWN"));
+      const i = host < FIRST_PAGE ? host : unverified >= 0 ? unverified : slot();
       if (i < 0 || (show.class !== "ready" && page().some((p, j) => i !== j && p.class !== "ready"))) continue;
       ordered[host] = show;
       swapIn(show, i);
@@ -357,11 +386,27 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
     });
     if (next) swapIn(next, i);
   }
+  // When all of the Ready cards have been seen, lead a refresh with a
+  // fresh, time-sensitive show we already selected, preserving Check first.
+  if (viewed(ordered[0]!, ctx) && !page().some((p) => p.class === "ready" && !viewed(p, ctx))) {
+    const fresh = page().findIndex((p) => featuredShow(p, ctx) && (!ctx.mood || likes(p)));
+    if (fresh > 0) {
+      ordered.unshift(ordered.splice(fresh, 1)[0]!);
+      return;
+    }
+  }
   const lead = ordered[0]!;
-  if (!likes(lead) && (available(lead) || lead.class !== "ready")) {
-    const index = page().findIndex((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
+  // With a firm return, a walk-in with no room to queue is a risky lead.
+  // Keep the card and its warning, but favor a full activity with a buffer.
+  const tight = (e: Evaluation) => ctx.backBy && hand(e) && e.timing &&
+    e.timing.usefulMinutes <= e.timing.visit.typicalMinutes;
+  if (!likes(lead) && (available(lead) || lead.class !== "ready" || tight(lead))) {
+    const options = page().filter((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
       !hasAgeDoubt(e) && (!ctx.mood || likes(e)) && (hand(e) || featuredShow(e, ctx)));
-    if (index > 0) ordered.unshift(ordered.splice(index, 1)[0]!);
+    const best = options[0];
+    const pick = best && tight(best) ? options.find((e) => e.timing &&
+      e.timing.usefulMinutes >= e.timing.visit.typicalMinutes + 15) ?? best : best;
+    if (pick && pick !== lead) ordered.unshift(ordered.splice(ordered.indexOf(pick), 1)[0]!);
     else if (lead.class !== "ready" && (featuredShow(lead, ctx) || hand(lead)) && page().some((p) => p.class === "ready")) {
       ordered.splice(page().length - 1, 0, ordered.shift()!);
     }

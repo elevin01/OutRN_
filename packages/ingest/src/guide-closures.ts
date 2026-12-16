@@ -16,6 +16,12 @@ export interface GuideClosure {
 
 export const GUIDE_CLOSURES: readonly GuideClosure[] = [
   {
+    id: "node/7191405785", name: "the grand delancey", alias: "grand delancey", reported: "2024-02-09",
+    evidence: "The beer bar at 115 Delancey St closed before the rest of the Market Line. " +
+      "https://ny.eater.com/2024/2/9/24067412/the-market-line-closing-essex-crossing " +
+      "https://untappd.com/v/the-grand-delancey/9523460",
+  },
+  {
     // The same capture includes two other branches. Match only the City Center node.
     id: "node/3013650235", name: "barnes & noble", alias: "barnes and noble", reported: "2025-04-20",
     evidence: "The company announced April 20, 2025 as the final day at 230 Main Street in White Plains. " +
@@ -40,7 +46,7 @@ export const GUIDE_CLOSURES: readonly GuideClosure[] = [
 export async function applyGuideClosures(
   tx: Queryable, areaSlug: string, runId: string, now: Date, closures: readonly GuideClosure[] = GUIDE_CLOSURES,
 ): Promise<string[]> {
-  if (now < readAt || (areaSlug !== "bronxville" && areaSlug !== "white_plains")) return [];
+  if (now < readAt || !["bronxville", "white_plains", "les", "yonkers"].includes(areaSlug)) return [];
   const touched = new Set<string>();
   const kept: { id: string; sourceRecord: string }[] = [];
   for (const entry of closures) {

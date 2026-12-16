@@ -43,10 +43,10 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
         url: "https://artswestchester.org/gallery-exhibit/world-builders/",
         kinds: ["art"],
-        tip: "Visit the former bank to see how artists portray AI and surveillance. Donations are optional.",
+        tip: "See art about AI surveillance in a former bank. Free entry. City Center Garage at 237 Martine has $1.25/hr meters.",
         admission: "walk_in",
         price: { free: true },
-        evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/",
+        evidence: "Exhibition calendar and public gallery hours. Admission is free with an optional donation. https://artswestchester.org/gallery/ https://artswestchester.org/contact-us/ https://www.cityofwhiteplains.com/332/Metered-Parking",
       });
     }
 
@@ -58,7 +58,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
         outdoors: true,
-        tip: "Head for the Walled Garden. Check for weather closures and allow time to park. Last entry is 7:30pm.",
+        tip: "Try the free lot, then North Broadway if full. Walled Garden entry ends at 7:30pm. Check for weather closures.",
         admission: "walk_in",
         price: { free: true },
         evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
@@ -73,7 +73,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         url: "https://www.yonkersny.gov/463/Public-Skating",
         kinds: ["sports"],
         selfPaced: true,
-        tip: "Confirm the public session with the rink. Arrive early to rent skates and allow time to return them.",
+        tip: "Confirm the session with the rink. $21 each with rentals. Arrive early for skates and leave time to return them.",
         price: { min: 14, currency: "USD" },
         evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
       });
@@ -92,7 +92,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
           kinds: ["sports"], selfPaced: true, outdoors: true,
           tip: discount
             ? "Catch the one-hour Friday skate. Half-price adult entry is $6. Rentals are listed separately at $6. Confirm before leaving."
-            : "Dress for the covered outdoor rink. Adults $12, youth $10, seniors $7. Skate rentals add $6. Confirm the session first.",
+            : "Covered outdoor rink. $12 adults, $10 youth, $7 seniors. Add $6 for skates ($36 for two adults renting). Confirm first.",
           price: { min: discount ? 6 : 12, currency: "USD" },
           evidence: "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
         });

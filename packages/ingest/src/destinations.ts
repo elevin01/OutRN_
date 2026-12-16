@@ -66,7 +66,7 @@ export const CURATED_DESTINATIONS: readonly CuratedDestination[] = [
   { name: "Lyndhurst", aliases: ["lyndhurst mansion", "lyndhurst"], at: { lat: 41.055, lon: -73.866 }, kind: "estate", note: "a Gothic Revival mansion with grounds on the Hudson" },
   { name: "Kykuit", aliases: ["kykuit"], at: { lat: 41.093, lon: -73.850 }, kind: "estate", note: "the Rockefeller family estate and gardens, seen by tour" },
   { name: "Sunnyside", aliases: ["sunnyside"], at: { lat: 41.046, lon: -73.866 }, kind: "estate", note: "Washington Irving's riverside home and grounds", categories: ["museum"] },
-  { name: "Greenburgh Nature Center", aliases: ["greenburgh nature center"], at: { lat: 41.026, lon: -73.810 }, kind: "nature", note: "walk to the pond and back through the woods. Manor House animal exhibits have separate hours and admission" },
+  { name: "Greenburgh Nature Center", aliases: ["greenburgh nature center"], at: { lat: 41.026, lon: -73.810 }, kind: "nature", note: "follow the pond trail, then climb at the forest playground. Grounds are free. Manor House animals cost extra" },
   { name: "Saxon Woods Park", aliases: ["saxon woods park"], at: { lat: 40.985, lon: -73.770 }, kind: "park", note: "woods and trails between White Plains and Mamaroneck", categories: ["park"] },
   { name: "Marshlands Conservancy", aliases: ["marshlands conservancy"], at: { lat: 40.955, lon: -73.705 }, kind: "nature", note: "meadow and salt-marsh trails down to Long Island Sound" },
   { name: "Playland", aliases: ["playland amusement park", "playland"], at: { lat: 40.968, lon: -73.672 }, kind: "amusement", note: "an Art Deco amusement park with a boardwalk on the Sound", categories: ["amusement_park"] },

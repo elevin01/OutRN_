@@ -9,13 +9,13 @@ describe("interests", () => {
   });
 
   it("recognizes the activity even at an unlikely host", () => {
-    for (const subtype of ["pottery_painting", "plaster_painting", "art_cafe"]) {
+    for (const subtype of ["jewelry_design", "photo_booth", "pottery_painting", "plaster_painting", "art_cafe"]) {
       expect(interestsOf({ category: "activity", subtype })).toEqual({ art: 1, games: 0.5 });
     }
     for (const title of ["Paint-your-own pottery", "Hand-building with clay", "Wheel throwing", "Ceramics workshop"]) {
       expect(interestsOf({ category: "cafe", title }).art).toBe(1);
     }
-    for (const subtype of ["archery", "pickleball", "roller_skating", "badminton"]) {
+    for (const subtype of ["golf_simulator", "table_tennis", "archery", "pickleball", "roller_skating", "badminton"]) {
       expect(interestsOf({ category: "activity", subtype }).sports).toBe(1);
     }
     expect(interestsOfTitle("Intro to archery").sports).toBe(1);

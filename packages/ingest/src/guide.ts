@@ -28,9 +28,14 @@ export interface GuideVenue {
   /** Local arrival weekdays for the idea only. Sunday = 0. */
   tipDays?: number[];
   solo?: string;
+  date?: string;
+  family?: string;
+  friends?: string;
   subtype?: string;
   minAge?: number;
-  price?: { free: true } | { min: number; max?: number };
+  price?: { free: true } | { min: number; max?: number; forTwo?: {
+    standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
+  } };
   minimum?: number;
   /** Editorial time for a self-guided stop, distinct from a published session length. */
   suggestedMinimum?: number;
@@ -80,6 +85,9 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     text: v.tip,
     ...(v.tipDays && { weekdays: v.tipDays }),
     ...(v.solo && { solo: v.solo }),
+    ...(v.date && { date: v.date }),
+    ...(v.friends && { friends: v.friends }),
+    ...(v.family && { family: v.family }),
     ...(v.typical && { typical: v.typical }),
     ...(v.suggestedMinimum && { suggestedMinimum: v.suggestedMinimum }),
     ...(v.session && { session: v.session }),

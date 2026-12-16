@@ -15,6 +15,8 @@ export const CRAFT_GUIDE: GuideVenue[] = [
     through: "2026-12-23",
     admission: "walk_in", minAge: 3, minimum: 60, typical: 90,
     // The studio charges by the piece, not per guest.
+    date: "Paint each other a piece at the bookshop. Two usually cost $50–110. Walk in and pick them up in 1–2 weeks.",
+    family: "Choose a piece at the bookshop and have kids 3+ paint their initials under it. Most cost $25–55. Pickup in 1–2 weeks.",
     tip: "Paint pottery made in this bookshop’s studio. Most pieces cost $25–$55. Walk in, ages 3+. Pick up in 1–2 weeks.",
   },
   {
