@@ -53,6 +53,13 @@ const laneRates = z.object({
 }).strict();
 export type LaneRates = z.infer<typeof laneRates>;
 
+// Published admission for a local, same-day entry window.
+const reducedAdmission = z.object({
+  amount: z.number().positive(),
+  window: weeklyInterval.refine((iv) => iv.endMin <= 1440, "admission window must end the same day"),
+}).strict();
+export type ReducedAdmission = z.infer<typeof reducedAdmission>;
+
 const price = z
   .object({
     currency: z.string().length(3),
@@ -63,6 +70,7 @@ const price = z
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
     lane: laneRates.optional(),
+    reducedAdmission: reducedAdmission.optional(),
     /** Per-person rates when booking for two. Peak hours are local to the venue. */
     forTwo: z.object({
       standard: z.number().positive(),
@@ -75,6 +83,9 @@ const price = z
     tier: z.number().int().min(1).max(4).optional(),
   })
   .strict()
+  .refine((p) => !p.reducedAdmission || (p.basis === "per_person" && p.currency === "USD" && !p.free && !p.unknown &&
+    !p.forTwo && !p.lane && p.min !== undefined && p.reducedAdmission.amount < p.min &&
+    (p.max === undefined || p.min === p.max)), "reduced admission needs a higher fixed per-person price")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "lane rates need a party size before quoting per person")
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&

@@ -122,3 +122,48 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(venue("katzs_delicatessen"), 5.95).text).toContain("frankfurter");
   });
 });
+
+describe("ICP Thursday admission", () => {
+  const policy: CategoryPolicy = { category: "museum", minUsefulMinutes: 80, admissionBufferMinutes: 10,
+    kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: 60, activityType: "culture" };
+  function visitAt(at: string, budget: number, c: Candidate = venue("icp_ludlow")) {
+    const ctx: RequestContext = { origin: c.point, now: new Date(at + ":00-05:00"), timezone, mode: "walk", budget, windowMinutes: 150 };
+    const e = evaluateAll([c], ctx, new Map([[policy.category, policy]]))[0]!;
+    return { e, ctx };
+  }
+
+  it("uses the price at arrival on both the card and budget gate, keeping ticket uncertainty", () => {
+    const c = venue("icp_ludlow");
+    const { e, ctx } = visitAt("2027-01-07T16:50", 5, c);
+    expect(e.timing!.arrival).toEqual(new Date("2027-01-07T17:00:00-05:00"));
+    expect(e.class).toBe("check_first");
+    expect(e.unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(RecommendationItem.parse(toItem(e, ctx)).price).toMatchObject({ minCents: 500, maxCents: 500, per: "person" });
+    expect(visitAt("2027-01-07T17:00", 4.99, c).e.excludedBy).toBe("OVER_BUDGET");
+    expect(visitAt("2027-01-07T16:49", 5, c).e.excludedBy).toBe("OVER_BUDGET");
+    expect(visitAt("2027-01-06T17:00", 5, c).e.excludedBy).toBe("OVER_BUDGET");
+    expect(c.facts.price!.value).toMatchObject({ min: 18 });
+  });
+
+  it("does not rely on a discount that expires before the latest entry", () => {
+    const c = venue("icp_ludlow");
+    c.facts.price!.validUntil = new Date("2027-01-07T18:00:00-05:00");
+    expect(visitAt("2027-01-07T17:00", 5, c).e.excludedBy).toBe("OVER_BUDGET");
+    const short = venue("icp_ludlow");
+    short.facts.price!.value = { currency: "USD", basis: "per_person", min: 18,
+      reducedAdmission: { amount: 5, window: { weekday: 4, startMin: 1020, endMin: 1080 } } };
+    expect(visitAt("2027-01-07T17:00", 5, short).e.excludedBy).toBe("OVER_BUDGET");
+  });
+
+  it("never substitutes a discount for permission to enter after last ticket or on a holiday", () => {
+    expect(visitAt("2027-01-07T19:21", 5).e.excludedBy).toBe("LAST_ENTRY_PASSED");
+    for (const date of ["2026-12-24", "2026-12-31"]) {
+      expect(visitAt(date + "T14:15", 18).e.timing?.latestArrival).toEqual(new Date(date + "T14:30:00-05:00"));
+      expect(visitAt(date + "T14:21", 18).e.excludedBy).toBe("LAST_ENTRY_PASSED");
+      expect(visitAt(date + "T17:00", 5).e.class).toBe("ineligible");
+    }
+    const c = venue("icp_ludlow");
+    c.facts.price!.conflict = true;
+    expect(visitAt("2027-01-07T17:20", 5, c).e.reasons).not.toContain("FITS_BUDGET");
+  });
+});

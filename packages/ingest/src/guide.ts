@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type LaneRates } from "@outrn/core";
+import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type LaneRates, type ReducedAdmission } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -34,10 +34,12 @@ export interface GuideVenue {
   friends?: string;
   subtype?: string;
   minAge?: number;
-  price?: { free: true } | { unknown: true; lane: LaneRates } | { min: number; max?: number; forTwo?: {
+  price?: { free: true } | { unknown: true; lane: LaneRates } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   } };
   minimum?: number;
+  /** Published cutoff for admission, in minutes before each day's closing. */
+  lastEntryOffset?: number;
   /** Editorial time for a self-guided stop, distinct from a published session length. */
   suggestedMinimum?: number;
   typical?: number;
@@ -107,6 +109,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   }
   if (v.minAge !== undefined) add("age_limit", { minAge: v.minAge });
   if (v.minimum) add("min_useful_minutes", { minutes: v.minimum });
+  if (v.lastEntryOffset !== undefined) add("last_entry_offset", { minutes: v.lastEntryOffset });
   if (v.price) add("price", { ...v.price, currency: "USD", basis: "per_person" });
   return facts;
 }
