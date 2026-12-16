@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { BlockList, isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 
@@ -76,8 +77,6 @@ export class FetchFailed extends Error {
   }
 }
 
-const lastCallAt = new Map<string, number>();
-
 function userAgent(): string {
   return process.env["OUTRN_USER_AGENT"] ?? "outrn-dev (set OUTRN_USER_AGENT)";
 }
@@ -146,15 +145,32 @@ export async function assertPublicHost(url: URL): Promise<void> {
   for (const a of answers) if (isPrivateAddress(a.address)) throw new FetchBlocked(`host ${host} resolves to private address ${a.address}`);
 }
 
-/**
- * Space a source's requests by its interval. The slot is reserved before waiting, so callers that
- * arrive together (several files read at once) queue one interval apart instead of all waking at once.
- */
-async function throttle(sourceId: string, minIntervalMs: number): Promise<void> {
-  const now = Date.now();
-  const at = Math.max(now, (lastCallAt.get(sourceId) ?? 0) + minIntervalMs);
-  lastCallAt.set(sourceId, at);
-  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+// Queue only starts per key. Reserving every start up front
+// can bunch requests together after a slow lookup or a delayed timer.
+const lastCallAt = new Map<string, number>();
+const pendingStarts = new Map<string, Promise<void>>();
+
+async function throttle(key: string, minIntervalMs: number): Promise<() => void> {
+  const previous = pendingStarts.get(key);
+  let release!: () => void;
+  const turn = new Promise<void>((resolve) => { release = resolve; });
+  pendingStarts.set(key, turn);
+  await previous;
+  const last = lastCallAt.get(key);
+  if (last !== undefined) {
+    const due = last + minIntervalMs;
+    // A timer may fire slightly early. Check the monotonic clock again.
+    for (;;) {
+      const remaining = due - performance.now();
+      if (!(remaining > 0)) break;
+      await new Promise((resolve) => setTimeout(resolve, Math.ceil(remaining)));
+    }
+  }
+  return () => {
+    lastCallAt.set(key, performance.now());
+    if (pendingStarts.get(key) === turn) pendingStarts.delete(key);
+    release();
+  };
 }
 
 /**
@@ -193,24 +209,32 @@ export async function guardedFetch(rawUrl: string, opts: GuardedFetchOptions, re
     attempt++;
     // The caller's say on this very request (its robots.txt, its allowance) before anything is sent.
     const pace = opts.beforeRequest ? await opts.beforeRequest(url) : undefined;
-    await throttle(pace ? pace.throttleKey : (opts.throttleKey ?? opts.sourceId), pace ? pace.minIntervalMs : (opts.minIntervalMs ?? 1000));
+    const release = await throttle(pace ? pace.throttleKey : (opts.throttleKey ?? opts.sourceId), pace ? pace.minIntervalMs : (opts.minIntervalMs ?? 1000));
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      // Checked on every attempt, inside the try: a resolver failure is retried like a network error.
-      await assertPublicHost(url);
-      const res = await fetch(url, {
-        method: opts.method ?? "GET",
-        headers: {
-          "user-agent": userAgent(),
-          accept: opts.accept ?? "application/json, text/html;q=0.8, */*;q=0.5",
-          ...(opts.body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
-          ...(opts.headers ?? {}),
-        },
-        ...(opts.body !== undefined ? { body: opts.body } : {}),
-        redirect: "manual",
-        signal: ctrl.signal,
-      });
+      let response: Promise<Response>;
+      try {
+        // Checked on every attempt, inside the try: a resolver failure is retried like a network error.
+        // A stalled lookup must not hold this source beyond the attempt timeout.
+        await Promise.race([assertPublicHost(url), once(ctrl.signal, "abort")]);
+        ctrl.signal.throwIfAborted();
+        response = fetch(url, {
+          method: opts.method ?? "GET",
+          headers: {
+            "user-agent": userAgent(),
+            accept: opts.accept ?? "application/json, text/html;q=0.8, */*;q=0.5",
+            ...(opts.body ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+            ...(opts.headers ?? {}),
+          },
+          ...(opts.body !== undefined ? { body: opts.body } : {}),
+          redirect: "manual",
+          signal: ctrl.signal,
+        });
+      } finally {
+        release();
+      }
+      const res = await response;
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get("location");
         if (!loc) throw new FetchFailed(`redirect without location from ${url.host}`, res.status);
