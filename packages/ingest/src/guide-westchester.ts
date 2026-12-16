@@ -2,6 +2,21 @@ import type { GuideVenue } from "./guide.js";
 
 export const WESTCHESTER: GuideVenue[] = [
   {
+    key: "battle_of_white_plains_park", area: "white_plains", name: "Battle of White Plains Park", category: "park",
+    lat: 41.0300814, lon: -73.7798671, pin: "White Plains capture, OpenStreetMap way 651415881 at Battle and Whitney",
+    url: "https://cityofwhiteplains.com/Facilities/Facility/Details/Battle-of-White-Plains-Park-33?mobile=ON",
+    sources: [
+      "https://mommypoppins.com/westchester-kids/museums/revolutionary-war-history-families-westchester-hudson-valley",
+      "https://www.openstreetmap.org/way/651415881",
+    ],
+    // City hours follow local dawn and dusk. The family guide confirms free admission.
+    hours: "dawn-dusk", through: "2027-01-10", admission: "walk_in", price: { free: true },
+    suggestedMinimum: 15, typical: 30,
+    tip: "Read the history signs at Battle and Whitney. From the hill, see who can spot downtown first. No restroom or parking lot.",
+    solo: "Read the battle signs, then photograph the skyline from the hill at Battle and Whitney. No parking lot.",
+    family: "Find the history signs, then try the log climber (ages 2–5) or climbing net (5–12) at the playground. No restroom or lot.",
+  },
+  {
     key: "life4cuts_yonkers", area: "yonkers", name: "Life4Cuts at H Mart Yonkers",
     category: "activity", subtype: "photo_booth",
     lat: 40.9596789, lon: -73.8430018, pin: "Life4Cuts directions to H Mart, 1789 Central Park Ave, Yonkers",

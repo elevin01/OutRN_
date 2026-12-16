@@ -41,6 +41,21 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(venue, "test", "run", now).find((f) => f.attribute === "website")?.value).toEqual({ value: venue.url });
   });
 
+  it("offers the historic hilltop during holiday daylight, with no implied night access", () => {
+    const park = GUIDE.find((v) => v.key === "battle_of_white_plains_park")!;
+    expect(park).toMatchObject({ area: "white_plains", category: "park", admission: "walk_in" });
+    for (const date of ["2026-12-26", "2026-12-27", "2026-12-30"]) {
+      const at = (hour: number) => fromLocal(date, hour * 60, zone);
+      const facts = guideFacts(park, "park", "run", at(13));
+      const hours = facts.find((f) => f.attribute === "opening_hours")!.value as { osm: string };
+      expect(evaluateHours(hours, at(6), zone, park).openNow).toBe(false);
+      expect(evaluateHours(hours, at(13), zone, park).openNow).toBe(true);
+      expect(evaluateHours(hours, at(18), zone, park).openNow).toBe(false);
+      expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+      expect(facts.find((f) => f.attribute === "outing_tip")?.value).toMatchObject({ family: expect.stringContaining("climbing net") });
+    }
+  });
+
   it("uses open lanes, including the Tuesday league break and the later Thursday start", () => {
     const bowl = GUIDE.find((v) => v.key === "homefield_bowl")!;
     const open = (date: string, at: number) => evaluateHours({ osm: bowl.hours }, fromLocal(date, at, zone), zone, bowl).openNow;
