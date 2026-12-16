@@ -1,0 +1,145 @@
+import { fromLocal } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const ZONE = "America/New_York";
+type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
+
+/** House calendars and ticket pages checked Dec 15, 2026. Each room is a bar,
+ * including the daytime family shows. Never infer ticket stock or a repeat. */
+export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
+  const events: EventInput[] = [];
+  function gig(key: string, date: string, open: number, close: number | null, listing: Listing) {
+    const start = fromLocal(date, open, ZONE);
+    const end = close === null ? null : fromLocal(date, close, ZONE);
+    if (now >= (end ?? start)) return;
+    events.push({
+      kinds: ["live_music"], ...listing, atBar: true, id: `gig:${key}:${date}:${open}`,
+      start: start.toISOString(), end: end?.toISOString() ?? null,
+    });
+  }
+
+  if (area === undefined || area === "yonkers") {
+    // Same room and pin as the December open mic, 445 W 238th St.
+    const place = { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 };
+    const calendar = "https://www.anbealbochtcafe.com/events-programs";
+    gig("micic", "2026-12-16", 1200, 1350, {
+      place, title: "Hear Alma Micic sing with the Riverdale Jazz Series",
+      admission: "ticket", url: calendar + "/riverdale-jazz-series-wrale-micic",
+      tip: "Rale Micic, Tom Beckham and Alex Claffy join her. Use the café’s ticket link for the price and check age rules.",
+      evidence: "The venue lists this Wednesday show from 8 to 10:30 pm and links to Riverdale Music Studio ticketing.",
+    });
+
+    for (const [date, start] of [
+      ["2026-12-17", 1200], ["2026-12-19", 840], ["2026-12-19", 1200], ["2026-12-20", 840],
+    ] as const) {
+      gig("poor-mouth", date, start, start + 75, {
+        place, title: "Catch Poor Mouth Theatre’s Sleeping Beauty pantomime",
+        kinds: ["theatre"], forKids: true, minAge: 0, admission: "ticket", price: { min: 20, currency: "USD" },
+        url: "https://www.zeffy.com/en-US/ticketing/sleeping-beauty-panto",
+        tip: "Choose the right 75-minute show. Ages 13+ pay $20, kids 12 and under $15. One adult and one child cost $35.",
+        evidence: "Poor Mouth Theatre Company lists both ticket tiers. Performance dates and times at " + calendar,
+      });
+    }
+
+    for (const [date, slug, start, end, title] of [
+      ["2026-12-20", "6swg4t9nsdntdk7hsxbktznkeshlgm", 930, 1110, "Hear Irish tunes with Lindsey Ceitinn and Michelle Bergin"],
+      ["2026-12-20", "fm-collective", 1200, 1320, "Catch FM Collective’s Sunday night set"],
+      // Artist background at https://ewharrismusic.com/about
+      ["2026-12-23", "ew-harris-5", 1200, 1320, "Hear synth and guitar songwriter E.W. Harris in Riverdale"],
+      ["2026-12-24", "john-shannon-walsh-christmas-eve-spectacular", 1200, 1350, "Spend Christmas Eve with John and Shannon Walsh"],
+      ["2026-12-26", "quebecois-session-1-4pm", 780, 960, "Listen in on a Québécois music session"],
+      ["2026-12-26", "the-mangles-4", 1200, 1320, "See The Mangles at a Riverdale pub"],
+      ["2026-12-27", "b4lf68dp2p2wps52p4r9amnmetbsey", 930, 1110, "Hear Irish tunes with Lindsey Ceitinn and Michelle Bergin"],
+      ["2027-01-02", "rob-armas-trio", 1200, 1320, "Catch the Rob Armas Trio up close in Riverdale"],
+      ["2027-01-04", "yk5ewyda99p6wx4xz3y7gnn9djbbfy", 1200, 1439, "Hear Cover Collective play a Monday night set"],
+      ["2027-01-09", "robert-mitchell", 1200, 1320, "Catch the Robert Mitchell Trio at an Irish café"],
+      ["2027-01-22", "jamesons-revenge", 1200, 1380, "Spend a Friday night with Jameson’s Revenge"],
+    ] as const) {
+      gig("riverdale", date, start, end, {
+        place, title, url: calendar + "/" + slug,
+        tip: "Call 718-884-7127 about the cover, age rules and seats. Look for the café at 445 W 238th Street.",
+        evidence: "An Beal Bocht lists a dated performance and finish but does not state a cover or age limit.",
+      });
+    }
+
+    for (const [day, slug] of [
+      ["05", "3nwf5tn4762enpgrzmkjjdscxd27s7"], ["12", "wa35hmm5zmwme8rhdrry8xepay5677"],
+      ["19", "ysb6jkjpmawfm582wjsagj4xxwh68c"], ["26", "3w5dcrzwmhhwhzsphx6y5a6r56kwpd"],
+    ] as const) {
+      gig("open-mic", "2027-01-" + day, 1260, 1439, {
+        place, title: "Catch Eric Sullivan’s open mic in Riverdale", kinds: ["live_music", "nightlife"],
+        url: calendar + "/" + slug,
+        tip: "Call 718-884-7127 for the cover and age rules. If you want to play, ask when the sign-up list opens.",
+        evidence: "The café lists the Tuesday mic from 9 to 11:59 pm. Performer slots are unconfirmed.",
+      });
+    }
+    gig("bennett", "2027-01-06", 1200, 1320, {
+      place, title: "Play pub trivia with Rob Bennett", kinds: ["games", "nightlife"],
+      url: calendar + "/b3ccak37b7ytblzeaxee6rbz2x352s",
+      tip: "Call 718-884-7127 to check team sizes, entry fees and age rules before the first round.",
+      evidence: "The café lists a two-hour trivia night on Wednesday, January 6.",
+    });
+  }
+
+  if (area === undefined || area === "bronxville") {
+    // OSM node 9349639203, 580 Gramatan Avenue, Fleetwood.
+    const place = { name: "The Bayou", lat: 40.9261812, lon: -73.8357969 };
+    const base = "https://www.bayourestaurantny.com/event/";
+    for (const [day, slug, title] of [
+      ["19", "post-road-band-the-bayou-2", "See Post Road Band play in a Cajun roadhouse"],
+      ["26", "achievers-the-bayou", "Dance to Achievers’ Grateful Dead tribute in Fleetwood"],
+    ] as const) {
+      gig("bayou", "2026-12-" + day, 1260, null, {
+        place, title, price: { min: 10, currency: "USD" }, url: base + slug + "/",
+        tip: "The cover is $10. Call 914-668-2634 about seating, age rules and the last set.",
+        evidence: "The Bayou advertises a 9 pm Saturday start and $10 admission. No finish or booking requirement listed.",
+      });
+    }
+    gig("popa-chubby", "2026-12-31", 1230, null, {
+      place, title: "Ring in the new year with Popa Chubby’s six-piece blues band",
+      admission: "ticket", price: { min: 25, currency: "USD" },
+      url: base + "new-years-eve-bash-featuring-popa-chubby-the-bayou/",
+      tip: "Check fees and age rules on the $25 ticket. Call 914-668-2634 separately to reserve a table for dinner.",
+      evidence: "The Bayou lists tickets, a special dinner menu and limited seating for its 8:30 pm New Year’s Eve party.",
+    });
+  }
+
+  if (area === undefined || area === "white_plains") {
+    // The room adjoining the Capitol Theatre, OSM relation 12045867, Port Chester.
+    const place = { name: "Garcia’s at the Capitol Theatre", lat: 41.001681, lon: -73.6652268 };
+    const tickets = "https://www.ticketmaster.com/";
+    for (const [date, act, id, title] of [
+      // Band biography at https://www.stellabluesband.net/about
+      ["2026-12-23", "stella-blues-band", "1D006564CEEA366D", "Catch Stella Blue’s Band playing the Grateful Dead"],
+      ["2026-12-26", "sweet-n-meaty", "1D00655ED08A484C", "Catch Sweet n’ Meaty on the Saturday after Christmas"],
+      ["2027-01-07", "the-dave-matthews-tribute-band", "1D006557016A667F", "Sing along with The Dave Matthews Tribute Band"],
+      ["2027-01-09", "the-moonrise-cartel", "1D00655EC38A3FB4", "Hear The Moonrise Cartel and Unruly Mane in one night"],
+      ["2027-01-14", "kovac-brothers", "1D006571F33A4653", "See the Kovac Brothers play a Thursday club show"],
+      ["2027-01-21", "sugar-house", "1D006583EFE86521", "Catch Sugar House’s Thursday set in Port Chester"],
+      // Venue biography at https://www.thecapitoltheatre.com/garcias-at-the-capitol-theatre/events/detail/the-ledbetters
+      ["2027-01-29", "the-ledbetters", "1D00657097811C16", "Hear The Ledbetters take on Pearl Jam at Garcia’s"],
+      ["2027-01-30", "liquorcake-kaintuck", "1D006588AD6C47FC", "Catch Liquorcake and Kaintuck on one bill"],
+    ] as const) {
+      const stamp = date.slice(5) + "-" + date.slice(0, 4);
+      gig(id, date, 1200, null, {
+        place, title, minAge: 21, admission: "ticket",
+        url: `${tickets}${act}-port-chester-new-york-${stamp}/event/${id}`,
+        tip: "Use the Garcia’s entrance beside the main theatre. Doors at 7 for an 8 pm show. Bring valid ID, 21+. Check ticket fees.",
+        evidence: "Garcia’s ticket page lists doors, show time and the ID requirement. No verified finish or price.",
+      });
+    }
+    for (const [day, artist, slug, id] of [
+      ["09", "Bob Marley", "bob-marley", "1D006572A943393B"],
+      ["30", "Grateful Dead", "grateful-dead", "1D006572A948393E"],
+    ] as const) {
+      gig(id, "2027-01-" + day, 720, 780, {
+        place, title: `Dance to ${artist} songs at a live show for kids`,
+        forKids: true, minAge: 0, admission: "ticket",
+        url: `${tickets}the-music-of-${slug}-for-port-chester-new-york-01-${day}-2027/event/${id}`,
+        tip: "Aim for 11:30 doors. The band plays for an hour with movement games. Ages 1 and under free. Check other tickets.",
+        evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms one hour and free admission through age one. https://therockandrollplayhouse.com/faq",
+      });
+    }
+  }
+  return events.sort((a, b) => a.start.localeCompare(b.start));
+}

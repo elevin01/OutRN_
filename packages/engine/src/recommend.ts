@@ -1,3 +1,4 @@
+import { estimateTravel } from "@outrn/core";
 import { maxTravelFor } from "./destination.js";
 import { markDetours } from "./detour.js";
 import type { Candidate, CategoryPolicy, Evaluation, RequestContext, Shortlist } from "./types.js";
@@ -13,9 +14,15 @@ import { selectShortlist } from "./select.js";
  * fixtures and the backtest can replay thousands of contexts in-process.
  */
 
+function walkingWeather(ctx: RequestContext): boolean {
+  const { rainy, cold, hot } = readWeather(ctx.weather);
+  return !rainy && !cold && !hot && !(ctx.weather && ctx.weather.temperatureF >= WEATHER_LIMITS.hotF);
+}
+
 export function evaluateAll(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>): Evaluation[] {
   const fallback: CategoryPolicy = { category: "other", minUsefulMinutes: 45, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "browse" };
   const weights = tasteWeights(ctx);
+  const compareWalk = ctx.mode === "drive" && !ctx.requireWheelchair && walkingWeather(ctx);
   // Events only: places are not candidates at all, so nothing about them is weighed or logged.
   const pool = ctx.eventsOnly ? candidates.filter((c) => c.kind === "occurrence") : candidates;
   const evals: Evaluation[] = pool.map((c) => {
@@ -27,8 +34,23 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
     if (f.class === "ineligible" || !f.timing || ageDoubt) {
       return { candidate: c, class: "ineligible", excludedBy: f.excludedBy ?? "AGE_RESTRICTED", reasons: f.reasons, unresolved: f.unresolved, timing: f.timing, scores: { evidence: 0, fit: 0, appeal: 0, novelty: 0 }, cta: null, price: f.price };
     }
+    // Propagate the same per-person quote to card text, the API and saved snapshots.
+    if (f.visitPrice) c = { ...c, facts: { ...c.facts, price: f.visitPrice } };
     const { scores, extraReasons, dayPart, tasteLead } = scoreCandidate(c, ctx, f, policy, maxTravelFor(c, ctx), weights);
-    return { candidate: c, class: f.class, excludedBy: null, reasons: [...f.reasons, ...extraReasons], unresolved: f.unresolved, timing: f.timing, scores, cta: f.cta, price: f.price, dayPart, tasteLead };
+    // A station café may be across the platform. Preserve the requested
+    // drive and its parking budget. Offer a walking estimate only when the
+    // same visit passes every gate on foot, including the trip back.
+    let walkMinutes: number | undefined;
+    if (compareWalk && f.class === "ready" && extraReasons.includes("OUTING_IDEA") &&
+        f.timing.departAt.getTime() === ctx.now.getTime() && !f.visitPrice) {
+      const minutes = estimateTravel(ctx.origin, c.point, "walk").minutes;
+      if (minutes > 0 && minutes <= 12 && minutes + (ctx.budget === "free" ? 0 : 3) <= f.timing.travel.minutes) {
+        const walk = evaluateFeasibility(c, { ...ctx, mode: "walk" }, policy);
+        if (walk.class === "ready" && walk.timing && walk.timing.departAt.getTime() === ctx.now.getTime() &&
+            walk.timing.usefulMinutes >= f.timing.usefulMinutes) walkMinutes = minutes;
+      }
+    }
+    return { ...(walkMinutes && { walkMinutes }), candidate: c, class: f.class, excludedBy: null, reasons: [...f.reasons, ...extraReasons], unresolved: f.unresolved, timing: f.timing, scores, cta: f.cta, price: f.price, dayPart, tasteLead };
   });
   markLikelyOpen(evals, openShares(candidates, policies, fallback.minUsefulMinutes));
   markDetours(evals, ctx);
@@ -45,8 +67,7 @@ export function recommend(candidates: Candidate[], ctx: RequestContext, policies
   const end = Math.min(deadlineOf(ctx).getTime(), ctx.backBy?.getTime() ?? Infinity);
   const remaining = end - ctx.now.getTime();
   if (remaining <= 0 || remaining > 90 * 60_000) return result;
-  const { rainy, cold, hot } = readWeather(ctx.weather);
-  if (rainy || cold || hot || (ctx.weather && ctx.weather.temperatureF >= WEATHER_LIMITS.hotF)) return result;
+  if (!walkingWeather(ctx)) return result;
 
   const walking: RequestContext = { ...ctx, mode: "walk" };
   const onFoot = selectShortlist(evaluateAll(candidates, walking, policies), walking, opts);

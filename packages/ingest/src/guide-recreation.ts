@@ -13,6 +13,8 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     hours: "Mo 13:00-17:30,21:30-24:00; Tu 09:00-18:00,21:30-24:00; We 09:00-17:00,21:30-24:00; " +
       "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00",
     through: "2026-12-23", admission: "reservation_available", minimum: 60,
+    date: "One lane for an hour and two shoe rentals cost $69.50–74.50 cash. Card costs more. Check lanes at 914-969-5592.",
+    solo: "Call 914-969-5592 for an open lane. One hour with shoes costs $61.75–66.75 cash. Card costs more.",
     tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
   },
   {
@@ -53,6 +55,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     sources: ["https://pinebrookfitness.com/the-rock-club/"],
     hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00",
     through: "2026-12-23", admission: "walk_in", minAge: 14, price: { min: 22 },
+    date: "Start on the short walls after an intro. Sign waivers first. Both renting shoes adds $12. Ages 14+ unguided.",
     tip: "Try the short bouldering walls after a quick intro at the desk. Ages 14+ unguided. Sign the waiver first. Shoe rental is $6.",
   },
   {

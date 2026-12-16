@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromLocal, isDrinkTitle, type Category } from "@outrn/core";
+import { fromLocal, isDrinkTitle, validateFactValue, type Category } from "@outrn/core";
 import { conditionsFor, waitFloorMinutes } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { weatherCondition } from "./forecast.js";
@@ -2968,6 +2968,74 @@ describe("variety and refresh on Now", () => {
     show.occurrence!.title = "Pop-up band";
     show.occurrence!.status = "sold_out";
     expect(ids(recommend(pool, evening(), POLICIES).items)).toContain("Pub");
+  });
+
+  it("makes a linked neighborhood gig worth checking without inventing a cover", () => {
+    const show = concert(fromLocal("2026-10-03", 21 * 60, TZ));
+    show.category = "event_site";
+    show.facts.event_kind = { ...show.facts.name!, value: { interests: ["live_music"] } };
+    delete show.facts.price;
+    delete show.facts.admission;
+    show.facts.outing_tip = { ...show.facts.name!, sources: ["local_guide"], value: { text: "Call the room for a cover." } };
+    const choices = (over: Partial<RequestContext>) => recommend([...meals(), show], evening(over), POLICIES).items;
+    expect(choices({}).find((e) => e.candidate.id === "Gig")).toMatchObject({
+      class: "check_first", unresolved: ["ADMISSION_UNKNOWN"], price: { unknown: true },
+    });
+    expect(choices({ seenIds: ["Thai", "Indian", "Ethiopian"] })[0]!.candidate.id).toBe("Gig");
+    expect(ids(choices({ seenIds: ["Gig"] }))).not.toContain("Gig");
+    expect(ids(choices({ budget: "free" }))).not.toContain("Gig");
+    expect(ids(choices({ mood: "food" }))).not.toContain("Gig");
+    show.facts.website!.conflict = true;
+    expect(ids(choices({}))).not.toContain("Gig");
+  });
+
+  it("offers a practical walk beside a nearby drive without changing the plan or ignoring weather", () => {
+    const stop = workshop("Studio", "jewelry_design", "walk_in");
+    const drive = (over: Partial<RequestContext> = {}) => one(stop, afternoon({ mode: "drive", parkingBufferMinutes: 10, ...over }));
+    const e = drive();
+    expect(e.timing!.travel.mode).toBe("drive");
+    expect(e.walkMinutes).toBe(one(stop, afternoon()).timing!.travel.minutes);
+    expect(reasonNotes(e, TZ).find((n) => n.code === "OUTING_IDEA")!.text).toContain("on foot from your start");
+    expect(drive({ weather: { temperatureF: 50, precipProbability: 95 } }).walkMinutes).toBeUndefined();
+    expect(drive({ weather: { temperatureF: 33, precipProbability: 0 } }).walkMinutes).toBeUndefined();
+    stop.facts.wheelchair = { ...stop.facts.name!, value: { value: "yes" } };
+    expect(drive({ requireWheelchair: true }).walkMinutes).toBeUndefined();
+    stop.facts.opening_hours!.value = { osm: "Mo-Su 14:30-22:00" };
+    expect(drive().walkMinutes).toBeUndefined();
+  });
+
+  it("keeps visit minutes integral for a 75-minute performance", () => {
+    const performance = concert(fromLocal("2026-10-03", 21 * 60 + 15, TZ));
+    performance.category = "event_site";
+    const e = one(performance, evening());
+    expect(e.timing!.visit.minMinutes).toBe(38);
+    expect(e.timing!.visit.typicalMinutes).toBe(75);
+  });
+
+  it("uses the actual rate for a pair at the possible start times, without changing group prices", () => {
+    const room = workshop("Escape", "escape_game", "reservation");
+    const price = { currency: "USD", basis: "per_person", min: 28.99, max: 49.99,
+      forTwo: { standard: 44.99, peak: 49.99, peakAfterHour: [{ weekday: 5, hour: 17 }] } };
+    room.facts.price = { ...room.facts.name!, value: price };
+    room.facts.outing_tip!.value = { text: "Pick a room.", date: "Work in pairs.", family: "Play with an adult." };
+    const quote = (at: string, budget?: number) => one(room, ctx("2026-12-18 " + at, 150, { company: "date", budget }));
+    const tip = (e: Evaluation, company: RequestContext["company"]) => reasonNotes(e, TZ, company).find((n) => n.code === "OUTING_IDEA")!.text;
+    expect(tip(quote("13:00"), "date")).toContain("From $89.98 for two.");
+    expect(quote("13:00", 35).excludedBy).toBe("OVER_BUDGET");
+    expect(quote("16:00", 46).unresolved).toContain("PRICE_UNKNOWN");
+    const peak = quote("16:59");
+    expect(peak.candidate.facts.price!.value).toMatchObject({ min: 49.99, max: 49.99 });
+    expect(validateFactValue("price", peak.candidate.facts.price!.value)).toBeNull();
+    expect(tip(peak, "date")).toContain("Work in pairs.");
+    expect(tip(peak, "date")).toContain("$99.98 for two.");
+    expect(quote("18:00", 46).excludedBy).toBe("OVER_BUDGET");
+    const group = one(room, afternoon({ company: "friends" }));
+    expect(tip(group, "friends")).toContain("Pick a room.");
+    expect(group.candidate.facts.price!.value).toEqual(price);
+    room.facts.price!.conflict = true;
+    expect(quote("18:00", 35).unresolved).toContain("PRICE_UNKNOWN");
+    expect(quote("18:00", 35).reasons).not.toContain("FITS_BUDGET");
+    expect(tip(one(room, afternoon({ company: "family" })), "family")).toContain("Play with an adult.");
   });
 
   it("keeps admission uncertainty and allows a second distinct activity, without lifting skipped interests", () => {

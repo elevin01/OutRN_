@@ -134,6 +134,8 @@ export interface FeasibilityOutcome {
   timing: Timing | null;
   cta: Evaluation["cta"];
   price: Evaluation["price"];
+  /** The applicable price when the headline minimum requires a larger group. */
+  visitPrice?: Candidate["facts"]["price"];
   evidenceConfidence: number;
 }
 
@@ -367,7 +369,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // A long walk-in exhibition can be enjoyed for a half hour. Keep the full
     // allowance for a timed performance, an unknown end or a posted cutoff.
     const flexible = walkInPopUp && o.end && !o.entryCutoff && minutesBetween(o.start, end) >= 120;
-    const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, minutesBetween(o.start, end) * 0.5));
+    const need = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, Math.ceil(minutesBetween(o.start, end) / 2)));
     if (useful < need) return out("NOT_ENOUGH_TIME");
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
@@ -509,6 +511,28 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
 }
 
+/** Evaluate the range of *start times*, not the clock when the search ran.
+ * A higher price that begins during the visit does not change that booking. */
+function priceForTwo(c: Candidate, ctx: RequestContext, t: Timing) {
+  const p = c.facts.price;
+  if (ctx.company !== "date" || c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
+  const v = p.value as { forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const rates = v.forTwo;
+  if (!rates) return;
+  const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
+  const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
+  const firstClock = localClock(t.arrival, c.timezone);
+  const lastClock = localClock(last, c.timezone);
+  const rate = (at: Date) => {
+    const when = localClock(at, c.timezone);
+    return rates.peakAfterHour.some(({ weekday, hour }) =>
+      weekday === when.weekday && at > fromLocal(when.date, hour * 60, c.timezone)) ? rates.peak : rates.standard;
+  };
+  const min = firstClock.date === lastClock.date ? rate(t.arrival) : rates.standard;
+  const max = firstClock.date === lastClock.date ? rate(last) : rates.peak;
+  return { ...p, value: { currency: "USD", basis: "per_person", min, max } };
+}
+
 function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
   const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; currency: string }>(c, "price");
   if (!p) return { price: { text: "price unknown", isEstimate: false, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
@@ -533,7 +557,12 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");
 
   // Budget
-  const pr = priceOf(c, ctx);
+  const visitPrice = priceForTwo(c, ctx, timing);
+  const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
+  // Only some possible starts fit the cap. Get the actual slot price before sending anyone.
+  if (typeof ctx.budget === "number" && pr.ok === "yes" && ctx.company === "date") {
+    if (visitPrice ? visitPrice.value.max > ctx.budget : (c.facts.price?.value as { forTwo?: unknown })?.forTwo) pr.ok = "unknown";
+  }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
   if (pr.ok === "unknown") {
     if (ctx.budget === "free") return bail("NOT_FREE"); // strict: unknown cannot satisfy "free"
@@ -599,5 +628,5 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
 
   const cls: Evaluation["class"] = unresolved.length ? "check_first" : "ready";
   if (cls === "check_first" && cta === "go") cta = "check";
-  return { class: cls, excludedBy: null, reasons, unresolved, timing, cta, price: pr.price, evidenceConfidence };
+  return { class: cls, excludedBy: null, reasons, unresolved, timing, cta, price: pr.price, ...(visitPrice && { visitPrice }), evidenceConfidence };
 }

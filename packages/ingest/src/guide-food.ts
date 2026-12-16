@@ -9,7 +9,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
       "https://www.northamericanassociation.com/white-plains/biz/t-swirl-crepe-151-mamaroneck-ave/"],
     hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45",
     through: "2026-12-23", admission: "walk_in",
-    tip: "Pick the Lychee Romantic for rose custard and pistachio, or the Matcha Azuki Bean for green tea gelato.",
+    tip: "At 151 Mamaroneck, try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). The pair runs $26 before tax.",
   },
   {
     key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
@@ -26,11 +26,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     lat: 40.7190765, lon: -73.9881143, pin: "LES capture, OpenStreetMap node 13069249663",
     url: "https://www.fanszechuan.com/",
     sources: ["https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
+      "https://pos.chowbus.com/online-ordering/store/restaurant/15570",
       "https://www.openstreetmap.org/node/13069249663"],
     hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
     through: "2026-12-23", admission: "walk_in",
-    solo: "Try the dan dan noodles. Stir from the bottom to pull the chili sauce through the whole bowl.",
-    tip: "Go for dan dan noodles and wontons in chili garlic sauce. Share a bowl of each and compare which has more kick.",
+    solo: "Order the dan dan noodles with minced pork (about $11). Stir from the bottom to coat them in chili sauce.",
+    tip: "Split dan dan noodles with minced pork and chili-garlic wontons at 103 Essex. About $21–22 before tax and tip.",
   },
   {
     key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",
@@ -48,7 +49,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://www.bxvlcoffeehouse.com/"],
     hours: "Th-Sa 17:30-24:00",
     through: "2026-12-23", admission: "walk_in",
-    tip: "Find the lantern on the north side of the train station. Go inside for cocktails and tapas. Last call is 11:15pm.",
+    tip: "Look for the lantern at Bronxville station’s north entrance. Walk-ins only for tapas and cocktails. Last call 11:15pm.",
   },
   {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
@@ -58,7 +59,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     // Use only the hours in the current capture. Sunday late seating varies.
     hours: "Mo-Th 08:00-22:15; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-22:15",
     through: "2026-12-23", admission: "walk_in",
-    tip: "Try half a pastrami on rye with matzo ball soup. Keep your ticket until you pay, even if you share a sandwich.",
+    tip: "Get half a pastrami on rye with matzo ball soup for $27.95 before tax. Keep every ticket until you pay, even if sharing.",
   },
   {
     key: "opus_lobby_lounge", area: "white_plains", name: "The Opus Lobby Lounge", category: "restaurant",

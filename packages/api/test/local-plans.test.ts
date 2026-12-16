@@ -126,6 +126,13 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(counter?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-19T03:00:00.000Z" }));
   }, 30_000);
 
+  it("retires the former Market Line beer bar even after overlapping area imports", async () => {
+    const { rows } = await db.query(`select v.publish_state from facts f join venues v on v.id = f.subject_id
+      where f.source_id = 'local_guide' and f.source_record = 'closure:osm:node/7191405785'
+        and f.superseded_at is null and f.value->>'status' = 'closed_permanently'`);
+    expect(rows).toEqual([{ publish_state: "excluded" }]);
+  });
+
   it("keeps the closed City Center bookstore out of a downtown date without closing other branches", async () => {
     const now = new Date("2026-12-19T00:00:00Z");
     const request = RecommendationRequest.parse({
@@ -133,7 +140,12 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
       windowMinutes: 60, travelMode: "walk", backBy: new Date(+now + 60 * 60_000).toISOString(),
     });
     const { items } = await search(db, request, { clock: () => now });
-    expect(items.some((i) => i.name === "T-swirl Crêpe")).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    // This is a closure guard, not a pin on the first page's ranking. New
+    // nearby activities can displace the crepe shop without closing it.
+    const { shortlist } = await runEngine(db, request, { clock: () => now, persist: false });
+    const eligible = shortlist.all.filter((e) => e.class !== "ineligible");
+    expect(eligible.some((e) => e.candidate.name === "T-swirl Crêpe")).toBe(true);
     expect(items.some((i) => /barnes.*noble/i.test(i.name))).toBe(false);
     const { rows } = await db.query(`select f.source_record from facts f join venues v on v.id = f.subject_id
       where f.source_id = 'local_guide' and f.attribute = 'business_status' and f.superseded_at is null

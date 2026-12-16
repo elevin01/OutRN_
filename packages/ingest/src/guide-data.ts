@@ -1,5 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
+import { WESTCHESTER } from "./guide-westchester.js";
+import { ESSEX } from "./guide-essex.js";
 import { CRAFT_GUIDE } from "./guide-crafts.js";
 import { RECREATION_GUIDE } from "./guide-recreation.js";
 import { QUICK_GUIDE } from "./guide-quick.js";
@@ -14,6 +16,8 @@ export const GUIDE: GuideVenue[] = [
   ...RECREATION_GUIDE,
   ...SHORT_GUIDE,
   ...QUICK_GUIDE,
+  ...ESSEX,
+  ...WESTCHESTER,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",
@@ -22,6 +26,7 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 19,
     minimum: 30,
+    date: "A half-hour lane and shoes for two cost $58 Sun–Wed or $66 Thu–Sat. Walk in with physical ID. 21+ from 7pm.",
     solo: "Ask the wait for a half-hour lane. With shoes, $50 Sun–Wed or $58 Thu–Sat. Physical ID. 21+ from 7pm.",
     tip: "Walk in for a lane, up to six. $42 Sun–Wed or $50 Thu–Sat per half hour, plus $8 shoes each. Physical ID. 21+ from 7pm.",
   },
@@ -49,6 +54,7 @@ export const GUIDE: GuideVenue[] = [
     through: "2026-12-23",
     admission: "walk_in",
     solo: "Try to finish the 18 glow-in-the-dark holes with no more than three shots each. Find the course upstairs at Ridge Hill.",
+    family: "Go upstairs at Ridge Hill. Let the kids invent a trick shot at each of 18 glowing holes. Check discounts at the desk.",
     tip: "Play 18 glow-in-the-dark holes upstairs at Ridge Hill. Lowest score picks the arcade game. Bring ID for eligible discounts.",
     price: { min: 16 },
     typical: 60,
@@ -105,7 +111,9 @@ export const GUIDE: GuideVenue[] = [
     through: "2026-12-31",
     admission: "reservation_available",
     solo: "Ask for a solo arcade game when booking one VR station. Arrive 15 min early. Training takes 10 min. Ages 8+.",
-    tip: "Run a sandwich shop together in Cook Out. Book one VR station each. Arrive 15 min early. Training takes 10 min. Ages 8+.",
+    friends: "Play Cook Out. $25.99 each for 20 min + 10 min training. Arrive 15 min early. Garage across Church St. Ages 8+.",
+    date: "Book two Cook Out stations. 10 min training, 20 min play. Arrive 15 min early. Garage across Church St. Ages 8+.",
+    tip: "Run a sandwich shop in Cook Out. Book one VR station each. Arrive 15 min early. 10 min training + 20 min play. Ages 8+.",
     minAge: 8,
     price: { min: 25.99, max: 75.99 },
     minimum: 30, leadMinutes: 15,
@@ -125,7 +133,10 @@ export const GUIDE: GuideVenue[] = [
     through: "2026-12-23",
     admission: "reservation",
     tip: "Book an hour-long escape for 2–8. Arrive 15 min early. Best for ages 10+. Kids 14 and under need a paying adult.",
-    price: { min: 28.99, max: 49.99 },
+    date: "Book a private escape for two. Arrive 15 min early. Prices rise after 5pm Fri and noon Sat, plus tax.",
+    price: { min: 28.99, max: 49.99, forTwo: {
+      standard: 44.99, peak: 49.99, peakAfterHour: [{ weekday: 5, hour: 17 }, { weekday: 6, hour: 12 }],
+    } },
     minimum: 60, requiresGroup: true, leadMinutes: 15,
   },
   {

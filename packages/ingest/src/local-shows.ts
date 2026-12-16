@@ -1,3 +1,4 @@
+import { neighborhoodGigs } from "./neighborhood-gigs.js";
 import { fromLocal } from "@outrn/core";
 import type { EventInput } from "./events.js";
 
@@ -194,6 +195,12 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2027-01-03"], 16, 40, "Pick an early Sunday set.");
     sets("mathis-picard-trio", "Hear Mathis Picard’s piano trio",
       ["2027-01-08", "2027-01-09"], 19, 35, "Listen for classical runs in the jazz set.");
+    sets("gabrielle-cavassa", "Hear Gabrielle Cavassa sing from Diavola",
+      ["2027-01-15", "2027-01-16"], 19, 40, "Try the KeyBank lot on Dixon Street.");
+    sets("eileina-dennis", "Hear Eileina Dennis sing a Sunday jazz set",
+      ["2027-01-17"], 16, 25, "Look for free parking in Lot 5.");
+    sets("benny-green-3", "Watch Benny Green and Aaron Diehl trade phrases on two grand pianos",
+      ["2027-01-23"], 19, 35, "Try Lot 5 on McKeel after 6.");
     show("janeway", "2027-01-03", 20 * 60, 22 * 60, {
       place, title: "Sit in or listen at David Janeway’s open jazz jam",
       kinds: ["live_music"], minAge: 0, price: { free: true },
@@ -254,5 +261,6 @@ export function localShows(now: Date, area?: string): EventInput[] {
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
   }
+  events.push(...neighborhoodGigs(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
