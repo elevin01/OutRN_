@@ -302,6 +302,8 @@ export interface Scores {
 }
 
 export interface Evaluation {
+  /** A comparison for nearby drives. Never changes the requested itinerary. */
+  walkMinutes?: number;
   candidate: Candidate;
   class: ResultClass;
   excludedBy: ExclusionCode | null;

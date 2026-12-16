@@ -2989,6 +2989,21 @@ describe("variety and refresh on Now", () => {
     expect(ids(choices({}))).not.toContain("Gig");
   });
 
+  it("offers a practical walk beside a nearby drive without changing the plan or ignoring weather", () => {
+    const stop = workshop("Studio", "jewelry_design", "walk_in");
+    const drive = (over: Partial<RequestContext> = {}) => one(stop, afternoon({ mode: "drive", parkingBufferMinutes: 10, ...over }));
+    const e = drive();
+    expect(e.timing!.travel.mode).toBe("drive");
+    expect(e.walkMinutes).toBe(one(stop, afternoon()).timing!.travel.minutes);
+    expect(reasonNotes(e, TZ).find((n) => n.code === "OUTING_IDEA")!.text).toContain("on foot from your start");
+    expect(drive({ weather: { temperatureF: 50, precipProbability: 95 } }).walkMinutes).toBeUndefined();
+    expect(drive({ weather: { temperatureF: 33, precipProbability: 0 } }).walkMinutes).toBeUndefined();
+    stop.facts.wheelchair = { ...stop.facts.name!, value: { value: "yes" } };
+    expect(drive({ requireWheelchair: true }).walkMinutes).toBeUndefined();
+    stop.facts.opening_hours!.value = { osm: "Mo-Su 14:30-22:00" };
+    expect(drive().walkMinutes).toBeUndefined();
+  });
+
   it("keeps visit minutes integral for a 75-minute performance", () => {
     const performance = concert(fromLocal("2026-10-03", 21 * 60 + 15, TZ));
     performance.category = "event_site";

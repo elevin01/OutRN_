@@ -49,7 +49,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://www.bxvlcoffeehouse.com/"],
     hours: "Th-Sa 17:30-24:00",
     through: "2026-12-23", admission: "walk_in",
-    tip: "Already at Bronxville station? Walk to the lantern on the north side for tapas and cocktails. Last call 11:15pm.",
+    tip: "Look for the lantern at Bronxville station’s north entrance. Walk-ins only for tapas and cocktails. Last call 11:15pm.",
   },
   {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",

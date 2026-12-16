@@ -166,7 +166,8 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
     const tailored = company && idea[company === "alone" ? "solo" : company];
     const suggestion = tailored || idea.text;
     if (!fits) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
-    add("OUTING_IDEA", (fits ? session.text : suggestion + timingAdvice) + pair);
+    const walk = e.walkMinutes ? ` About ${e.walkMinutes} min on foot from your start. Driving time includes parking.` : "";
+    add("OUTING_IDEA", (fits ? session.text : suggestion + timingAdvice) + pair + walk);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {
