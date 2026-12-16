@@ -1,7 +1,7 @@
 import { RecommendationRequest, RecommendationResponse, type RecommendationItem, type RecommendationsBody, type ResolvedRequest } from "@outrn/contracts";
-import { destinationMaxTravel, minutesBetween } from "@outrn/core";
+import { destinationMaxTravel } from "@outrn/core";
 import { findArea, type Queryable, type ServiceAreaRow } from "@outrn/db";
-import { loadCandidates, loadPolicies, MAX_OFFSET, WEATHER_SOURCE, persistRun, pruneRuns, recommend, type Candidate, type Shortlist } from "@outrn/engine";
+import { includeParkAliases, loadCandidates, loadPolicies, loadWeather, MAX_OFFSET, WEATHER_SOURCE, persistRun, pruneRuns, recommend, type Candidate, type Shortlist } from "@outrn/engine";
 import { PAGE_SIZE, SNAPSHOT_RETENTION_HOURS, SNAPSHOT_TTL_MINUTES } from "../config.js";
 import { ApiProblem, isUuid } from "../errors.js";
 import { sourcesOf, toItem } from "../map/item.js";
@@ -12,6 +12,8 @@ import { resolveRequest, type InternalOverrides, type ResolvedContext } from "./
 export interface ServiceOptions {
   /** Wall clock; injectable so tests and fixtures are deterministic. */
   clock?: () => Date;
+  /** Only a fresh search can include the venue index. Cursors never repeat it. */
+  includeReadyVenuePages?: boolean;
   overrides?: InternalOverrides;
 }
 
@@ -24,13 +26,34 @@ export interface EngineRun extends ResolvedContext {
 
 /** Resolve, load, run the engine and record the run. Shared by the public API, ops and the CLI. */
 export async function runEngine(q: Queryable, request: RecommendationRequest, opts: ServiceOptions & { persist?: boolean } = {}): Promise<Omit<EngineRun, "runId"> & { runId: string | null }> {
-  const clock = opts.clock ?? (() => new Date());
-  const resolved = await resolveRequest(q, request, clock(), opts.overrides);
+  const now = opts.clock?.() ?? new Date();
+  const resolved = await resolveRequest(q, request, now, opts.overrides);
   const { ctx, area } = resolved;
   const started = Date.now();
-  const windowEnd = new Date(ctx.now.getTime() + request.windowMinutes * 60_000);
-  const [candidates, policies] = await Promise.all([loadCandidates(q, ctx.origin, ctx.mode, ctx.now, windowEnd, ctx.maxTravelMinutes, ctx.parkingBufferMinutes, ctx.maxTravelMinutes ?? destinationMaxTravel(ctx.mode, minutesBetween(ctx.now, windowEnd))), loadPolicies(q)]);
-  const shortlist = recommend(candidates, ctx, policies, { size: PAGE_SIZE, offset: 0 });
+  const loadWindow = (minutes: number) => loadCandidates(
+    q, ctx.origin, ctx.mode, ctx.now, new Date(ctx.now.getTime() + minutes * 60_000),
+    ctx.maxTravelMinutes, ctx.parkingBufferMinutes, ctx.maxTravelMinutes ?? destinationMaxTravel(ctx.mode, minutes),
+  );
+  const [candidates, policies] = await Promise.all([loadWindow(request.windowMinutes), loadPolicies(q)]);
+  const page = { size: PAGE_SIZE, offset: 0 };
+  const shortlist = recommend(candidates, ctx, policies, page);
+
+  // Preview only an empty, flexible free hour. A longer window can load new events
+  // and change the forecast. Never mix its candidates or weather into this plan.
+  if (!shortlist.items.length && ctx.budget === "free" && ctx.windowMinutes === 60 &&
+      !ctx.endAt && !ctx.backBy && !ctx.eventsOnly && !resolved.resolved.atIsExplicit) {
+    const [expanded, weather] = await Promise.all([loadWindow(120), loadWeather(q, area.id, ctx.now, 120, now)]);
+    const preview = recommend(expanded, { ...ctx, windowMinutes: 120, weather: weather ?? null }, policies, page);
+    const history = new Set(includeParkAliases(expanded, [...(ctx.seenIds ?? []), ...(ctx.dismissedIds ?? [])]));
+    const admits = preview.items.filter(({ candidate, class: status, dayPart }) =>
+      status === "ready" && dayPart !== "off" && !history.has(candidate.id) && !history.has(candidate.venueId),
+    ).length;
+    if (admits) {
+      const options = shortlist.relaxations.filter((r) => r.code !== "more_time");
+      options.splice(options[0]?.code === "walk_instead" ? 1 : 0, 0, { code: "try_two_hours", text: "try 2 hours", admits });
+      shortlist.relaxations = options.slice(0, 3);
+    }
+  }
   const durationMs = Date.now() - started;
   const runId = opts.persist === false ? null : await persistRun(q, area.id, ctx, shortlist, durationMs);
   return { ...resolved, candidates, shortlist, durationMs, runId };
@@ -105,6 +128,18 @@ function areaOf(a: ServiceAreaRow): RecommendationResponse["area"] {
   return { id: a.slug, name: a.name, timezone: a.timezone };
 }
 
+/** Index the already frozen order. The first page is in the response, so skip it. */
+export function readyVenuePages(run: string, items: readonly RecommendationItem[]) {
+  const pages: NonNullable<RecommendationResponse["page"]["readyVenuePages"]> = [];
+  for (let offset = PAGE_SIZE; offset < items.length && offset <= MAX_OFFSET; offset += PAGE_SIZE) {
+    const placeIds = items.slice(offset, offset + PAGE_SIZE)
+      .filter((item) => item.kind === "venue" && item.status === "ready")
+      .map((item) => item.placeId);
+    if (placeIds.length) pages.push({ offset, cursor: encodeCursor({ run, offset }), placeIds });
+  }
+  return pages;
+}
+
 /** A new search: run the engine once, freeze the whole ordered list, answer with its first page. */
 export async function search(q: Queryable, request: RecommendationRequest, opts: ServiceOptions = {}): Promise<RecommendationResponse> {
   const clock = opts.clock ?? (() => new Date());
@@ -114,10 +149,13 @@ export async function search(q: Queryable, request: RecommendationRequest, opts:
   const photos = await loadPhotos(q, venueIds, 3);
   const aerials = await aerialAllowed(q);
   const generatedAt = clock();
+  // Paging uses the frozen order. A restart can use the device's then-current
+  // history, so do not retain a list of cards it saw in this snapshot.
+  const { seenIds: _seen, ...restartRequest } = run.request;
   const snapshot: Snapshot = {
     runId: run.runId!,
     // Stored as used (origin rounded), never as received.
-    request: run.request,
+    request: restartRequest,
     resolved: run.resolved,
     area: areaOf(run.area),
     items: shortlist.ordered.map((e) => toItem(e, ctx, photos.get(e.candidate.venueId), aerials ? aerialOf(e.candidate.point, e.candidate.category) : null)),
@@ -141,7 +179,10 @@ export async function search(q: Queryable, request: RecommendationRequest, opts:
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [snapshot.runId, JSON.stringify(snapshot.request), JSON.stringify(snapshot.resolved), JSON.stringify(snapshot.area), JSON.stringify(snapshot.items), JSON.stringify(snapshot.insufficient), JSON.stringify(snapshot.attributions), snapshot.asOf, generatedAt, snapshot.expiresAt],
   );
-  return pageOf(snapshot, 0);
+  const first = pageOf(snapshot, 0);
+  if (opts.includeReadyVenuePages)
+    first.page.readyVenuePages = readyVenuePages(snapshot.runId, snapshot.items);
+  return first;
 }
 
 /**
@@ -155,7 +196,7 @@ export async function search(q: Queryable, request: RecommendationRequest, opts:
 /**
  * Fields later versions added to items, with what an older search computed for them: none. A 1.2
  * item has no conditions; a 1.3 item names no parking; a 1.4 item has no photos; a 1.5 item lists no
- * cuisines; a 1.6 item lists no diets or features; a 1.8 item lists no interests; a 1.10 item has no
+ * cuisines; a 1.6 item lists no diets or features; a 1.8 item lists no interests; a pre-1.13 item has no
  * aerial photo.
  */
 const ITEM_DEFAULTS: Record<string, unknown> = { conditions: [], parking: null, photos: [], aerial: null, cuisines: [], diets: [], features: [], interests: [] };

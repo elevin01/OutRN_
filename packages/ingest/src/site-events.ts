@@ -1,7 +1,7 @@
-import { isInterest, matchKey, ownValue, type Interest, type LatLon } from "@outrn/core";
+import { isInterest, matchKey, ownValue, websiteUrl, type Interest, type LatLon } from "@outrn/core";
 import { assertSourceAllowed, type Db, type Queryable } from "@outrn/db";
 import { FetchFailed, readCalendar, type CalendarEvent, type CalendarRead, type EventsFeed, type ExtractedEvent, type FirstPartyExtraction } from "@outrn/sources";
-import { CALENDAR_DAYS, calendarEventInput, namesAnotherPlace, OFF_SITE_M, placeOf, type CalendarFeed, type CalendarSkip, type Placed } from "./calendars.js";
+import { CALENDAR_DAYS, calendarEventInput, calendarTitle, namesAnotherPlace, OFF_SITE_M, placeOf, statusPriority, type CalendarFeed, type CalendarSkip, type Placed } from "./calendars.js";
 import { ingestEvents, type EventInput, type EventsSummary, type WrittenEvent } from "./events.js";
 
 /**
@@ -59,13 +59,14 @@ function costOf(e: ExtractedEvent): string | null {
   if (e.free) return "Free";
   const p = e.price;
   if (!p || p.free || p.currency !== "USD" || p.min === undefined || p.min <= 0) return null;
+  if (p.max === null) return `From $${p.min}`;
   return p.max !== undefined && p.max > p.min ? `$${p.min} - $${p.max}` : `$${p.min}`;
 }
 
 /** A page's JSON-LD events as calendar events. */
 export function calendarEventsOf(events: readonly ExtractedEvent[]): CalendarEvent[] {
   return events.map((e) => ({
-    uid: (e.url ?? `${e.title}@${e.start.toISOString()}`).slice(0, 500),
+    uid: (e.url ?? `${calendarTitle(e.title)}@${e.start.toISOString()}`).slice(0, 500),
     title: e.title,
     start: e.start.toISOString(),
     end: e.end && e.end > e.start ? e.end.toISOString() : null,
@@ -74,6 +75,7 @@ export function calendarEventsOf(events: readonly ExtractedEvent[]): CalendarEve
     categories: [...new Set([...e.types.map((t) => ownValue(TYPE_WORDS, t)), ...e.kinds.map((k) => ownValue(INTEREST_WORDS, k))].filter((w): w is string => w !== undefined))],
     url: e.url && /^https:\/\//i.test(e.url) ? e.url : null,
     cancelled: e.status === "cancelled",
+    ...(e.status === "sold_out" ? { soldOut: true as const } : {}),
     recurring: false,
     cost: costOf(e),
     text: "",
@@ -129,6 +131,10 @@ export async function readSiteFeed(feed: EventsFeed, reader: SiteFeedReader, opt
       get: (url, o) => noting(() => reader.text(url, { accept: o.accept, contentTypes: o.contentTypes })),
     },
   );
+  if (feed.inferred && read.complete) {
+    read.complete = false;
+    read.incomplete = "a linked calendar download may list only some events";
+  }
   return { read, ...(slowDown ? { slowDown } : {}) };
 }
 
@@ -138,6 +144,35 @@ export interface SiteEventsSummary {
   withdrawn: number;
   skipped: Partial<Record<CalendarSkip, number>>;
   areas: EventsSummary[];
+}
+
+/** Select before resolving places. Archives and duplicate rows must not spend the site's 200 lookups. */
+export function siteEventWindow(feed: Pick<CalendarFeed, "id" | "venue">, events: readonly CalendarEvent[], now: Date, until: Date) {
+  const eligible = new Map<string, { input: Omit<EventInput, "place">; location: string[] }>();
+  const skipped: SiteEventsSummary["skipped"] = {};
+  for (const event of events) {
+    const input = calendarEventInput(feed, event, now, until);
+    if ("skip" in input) {
+      skipped[input.skip] = (skipped[input.skip] ?? 0) + 1;
+      continue;
+    }
+    // A bad optional link must not invalidate a cancellation (or a show) at write time.
+    if (input.url && !websiteUrl(input.url)) delete input.url;
+    const prior = eligible.get(input.id);
+    if (prior) {
+      skipped.duplicate = (skipped.duplicate ?? 0) + 1;
+      if (statusPriority(input.status) <= statusPriority(prior.input.status)) continue;
+    }
+    eligible.set(input.id, { input, location: event.location });
+  }
+  // calendarEventInput normalized the times to UTC. At a tie, unavailable shows take precedence
+  // over a stale copy of the same show on the home page (possibly with a different UID).
+  const sorted = [...eligible.values()].sort(({ input: a }, { input: b }) =>
+    a.start < b.start ? -1 : a.start > b.start ? 1 : statusPriority(b.status) - statusPriority(a.status),
+  );
+  // Withdrawal is exclusive of the first omitted start, including any tie at the cutoff.
+  const omitted = sorted[SITE_EVENTS_MAX];
+  return { soonest: sorted.slice(0, SITE_EVENTS_MAX), through: omitted ? new Date(omitted.input.start) : until, skipped };
 }
 
 /**
@@ -160,28 +195,23 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
   const memo = new Map<string, Placed | null>();
   const seen = new Set<string>();
   const byArea = new Map<string, EventInput[]>();
+  const { soonest, through, skipped } = siteEventWindow(feed, events, now, until);
+  summary.skipped = skipped;
   const skip = (k: CalendarSkip) => (summary.skipped[k] = (summary.skipped[k] ?? 0) + 1);
-  // A site's soonest SITE_EVENTS_MAX: a venue has dozens a month, and a page is untrusted input.
-  const soonest = [...events].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)).slice(0, SITE_EVENTS_MAX);
-  for (const e of soonest) {
-    const input = calendarEventInput(feed, e, now, until);
-    if ("skip" in input) {
-      skip(input.skip);
-      continue;
-    }
+  for (const { input, location } of soonest) {
     // At the venue, or at another place it names that we know nearby. One it names elsewhere (a
     // touring date, another branch) is left out: a site found for a venue (auto) is nobody's checked
     // word, so it never places an event at another venue either.
     // A loose match of names may take another branch for the venue itself ("New York Comedy Club
     // Upper West Side"): what the event names is checked against the venue's own name all the same.
-    const placed = await placeOf(db, e.location, venue.point, OFF_SITE_M, memo);
+    const placed = await placeOf(db, location, venue.point, OFF_SITE_M, memo);
     const atVenue = !placed || placed.venueId === site.venueId;
-    if ((!atVenue && site.auto) || (atVenue && namesAnotherPlace(e.location, [venue.name]))) {
+    if ((!atVenue && site.auto) || (atVenue && namesAnotherPlace(location, [venue.name]))) {
       skip("elsewhere");
       continue;
     }
     const place = placed ?? own;
-    const twin = `${place.venueId}|${matchKey(input.title)}|${input.start}`;
+    const twin = `${place.venueId}|${matchKey(calendarTitle(input.title))}|${input.start}`;
     if (seen.has(twin)) {
       skip("duplicate");
       continue;
@@ -191,8 +221,10 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
   }
   // The way this job once wrote a site's JSON-LD events: straight into occurrences, keyed by its host.
   const oldKeys = `${site.host.replace(/[\\%_]/g, (c) => `\\${c}`)}:%`;
+  const siteKeys = `${VENUE_EVENTS_SOURCE}:${feed.id.replace(/[\\%_]/g, (c) => `\\${c}`)}/%`;
   // What another source already lists (a library's LibCal feed in calendars, a town's) at the same
-  // place and start is that event: not written twice.
+  // place and start is that event: not written twice. Unless this venue says it is cancelled or
+  // sold out: its own word is kept, and loading gives every listing of the show that status.
   const places = [...new Set([...byArea.values()].flat().map((e) => (e.place as { venue: string }).venue))];
   if (places.length) {
     const listed = await db.query<{ venue_id: string; title: string; start_at: Date }>(
@@ -201,24 +233,38 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
           and (o.recurrence_key is null or (o.recurrence_key not like 'venue_events:%' and o.recurrence_key not like $4 escape '\\'))`,
       [places, now, until, oldKeys],
     );
-    const other = new Set(listed.rows.map((r) => `${r.venue_id}|${matchKey(r.title)}|${r.start_at.toISOString().slice(0, 16)}`));
+    const other = new Set(listed.rows.map((r) => `${r.venue_id}|${matchKey(calendarTitle(r.title))}|${r.start_at.toISOString().slice(0, 16)}`));
+    // A fresh listing from this host must be able to correct its own earlier
+    // cancellation or sell-out, even while another source lists the same show.
+    const priorUnavailable = await db.query<{ venue_id: string; title: string; start_at: Date }>(
+      `select venue_id, title, start_at from occurrences where venue_id = any($1::uuid[])
+        and status in ('cancelled', 'sold_out') and start_at between $2 and $3
+        and (recurrence_key like $4 escape '\\' or recurrence_key like $5 escape '\\')`,
+      [places, now, until, siteKeys, oldKeys],
+    );
+    const correcting = new Set(priorUnavailable.rows.map((r) => `${r.venue_id}|${matchKey(calendarTitle(r.title))}|${r.start_at.toISOString().slice(0, 16)}`));
     for (const [area, list] of byArea) {
-      const kept = list.filter((e) => !other.has(`${(e.place as { venue: string }).venue}|${matchKey(e.title)}|${e.start.slice(0, 16)}`));
+      const kept = list.filter((e) => {
+        const key = `${(e.place as { venue: string }).venue}|${matchKey(calendarTitle(e.title))}|${e.start.slice(0, 16)}`;
+        return e.status === "cancelled" || e.status === "sold_out" || correcting.has(key) || !other.has(key);
+      });
       for (let i = kept.length; i < list.length; i++) skip("duplicate");
       if (kept.length) byArea.set(area, kept);
       else byArea.delete(area);
     }
   }
   for (const [area, list] of byArea) {
-    // An event this job once wrote straight into occurrences, keyed by the site's host, gives way to
-    // the one written now, in the same transaction; one not written now stays as it was.
+    // The venue page and its feed can use different IDs for the same show. Retire an older
+    // copy only for this host, place, title and exact start, after its replacement was written.
     const afterWrite = async (tx: Queryable, written: readonly WrittenEvent[]) => {
-      const now_ = new Set(written.map((w) => `${w.venueId}|${matchKey(w.title)}|${w.start.getTime()}`));
-      const legacy = await tx.query<{ id: string; venue_id: string; title: string; start_at: Date }>(
-        `select id, venue_id, title, start_at from occurrences where venue_id = any($1::uuid[]) and recurrence_key like $2 escape '\\' and status in ('scheduled', 'sold_out')`,
-        [[...new Set(written.map((w) => w.venueId))], oldKeys],
+      const now_ = new Set(written.map((w) => `${w.venueId}|${matchKey(calendarTitle(w.title))}|${w.start.getTime()}`));
+      const copies = await tx.query<{ id: string; venue_id: string; title: string; start_at: Date }>(
+        `select id, venue_id, title, start_at from occurrences where venue_id = any($1::uuid[]) and status in ('scheduled', 'sold_out', 'cancelled')
+           and (recurrence_key like $2 escape '\\' or recurrence_key like $3 escape '\\')
+           and not (id = any($4::uuid[])) and start_at = any($5::timestamptz[])`,
+        [[...new Set(written.map((w) => w.venueId))], oldKeys, siteKeys, written.map((w) => w.occurrenceId), written.map((w) => w.start)],
       );
-      const replaced = legacy.rows.filter((r) => now_.has(`${r.venue_id}|${matchKey(r.title)}|${r.start_at.getTime()}`)).map((r) => r.id);
+      const replaced = copies.rows.filter((r) => now_.has(`${r.venue_id}|${matchKey(calendarTitle(r.title))}|${r.start_at.getTime()}`)).map((r) => r.id);
       if (replaced.length) await tx.query(`update occurrences set status = 'withdrawn', updated_at = now() where id = any($1::uuid[])`, [replaced]);
     };
     const s = await ingestEvents(db, { source: VENUE_EVENTS_SOURCE, events: list }, { areaSlug: area, now, actor: "firstparty", complete: false, afterWrite });
@@ -226,16 +272,14 @@ export async function writeSiteEvents(db: Db, site: { venueId: string; host: str
     summary.areas.push(s);
   }
   if (opts.complete) {
-    // Its feed, read whole, is this site's listing up to the last day read (or, past the most it
-    // writes, up to the last of those it wrote): an event it listed before and no longer lists by
-    // then is gone, wherever it was placed. One another source lists too gives way to that one.
+    // A complete feed can retire missing events up to the first omitted start or window end.
+    // This includes events placed elsewhere or now supplied by another source.
     const listed = [...byArea.values()].flat().map((e) => `${VENUE_EVENTS_SOURCE}:${e.id}`);
-    const through = events.length > SITE_EVENTS_MAX ? new Date(soonest[soonest.length - 1]!.start) : until;
     const gone = await db.query(
       `update occurrences set status = 'withdrawn', updated_at = now()
         where recurrence_key like $1 escape '\\' and not (recurrence_key = any($2::text[]))
           and status in ('scheduled', 'sold_out') and start_at > $3 and start_at < $4`,
-      [`${VENUE_EVENTS_SOURCE}:${feed.id.replace(/[\\%_]/g, (c) => `\\${c}`)}/%`, listed, now, through],
+      [siteKeys, listed, now, through],
     );
     summary.withdrawn = gone.rowCount ?? 0;
   }
@@ -312,6 +356,7 @@ export function reviveCalendarEvents(raw: unknown): CalendarEvent[] | null {
       categories: strings(e["categories"], 10),
       url: str(e["url"], 2000),
       cancelled: e["cancelled"] === true,
+      ...(e["soldOut"] === true ? { soldOut: true as const } : {}),
       recurring: e["recurring"] === true,
       cost: str(e["cost"], 100),
       text: str(e["text"], 1000) ?? "",

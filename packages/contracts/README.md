@@ -10,7 +10,7 @@ against the base branch (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## Routes
 
-All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.11.0`).
+All JSON. A non-2xx response is always `ApiError`. Every response carries `x-outrn-contract` (now `1.13.0`).
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -25,11 +25,24 @@ Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consum
 
 ## Changelog
 
-- **1.11.0** (additive). An image for every place:
+- **1.13.0** (additive). An image for every place:
   - `RecommendationItem.aerial` and `PlaceDetails.aerial`: an aerial photo of the spot the place is at, from New York State's orthoimagery (`url`, `width`, `height`, `credit`, `sourceUrl`). Every place in New York has one; it is `null` outside the state (Greenwich, across the Hudson) and while its source is switched off.
   - Show it labelled "Aerial view", with its credit, after the place's own photos (first for parks, gardens, waterfronts and the like), and only from `https://orthos.its.ny.gov`.
   - A card with no photo of its own shows the aerial photo or a representative photo labelled as not this place, never a blank.
-  - Snapshots stored by a 1.10 API page with `aerial: null` on every item.
+  - Snapshots stored by an older API page with `aerial: null` on every item.
+
+- **1.12.0** adds an opt-in index for Saved. Request `?include=readyVenuePages` on a fresh
+  search to find the result pages that contain ready places. Clients can use their local
+  saved list to skip unrelated pages. Older servers continue to support sequential paging.
+
+- **1.11.0** adds optional `event.departureExpiresAt` to an event card. At this instant the
+  original plan requires a fresh check for admission or enough time for a useful visit. The engine
+  accounts for travel, entry buffers, late entry and the end of the outing. Use the optional
+  `event.arrivalExpiresAt` for someone already on the way. Starting the journey and confirming
+  arrival have separate deadlines. Both are capped by the search's `expiresAt` on live screens.
+  Pinned searches are evaluated at the requested time. An expired trip cannot be started as a
+  live outing. Older snapshots and fixtures can omit both fields.
+
 - **1.10.0** (additive). Happening soon:
   - A request may ask for events only (`eventsOnly: true`): what is on, ranked as any search is (taste, age rules for a party with a minor, a walk-in pop-up joined late). It is for a "happening soon" nudge beside the main search; the apps run it with the same choices as the main search.
   - `ResolvedRequest.eventsOnly` says whether it did (`false` by default). Snapshots stored by a 1.9 API page with `eventsOnly: false`.
@@ -129,6 +142,13 @@ Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consum
   `{ cursor }` from `page.nextCursor` / `page.prevCursor`. Lists expire at `expiresAt` (20 minutes:
   the plans assume leaving around `asOf`); then `CURSOR_EXPIRED` returns `restart`, the same search
   to run again.
+- **Optional page index.** A fresh `POST /v1/recommendations?include=readyVenuePages` can return
+  `page.readyVenuePages`. Each entry gives the `offset`, opaque `cursor` and ordered `placeIds`
+  of ready venues on one later page. It omits events, check-first venues and pages with no ready
+  venues. An empty array confirms no later ready venues. If the field is absent, use normal
+  paging. Match saved IDs on the device, then fetch each matching page with `{ cursor }` for the
+  actual items, caveats and admission guidance. The index shares the snapshot's expiry and is
+  omitted from cursor responses.
 - **Fewer than three is an answer.** `insufficient` (first page only) says how many qualified and
   offers `relaxations`; the backend never pads.
 - **Attribution.** `attributions` lists credits the data sources require wherever their data shows.

@@ -3,6 +3,7 @@ import { TextInput, View } from "react-native";
 import { router } from "expo-router";
 import type { Option, RecommendationRequest } from "@outrn/contracts";
 import { useApp } from "../state/app";
+import { eventFilter, foodOnly } from "../lib/happening";
 import {
   Button,
   Chip,
@@ -30,6 +31,7 @@ export default function FiltersScreen() {
   const set = (patch: Partial<RecommendationRequest>) =>
     setDraft({ ...draft, ...patch });
   const filters = areas.filters;
+  const food = foodOnly(draft);
   const ageValid =
     age === "" ||
     (/^\d+$/.test(age) &&
@@ -41,21 +43,21 @@ export default function FiltersScreen() {
       youngestAge: age === "" ? undefined : Number(age),
     };
     void search(next, next);
-    router.back();
+    router.dismissTo("/");
   };
   return (
     <Screen
       footer={
         <Button
-          label="Find my options"
+          label={draft.eventsOnly ? "Find events" : "Find my options"}
           onPress={apply}
-          disabled={!ageValid}
+          disabled={!ageValid || (draft.eventsOnly && food)}
           icon="arrow-right"
         />
       }
     >
       <Row style={s.between}>
-        <Eyebrow>Make it your afternoon</Eyebrow>
+        <Eyebrow>Plans & preferences</Eyebrow>
         <IconButton
           name="x"
           label="Cancel filter changes"
@@ -63,6 +65,34 @@ export default function FiltersScreen() {
         />
       </Row>
       <Heading>What fits{"\n"}right now?</Heading>
+      <Group title="Show me">
+        <View style={s.wrap}>
+          <Chip
+            label="Places & events"
+            selected={!draft.eventsOnly}
+            onPress={() => setDraft(eventFilter(draft, false))}
+          />
+          <Chip
+            label="Events only"
+            selected={!!draft.eventsOnly}
+            disabled={food}
+            onPress={() => setDraft(eventFilter(draft, true))}
+          />
+        </View>
+        {food ? (
+          <Copy style={s.muted}>
+            {draft.visitStyle === "takeout"
+              ? "Events aren’t available for takeout searches."
+              : "Cuisine and diet filters only match places. Clear those filters below to browse events."}
+          </Copy>
+        ) : draft.eventsOnly ? (
+          <Copy style={s.muted}>
+            {draft.categories?.length
+              ? "We’ll look for events at the venue types you picked below."
+              : "See scheduled events like shows and pop-ups that fit your plan."}
+          </Copy>
+        ) : null}
+      </Group>
       <Group title="Time to spare">
         <View style={s.wrap}>
           {filters.windows.map((w) => (
@@ -168,7 +198,7 @@ export default function FiltersScreen() {
         )}
       </Group>
       <Group
-        title={`Places you feel like (up to ${areas.limits.maxCategories})`}
+        title={`${draft.eventsOnly ? "Venue types" : "Places you feel like"} (up to ${areas.limits.maxCategories})`}
       >
         <View style={s.wrap}>
           {filters.categories.map((c) => {
@@ -194,25 +224,35 @@ export default function FiltersScreen() {
           })}
         </View>
         <Copy style={s.muted}>
-          Leave these unselected to explore every kind of place.
+          {draft.eventsOnly
+            ? "Leave these unselected to see events at any venue."
+            : "Leave these unselected to explore every kind of place."}
         </Copy>
       </Group>
-      <Choices
-        title={`Cuisine (up to ${areas.limits.maxCuisines})`}
-        hint="Only food places serving one of these."
-        options={filters.cuisines}
-        selected={draft.cuisines}
-        max={areas.limits.maxCuisines}
-        onChange={(cuisines) => set({ cuisines })}
-      />
-      <Choices
-        title="Diets"
-        hint="Only places known to serve every one you pick."
-        options={filters.diets}
-        selected={draft.diets}
-        max={areas.limits.maxDiets}
-        onChange={(diets) => set({ diets })}
-      />
+      {draft.eventsOnly && !food ? (
+        <Copy style={s.muted}>
+          Choose “Places &amp; events” to filter by cuisine or diet.
+        </Copy>
+      ) : (
+        <>
+          <Choices
+            title={`Cuisine (up to ${areas.limits.maxCuisines})`}
+            hint="Only food places serving one of these."
+            options={filters.cuisines}
+            selected={draft.cuisines}
+            max={areas.limits.maxCuisines}
+            onChange={(cuisines) => set({ cuisines })}
+          />
+          <Choices
+            title="Diets"
+            hint="Only places known to serve every one you pick."
+            options={filters.diets}
+            selected={draft.diets}
+            max={areas.limits.maxDiets}
+            onChange={(diets) => set({ diets })}
+          />
+        </>
+      )}
       <Choices
         title="Must-haves"
         hint="Only places whose listing says so."

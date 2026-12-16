@@ -25,9 +25,21 @@ export type OsmCategoryKey = keyof typeof OSM_TAG_CATEGORIES;
 export const OSM_CATEGORY_KEYS = Object.keys(OSM_TAG_CATEGORIES) as OsmCategoryKey[];
 
 /** Tags that only mean something with a qualifier: a sports centre is a climbing gym only when sport says so. */
-export const OSM_QUALIFIED_TAGS: readonly { key: string; value: string; qualifierKey: string; qualifierPattern: string; category: Category }[] = [
+export const OSM_QUALIFIED_TAGS: readonly { key: string; value: string; qualifierKey: string; qualifierPattern: string; category: Category; accessPattern?: string; subtype?: string }[] = [
   { key: "leisure", value: "sports_centre", qualifierKey: "sport", qualifierPattern: "climbing", category: "activity" },
+  // A school court or a members' club is not a public session. Only take
+  // named sports centres with explicit public access, including in replays.
+  ...["archery", "pickleball", "badminton", "ice_skating", "roller_skating"].map((sport) => ({
+    key: "leisure", value: "sports_centre", qualifierKey: "sport", qualifierPattern: `(^|;)${sport}(;|$)`,
+    category: "activity" as const, accessPattern: "^(yes|public|permissive)$", subtype: sport,
+  })),
 ];
+
+function qualifiedTag(tags: Record<string, string>) {
+  return OSM_QUALIFIED_TAGS.find((q) => tags[q.key] === q.value
+    && new RegExp(q.qualifierPattern).test(tags[q.qualifierKey] ?? "")
+    && (!q.accessPattern || new RegExp(q.accessPattern).test(tags["access"] ?? "")));
+}
 
 export function categoryFromOsmTags(tags: Record<string, string>): Category | null {
   for (const key of OSM_CATEGORY_KEYS) {
@@ -35,10 +47,7 @@ export function categoryFromOsmTags(tags: Record<string, string>): Category | nu
     const category = ownValue(OSM_TAG_CATEGORIES[key] as Record<string, Category>, v);
     if (category) return category;
   }
-  for (const q of OSM_QUALIFIED_TAGS) {
-    if (tags[q.key] === q.value && new RegExp(q.qualifierPattern).test(tags[q.qualifierKey] ?? "")) return q.category;
-  }
-  return null;
+  return qualifiedTag(tags)?.category ?? null;
 }
 
 /** The kind within the category, from the deciding tag ("casino", "miniature_golf", "climbing"). */
@@ -47,10 +56,8 @@ export function subtypeFromOsmTags(tags: Record<string, string>): string | null 
     const v = tags[key];
     if (v && ownValue(OSM_TAG_CATEGORIES[key] as Record<string, Category>, v)) return v;
   }
-  for (const q of OSM_QUALIFIED_TAGS) {
-    if (tags[q.key] === q.value && new RegExp(q.qualifierPattern).test(tags[q.qualifierKey] ?? "")) return q.qualifierPattern;
-  }
-  return null;
+  const q = qualifiedTag(tags);
+  return q?.subtype ?? q?.qualifierPattern ?? null;
 }
 
 /** The tag that decided the category, as evidence text ("leisure=bowling_alley"). */
@@ -59,8 +66,8 @@ export function categoryEvidence(tags: Record<string, string>): string | null {
     const v = tags[key];
     if (v && ownValue(OSM_TAG_CATEGORIES[key] as Record<string, Category>, v)) return `${key}=${v}`;
   }
-  for (const q of OSM_QUALIFIED_TAGS) {
-    if (tags[q.key] === q.value && new RegExp(q.qualifierPattern).test(tags[q.qualifierKey] ?? "")) return `${q.key}=${q.value} + ${q.qualifierKey}=${tags[q.qualifierKey]}`;
-  }
-  return null;
+  const q = qualifiedTag(tags);
+  if (!q) return null;
+  const access = q.accessPattern ? ` + access=${tags["access"]}` : "";
+  return `${q.key}=${q.value} + ${q.qualifierKey}=${tags[q.qualifierKey]}${access}`;
 }

@@ -132,6 +132,11 @@ for file in fixtures/live/*.json; do
     summary "$out" "^sites" | sed 's/^/  websites   /'
   fi
 
+  # The guide is offline. Load after ordinary identity resolution and before serving.
+  case "$slug" in
+    white_plains|bronxville|les|yonkers) pnpm -s outrn ingest guide --area "$slug" ;;
+  esac
+
   # `areas launch` refuses an area with no eligible venues; any other failure is a real one.
   if out="$(pnpm -s outrn areas launch "$slug" 2>&1)"; then
     served="${served:+${served} }${slug}"
@@ -145,6 +150,16 @@ for file in fixtures/live/*.json; do
     esac
   fi
 done
+
+# The local preview can also test Yonkers against the two overlapping captures.
+# Keep live service areas unchanged, and prefer a dedicated capture when present.
+if [[ " $served " == *" bronxville "* && " $served " == *" white_plains "* && ! -f fixtures/live/yonkers.json ]]; then
+  pnpm -s outrn ingest guide --area yonkers
+  if pnpm -s outrn areas launch yonkers --state test; then
+    served="${served} yonkers"
+    echo "   Yonkers preview uses nearby captures. Local coverage is partial."
+  fi
+fi
 
 # Weather is optional: without a current forecast, recommendations ignore it. A forecast that can't be
 # fetched (no network, api.weather.gov down) is said plainly, and the areas are served without it.
@@ -196,9 +211,14 @@ Serving ${served:-no areas} on http://${HOST}:${PORT}  (ctrl-c stops it)
   Browser preview of the mobile app (pnpm mobile:web) is allowed from http://localhost:8081.
 
 Recommendations are for right now, where the area is. Only areas with a capture in fixtures/live
-are served; \`pnpm capture\` records the rest (needs network access). Forecasts count for 12 hours:
-run \`pnpm outrn weather refresh\` (hourly is plenty) while this runs for longer, and
-\`pnpm outrn ingest nyc-parks --area <slug>\` daily for new events.
+are served; \`pnpm capture\` records the rest (needs network access). While this runs,
+\`outrn refresh\` keeps it current: the forecast hourly, events and the venues' own websites
+(theatres', cinemas' and music rooms' listings) through the day. Its lines start [refresh].
+REFRESH=0 pnpm real serves without it; \`pnpm outrn refresh --list\` shows the jobs.
 EOF
 export OUTRN_WEB_ORIGINS="${OUTRN_WEB_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081,http://127.0.0.1:8081}"
+# The refresh loop runs beside the API, in its process group: ctrl-c stops both.
+if [ -n "$served" ] && [ "${REFRESH:-1}" != "0" ]; then
+  pnpm -s outrn refresh 2>&1 | sed -u 's/^/[refresh] /' &
+fi
 HOST="$HOST" PORT="$PORT" exec pnpm --silent --filter @outrn/api start

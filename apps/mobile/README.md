@@ -40,13 +40,28 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
 - A two-step first run: photo interest choices (or “Surprise me”), then foreground location or a
   supported area. Choices and progress are saved locally; the first result uses the existing API.
   Interests can be changed from You → What you like.
-- One activity per screen, a right-side Save / Maps / Next rail, swipes between photos, scrolling details, hidden filters, API-generated
+- One activity per screen, a right-side Idea / Save / Maps / Next rail, swipes between photos, scrolling details, hidden filters, API-generated
   area choices, frozen cursor paging, pull to refresh,
   low-supply explanations, expired searches, connection errors, and loading states.
+- Tap the bird to see a suggestion for this specific outing. Scout ranks short ideas on the device
+  using interests, feedback, other saved places, company, and the activity's details and conditions.
+  A new user gets suggestions based on the activity and search. Similar profiles can see the same
+  idea. Another idea cycles through up to three matches. Saving keeps the revealed choice intact.
+  No separate profile, suggestion history, or external text generation service is required.
+- Go Now opens a map and place summary with the chosen idea and the API's planned times. The
+  card directs the user to details for booking, admission checks or later departures. Directions
+  open the recommendation's travel-mode link in Maps. The API supplies endpoints and timed plan
+  steps, so street-by-street routing stays in Maps. Demo places have no directions handoff.
+- The map uses visible raster tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+  Opening or expanding the map requests the displayed area's tile indices from
+  `tile.openstreetmap.org`, which can reveal an approximate area and the device's IP address.
+  Pins use the search origin and venue coordinates locally. No additional location permission
+  is requested. The place summary and directions remain usable if the tiles fail.
 - Details with every required caveat, age restriction, unknown price, per-fact evidence, and source
   attribution. Estimates remain estimates. Clock times use the response area's timezone.
-- Saved place identities in device storage; current details are fetched when opened. Saving does not
-  cache eligibility, hours, or a recommendation. Storage failures are visible.
+- Compact Saved photo grid and device-local collections, with search, sort, a Fits now filter,
+  collection editing, and removal with Undo. Existing identity-only saves are retained. Visible
+  cards fetch current details; saving never persists eligibility or hours. Storage failures are visible.
 - Session-only outing, directions handoff, manual arrival, and finish. A selected outing survives
   tab navigation but deliberately does not survive process restart. Foreground location is optional,
   with no background tracking. A fix is rounded to ~100 m on the device before it is sent; the API
@@ -62,9 +77,20 @@ First-run setup, storage, API handoff and review screenshots: [ONBOARDING.md](do
   (+0.2), saving it a little (+0.1, undone by
   unsaving), and "Not for me" down (-0.15), through what the card says it is (contract 1.9
   `interests`), once per option and action in a session. "Not for me" also leaves that option out of
-  fresh searches for the rest of the session. Which options were seen or chosen is never stored.
-- Happening soon (contract 1.10 `eventsOnly`): beside each fresh search, the same search for events
-  only, without its kind-of-place filters. It sends your interests and is stored like any search. An
+  fresh searches, previous pages and event suggestions for the rest of the session.
+- Pull down on Now or tap “Find fresh options” in the card details to refresh. The app remembers
+  the last 12 distinct cards viewed on Now for up to 20 minutes in memory. If the whole page was
+  recently viewed, Now offers a shortcut to the next page or suggests changing the plan.
+  Repeating the same search
+  sends those item IDs as `seenIds` so the server can rank them lower. A different plan or a manual
+  edit to interests clears this history. Cursor requests stay frozen and the parallel event search
+  gets no seen IDs. The device never writes this list to disk. The API stores dismissals and interests
+  with the paging snapshot. Its run records include the seen count, nearby results and per-item
+  novelty scores, which can indicate which items were seen. Runs are eligible for cleanup after
+  30 days.
+- Happening soon (contract 1.10 `eventsOnly`): the parallel event search drops only category
+  choices, keeping must-haves such as wheelchair access. Cuisine, diet and takeout requests skip
+  the event search. It sends your interests and is stored like any search. An
   event starting within two hours (one you love first, not one already on the shortlist) shows as a
   pill under the category shortcuts; tapping it opens what's on, one event per screen, and the cross
   hides it for the session. A failure shows nothing.
@@ -73,7 +99,7 @@ Photos: a place's own freely licensed photos (contract 1.5 `photos`, from Wikime
 their credit linked to the source. Without any, representative photos of the kind of place, labelled
 "Representative photo · not this place" with their credit ([sources](assets/photos/README.md)):
 every kind but the catch-alls (activity, other) has one, and a restaurant or a cafe whose cuisine has one shows that food first
-(a pizzeria, pizza). And an aerial photo of its spot (contract 1.11 `aerial`, New York State's orthoimagery, labelled
+(a pizzeria, pizza). And an aerial photo of its spot (contract 1.13 `aerial`, New York State's orthoimagery, labelled
 "Aerial view of this spot", loaded only from `orthos.its.ny.gov`): a park, a garden, a waterfront
 and the like lead with the aerial, other places with the representative photo. When none of its own
 loads, the same stand-ins. Cards on the Now list show the same picture, with a small "Aerial view"
@@ -82,6 +108,7 @@ photo · not this place"); the category artwork shows there only when no
 picture loads. Category
 shortcuts across the top of the Now screen (All, Food, Coffee & sweets, Drinks, Outdoors, Art &
 culture, Movies & shows, Games & play, Books) narrow the search in one tap.
+Saved design and validation: [SAVED.md](docs/SAVED.md).
 The bundled [onboarding photographs](assets/onboarding/README.md) illustrate interests and are
 included in production. They are never used as photographs of a recommended venue.
 DM Sans is bundled
@@ -90,7 +117,7 @@ under the SIL Open Font License; see `assets/fonts/OFL.txt`.
 ## Remaining product slices
 
 Account sync, submission of venue corrections, persistent outings,
-community feeds, live conditions and a geographic map view need separate PRs.
+community feeds and live conditions need separate PRs.
 There are no simulated successful sign-ins or report submissions. Filters are session-only.
 Interests, area and travel mode persist. Manual entry starts from the area center; device entry
 passes a foreground fix to the API. A returning device-location user is never prompted on launch:

@@ -13,10 +13,10 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PlaceDetails, RecommendationItem } from "@outrn/contracts";
-import { Copy, Icon, type IconName } from "./ui";
+import { colors, Copy, Icon, type IconName } from "./ui";
+import { Wordmark } from "./Wordmark";
 import { RequiredNotes } from "./PlaceCard";
 import {
-  actionLabel,
   clock,
   nowFacts,
   priceLabel,
@@ -25,6 +25,7 @@ import {
 } from "../lib/presentation";
 import { demoMode } from "../lib/api";
 import { categoryIcon } from "../lib/categories";
+import { cardHighlight } from "../lib/activity-highlight";
 import { photosToShow, type ShownPhoto } from "../lib/photos";
 
 export function ActivityProfile({
@@ -44,6 +45,9 @@ export function ActivityProfile({
   onSave,
   onMaps,
   onNext,
+  status,
+  scout,
+  onStart,
   onDetails,
   onBack,
   introduction,
@@ -56,7 +60,7 @@ export function ActivityProfile({
   timezone: string;
   /** The place's photos, or representative ones when it has none. */
   photos?: ShownPhoto<ImageSourcePropType>[];
-  /** Representative photos, shown (labelled) when none of the place's own loads. */
+  /** Aerial and representative photos, shown (labelled) when none of the place's own loads. */
   fallback?: ShownPhoto<ImageSourcePropType>[];
   /** Category shortcuts, under the header. */
   strip?: ReactNode;
@@ -67,6 +71,9 @@ export function ActivityProfile({
   onSave: () => void;
   onMaps: () => void;
   onNext?: () => void;
+  status?: string;
+  scout?: ReactNode;
+  onStart?: () => void;
   onDetails: () => void;
   onBack?: () => void;
   introduction?: string;
@@ -78,8 +85,8 @@ export function ActivityProfile({
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const fail = (key: string) =>
     setFailed((f) => (f.has(key) ? f : new Set(f).add(key)));
-  // A photo that fails to load drops out. When none of the place's own is left, the representative
-  // ones (labelled as such); when none of those loads either, no photo: never the category's icon.
+  // A photo that fails to load drops out. When none of the place's own is left, the aerial and
+  // representative stand-ins (labelled as such); when none loads either, no photo.
   const shown = photosToShow(photos, fallback, failed);
   const current = shown[Math.min(photo, Math.max(0, shown.length - 1))];
   const credit = current?.creditUrl
@@ -101,21 +108,16 @@ export function ActivityProfile({
   const categoryId = item?.category.id || place?.category.id || "";
   // An event's admission price can differ from the venue's usual price.
   const price = item?.price ?? place?.price;
-  const description =
-    item?.kind === "event"
-      ? `At ${item.placeName}`
-      : place?.address ||
-        item?.reasons
-          .filter(
-            (r) =>
-              !r.required &&
-              !["ENOUGH_TIME", "OPEN_LATE", "SHORT_TRAVEL", "FREE"].includes(
-                r.code,
-              ),
-          )
-          .slice(0, 2)
-          .map((r) => r.text)
-          .join(" · ");
+  const description = !item
+    ? place?.address
+    : status === "Closed" || status === "Closed now"
+      ? undefined
+      : cardHighlight(
+          item,
+          timezone,
+          !!scout,
+          demoMode ? Date.parse(item.timing.leaveAt) : undefined,
+        );
   return (
     <View
       testID="activity-hero"
@@ -191,9 +193,7 @@ export function ActivityProfile({
             <Icon name="arrow-left" color="white" />
           </Pressable>
         ) : (
-          <Copy pointerEvents="none" style={styles.logo}>
-            OutRN<Copy style={{ color: "#F36B3F" }}>↗</Copy>
-          </Copy>
+          <Wordmark light />
         )}
         <Copy pointerEvents="none" style={styles.area}>
           {area}
@@ -254,6 +254,19 @@ export function ActivityProfile({
               {category}
               {price ? ` · ${priceLabel(price)}` : ""}
             </Copy>
+            {status && (
+              <View style={styles.status}>
+                <View style={[styles.indicator, !!onStart && styles.ready]} />
+                <Copy
+                  style={[
+                    styles.kind,
+                    { color: onStart ? "#CBF0CD" : "#FFE2CB" },
+                  ]}
+                >
+                  {status}
+                </Copy>
+              </View>
+            )}
           </View>
           <Copy accessibilityRole="header" style={styles.title}>
             {name}
@@ -263,7 +276,6 @@ export function ActivityProfile({
           )}
           {item && (
             <View style={styles.facts}>
-              <Copy style={styles.fact}>{actionLabel(item)}</Copy>
               {item.timing.closesAt && (
                 <Copy style={styles.fact}>
                   Closes {clock(item.timing.closesAt, timezone)}
@@ -279,28 +291,31 @@ export function ActivityProfile({
             </View>
           )}
           {item && <RequiredNotes item={item} light />}
-          {current && (
+          {item && (
             <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Photo credit: ${current.credit}`}
-              disabled={!credit}
-              onPress={() =>
-                credit && void Linking.openURL(credit).catch(() => undefined)
+              accessibilityRole="button"
+              accessibilityHint={
+                onStart ? "View the map and outing details" : undefined
               }
-              style={styles.creditHit}
+              onPress={onStart ?? onDetails}
+              style={({ pressed }) => [
+                styles.go,
+                !onStart && { backgroundColor: colors.paper },
+                pressed && { opacity: 0.8 },
+              ]}
             >
-              <Copy style={styles.credit} numberOfLines={2}>
-                {current.kind === "representative"
-                  ? "Representative photo"
-                  : current.kind === "aerial"
-                    ? "Aerial photo"
-                    : "Photo"}
-                : {current.credit}
+              <Copy style={styles.goLabel}>
+                {onStart ? "Go Now" : "View details"}
               </Copy>
+              <Icon name={onStart ? "arrow-right" : "arrow-down"} size={20} />
             </Pressable>
           )}
         </View>
-        <View pointerEvents="box-none" style={styles.rail}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.rail, !!scout && styles.scoutRail]}
+        >
+          {scout}
           <Rail
             name="bookmark"
             label={saved ? "Saved" : "Save"}
@@ -328,6 +343,26 @@ export function ActivityProfile({
           )}
         </View>
       </View>
+      {current && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Photo credit: ${current.credit}`}
+          disabled={!credit}
+          onPress={() =>
+            credit && void Linking.openURL(credit).catch(() => undefined)
+          }
+          style={styles.creditHit}
+        >
+          <Copy style={styles.credit} numberOfLines={2}>
+            {current.kind === "representative"
+              ? "Representative photo"
+              : current.kind === "aerial"
+                ? "Aerial photo"
+                : "Photo"}
+            : {current.credit}
+          </Copy>
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Read activity details"
@@ -393,13 +428,6 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   headerButton: { minWidth: 44, minHeight: 44, justifyContent: "center" },
-  logo: {
-    fontSize: 21,
-    lineHeight: 27,
-    fontWeight: "700",
-    color: "white",
-    letterSpacing: -0.7,
-  },
   area: {
     fontSize: 12,
     lineHeight: 18,
@@ -408,7 +436,38 @@ const styles = StyleSheet.create({
     maxWidth: "58%",
   },
   caption: { color: "#F7F5EF", fontSize: 12, lineHeight: 18, marginTop: 10 },
-  kindRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  kindRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  status: { flexDirection: "row", gap: 6, alignItems: "center", marginLeft: 5 },
+  indicator: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FFC69D",
+  },
+  ready: { backgroundColor: "#ACE8A9" },
+  go: {
+    minHeight: 49,
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+    borderRadius: 15,
+    backgroundColor: "#FF986F",
+  },
+  goLabel: {
+    fontWeight: "700",
+    fontSize: 17,
+    lineHeight: 23,
+    flexShrink: 1,
+    letterSpacing: -0.4,
+    color: "#192B20",
+  },
   creditHit: { minHeight: 32, justifyContent: "center", marginTop: 4 },
   credit: { color: "#D7E2D3", fontSize: 11, lineHeight: 16 },
   counter: {
@@ -421,11 +480,11 @@ const styles = StyleSheet.create({
     alignSelf: "flex-end",
     marginTop: 20,
   },
-  spacer: { flex: 1, minHeight: 128 },
+  spacer: { flex: 1, minHeight: 64 },
   bottom: {
     flexDirection: "row",
     gap: 16,
-    alignItems: "center",
+    alignItems: "flex-end",
     marginTop: 12,
   },
   copy: { flex: 1, gap: 12, minWidth: 0 },
@@ -477,6 +536,7 @@ const styles = StyleSheet.create({
   dot: { height: 6, width: 6, borderRadius: 8, backgroundColor: "#FFFFFF88" },
   dotSelected: { width: 22, backgroundColor: "white" },
   rail: { width: 52, gap: 13 },
+  scoutRail: { width: 94, marginLeft: -42, alignItems: "flex-end" },
   railButton: {
     width: 52,
     minHeight: 63,
@@ -495,7 +555,7 @@ const styles = StyleSheet.create({
   },
   peek: {
     minHeight: 44,
-    marginTop: 24,
+    marginTop: 8,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

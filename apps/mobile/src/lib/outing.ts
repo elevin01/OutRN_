@@ -1,0 +1,87 @@
+import type { PlaceDetails, RecommendationItem, RecommendationResponse } from "@outrn/contracts";
+import { actionLabel } from "./presentation";
+
+export const unavailable = (place?: PlaceDetails) =>
+  place?.status === "closed_permanently" || place?.status === "closed_temporarily";
+
+/** An outing already underway needs time for admission, not a second trip.
+ * Neither server deadline can extend the life of the search snapshot. */
+function planDeadline(
+  expiresAt: string,
+  item: RecommendationItem | undefined,
+  phase: "departureExpiresAt" | "arrivalExpiresAt",
+): number {
+  const snapshot = Date.parse(expiresAt);
+  if (item?.kind !== "event" || !item.event) return snapshot;
+  const { event, timing } = item;
+  const timestamp = event[phase];
+  if (timestamp !== undefined) {
+    const issued = Date.parse(timestamp);
+    return Number.isFinite(issued) ? Math.min(snapshot, issued) : 0;
+  }
+
+  // Older snapshots lack this field. Use the trip and admission times they
+  // already supplied, including an arrival after the start if approved.
+  const arrival = Date.parse(timing.arriveAt);
+  const trip = phase === "arrivalExpiresAt" ? 0 : Math.max(
+    timing.travel.minutes * 60_000,
+    arrival - Date.parse(timing.leaveAt),
+  );
+  const finish = Math.min(
+    Date.parse(timing.finishBy),
+    Date.parse(event.endsAt ?? timing.finishBy),
+  );
+  const alreadyLate = event.lateEntry === null && !event.entryCutoffAt &&
+    arrival > Date.parse(event.startsAt);
+  const entry = event.lateEntry === true || alreadyLate
+    ? null
+    : event.entryCutoffAt ?? event.startsAt;
+  // The original plan accepts arrival exactly at its last admission time.
+  const minimum = timing.visit.minMinutes * 60_000;
+  const deadline = Math.min(
+    snapshot,
+    finish - trip - minimum + (minimum > 0 ? 1 : 0),
+    entry ? Date.parse(entry) - trip + 1 : Infinity,
+  );
+  return Number.isFinite(deadline) ? deadline : 0;
+}
+
+export const departureExpiresAt = (expiresAt: string, item?: RecommendationItem) =>
+  planDeadline(expiresAt, item, "departureExpiresAt");
+
+export const arrivalExpiresAt = (expiresAt: string, item: RecommendationItem) =>
+  planDeadline(expiresAt, item, "arrivalExpiresAt");
+
+// Venue tips can include a session window, a price for two or pickup instructions.
+// Keep them intact in details even when they're too long for the thought bubble.
+export function outingTip(item: RecommendationItem) {
+  const note = item.reasons.find((r) => r.code === "OUTING_IDEA" && !r.required);
+  return note?.text.trim().replace(/^OutRN idea\s*[·:]\s*/i, "");
+}
+
+/** Admission comes from the recommendation. A future plan isn't a prompt to leave now. */
+export function outingStatus(
+  item: RecommendationItem,
+  response: RecommendationResponse,
+  place?: PlaceDetails,
+  now = Date.parse(response.generatedAt),
+) {
+  // A pinned search describes its requested time even if it's too late to leave now.
+  const deadline = response.request.atIsExplicit
+    ? Date.parse(response.expiresAt)
+    : departureExpiresAt(response.expiresAt, item);
+  if (now >= deadline) return undefined;
+  if (unavailable(place)) return "Closed";
+  // Status gates Go Now. Never use a free-text departure step as that status.
+  const admission = actionLabel({ status: item.status, callToAction: item.callToAction });
+  if (admission !== "Go now") return admission;
+  if (response.request.atIsExplicit) return "Planned";
+  if (
+    Date.parse(item.timing.leaveAt) > Date.parse(response.asOf) ||
+    item.reasons.some((r) => r.code === "WAIT_FOR_OPENING")
+  )
+    return "Leave later";
+  if (!place) return undefined;
+  if (place.hoursNow.state === "closed") return "Closed now";
+  return "Ready now";
+}

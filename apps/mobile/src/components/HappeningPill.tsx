@@ -4,6 +4,23 @@ import type { RecommendationItem } from "@outrn/contracts";
 import { clock } from "../lib/presentation";
 import { Copy, Icon } from "./ui";
 
+/** Use the same space as the nudge while Now is already showing events. */
+export function EventsOnlyPill({ onClear }: { onClear: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Events only"
+      accessibilityHint="Include places and keep your other filters"
+      onPress={onClear}
+      hitSlop={4}
+      style={[styles.pill, styles.filter]}
+    >
+      <Copy style={styles.lead}>Events only</Copy>
+      <Icon name="x" size={16} />
+    </Pressable>
+  );
+}
+
 /**
  * Happening soon, over the activity photo: an event starting within two hours (one this person loves
  * first). Tapping it opens what's on; the cross hides it for this session.
@@ -76,6 +93,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: "#FBE5D9",
   },
+  filter: { flex: 0, alignSelf: "flex-start", marginTop: 10 },
   text: { flex: 1, color: "#20251F", fontSize: 13, lineHeight: 18 },
   lead: { color: "#AD361A", fontWeight: "700", fontSize: 13, lineHeight: 18 },
   hide: {

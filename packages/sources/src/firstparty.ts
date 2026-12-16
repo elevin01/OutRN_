@@ -1,4 +1,4 @@
-import { fromLocal, ownValue, type Interest, type WeeklyIntervals } from "@outrn/core";
+import { fromLocal, isPublicWebHost, ownValue, type Interest, type WeeklyIntervals } from "@outrn/core";
 import { guardedFetch, type RequestGate } from "./fetch.js";
 import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./sitehours.js";
 
@@ -8,7 +8,8 @@ import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./siteho
  * No LLM. Every extracted fact carries what it was read from as evidence so a reviewer can check
  * it. Raw HTML is never retained.
  *
- * Rung 3 (LLM over bounded text) would plug into the same ExtractedFact shape; it is not implemented.
+ * Rung 3, for events only: Claude over the page's visible text, each event checked against the page's
+ * own words before it is believed (ingest/site-ai.ts). Not for hours.
  */
 
 export type ExtractionStatus = "stated" | "not_stated" | "ambiguous";
@@ -46,7 +47,8 @@ export interface ExtractedEvent {
   start: Date;
   end: Date | null;
   status: "scheduled" | "cancelled" | "sold_out";
-  price: { min?: number; max?: number; currency: string; free?: boolean } | null;
+  /** An aggregate offer with only lowPrice carries max: null. */
+  price: { min?: number; max?: number | null; currency: string; free?: boolean } | null;
   url: string | null;
   evidence: string;
   /** Its schema.org types ("MusicEvent", "TheaterEvent"), at most four. */
@@ -68,6 +70,8 @@ export interface ExtractedEvent {
 export interface EventsFeed {
   format: "tec" | "ical" | "page";
   url: string;
+  /** A download inferred from an anchor may cover only a selection of the site's events. */
+  inferred?: true;
 }
 
 export interface FirstPartyExtraction {
@@ -186,23 +190,30 @@ export function openingHoursFromSpec(spec: unknown): { weekly: WeeklyIntervals; 
   return { weekly, evidence: JSON.stringify(list).slice(0, 2000) };
 }
 
-function priceFromOffers(offers: unknown): ExtractedEvent["price"] {
-  const list = Array.isArray(offers) ? offers : offers ? [offers] : [];
-  let min: number | undefined;
-  let max: number | undefined;
-  let currency = "USD";
+function priceFromOffers(list: readonly unknown[]): ExtractedEvent["price"] {
+  let min = Infinity;
+  let max = 0;
+  let starting = false;
+  let currency: string | undefined;
+  const amount = (value: unknown) => typeof value === "number" ? value :
+    typeof value === "string" && /^\d+(?:\.\d{1,2})?$/.test(value.trim()) ? Number(value) : NaN;
   for (const o of list) {
     if (!o || typeof o !== "object") continue;
     const r = o as Record<string, unknown>;
-    const p = typeof r["price"] === "string" ? Number(r["price"]) : typeof r["price"] === "number" ? r["price"] : NaN;
-    if (typeof r["priceCurrency"] === "string") currency = r["priceCurrency"];
-    if (Number.isFinite(p)) {
-      min = min === undefined ? p : Math.min(min, p);
-      max = max === undefined ? p : Math.max(max, p);
-    }
+    const aggregate = r["lowPrice"] != null;
+    const low = amount(aggregate ? r["lowPrice"] : r["price"]);
+    if (!Number.isFinite(low) || low < 0) continue;
+    const high = aggregate && r["highPrice"] != null ? amount(r["highPrice"]) : low;
+    if (!Number.isFinite(high) || high < low) return null;
+    const unit = typeof r["priceCurrency"] === "string" ? r["priceCurrency"].trim().toUpperCase() : "USD";
+    if (currency !== undefined && unit !== currency) return null;
+    currency = unit;
+    if (aggregate && r["highPrice"] == null) starting = true;
+    min = Math.min(min, low);
+    max = Math.max(max, high);
   }
-  if (min === undefined) return null;
-  return min === 0 && max === 0 ? { currency, free: true } : { min, max: max ?? min, currency };
+  if (!currency || !Number.isFinite(min)) return null;
+  return max === 0 && !starting ? { currency, free: true } : { min, max: starting ? null : max, currency };
 }
 
 /**
@@ -287,22 +298,31 @@ export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Dat
       if (!begins) continue;
       const start = begins.at;
       const end = schemaDate(n["endDate"], timeZone)?.at ?? null;
-      const st = typeof n["eventStatus"] === "string" ? n["eventStatus"].split("/").pop()! : "EventScheduled";
-      const status: ExtractedEvent["status"] = st === "EventCancelled" ? "cancelled" : "scheduled";
-      const offers = n["offers"];
-      const soldOut = Array.isArray(offers) ? offers.some((o) => typeof (o as Record<string, unknown>)?.["availability"] === "string" && String((o as Record<string, unknown>)["availability"]).endsWith("SoldOut")) : offers && typeof offers === "object" && String((offers as Record<string, unknown>)["availability"] ?? "").endsWith("SoldOut");
+      const st = typeof n["eventStatus"] === "string" ? n["eventStatus"].trim().replace(/\/$/, "").split("/").pop()! : "EventScheduled";
+      // An online or postponed event no longer has this in-person start.
+      const cancelled = ["EventCancelled", "EventPostponed", "EventMovedOnline"].includes(st);
+      const raw = n["offers"];
+      const offers = (Array.isArray(raw) ? raw : [raw]).filter((o) => o && typeof o === "object" && !Array.isArray(o));
+      const remaining = offers.filter((o) => {
+        const value: unknown = o["availability"];
+        return typeof value !== "string" || !/^(?:https?:\/\/schema\.org\/)?(?:SoldOut|OutOfStock)\/?$/i.test(value.trim());
+      });
+      const soldOut = offers.length > 0 && remaining.length === 0;
+      const price = priceFromOffers(soldOut ? offers : remaining);
+      const free = n["isAccessibleForFree"] === true || n["isAccessibleForFree"] === "true" || n["isAccessibleForFree"] === "True";
       events.push({
         title: (typeof n["name"] === "string" ? n["name"].replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_TITLE) : "") || "(untitled event)",
         kinds: [...new Set(ts.map((t) => ownValue(EVENT_TYPE_INTERESTS, t)).filter((k): k is Interest => k !== undefined))].slice(0, 4),
         start,
         end: end && !Number.isNaN(end.getTime()) ? end : null,
-        status: soldOut ? "sold_out" : status,
-        price: priceFromOffers(offers),
+        status: cancelled ? "cancelled" : soldOut ? "sold_out" : "scheduled",
+        // Keep historical prices when all tiers are gone. Never advertise a sold-out tier as the cheapest ticket.
+        price,
         url: typeof n["url"] === "string" ? n["url"] : null,
         evidence: JSON.stringify({ name: n["name"], startDate: n["startDate"], endDate: n["endDate"], eventStatus: n["eventStatus"], typicalAgeRange: n["typicalAgeRange"] }).slice(0, 1000),
         types: ts.filter((t) => t === "Event" || t.endsWith("Event") || t === "Festival").slice(0, 4),
         allDay: begins.allDay,
-        free: n["isAccessibleForFree"] === true || n["isAccessibleForFree"] === "true" || n["isAccessibleForFree"] === "True",
+        free: free && !(offers.length > remaining.length && (price?.min ?? 0) > 0),
         location: eventLocation(n["location"]),
         minAge: typicalMinAge(n["typicalAgeRange"]),
       });
@@ -351,7 +371,19 @@ function eventLocation(v: unknown): string[] {
 }
 
 /** A page of a site's own for its events, by its address: /events, /calendar, /shows, /whats-on … */
-const EVENTS_PATH = /^\/(?:[a-z-]+\/)?(?:events?|calendar|shows?|whats-?on|performances?|concerts?|schedule|upcoming|programs?)(?:\/|$)/i;
+// Some studios and smaller music rooms have only a classes or lineup page.
+// These are discovery hints only. A link alone never becomes an event.
+const SESSION_PATH = /^\/(?:[a-z-]+\/)?(?:classes(?:-and-workshops)?|class-schedule|workshops?|drop-?ins?|open-studio|open-play|public-?skat(?:e|ing)|live-?music|music-calendar|gigs|line-?up|open-?mic|pop-?ups?)(?=\/|$)/i;
+const EVENTS_PATH = /^\/(?:[a-z-]+\/)?(?:events?|calendar|shows?|whats-?on|performances?|concerts?|schedule|upcoming(?:-events)?|events?-calendar|calendar-of-events|programs?|now-?playing|showtimes?|films?|movies?|screenings?)(?=\/|$)/i;
+// Look for a collection, skipping a single show's "add to calendar" file.
+const CALENDAR_FILE = /^\/(?:[a-z0-9_-]+\/)?(?:events|calendar|upcoming-events|schedule|shows|concerts|performances|programs|screenings|classes|workshops|drop-ins|live-music|gigs)\.ics$/i;
+// Check decoded keys on both declared and inferred feeds. A single-session
+// download must never outrank the site's actual listings or serve as a full feed.
+const SINGLE_EVENT_KEY = /^(?:id|uid|tribe_event_display|(?:event|show|class|workshop|gig|session|drop[-_]?in)(?:[-_]?id)?)$/i;
+function singleEvent(url: URL): boolean {
+  for (const key of url.searchParams.keys()) if (SINGLE_EVENT_KEY.test(key)) return true;
+  return false;
+}
 
 /**
  * Where a page shows its site lists events, best first: The Events Calendar's REST API (a WordPress
@@ -359,37 +391,61 @@ const EVENTS_PATH = /^\/(?:[a-z-]+\/)?(?:events?|calendar|shows?|whats-?on|perfo
  * of its own for events (same site). Linear in the page: each tag is read at most 500 characters.
  */
 export function eventsFeedOf(html: string, url: string): EventsFeed | undefined {
-  const here = new URL(url);
+  let here: URL;
+  try {
+    here = new URL(url);
+  } catch {
+    return undefined;
+  }
+  if (!/^https?:$/.test(here.protocol) || here.username || here.password || !isPublicWebHost(here.hostname)) return undefined;
+  here.hash = "";
   if (/\/wp-json\/tribe\/events\/v1\b|\btribe-events\b/.test(html)) return { format: "tec", url: `${here.origin}/wp-json/tribe/events/v1/events` };
   for (const m of html.matchAll(/<link\b[^<>]{0,500}>/gi)) {
-    if (!/\btype\s*=\s*["']text\/calendar["']/i.test(m[0])) continue;
-    const href = /\bhref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(m[0])?.[1];
+    if (!/\stype\s*=\s*["']text\/calendar["']/i.test(m[0])) continue;
+    const href = /\shref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(m[0])?.[1];
     const to = href ? sameSiteUrl(href, here) : null;
-    if (to) return { format: "ical", url: to };
+    if (to && !singleEvent(to)) return { format: "ical", url: to.href };
   }
   let seen = 0;
+  let index: URL | undefined;
+  let sessions: URL | undefined;
+  let detail: URL | undefined;
   for (const m of html.matchAll(/<a\b[^<>]{0,500}>/gi)) {
-    if (seen++ > 500) break;
-    const href = /\bhref\s*=\s*["']([^"'<>]{1,300})["']/i.exec(m[0])?.[1];
+    if (seen++ >= 500) break;
+    const href = /\shref\s*=\s*["']([^"'<>]{1,300})["']/i.exec(m[0])?.[1];
     const to = href ? sameSiteUrl(href, here) : null;
-    if (to && EVENTS_PATH.test(new URL(to).pathname) && to !== here.toString()) return { format: "page", url: to };
+    if (!to) continue;
+    if (/\.ics$/i.test(to.pathname)) {
+      if (to.origin === here.origin && CALENDAR_FILE.test(to.pathname) && !singleEvent(to)) return { format: "ical", url: to.href, inferred: true };
+      continue;
+    }
+    const calendar = EVENTS_PATH.exec(to.pathname)?.[0];
+    const path = calendar ?? SESSION_PATH.exec(to.pathname)?.[0];
+    if (!path) continue;
+    // Keep looking for a feed. A featured show often appears above the full calendar.
+    if (/^(?:\/(?:index\.(?:html?|php))?)?$/i.test(to.pathname.slice(path.length)) && !singleEvent(to)) {
+      if (calendar) index ??= to;
+      else sessions ??= to;
+    } else detail ??= to;
   }
-  return undefined;
+  const page = index ?? sessions ?? detail;
+  return page && { format: "page", url: page.href };
 }
 
 /** A link on the page as an https URL on the page's own site (its www. or bare name), or null. */
-function sameSiteUrl(href: string, here: URL): string | null {
+function sameSiteUrl(href: string, here: URL): URL | null {
   let to: URL;
   try {
     to = new URL(href.replace(/&amp;/g, "&"), here);
   } catch {
     return null;
   }
-  if (to.protocol !== "https:" && to.protocol !== "http:") return null;
+  if ((to.protocol !== "https:" && to.protocol !== "http:") || to.username || to.password) return null;
   if (to.host.replace(/^www\./, "") !== here.host.replace(/^www\./, "")) return null;
   to.hash = "";
   if (to.protocol === "http:" && here.protocol === "https:") to.protocol = "https:";
-  return to.toString();
+  if (to.href === here.href || /\/private(?:[-_/]|$)/i.test(to.pathname)) return null;
+  return to;
 }
 
 /**

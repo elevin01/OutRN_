@@ -1,6 +1,7 @@
 import { localClock, minutesBetween, WALK_DESTINATIONS, type Category, type DestinationKind } from "@outrn/core";
-import { destinationOf } from "./destination.js";
-import type { Candidate, RequestContext, TimingBase, Visit } from "./types.js";
+import { subtypeOf } from "./daypart.js";
+import { destinationOf, isStreetArt } from "./destination.js";
+import type { Candidate, Evaluation, RequestContext, TimingBase, Visit } from "./types.js";
 
 /**
  * What a visit takes: its style (a sit-down meal, counter service, takeout, a visit, an event), the
@@ -15,6 +16,16 @@ export const FOOD_CATEGORIES: ReadonlySet<Category> = new Set(["restaurant", "ca
 /** Minutes to order and collect food to go. */
 export const TAKEOUT_MINUTES = 15;
 const TAKEOUT_TYPICAL_MINUTES = 20;
+
+/** Arrival already includes travel and the entry buffer. Flag an additional
+ * 20 minutes or more before a scheduled start, distinct from a queue estimate.
+ * An earlier entry cutoff may require that time, so never imply it is safe to leave later. */
+export function timeBeforeEvent(e: Evaluation): number {
+  const event = e.candidate.occurrence;
+  if (e.candidate.kind !== "occurrence" || !event || !e.timing) return 0;
+  const minutes = minutesBetween(e.timing.arrival, event.start);
+  return minutes >= 20 ? minutes : 0;
+}
 
 /** How long people typically spend, by category, when nothing more specific is known. Policy, not fact. */
 const TYPICAL_MINUTES: Record<Category, number> = {
@@ -75,20 +86,43 @@ export function isTakeout(c: Candidate, ctx: RequestContext): boolean {
   return FOOD_CATEGORIES.has(c.category) && (ctx.visitStyle === "takeout" || takeoutOf(c) === "only");
 }
 
+/** A slice counter has a different time budget than a sit-down dinner. A name or cuisine is insufficient. */
+export function isCounterService(c: Candidate): boolean {
+  const subtype = c.facts.subtype;
+  return c.kind === "venue" && c.category === "restaurant" && subtype?.evidenceClass === "published"
+    && !subtype.conflict && subtypeOf(c) === "counter_service";
+}
+
+/** An activity can run on fewer days than the venue. Use its local day on arrival. */
+export function hasOutingTipAt(c: Candidate, arrival: Date): boolean {
+  const tip = c.facts.outing_tip;
+  if (!tip) return false;
+  const days = (tip.value as { weekdays?: number[] } | null)?.weekdays;
+  return !days || days.includes(localClock(arrival, c.timezone).weekday);
+}
+
 /** The visit for an evaluated timing: its style, the minimum used, and the typical length. */
 export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visit {
   const min = t.minUsefulMinutes;
   if (c.kind === "occurrence" && c.occurrence) {
     const o = c.occurrence;
-    const length = o.end ? minutesBetween(o.start, o.end) : TYPICAL_MINUTES[c.category];
+    const length = t.closesAt ? minutesBetween(o.start, t.closesAt) : TYPICAL_MINUTES[c.category];
     return { style: "event", minMinutes: min, typicalMinutes: Math.max(min, length), isEstimate: !o.end };
   }
   if (isTakeout(c, ctx)) return { style: "takeout", minMinutes: min, typicalMinutes: Math.max(min, TAKEOUT_TYPICAL_MINUTES), isEstimate: true };
+  if (isStreetArt(c)) return { style: "walk", minMinutes: min, typicalMinutes: Math.max(min, 20), isEstimate: true };
+  if (isCounterService(c)) return { style: "counter", minMinutes: min, typicalMinutes: Math.max(min, 25), isEstimate: true };
   // A destination's visit is what it is for: a walk on its trails, an afternoon at the zoo.
   const dest = destinationOf(c);
   if (dest) return { style: WALK_DESTINATIONS.has(dest.kind) ? "walk" : "visit", minMinutes: min, typicalMinutes: Math.max(min, DESTINATION_TYPICAL_MINUTES[dest.kind]), isEstimate: true };
+  // A sourced session length is more useful than the generic category duration.
+  const tip = hasOutingTipAt(c, t.arrival) ? c.facts.outing_tip : undefined;
+  const suggested = (tip?.value as { typical?: number } | undefined)?.typical;
+  if (tip && suggested === undefined && !t.minUsefulIsEstimate) {
+    return { style: "visit", minMinutes: min, typicalMinutes: min, isEstimate: true };
+  }
   const hour = localClock(t.arrival, ctx.timezone).hour;
   const typical = c.category === "restaurant" ? restaurantTypical(hour) : TYPICAL_MINUTES[c.category];
   const style = c.category === "restaurant" ? "dine_in" : c.category === "cafe" || c.category === "dessert" ? "counter" : "visit";
-  return { style, minMinutes: min, typicalMinutes: Math.max(min, typical), isEstimate: true };
+  return { style, minMinutes: min, typicalMinutes: Math.max(min, suggested ?? typical), isEstimate: true };
 }

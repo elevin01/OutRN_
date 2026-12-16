@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { websiteUrl, type Attribute, type FactInput } from "@outrn/core";
-import { assertSourceAllowed, getArea, withTx, type Db, type Queryable } from "@outrn/db";
+import { assertSourceAllowed, getArea, getSourcePolicy, withTx, type Db, type Queryable } from "@outrn/db";
 import { evaluateHours, materializeSubjects, writeFacts } from "@outrn/facts";
 import {
   currentUserAgent,
@@ -19,8 +19,9 @@ import {
   type RequestGate,
   type RobotsPolicy,
 } from "@outrn/sources";
-import { CALENDAR_DAYS } from "./calendars.js";
-import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
+import { captureCalendarEvent, CALENDAR_DAYS } from "./calendars.js";
+import { RETRY_MINUTES } from "./retry.js";
+import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEvents, VENUE_EVENTS_SOURCE, writeSiteEvents, type SiteFeedReader } from "./site-events.js";
 
 /**
  * First-party extraction job: for every due site in firstparty_sites, fetch, extract (JSON-LD, and
@@ -28,7 +29,7 @@ import { calendarEventsOf, readSiteFeed, reviveCalendarEvents, reviveExtractedEv
  * class) and dated occurrences, then re-materialize the venue. Raw HTML is never stored.
  *
  * Sites are registered by hand (`firstparty add`) or found (`discoverSites`): a venue's own website,
- * when no source publishes its hours. Every request, whichever host it goes to (a redirect, a site
+ * when it may publish events or no source publishes its hours. Every request, whichever host it goes to (a redirect, a site
  * that moved, a retry), passes one gate first (hostGate): the host is not backing off, its
  * robots.txt (RFC 9309, read once a day per host) allows that very path, and one of the host's four
  * requests for the day is reserved for it, robots.txt reads included. Requests to a host are at least
@@ -62,8 +63,9 @@ interface SiteRow {
   url: string;
   fetch_interval_h: number;
   auto: boolean;
-  /** Its venue is a kind whose site is read for its events (EVENT_VENUES): they come before its hours page. */
+  /** Its venue is a kind whose site is read for its events (LISTING_SITES): they come before its hours page. */
   lists_events: boolean;
+  occasional: boolean;
 }
 
 /**
@@ -106,9 +108,11 @@ const SITE_TIME_ZONE = "America/New_York";
 export const FIRSTPARTY_LIMITS = { hostsAtOnce: 8, minIntervalMs: 5000, perHostPerDay: 4, robotsMaxAgeH: 24, backoffH: 6, refusedRecheckH: 720 } as const;
 
 export async function registerSite(q: Queryable, venueId: string, url: string, reason: string, auto = false): Promise<void> {
+  // Discovery and capture replay must never re-enable a disabled site or replace a hand registration.
   await q.query(
     `insert into firstparty_sites (venue_id, url, reason, auto) values ($1, $2, $3, $4)
-     on conflict (venue_id, url) do update set reason = excluded.reason, enabled = true, auto = excluded.auto`,
+     on conflict (venue_id, url) do update set reason = excluded.reason, enabled = true, auto = excluded.auto
+       where not excluded.auto`,
     [venueId, url, reason, auto],
   );
 }
@@ -118,7 +122,7 @@ export async function registerSite(q: Queryable, venueId: string, url: string, r
  * a map, a booking or ordering service, or a link page. Their pages are someone else's words about
  * many places, and most of their terms forbid reading them this way.
  */
-const NOT_OWN_SITE = /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|yelp|tripadvisor|google|goo|foursquare|zomato|doordash|grubhub|ubereats|seamless|postmates|caviar|slicelife|opentable|resy|exploretock|sevenrooms|toasttab|squareup|square|clover|menufy|chownow|beyondmenu|allmenus|menupages|linktr|carrd|eventbrite|ticketmaster|wikipedia|wikidata|apple|amazon)\.[a-z.]+$/i;
+const NOT_OWN_SITE = /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|yelp|restaurantji|tripadvisor|google|goo|foursquare|zomato|doordash|grubhub|ubereats|seamless|postmates|caviar|slicelife|opentable|resy|exploretock|sevenrooms|toasttab|squareup|square|clover|menufy|chownow|beyondmenu|allmenus|menupages|linktr|carrd|eventbrite|ticketmaster|wikipedia|wikidata|apple|amazon)\.[a-z.]+$/i;
 
 export function ownSiteUrl(raw: string | null | undefined): string | null {
   const url = websiteUrl(raw);
@@ -126,11 +130,15 @@ export function ownSiteUrl(raw: string | null | undefined): string | null {
   return NOT_OWN_SITE.test(new URL(url).hostname) ? null : url;
 }
 
-/** Kinds of place whose own site is read for its events, whatever source publishes their hours. Not cinemas: showtimes are not events. */
-export const EVENT_VENUES: ReadonlySet<string> = new Set(["theatre", "live_music", "arts_centre", "museum", "community"]);
+/**
+ * Kinds of place whose own site is read for its events, whatever source publishes their hours. Cinemas
+ * too: a screening of a film people are going to is what someone opens the app for (the engine already
+ * visits a cinema only through its screenings; its site's ScreeningEvent JSON-LD lists them).
+ */
+export const EVENT_VENUES: ReadonlySet<string> = new Set(["theatre", "cinema", "live_music", "arts_centre", "museum", "community"]);
 
 export interface DiscoverSummary {
-  /** Venues with a website and no published hours. */
+  /** Venues with a website and either missing hours or potential event listings. */
   candidates: number;
   registered: number;
   /** Their website is not their own (social, review, ordering, booking). */
@@ -138,22 +146,80 @@ export interface DiscoverSummary {
 }
 
 /**
- * Register the own websites of venues (of one area, or all) that no source publishes hours for.
- * Already registered venues are left as they are; a venue that later gets published hours keeps its
- * site, whose hours then stand beside the others' (the materializer weighs them).
+ * A reading, opening, market or public session is useful even with known building
+ * hours. These sites get structured extraction only. EVENT_VENUES also controls
+ * the optional paid extraction job and deliberately stays narrower.
+ */
+const LISTING_SITES = [...EVENT_VENUES, "activity", "arcade", "bowling", "gallery", "library", "bookshop", "market", "nightclub"];
+// Persist this exact status only for temporary page failures. An ordinary success, a
+// refusal and a host backoff keep their own schedule, including across worker restarts.
+const TRANSIENT_FAILURE = "error: transient page failure";
+const GUIDE_SITE = "auto: local guide venue's own website for listings";
+const HOURS_SITE = "auto: its own website; no source publishes its hours";
+// Links to an art publisher are for readers. Check existing automatic
+// registrations too, including ones created before a subtype was known.
+const OWNS_SITE_SQL = "coalesce(v.facts_doc #>> '{subtype,value,value}', '') not in ('public_art', 'installation_art')";
+const OCCASIONAL_SITE = "auto: check for occasional gigs or classes";
+// A clue for deciding which sites to check, never evidence of an event.
+const PROGRAM_HINT = "(^|[^a-z])(jazz|live[ -]?music|comedy|open[ -]?mic|brewery|brewing|taproom|pottery|ceramics|workshops|drop-ins|classes|events|gigs)([^a-z]|$)";
+
+// Match websiteUrl's default scheme and host casing for OSM website facts.
+// The stored registration already went through ownSiteUrl. A venue's path
+// and query can be case sensitive, particularly on shared hosts.
+const WEBSITE_KEY_SQL = `(
+  select lower(coalesce(parts[1], 'https://') || parts[2]) || rtrim(parts[3], '/')
+    from regexp_match(btrim(w.value->>'value'), '^(https?://)?([^/?#]+)(.*)$', 'i') as parsed(parts)
+)`;
+
+// The site policies grant derivation of facts with evidence, never storage of
+// raw pages (0002, 0024). Actual event records have a separate policy (0026).
+// A replay is offline and always writes at the automatically found trust level.
+async function sitePermissions(db: Db, replay = false) {
+  if (!replay) await assertSourceAllowed(db, "firstparty", "fetch");
+  await assertSourceAllowed(db, "firstparty", "derive");
+  const found = replay ? await assertSourceAllowed(db, "firstparty_found", "derive") : await getSourcePolicy(db, "firstparty_found");
+  const listings = await getSourcePolicy(db, VENUE_EVENTS_SOURCE);
+  return {
+    automatic: found.enabled && !found.kill_switch && found.allowed_ops.includes("derive"),
+    readEvents: listings.enabled && !listings.kill_switch && (replay || listings.allowed_ops.includes("fetch"))
+      && listings.allowed_ops.includes("derive") && listings.allowed_ops.includes("retain"),
+  };
+}
+
+/**
+ * Register venues with missing hours and sites that may list events even when their hours are known.
+ * In a limited batch, check listings before filling gaps in opening hours.
+ * An enabled automatic guide URL can follow a changed website fact. A manual
+ * registration or an opt-out at the venue always takes precedence.
  */
 export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: number } = {}): Promise<DiscoverSummary> {
+  const { automatic, readEvents } = await sitePermissions(db);
+  if (!automatic) return { candidates: 0, registered: 0, notOwn: 0 };
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
   const rows = (
-    await db.query<{ id: string; website: string | null; listsEvents: boolean }>(
-      `select v.id, w.value->>'value' as website, v.category = any($3::text[]) as "listsEvents" from venues v
+    await db.query<{ id: string; website: string | null; listsEvents: boolean; needsHours: boolean; guide: boolean; previous: string | null }>(
+      `with candidates as (
+       select v.id, w.value->>'value' as website, p.id = 'local_guide' as guide, g.url as previous,
+              ($4 and (v.category = any($3::text[]) or p.id = 'local_guide' or g.reason = $5)) is true as "listsEvents",
+              (h.subject_id is null or h.evidence_class = 'estimate') as "needsHours",
+              ($4 and (v.category = 'bar' or (v.category in ('cafe','restaurant','attraction')
+                and (v.canonical_name ~* $7 or w.value->>'value' ~* $7)))) as occasional
+         from venues v
          join current_facts w on w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
+         join source_policies p on p.id = w.source_ids[1] and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
+         left join firstparty_sites g on g.venue_id = v.id and g.auto and g.enabled and g.reason in ($5, $6)
          left join current_facts h on h.subject_kind = 'venue' and h.subject_id = v.id and h.attribute = 'opening_hours'
-        where v.publish_state <> 'merged' and ($1::uuid is null or v.area_id = $1)
-          and (h.subject_id is null or h.evidence_class = 'estimate' or v.category = any($3::text[]))
-          and not exists (select 1 from firstparty_sites f where f.venue_id = v.id)
-        order by v.id limit $2`,
-      [areaId, opts.limit ?? 100_000, [...EVENT_VENUES]],
+          and (h.valid_until is null or h.valid_until > now())
+        where v.publish_state in ('candidate', 'eligible') and ($1::uuid is null or v.area_id = $1)
+          and (w.valid_until is null or w.valid_until > now())
+          -- A municipal news story about a mural cannot supply opening hours or events for the sidewalk.
+          and ${OWNS_SITE_SQL}
+          and (g.id is null or ${WEBSITE_KEY_SQL} <> rtrim(g.url, '/'))
+          and not exists (select 1 from firstparty_sites f where f.venue_id = v.id and f.id is distinct from g.id)
+      )
+      select * from candidates where "listsEvents" or "needsHours" or occasional
+       order by "listsEvents" desc, "needsHours" desc, id limit $2`,
+      [areaId, opts.limit ?? 100_000, LISTING_SITES, readEvents, GUIDE_SITE, OCCASIONAL_SITE, PROGRAM_HINT],
     )
   ).rows;
   const s: DiscoverSummary = { candidates: rows.length, registered: 0, notOwn: 0 };
@@ -163,7 +229,22 @@ export async function discoverSites(db: Db, opts: { areaSlug?: string; limit?: n
       s.notOwn++;
       continue;
     }
-    await registerSite(db, r.id, url, r.listsEvents ? "auto: its own website lists its events" : "auto: its own website; no source publishes its hours", true);
+    const reason = r.guide ? GUIDE_SITE
+      : r.listsEvents ? "auto: its own website lists its events"
+      : r.needsHours ? HOURS_SITE
+      : OCCASIONAL_SITE;
+    if (r.previous) {
+      if (url === r.previous) continue;
+      // Recheck the old URL and registration at write time. Never create a
+      // second registration or override a change made since discovery began.
+      const changed = await db.query(
+        `update firstparty_sites g set url = $3, reason = $4, last_fetched_at = null, last_status = null, last_types = null
+          where g.venue_id = $1 and g.url = $2 and g.auto and g.enabled and g.reason in ($5, $6)
+            and not exists (select 1 from firstparty_sites f where f.venue_id = g.venue_id and f.id <> g.id)`,
+        [r.id, r.previous, url, reason, GUIDE_SITE, OCCASIONAL_SITE],
+      );
+      if (!changed.rowCount) continue;
+    } else await registerSite(db, r.id, url, reason, true);
     s.registered++;
   }
   return s;
@@ -215,6 +296,8 @@ interface CapturedSite {
   venue: string;
   url: string;
   status: string;
+  /** A listing-only probe stays in its limited queue even after offline replay. */
+  occasional?: true;
   /** What was read, when anything was. */
   read?: FirstPartyExtraction;
   /** Its events as read: its page's and its feed's (absent in a capture from before feeds were read). */
@@ -258,6 +341,22 @@ function revive(x: FirstPartyExtraction): FirstPartyExtraction {
   return { ...x, fetchedAt: new Date(x.fetchedAt), events: reviveExtractedEvents(x.events) };
 }
 
+/** Keep each event once. The feed's description may tell us about registration
+ * or price, but its prose and the original page's event evidence are not kept. */
+export function captureSite(site: CapturedSite, readEvents: boolean): CapturedSite {
+  const { venue, url, status, hoursUnread, read } = site;
+  const saved: CapturedSite = { venue, url, status: status.startsWith("error:") ? "error" : status, ...(hoursUnread ? { hoursUnread } : {}) };
+  if (site.occasional === true) saved.occasional = true;
+  if (!read) return saved;
+  const facts = read.facts.map(({ attribute, value, evidence, status, method }) => ({ attribute, value, evidence, status, ...(method ? { method } : {}) }));
+  saved.read = { url: read.url, fetchedAt: read.fetchedAt, facts, events: [], blocks: read.blocks, types: read.types };
+  if (readEvents) {
+    const events = reviveCalendarEvents(site.events) ?? calendarEventsOf(reviveExtractedEvents(read.events));
+    saved.events = events.map(captureCalendarEvent);
+  }
+  return saved;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -272,8 +371,8 @@ async function writeExtraction(db: Db, runId: string, venueId: string, x: FirstP
     // the page that states them could not be read this time (it failed, or its host asked us to wait).
     if (!hoursUnread && !x.facts.some((f) => f.attribute === "opening_hours")) {
       await tx.query(
-        `update facts set superseded_at = now() where subject_kind = 'venue' and subject_id = $1 and source_id in ('firstparty', 'firstparty_found') and attribute = 'opening_hours' and superseded_at is null`,
-        [venueId],
+        `update facts set superseded_at = now() where subject_kind = 'venue' and subject_id = $1 and source_id = $2 and attribute = 'opening_hours' and superseded_at is null`,
+        [venueId, siteSource(auto)],
       );
     }
     await materializeSubjects(tx, "venue", [venueId]);
@@ -295,7 +394,11 @@ interface HostRow {
  * robots.txt for the very path, a reservation of one of its requests for the day, and its pace.
  * Hosts are found as requests go to them: a redirect or a moved site's new host is gated as its own.
  */
-function hostGate(db: Db, fetcher: SiteFetcher, clock: () => Date) {
+/**
+ * The gate every request to a venue's site passes (robots.txt, a host's back-off, its spacing and its
+ * day's allowance): this job's, and any other job reading the same sites' pages (site-ai.ts).
+ */
+export function hostGate(db: Db, fetcher: SiteFetcher, clock: () => Date) {
   const policies = new Map<string, Promise<RobotsPolicy>>();
   const delays = new Map<string, number>();
   const pace = (host: string) => ({ throttleKey: `firstparty:${host}`, minIntervalMs: Math.max(FIRSTPARTY_LIMITS.minIntervalMs, (delays.get(host) ?? 0) * 1000) });
@@ -395,22 +498,68 @@ export interface RunOptions {
   now?: () => Date;
 }
 
+/** Two listing sites per hours site, oldest first in each queue. Reserve at
+ * most one of every six reads for occasional gigs and classes, even when the
+ * other queues empty. Keep the first two slots for regular listings and hours. */
+export function dueBatch<T extends { lists_events: boolean; occasional?: boolean }>(sites: T[], limit: number): T[] {
+  const listings = sites.filter((s) => s.lists_events && !s.occasional);
+  const hours = sites.filter((s) => !s.lists_events);
+  const occasional = sites.filter((s) => s.occasional).slice(0, Math.ceil(limit / 6));
+  const batch: T[] = [];
+  let nextListing = 0, nextHours = 0, nextOccasional = 0;
+  while (batch.length < limit) {
+    const noListings = nextListing === listings.length;
+    const noHours = nextHours === hours.length;
+    if (nextOccasional < occasional.length && (batch.length % 6 === 2 || (noListings && noHours))) {
+      batch.push(occasional[nextOccasional++]!);
+    } else if (!noHours && (batch.length % 3 === 1 || noListings)) {
+      batch.push(hours[nextHours++]!);
+    } else if (!noListings) {
+      batch.push(listings[nextListing++]!);
+    } else break;
+  }
+  return batch;
+}
+
 export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<FirstPartyRunSummary> {
   const log = opts.log ?? (() => undefined);
   if (opts.fromFile) return replayFirstParty(db, opts.fromFile, log, (opts.now ?? (() => new Date()))());
-  await assertSourceAllowed(db, "firstparty", "fetch");
+  const { automatic, readEvents } = await sitePermissions(db);
   const fetcher = opts.fetcher ?? liveSiteFetcher();
   const clock = opts.now ?? (() => new Date());
   const areaId = opts.areaSlug ? (await getArea(db, opts.areaSlug)).id : null;
-  const due = (
+  const limit = opts.limit ?? 50;
+  // Bound each queue before mixing them. A guide URL is only a discovery hint
+  // while its website fact is current. All reads still go through firstparty.
+  const queues = (
     await db.query<SiteRow>(
-      `select f.id, f.venue_id, f.url, f.fetch_interval_h, f.auto, v.category = any($4::text[]) as lists_events from firstparty_sites f join venues v on v.id = f.venue_id
-        where f.enabled and ($3::uuid is null or v.area_id = $3)
-          and ($2 or f.last_fetched_at is null or f.last_fetched_at < now() - (f.fetch_interval_h || ' hours')::interval)
-        order by f.last_fetched_at nulls first, f.id limit $1`,
-      [opts.limit ?? 50, opts.force ?? false, areaId, [...EVENT_VENUES]],
+      `with due as (
+         select f.id, f.venue_id, f.url, f.fetch_interval_h, f.auto, f.last_fetched_at,
+                ($7 and (v.category = any($4::text[]) or f.reason in ($5, $11))) as lists_events,
+                (f.auto and f.reason = $11) as occasional
+           from firstparty_sites f join venues v on v.id = f.venue_id
+          where f.enabled and (not f.auto or $6) and v.publish_state in ('candidate','eligible')
+            and ($3::uuid is null or v.area_id = $3)
+            and ($2 or f.last_fetched_at is null
+              or f.last_fetched_at <= $8::timestamptz - make_interval(hours => f.fetch_interval_h)
+              or (f.last_status = $9 and f.last_fetched_at <= $8::timestamptz - make_interval(mins => $10)))
+            and (not f.auto or ${OWNS_SITE_SQL})
+            and ($7 or not f.auto or f.reason <> $11)
+            and (not f.auto or f.reason not in ($5, $11) or exists (
+              select 1 from current_facts w join source_policies p on p.id = w.source_ids[1]
+               where w.subject_kind = 'venue' and w.subject_id = v.id and w.attribute = 'website'
+                 and p.enabled and not p.kill_switch and 'derive' = any(p.allowed_ops)
+                 and (w.valid_until is null or w.valid_until > now())
+                 and ${WEBSITE_KEY_SQL} = rtrim(f.url, '/')
+            ))
+       ), ranked as (
+         select *, row_number() over (partition by lists_events, occasional order by last_fetched_at nulls first, id) as queue_position from due
+       )
+       select * from ranked where queue_position <= $1 order by queue_position`,
+      [limit, opts.force ?? false, areaId, LISTING_SITES, GUIDE_SITE, automatic, readEvents, clock(), TRANSIENT_FAILURE, RETRY_MINUTES, OCCASIONAL_SITE],
     )
   ).rows;
+  const due = dueBatch(queues, limit);
   // Hosts many venues share (a town's parks pages, a chain's store pages): only their structured data is read.
   const sharedHosts = new Set(
     (
@@ -433,8 +582,8 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
     byHost.set(host, [...(byHost.get(host) ?? []), site]);
   }
 
-  const finish = async (site: SiteRow, status: string, recheckH?: number) => {
-    await db.query(`update firstparty_sites set last_fetched_at = now(), last_status = $2, fetch_interval_h = coalesce($3, fetch_interval_h) where id = $1`, [site.id, status, recheckH ?? null]);
+  const finish = async (site: SiteRow, status: string, recheckH: number | undefined, fetchedAt: Date) => {
+    await db.query(`update firstparty_sites set last_fetched_at = $4, last_status = $2, fetch_interval_h = coalesce($3, fetch_interval_h) where id = $1 and url = $5`, [site.id, status, recheckH ?? null, fetchedAt, site.url]);
     log(`  ${site.url} → ${status}`);
   };
   const gate = hostGate(db, fetcher, clock);
@@ -495,7 +644,7 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
         let feedEvents: CalendarEvent[] = [];
         let feedComplete = false;
         const eventsFeed = async () => {
-          if (!page.eventsFeed) return;
+          if (!readEvents || !page.eventsFeed) return;
           // On a host many venues share, a feed is this venue's only under its own path (a host-wide
           // one lists every venue's), and its events are keyed by the host: it never withdraws.
           const shared = sharedHosts.has(new URL(page.eventsFeed.url).hostname.toLowerCase().replace(/^www\./, ""));
@@ -511,6 +660,9 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
           if (r.status !== "ok") log(`  ${site.url} events (${page.eventsFeed.format}) → ${r.status}${r.error ? `: ${oneLine(r.error)}` : ""}${waited}`);
         };
         for (const step of site.lists_events ? [eventsFeed, hoursPage] : [hoursPage, eventsFeed]) await step();
+        // A page read for hours can also embed events. Keep them out of the capture
+        // as well as the database when the listings source is switched off.
+        if (!readEvents) x = { ...x, events: [] };
         events = [...feedEvents, ...calendarEventsOf(x.events)];
         if (!x.blocks && !x.facts.length && !x.events.length) {
           status = status === "ok" ? "no_jsonld" : status;
@@ -541,12 +693,23 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
           recheck = FIRSTPARTY_LIMITS.refusedRecheckH;
           s.blocked++;
         } else {
-          status = `error: ${oneLine((e as Error).message)}`;
+          const http = e instanceof FetchFailed ? e.status : undefined;
+          const transient = !x && (!http || http === 408 || http >= 500);
+          const detail = oneLine((e as Error).message);
+          if (transient) log(`  ${site.url} → ${detail}`);
+          status = transient ? TRANSIENT_FAILURE : `error: ${detail}`;
           s.failed++;
         }
       }
-      await finish(site, status, recheck);
-      captured.push({ venue: (await venueKey(db, site.venue_id)) ?? site.venue_id, url: site.url, status: status.startsWith("robots") ? "robots" : status, ...(x ? { read: x, events } : {}), ...(hoursUnread ? { hoursUnread: true as const } : {}) });
+      // Stamp the actual page observation, so replaying this exact read is idempotent.
+      await finish(site, status, recheck, x?.fetchedAt ?? clock());
+      captured.push({
+        venue: (await venueKey(db, site.venue_id)) ?? site.venue_id,
+        url: site.url, status: status.startsWith("robots") ? "robots" : status,
+        ...(site.occasional ? { occasional: true } : {}),
+        ...(x ? { read: x, events } : {}),
+        ...(hoursUnread ? { hoursUnread: true } : {}),
+      });
     }
   };
 
@@ -560,8 +723,11 @@ export async function runFirstParty(db: Db, opts: RunOptions = {}): Promise<Firs
   // Tried and none read: a failed run, and nothing it saw replaces a capture that holds reads.
   const read = s.ok + s.noJsonLd;
   s.outcome = s.failed && !read ? "failed" : s.failed ? "partial" : "succeeded";
-  if (opts.saveTo && s.outcome !== "failed") {
-    const capture: FirstPartyCapture = { outrn_capture: "firstparty-sites", area: opts.areaSlug ?? null, fetchedAt: clock().toISOString(), sites: opts.keep ? await keptWith(captured, opts.keep) : captured };
+  if (opts.saveTo && s.outcome !== "failed" && (automatic || read > 0)) {
+    // Older captures have no trust marker. They are governed by the same
+    // permissions as an automatic replay, including when merging --keep.
+    const sites = opts.keep && automatic ? await keptWith(captured, opts.keep) : captured;
+    const capture: FirstPartyCapture = { outrn_capture: "firstparty-sites", area: opts.areaSlug ?? null, fetchedAt: clock().toISOString(), sites: sites.map((site) => captureSite(site, readEvents)) };
     // Written whole, then moved into place: a reader never sees half a capture.
     await writeFile(`${opts.saveTo}.tmp`, JSON.stringify(capture), "utf8");
     await rename(`${opts.saveTo}.tmp`, opts.saveTo);
@@ -597,6 +763,7 @@ async function keptWith(captured: CapturedSite[], earlierPath: string): Promise<
 
 /** Replay a saved run: register each site for its venue (found by source record) and write what it stated. */
 async function replayFirstParty(db: Db, path: string, log: (l: string) => void, now: Date): Promise<FirstPartyRunSummary> {
+  const { readEvents } = await sitePermissions(db, true);
   const raw = JSON.parse(await readFile(path, "utf8")) as Partial<FirstPartyCapture>;
   if (raw.outrn_capture !== "firstparty-sites" || !Array.isArray(raw.sites)) throw new Error(`${path} is not a first-party sites capture (outrn firstparty run --save)`);
   const runId = await startRun(db, { sourceId: "firstparty", kind: "replay", params: { from_file: path, area: raw.area ?? null } });
@@ -609,14 +776,31 @@ async function replayFirstParty(db: Db, path: string, log: (l: string) => void, 
       unmatched++;
       continue;
     }
-    await registerSite(db, venueId, url, "auto: its own website; no source publishes its hours", true);
-    await db.query(`update firstparty_sites set last_fetched_at = $3, last_status = $4 where venue_id = $1 and url = $2`, [venueId, url, raw.fetchedAt ?? new Date().toISOString(), `replay: ${site.status}`]);
+    // --keep may put an old read in a new file. Only that site's own read time
+    // can supersede a live observation. Status-only records have no such time.
+    const fetchedAt = typeof site.read?.fetchedAt === "string" ? new Date(site.read.fetchedAt) : null;
+    if (site.read && (!fetchedAt || !Number.isFinite(+fetchedAt) || typeof site.read.url !== "string" || !/^https?:\/\//.test(site.read.url))) continue;
+    // One statement for registration and the freshness check. An old URL must
+    // not return alongside a replacement, or undo an operator's opt-out.
+    const active = await db.query(
+      `insert into firstparty_sites as f (venue_id, url, reason, auto, last_fetched_at, last_status)
+       select $1, $2, $5, true, $3, $4
+        where not exists (select 1 from firstparty_sites where venue_id = $1 and url <> $2)
+       on conflict (venue_id, url) do update
+          set last_fetched_at = excluded.last_fetched_at, last_status = excluded.last_status
+        where f.enabled and (f.last_fetched_at is null or f.last_fetched_at <= excluded.last_fetched_at)`,
+      [venueId, url, fetchedAt, `replay: ${site.status}`, site.occasional === true ? OCCASIONAL_SITE : HOURS_SITE],
+    );
+    if (!active.rowCount) {
+      s.deferred++;
+      continue;
+    }
     if (site.status === "robots") s.robots++;
-    if (!site.read || typeof site.read.url !== "string" || !/^https?:\/\//.test(site.read.url)) continue;
-    const x = revive(site.read);
+    if (!site.read) continue;
+    const x = revive(readEvents ? site.read : { ...site.read, events: [] });
     s.ok++;
     if (x.facts.some((f) => f.attribute === "opening_hours")) s.hours++;
-    const events = reviveCalendarEvents(site.events) ?? calendarEventsOf(x.events);
+    const events = readEvents ? reviveCalendarEvents(site.events) ?? calendarEventsOf(x.events) : [];
     // Never withdraws: a capture is a read from its day, and an older one must not take a newer
     // read's events away.
     await writeExtraction(db, runId, venueId, x, s, true, events, now, site.hoursUnread === true);
