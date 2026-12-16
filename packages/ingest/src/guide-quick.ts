@@ -1,0 +1,44 @@
+import type { GuideVenue } from "./guide.js";
+
+// Self-guided stops without scheduled starts or required session lengths.
+// Durations budget time to see the named works or try a single play area.
+export const QUICK_GUIDE: GuideVenue[] = [
+  {
+    key: "city_center_atrium_art", area: "white_plains", name: "City Center atrium art", category: "gallery", subtype: "installation_art",
+    lat: 41.032479, lon: -73.764874, pin: "City Center, 237 Martine Ave. Google ChIJ7V5OJTeUwokRUdHqpMpb6mk",
+    url: "https://artswestchester.org/public-art-projects-at-the-city-center-recently-unveiled/",
+    sources: ["https://find-open.com/white-plains/city-center-1002894",
+      "https://www.google.com/maps/search/?api=1&query=41.032479,-73.764874&query_place_id=ChIJ7V5OJTeUwokRUdHqpMpb6mk"],
+    hours: "Mo-Su 08:00-22:00", through: "2026-12-23", admission: "walk_in",
+    suggestedMinimum: 10, typical: 15, price: { free: true },
+    tip: "Look for Piero Manrique’s two-story mural in the Mamaroneck Ave lobby. Check the atrium for the glass sculpture.",
+  },
+  {
+    key: "cross_county_walk_through_tree", area: "yonkers", name: "Cross County walk-through tree", category: "viewpoint", subtype: "holiday_lights",
+    lat: 40.92689, lon: -73.85303, pin: "Cross County Center, 8000 Mall Walk, OSM way 527912581. Follow signs to Center Court.",
+    url: "https://www.crosscountycenter.com/hours",
+    sources: [
+      "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
+      "https://hoodline.com/2026/11/yonkers-mall-lights-40-foot-tree-tonight-with-santa-and-a-free-train/",
+      "https://www.foodyas.com/US/Yonkers/133486323338025/Cross-County-Center",
+      "https://mapcarta.com/W527912581",
+    ],
+    hours: "Mo-Sa 10:00-22:00; Su 09:00-21:00; 2026 Dec 21-23 09:00-22:00",
+    through: "2026-12-23", admission: "walk_in", suggestedMinimum: 10, typical: 20, price: { free: true },
+    tip: "Find the 40-foot tree beside the rink at Center Court. Walk inside and point your camera straight up through the lights.",
+  },
+  {
+    key: "play_at_the_westchester", area: "white_plains", name: "PLAY at The Westchester", category: "activity", subtype: "indoor_play",
+    lat: 41.031491, lon: -73.759525, pin: "Savor Food Hall, retail level 4 at 125 Westchester Ave, Roadtrippers",
+    url: "https://www.simon.com/mall/the-westchester/stores/play",
+    sources: [
+      "https://www.simon.com/mall/the-westchester/hours",
+      "https://mommypoppins.com/westchester-kids/free-activities/visiting-play-the-new-indoor-spot-at-the-westchester-mall",
+      "https://maps.roadtrippers.com/us/white-plains-ny/shopping/savor-westchester",
+    ],
+    hours: "Tu-Fr 10:00-21:00; Sa 09:00-21:00; Su 10:00-19:00; Mo 09:00-21:00",
+    through: "2026-12-21", admission: "walk_in", familyOnly: true,
+    suggestedMinimum: 15, typical: 25, price: { free: true },
+    tip: "Take little kids to the play area on level 4 in Savor Food Hall. Look for the floor piano. Garage parking costs extra.",
+  },
+];

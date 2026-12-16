@@ -44,6 +44,45 @@ async function venue(name: string, category: string, lat: number, lon: number): 
 }
 
 describe.skipIf(!available)("loadCandidates", () => {
+  it("gives every listing of a show the cancellation or sell-out that any listing of it reports", async () => {
+    // A town's calendar still lists what the venue's own page has cancelled or sold out.
+    const origin = { lat: 40.951, lon: -73.845 };
+    const hall = await venue("Two Listings Hall", "live_music", 40.9512, -73.8452);
+    const now = new Date("2026-09-27T16:00:00Z");
+    const end = new Date(now.getTime() + 600 * 60_000);
+    const rows: [string, string, string][] = [
+      ["Comedy Night", "2026-09-27T23:00:00Z", "scheduled"],
+      ["Comedy Night (Cancelled)", "2026-09-27T23:00:00Z", "cancelled"],
+      ["Jazz Trio", "2026-09-27T20:00:00Z", "scheduled"],
+      ["Jazz Trio - Sold Out", "2026-09-27T20:00:30Z", "sold_out"],
+      ["Poetry Slam", "2026-09-27T21:00:00Z", "scheduled"],
+      ["Poetry Slam", "2026-09-27T21:00:00Z", "cancelled"],
+      ["Poetry Slam", "2026-09-27T21:00:00Z", "sold_out"],
+      // A different show at the same start, and the same show at another start, stay on.
+      ["Open Mic", "2026-09-27T23:00:00Z", "scheduled"],
+      ["Comedy Night", "2026-09-28T01:00:00Z", "scheduled"],
+    ];
+    for (const [title, start, status] of rows) {
+      await db.query(`insert into occurrences (venue_id, title, start_at, end_at, status) values ($1, $2, $3, $3::timestamptz + interval '90 minutes', $4)`, [hall, title, start, status]);
+    }
+    const cands = await loadCandidates(db, origin, "drive", now, end);
+    const status = cands
+      .filter((c) => c.venueId === hall && c.occurrence)
+      .map((c) => `${c.occurrence!.start.toISOString().slice(11, 16)} ${c.occurrence!.title}: ${c.occurrence!.status}`)
+      .sort();
+    expect(status).toEqual([
+      "01:00 Comedy Night: scheduled",
+      "20:00 Jazz Trio - Sold Out: sold_out",
+      "20:00 Jazz Trio: sold_out",
+      "21:00 Poetry Slam: cancelled",
+      "21:00 Poetry Slam: cancelled",
+      "21:00 Poetry Slam: sold_out",
+      "23:00 Comedy Night (Cancelled): cancelled",
+      "23:00 Comedy Night: cancelled",
+      "23:00 Open Mic: scheduled",
+    ]);
+  });
+
   it("represents a programme venue by its occurrences in the window, and keeps the bare venue row only when nothing is on", async () => {
     const origin = { lat: 40.941, lon: -73.835 };
     const cinemaWithShow = await venue("Show Cinema", "cinema", 40.9412, -73.8352);

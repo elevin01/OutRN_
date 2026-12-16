@@ -75,7 +75,7 @@ export const RecommendationRequest = z.strictObject({
 });
 export type RecommendationRequest = z.infer<typeof RecommendationRequest>;
 
-/** Another page of an earlier search: pass a `nextCursor` or `prevCursor` exactly as received. */
+/** Another page of an earlier search. Pass a cursor from its page metadata exactly as received. */
 export const PageRequest = z.strictObject({ cursor: z.string().min(1) });
 export type PageRequest = z.infer<typeof PageRequest>;
 
@@ -203,6 +203,10 @@ export const EventTimes = z.object({
   endsAt: IsoDateTime.nullable(),
   /** Last admission, when the source gives one. */
   entryCutoffAt: IsoDateTime.nullable(),
+  /** First instant a new departure needs a fresh plan. Absent on older responses. */
+  departureExpiresAt: IsoDateTime.optional(),
+  /** First instant an arrival needs a fresh check for someone already on the way. */
+  arrivalExpiresAt: IsoDateTime.optional(),
   lateEntry: z.boolean().nullable(),
 });
 
@@ -328,6 +332,16 @@ export const RecommendationResponse = z.object({
     size: z.int().min(1),
     nextCursor: z.string().nullable(),
     prevCursor: z.string().nullable(),
+    /**
+     * Opt in with ?include=readyVenuePages on a fresh search. Complete, ordered index of
+     * later pages containing ready venues. An empty array means none, omission means unknown.
+     * Fetch a matching cursor for the actual item, including its admission and caveats.
+     */
+    readyVenuePages: z.array(z.object({
+      offset: z.int().min(1).max(300),
+      cursor: z.string().min(1),
+      placeIds: z.array(z.string().min(1)).min(1).max(3),
+    })).max(100).optional(),
   }),
   /**
    * Set on the first page when fewer than `wanted` options qualify. The answer is never padded;

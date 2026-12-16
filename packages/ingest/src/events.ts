@@ -55,11 +55,25 @@ const EventInput = z
     kinds: z.array(z.string()).min(1).max(4).optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
+    /** A ticketed guide event that requires an adult and a child to enter together. */
+    familyOnly: z.literal(true).optional(),
+    /** An open session where a shorter visit is meaningful. No permission for late entry. */
+    selfPaced: z.literal(true).optional(),
+    outdoors: z.literal(true).optional(),
+    tip: text(125).optional(),
+    /** Local guide estimate for a set without a published finish. */
+    typicalMinutes: z.number().int().min(1).max(480).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
+    /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
+     * with no age stated, it is probably 21+ for a party with a minor (an estimate, never an exclusion). */
+    atBar: z.literal(true).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
-    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).optional(), currency: z.literal("USD") }).strict()]).optional(),
+    /** Omit max for a fixed price. Explicit null means the source lists only a starting price. */
+    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(), currency: z.literal("USD") }).strict()]).optional(),
     place: Place,
+    /** How much demand there is for it, 0 to 1, as the source measures it (SeatGeek's score). */
+    popularity: z.number().min(0).max(1).optional(),
     /** How this is known (the founder's own list needs it: "flyer at the pier, 10/1"). */
     evidence: text(500).optional(),
   })
@@ -100,6 +114,10 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   const parsed = EventInput.safeParse(raw);
   if (!parsed.success) return fail(parsed.error.issues.map((i) => `${i.path.join(".") || "event"}: ${i.message}`).join("; "));
   const e = parsed.data;
+  // A separate event site has no venue rules to inherit. Never overwrite a real venue's rules.
+  if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
+    return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
+  }
   if (ctx.source === "founder" && !e.evidence) return fail("evidence: say how you know about this event");
   const start = new Date(e.start);
   const end = e.end ? new Date(e.end) : null;
@@ -113,7 +131,7 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   const unknown = kinds.filter((k) => !isInterest(k));
   if (unknown.length) return fail(`kinds: not interests: ${unknown.join(", ")}`);
   if (new Set(kinds).size !== kinds.length) return fail("kinds: listed twice");
-  if (e.price && "max" in e.price && e.price.max !== undefined && e.price.max < e.price.min) return fail("price: max below min");
+  if (e.price && "max" in e.price && e.price.max != null && e.price.max < e.price.min) return fail("price: max below min");
   let venueId: string | null = null;
   if ("venue" in e.place) {
     try {
@@ -129,7 +147,7 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   return { index, input: e, start, end, url, kinds: kinds as Interest[], venueId };
 }
 
-/** The facts an event states about itself, and the one age estimate a drink event at a site of its own gets. */
+/** The facts an event states about itself, and the one age estimate a drink event, or one held in a bar, at a site of its own gets. */
 function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId: string, runId: string, now: Date): FactInput[] {
   const e = c.input;
   const evidence = e.evidence ? `${sourceId}: ${e.evidence}` : `${sourceId} event ${e.id}`;
@@ -148,18 +166,27 @@ function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId:
     ingestionRunId: runId,
   });
   const out: FactInput[] = [];
-  if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds }, 0.8));
-  if (e.forKids) out.push(pub("audience", { kids: true }, 0.8));
+  if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
+  if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
+  if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
+  if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
+  if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
-  if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : { currency: "USD", min: e.price.min, max: e.price.max ?? e.price.min }, 0.8));
+  if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {
+    currency: "USD", min: e.price.min, ...(e.price.max !== null && { max: e.price.max ?? e.price.min }),
+  }, 0.8));
+  if (e.popularity !== undefined) out.push(pub("popularity", { score: e.popularity, source: sourceId }, 0.7));
   const titleAge = TITLE_AGE.exec(e.title);
   if (e.minAge !== undefined) out.push(pub("age_limit", { minAge: e.minAge }, 0.9));
   else if (titleAge) out.push({ ...pub("age_limit", { minAge: Number(titleAge[1]) }, 0.8), evidence: `title: ${JSON.stringify(e.title)}` });
   // Drink is the event: with no age stated, it is probably 21+ (the engine reads any event so, wherever
-  // it is held; a site of its own keeps the estimate on record).
+  // it is held; a site of its own keeps the estimate on record). So is one held in a bar: its site is a
+  // separate event_site, so the bar's own caution for a party with a minor would not reach it.
   else if (atSite && (isDrinkTitle(e.title) || e.kinds?.includes("drinks"))) {
     out.push({ ...pub("age_limit", { minAge: 21 }, 0.5), evidenceClass: "estimate", sourceId: "category_policy", lineageGroup: "category_policy", evidence: `drink event at a site of its own, no age stated: ${JSON.stringify(e.title)}` });
+  } else if (atSite && e.atBar) {
+    out.push({ ...pub("age_limit", { minAge: 21 }, 0.5), evidenceClass: "estimate", sourceId: "category_policy", lineageGroup: "category_policy", evidence: `held in a bar, no age stated: ${JSON.stringify(e.title)}` });
   }
   return out;
 }
@@ -174,12 +201,16 @@ export interface IngestEventsOptions {
    * one that has not ended and that no area lists any more is withdrawn.
    */
   complete?: boolean;
+  /** Calendar feeds share one source. Track all observations, retire only within a feed's complete read. */
+  calendarCoverage?: { feeds: string[]; until: Date; fetchedAt: Date };
   /**
    * Run in the same transaction once the events are written, with each one written (its venue,
    * title and start): what replaces an older record of the same events retires it here, so both
    * happen or neither does.
    */
   afterWrite?: (tx: Queryable, written: readonly WrittenEvent[]) => Promise<void>;
+  /** The events come from a saved read (`--from-file`), not the source now: the run says so, and is not news (see outrn refresh). */
+  replay?: boolean;
 }
 
 /** An event as ingestEvents wrote it. */
@@ -199,7 +230,10 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
   const area = await getArea(db, opts.areaSlug);
   const { radiusM } = ingestExtentFor(area, await loadParkingRule(db, area.slug));
   const center = { lat: Number(area.lat), lon: Number(area.lon) };
-  const runId = await startRun(db, { sourceId: source, areaId: area.id, kind: "events", params: { events: events.length } });
+  const coverage = source === "calendars" ? opts.calendarCoverage : undefined;
+  const observedAt = coverage?.fetchedAt ?? now;
+  const params = { events: events.length, ...(coverage && { observedAt: observedAt.toISOString() }) };
+  const runId = await startRun(db, { sourceId: source, areaId: area.id, kind: opts.replay ? "replay" : "events", params });
   const summary: EventsSummary = { runId, source, area: area.slug, events: events.length, written: 0, sitesCreated: 0, withdrawn: 0, rejected: [] };
   try {
     const checked: Checked[] = [];
@@ -250,7 +284,7 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         const occurrenceId = occ.rows[0]!.id;
         occurrences.push(occurrenceId);
         written.push({ occurrenceId, venueId: venueId!, title: e.title, start: c.start });
-        const facts = eventFacts(c, occurrenceId, atSite, source, runId, now);
+        const facts = eventFacts(c, occurrenceId, atSite, source, runId, observedAt);
         const w = await writeFacts(tx, facts);
         if (w.rejected.length) throw new Error(`event ${e.id}: facts rejected: ${w.rejected.map((r) => `${r.attribute}: ${r.reason}`).join("; ")}`);
         // This source's record replaces its previous claims, including derived age estimates.
@@ -260,14 +294,24 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         summary.written++;
       }
-      if (opts.complete) {
-        // This read is the area's listing now: its own rows, refreshed; the rest of its previous one gone.
+      if (opts.complete || coverage) {
+        // Track partial reads too, so a later full read can retire these observations.
         await tx.query(
           `insert into event_listings (source_id, area_id, occurrence_id, run_id, seen_at) select $1, $2, o, $4, $5 from unnest($3::uuid[]) o
            on conflict (source_id, area_id, occurrence_id) do update set run_id = excluded.run_id, seen_at = excluded.seen_at`,
-          [source, area.id, occurrences, runId, now],
+          [source, area.id, occurrences, runId, observedAt],
         );
-        const unlisted = (await tx.query<{ occurrence_id: string }>(`delete from event_listings where source_id = $1 and area_id = $2 and run_id <> $3 returning occurrence_id`, [source, area.id, runId])).rows.map((r) => r.occurrence_id);
+        // Calendar recurrence keys are calendars:<feed-id>/<hash>. A refusal or cap on another
+        // host must neither erase that host's shows nor keep a removed event here alive forever.
+        const rejected = new Set(summary.rejected.map((r) => r.id?.split("/")[0]));
+        const covered = coverage?.feeds.filter((id) => !rejected.has(undefined) && !rejected.has(id)).map((id) => `calendars:${id}`);
+        const unlisted = (await tx.query<{ occurrence_id: string }>(
+          `delete from event_listings l using occurrences o
+            where l.source_id = $1 and l.area_id = $2 and l.run_id <> $3 and o.id = l.occurrence_id
+              and ($4::text[] is null or (split_part(o.recurrence_key, '/', 1) = any($4) and o.start_at <= $5))
+            returning l.occurrence_id`,
+          [source, area.id, runId, covered ?? null, coverage?.until ?? null],
+        )).rows.map((r) => r.occurrence_id);
         // Withdrawn once no area lists it, unless it is already over (its record stands as it was).
         const withdrawn = await tx.query(
           `update occurrences o set status = 'withdrawn', updated_at = now()

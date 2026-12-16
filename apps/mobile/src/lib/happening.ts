@@ -1,4 +1,22 @@
-import type { RecommendationItem, RecommendationResponse } from "@outrn/contracts";
+import type { RecommendationItem, RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
+import { departureExpiresAt } from "./outing";
+
+export function foodOnly(query: RecommendationRequest): boolean {
+  return !!(query.cuisines?.length || query.diets?.length || query.visitStyle === "takeout");
+}
+
+/** Change the Now deck without silently removing selected venue types or other requirements. */
+export function eventFilter(query: RecommendationRequest, only: boolean): RecommendationRequest {
+  const { eventsOnly: _previous, ...plan } = query;
+  return only ? { ...plan, eventsOnly: true } : plan;
+}
+
+/** A separate nudge is useful only for mixed searches without food-specific requirements. */
+export function happeningRequest(query: RecommendationRequest): RecommendationRequest | null {
+  if (query.eventsOnly || foodOnly(query)) return null;
+  const { categories: _categories, seenIds: _seen, ...rest } = query;
+  return { ...rest, eventsOnly: true };
+}
 
 /** How soon an event must start to be "happening soon". */
 export const SOON_MINUTES = 120;
@@ -16,8 +34,7 @@ export function happeningSoon(
   const soon = response.items.filter((i) => {
     if (i.kind !== "event" || !i.event) return false;
     const starts = Date.parse(i.event.startsAt);
-    const ends = Date.parse(i.event.endsAt ?? i.timing.finishBy);
-    if (!Number.isFinite(ends) || ends <= now) return false;
+    if (now >= departureExpiresAt(response.expiresAt, i)) return false;
     return Number.isFinite(starts) && starts - now <= SOON_MINUTES * 60_000;
   });
   return (

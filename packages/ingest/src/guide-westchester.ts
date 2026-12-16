@@ -1,0 +1,69 @@
+import type { GuideVenue } from "./guide.js";
+
+export const WESTCHESTER: GuideVenue[] = [
+  {
+    key: "life4cuts_yonkers", area: "yonkers", name: "Life4Cuts at H Mart Yonkers",
+    category: "activity", subtype: "photo_booth",
+    lat: 40.9596789, lon: -73.8430018, pin: "Life4Cuts directions to H Mart, 1789 Central Park Ave, Yonkers",
+    url: "https://life4cutsusa.com/",
+    sources: ["https://www.hmart.jp/yonkers", "https://boothbeacon.org/booth/life4cuts-yonkers-h-mart-yonkers"],
+    // Walk-up booth. These are host hours. Neither uptime nor a price per strip is published.
+    hours: "Mo-Su 08:00-22:00", through: "2026-12-23", admission: "walk_in",
+    suggestedMinimum: 10, typical: 15,
+    tip: "Find the Korean photo booth inside H Mart. Tell a story in four poses and print the strip. Check the price on the booth.",
+    solo: "At the booth inside H Mart, shoot four frames like a flipbook and print the strip. Check the price on the booth.",
+  },
+  {
+    key: "lego_westchester", area: "white_plains", name: "LEGO Store at The Westchester",
+    category: "activity", subtype: "build_a_minifigure",
+    lat: 41.031501, lon: -73.758582, pin: "Mall pin, 125 Westchester Ave, White Plains. Level 3, unit 3220.",
+    url: "https://www.lego.com/en-us/stores/store/the-westchester",
+    sources: ["https://www.simon.com/mall/the-westchester/stores/lego-store",
+      "https://westchester.kidsoutandabout.com/content/the-westchester"],
+    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 11:00-18:00; " +
+      "2026 Dec 15-18 10:00-21:00; 2026 Dec 19 09:00-21:00; 2026 Dec 20 10:00-19:00; " +
+      "2026 Dec 21-23 09:00-21:00; 2026 Dec 24 08:00-18:00; 2026 Dec 25 off; " +
+      "2026 Dec 31 10:00-18:00; 2027 Jan 01 11:00-18:00",
+    through: "2027-01-02", admission: "walk_in", suggestedMinimum: 15, typical: 25,
+    tip: "Build LEGO versions of each other at the minifigure tower. Reveal them together. Level 3, unit 3220. Ask for current prices.",
+    solo: "Build a LEGO version of yourself at the minifigure tower. Start with the hair. Level 3, unit 3220. Ask for current prices.",
+  },
+  {
+    key: "new_kawaii_irvington", area: "white_plains", name: "New Kawaii",
+    category: "activity", subtype: "board_games",
+    lat: 41.041908, lon: -73.872798, pin: "1 Bridge St, Suite 105 opposite the train tracks, Irvington",
+    url: "https://newkawaii.com/pages/board-game-cafe",
+    sources: ["https://newkawaii.com/pages/visit-new-kawaii", "https://newkawaii.com/products/game-library-access",
+      "https://westchester.kidsoutandabout.com/content/new-kawaii"],
+    // The game pass ends 30 minutes before the shop closes, including weekends.
+    hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30",
+    through: "2026-12-23", admission: "walk_in", price: { min: 10 }, suggestedMinimum: 35, typical: 60,
+    tip: "Pick a co-op game from 150+ titles. $10 each with tax. Call 914-279-0001 for table space, especially for 7+ players.",
+    solo: "Ask for a solo game at the library in Suite 105 across from the tracks. $10 with tax. Call 914-279-0001 for a seat.",
+  },
+  {
+    key: "white_plains_golfcave", area: "white_plains", name: "GolfCave White Plains",
+    category: "activity", subtype: "golf_simulator",
+    lat: 41.03824, lon: -73.80695, pin: "93 Knollwood Road, White Plains",
+    url: "https://www.golfcave.com/locations/white-plains",
+    sources: ["https://www.golfcave.com/blog/trackman-games",
+      "https://maps.roadtrippers.com/us/white-plains-ny/sports/golfcave-white-plains-ny--0"],
+    // Guest hours only. The nonmember fee is hourly for the private room.
+    hours: "Mo-Su 09:00-21:15", through: "2026-12-23", admission: "reservation", minimum: 60, typical: 60,
+    tip: "Book a private golf simulator for Capture the Flag. $75/hr for guests. Free parking. Confirm clubs before leaving.",
+    solo: "Book an hour to play Closest to the Pin on a private simulator. $75 for guests. Free parking. Confirm clubs first.",
+  },
+  {
+    key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",
+    category: "activity", subtype: "table_tennis",
+    lat: 41.130906, lon: -73.788428, pin: "175 Tompkins Ave, Pleasantville. Enter on Vermilyea St.",
+    url: "https://www.westchestertabletennis.com/membership.asp",
+    sources: ["https://www.westchestertabletennis.com/", "https://www.westchestertabletennis.com/directions.asp",
+      "https://maps.roadtrippers.com/us/pleasantville-ny/sports/westchester-table-tennis-center"],
+    // Regular drop-in only, before the holiday tournament and January price change.
+    hours: "Mo-Su 10:00-22:00", through: "2026-12-23", admission: "walk_in",
+    price: { min: 15 }, suggestedMinimum: 30, typical: 60,
+    tip: "Play a best-of-five at this 30-table club. Enter on Vermilyea St. $15 adults, $12 under 20. Paddles and balls included.",
+    solo: "Call 914-741-0738 to check for a practice partner before going. $15 adults, $12 under 20. Borrow a paddle for free.",
+  },
+];

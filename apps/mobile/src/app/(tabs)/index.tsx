@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { router } from "expo-router";
+import { useCallback, useState, type ReactNode } from "react";
+import { router, useFocusEffect } from "expo-router";
 import type { RecommendationResponse } from "@outrn/contracts";
 import { useApp } from "../../state/app";
 import {
@@ -14,11 +14,15 @@ import {
   Screen,
   s,
 } from "../../components/ui";
+import { Wordmark } from "../../components/Wordmark";
 import { ActivityExperience } from "../../components/ActivityExperience";
-import { HappeningPill } from "../../components/HappeningPill";
-import { happeningSoon } from "../../lib/happening";
+import { EventsOnlyPill, HappeningPill } from "../../components/HappeningPill";
+import { deckSelection, twoHourAlternative, walkingAlternative } from "../../lib/recent-picks";
+import { eventFilter, happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
+import { departureExpiresAt } from "../../lib/outing";
+import { usePlanClock } from "../../state/plan-clock";
 import { FirstPickLoading } from "../../components/OnboardingChrome";
 
 export default function NowScreen() {
@@ -31,17 +35,19 @@ export default function NowScreen() {
     search,
     initialize,
     firstArrival,
+    dismissArrival,
     happening,
     hiddenNudges,
+    dismissedIds,
     hideNudge,
   } = useApp();
   const [backPage, setBackPage] = useState<string>();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
+  const { now, refreshClock } = usePlanClock(
+    result ? Date.parse(result.expiresAt) : Infinity,
+    ...(happening?.items.map((item) => departureExpiresAt(happening.expiresAt, item)) ?? []),
+  );
   const refresh = () => {
+    dismissArrival();
     setBackPage(undefined);
     if (query) void search(query);
     else void initialize();
@@ -56,7 +62,9 @@ export default function NowScreen() {
       ...happening,
       items: happening.items.filter(
         (i) =>
-          !hiddenNudges.has(i.id) && !result?.items.some((r) => r.id === i.id),
+          !hiddenNudges.has(i.id) &&
+          !dismissedIds.has(i.id) &&
+          !result?.items.some((r) => r.id === i.id),
       ),
     },
     happeningNow,
@@ -74,12 +82,16 @@ export default function NowScreen() {
               item={nudge}
               timezone={happening.area.timezone}
               now={happeningNow}
-              onOpen={() =>
+              onOpen={() => {
+                if (!demoMode && Date.now() >= departureExpiresAt(happening.expiresAt, nudge)) {
+                  refreshClock();
+                  return;
+                }
                 router.push({
                   pathname: "/happening",
                   params: { id: nudge.id },
-                })
-              }
+                });
+              }}
               onHide={() => hideNudge(nudge.id)}
             />
           ) : undefined
@@ -97,7 +109,7 @@ export default function NowScreen() {
   return (
     <Screen>
       <Row style={s.between}>
-        <Heading>OutRN</Heading>
+        <Wordmark />
         <IconButton
           name="sliders"
           label="Plans & preferences"
@@ -155,61 +167,132 @@ function ActivityDeck({
   refresh: () => void;
   banner?: ReactNode;
 }) {
-  const { firstArrival, dismissArrival } = useApp();
-  const [index, setIndex] = useState(
-    startAtEnd ? Math.max(0, result.items.length - 1) : 0,
+  const {
+    firstArrival, dismissArrival, recordPick, seenPage, dismissedIds, query, search,
+  } = useApp();
+  const [selected, setSelected] = useState<string | null>();
+  const { items, index, item } = deckSelection(result.items, dismissedIds, selected, startAtEnd);
+  // The deck can update behind another tab. Count only the card visible on Now.
+  useFocusEffect(
+    useCallback(() => {
+      if (item) recordPick(item.id);
+    }, [item, recordPick]),
   );
-  const item = result.items[index];
   const previous =
     index > 0
-      ? () => setIndex((i) => i - 1)
+      ? () => setSelected(items[index - 1]!.id)
       : result.page.prevCursor
         ? () => page(result.page.prevCursor!, true)
         : undefined;
   const next = () => {
     dismissArrival();
-    if (index < result.items.length - 1) setIndex((i) => i + 1);
+    if (index < items.length - 1) setSelected(items[index + 1]!.id);
     else if (result.page.nextCursor) page(result.page.nextCursor, false);
-    else setIndex(result.items.length);
+    else setSelected(null);
   };
+  const more = result.page.nextCursor;
+  const includePlaces = query?.eventsOnly
+    ? () => {
+        dismissArrival();
+        void search(eventFilter(query, false));
+      }
+    : undefined;
+  const noEvents = !!includePlaces && !result.items.length && !more;
+  const walk = walkingAlternative(query, result);
+  const longer = twoHourAlternative(query, result);
+  const alternative = walk ?? longer;
+  const action = alternative ? (
+    <Button
+      label={alternative.label}
+      onPress={() => {
+        dismissArrival();
+        void search(alternative.request);
+      }}
+    />
+  ) : undefined;
+  const intro = seenPage
+    ? more
+      ? "You’ve seen these picks. See more options below."
+      : "You’ve seen these picks. Try a different time or area."
+    : firstArrival
+      ? "Here’s a good place to start."
+      : undefined;
   if (item)
     return (
       <ActivityExperience
-        introduction={
-          firstArrival && index === 0 && result.page.offset === 0
-            ? "Here’s a good place to start."
+        introduction={index === 0 && result.page.offset === 0 ? intro : undefined}
+        seenPage={seenPage}
+        onMore={
+          seenPage && more && index < items.length - 1
+            ? () => page(more, false)
             : undefined
         }
         key={item.id}
         placeId={item.placeId}
         item={item}
         response={result}
-        position={result.page.offset + index + 1}
+        walkAction={action}
+        position={result.page.offset + result.items.indexOf(item) + 1}
         onPrevious={previous}
         onNext={next}
         onRefresh={refresh}
-        banner={banner}
+        banner={
+          includePlaces ? <EventsOnlyPill onClear={includePlaces} /> : banner
+        }
       />
     );
   return (
     <Screen>
       <Heading>
-        {result.items.length
-          ? "That’s your shortlist"
-          : "Let’s try a little differently."}
+        {noEvents
+          ? "No events fit this plan"
+          : items.length
+            ? "That’s your shortlist"
+            : result.items.length
+              ? "You’ve passed on these picks."
+              : walk
+                ? "Nothing fits by car"
+                : longer
+                  ? "No free options fit in an hour"
+                  : "Let’s try a little differently."}
       </Heading>
       <Copy>
-        {result.items.length
-          ? "Revisit an activity or find some fresh options."
-          : "Try a different time, budget, or kind of place."}
+        {noEvents
+          ? "Try a different time or area, or include places with the same filters."
+          : walk
+            ? "Keep your time and filters. See what fits on foot."
+            : longer
+              ? "Have more time? We’ll keep your other filters the same."
+              : !items.length && more
+                ? "There are more options in this search."
+                : items.length && !seenPage
+                  ? "Revisit an activity or find some fresh options."
+                  : "Try a different time, budget, or kind of place."}
       </Copy>
+      {action}
+      {includePlaces && (
+        <Button
+          label="Include places"
+          onPress={includePlaces}
+          secondary={!noEvents}
+        />
+      )}
+      {!items.length && more && (
+        <Button label="See more options" onPress={() => page(more, false)} />
+      )}
       {previous && (
         <Button label="Previous activity" onPress={previous} secondary />
       )}
-      <Button label="Find fresh options" onPress={refresh} />
+      {!seenPage && (
+        <Button
+          label="Find fresh options"
+          onPress={refresh}
+          secondary={!!alternative || noEvents}
+        />
+      )}
       <Button
         label="Plans & preferences"
-        secondary
+        secondary={!seenPage || !!alternative}
         onPress={() => router.push("/filters")}
       />
       <Button
@@ -217,11 +300,17 @@ function ActivityDeck({
         secondary
         onPress={() => router.push("/areas")}
       />
-      {result.insufficient?.relaxations.map((r) => (
-        <Copy key={r.code}>
-          {r.text} · {r.admits} more
-        </Copy>
-      ))}
+      {result.insufficient?.relaxations
+        .filter((r) =>
+          r.code !== "try_two_hours" &&
+          (!longer || r.code !== "more_time") &&
+          (!walk || r.code !== "walk_instead"),
+        )
+        .map((r) => (
+          <Copy key={r.code}>
+            {r.text} · {r.admits} more
+          </Copy>
+        ))}
       <Copy style={s.muted}>{result.attributions.join(" · ")}</Copy>
     </Screen>
   );

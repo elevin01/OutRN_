@@ -6,7 +6,7 @@ import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
 import { materializeSubjects, writeFacts } from "@outrn/facts";
 import { extractPage, FetchBlocked, FetchFailed, sameSite, type FirstPartyExtraction, type RobotsPolicy } from "@outrn/sources";
-import { discoverSites, factsFromExtraction, registerSite, runFirstParty, type SiteFetcher } from "../src/firstparty-job.js";
+import { discoverSites, EVENT_VENUES, factsFromExtraction, registerSite, runFirstParty, type SiteFetcher } from "../src/firstparty-job.js";
 import { setFounderFact } from "../src/founder.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 
@@ -50,6 +50,13 @@ function fakeWeb(robots: Record<string, RobotsPolicy>, pages: Record<string, Ser
       await gate(u);
       asked.push(`robots:${u.host}`);
       return robots[u.host] ?? { status: "none", rules: [], crawlDelayS: null };
+    },
+    async text(url, o) {
+      await o.gate(new URL(url));
+      asked.push(url);
+      const body = pages[url];
+      if (typeof body !== "string") throw new FetchFailed("No feed fixture", 404);
+      return body;
     },
     async page(url, o): Promise<FirstPartyExtraction> {
       let at = new URL(url);
@@ -361,6 +368,45 @@ describe.skipIf(!available)("a site found, not checked", () => {
     const hours = await cur("opening_hours");
     expect(hours?.source_ids).toEqual(["founder"]);
     expect(hours?.conflict).toBe(true);
+  });
+});
+
+describe.skipIf(!available)("structured activity listings", () => {
+  it("discovers sessions despite published hours and reads the event page before the hours page", async () => {
+    // Give the café without hours the lowest ID, so a limited discovery pass must prioritize listings.
+    const areaSlug = "yonkers";
+    const listings = ["activity", "arcade", "bowling"];
+    const pages: Record<string, Served> = {};
+    for (const [i, category] of ["cafe", "restaurant", ...listings].entries()) {
+      const id = `00000000-0000-4000-8000-00000000000${i}`;
+      const name = `Test ${category}`;
+      const home = `https://${category}.example.com/`;
+      await db.query(
+        `insert into venues (id, canonical_name, name_key, category, area_id, geom)
+         select $1, $2, lower($2), $3, id, center from service_areas where slug = $4`,
+        [id, name, category, areaSlug],
+      );
+      await setWebsite(name, home);
+      if (category !== "cafe") await setFounderFact(db, { venueId: id, attribute: "opening_hours", value: { osm: "Mo-Su 09:00-22:00" }, evidence: "test schedule" });
+      pages[home] = page('<a href="/hours">Hours</a><a href="/events">Events</a>');
+      pages[home + "hours"] = page(HOURS);
+      pages[home + "events"] = page(category === "activity"
+        ? '<script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Public Skate","startDate":"2026-10-19T19:00:00-04:00","endDate":"2026-10-19T21:00:00-04:00"}</script>'
+        : "");
+    }
+    expect((await discoverSites(db, { areaSlug, limit: 3 })).registered).toBe(3);
+    expect(await siteOf("Test cafe")).toBeUndefined();
+    const web = fakeWeb({}, pages);
+    const run = await runFirstParty(db, { areaSlug, fetcher: web, now: () => NOW });
+    expect(run).toMatchObject({ sites: 3, occurrences: 1, failed: 0 });
+    for (const category of listings) {
+      const home = `https://${category}.example.com/`;
+      expect(web.asked.filter((u) => u.startsWith(home))).toEqual([home, home + "events", home + "hours"]);
+      expect(EVENT_VENUES.has(category)).toBe(false); // No additional paid extraction.
+    }
+    expect((await discoverSites(db, { areaSlug })).registered).toBe(1);
+    expect(await siteOf("Test cafe")).toMatchObject({ auto: true });
+    expect(await siteOf("Test restaurant")).toBeUndefined();
   });
 });
 

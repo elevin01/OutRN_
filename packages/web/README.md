@@ -109,7 +109,7 @@ Contract 1.5 adds `photos` on items and place details. These are freely licensed
 place itself, lead first; the list is empty when none is known. Each shows with its `credit`, linked
 to `sourceUrl`, since the license requires it. The web app shows them on cards and place pages
 (`components/PlacePhotos.tsx`); without any, or when none of them loads, its stand-ins: an aerial
-photo of its spot (contract 1.11 `aerial`, New York State's orthoimagery, labelled "Aerial view of
+photo of its spot (contract 1.13 `aerial`, New York State's orthoimagery, labelled "Aerial view of
 this spot", loaded only from `orthos.its.ny.gov`) and a representative photo of the kind of place
 from `public/representative/`, labelled "Representative photo · not this place", each with its
 credit. A park, a garden, a waterfront and the like lead with the aerial, other places with the

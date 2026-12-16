@@ -1,20 +1,28 @@
+import { estimateTravel } from "@outrn/core";
 import { maxTravelFor } from "./destination.js";
 import { markDetours } from "./detour.js";
 import type { Candidate, CategoryPolicy, Evaluation, RequestContext, Shortlist } from "./types.js";
-import { evaluateFeasibility } from "./feasibility.js";
+import { deadlineOf, evaluateFeasibility } from "./feasibility.js";
+import { readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { markLikelyOpen, openShares } from "./likely.js";
 import { ageDoubtIn, scoreCandidate } from "./score.js";
 import { tasteWeights } from "./taste.js";
-import { selectShortlist } from "./select.js";
+import { includeParkAliases, selectShortlist } from "./select.js";
 
 /**
  * Pure orchestration: candidates in, shortlist out. No I/O, so the correctness suite runs on
  * fixtures and the backtest can replay thousands of contexts in-process.
  */
 
+function walkingWeather(ctx: RequestContext): boolean {
+  const { rainy, cold, hot } = readWeather(ctx.weather);
+  return !rainy && !cold && !hot && !(ctx.weather && ctx.weather.temperatureF >= WEATHER_LIMITS.hotF);
+}
+
 export function evaluateAll(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>): Evaluation[] {
   const fallback: CategoryPolicy = { category: "other", minUsefulMinutes: 45, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "browse" };
   const weights = tasteWeights(ctx);
+  const compareWalk = ctx.mode === "drive" && !ctx.requireWheelchair && walkingWeather(ctx);
   // Events only: places are not candidates at all, so nothing about them is weighed or logged.
   const pool = ctx.eventsOnly ? candidates.filter((c) => c.kind === "occurrence") : candidates;
   const evals: Evaluation[] = pool.map((c) => {
@@ -26,8 +34,23 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
     if (f.class === "ineligible" || !f.timing || ageDoubt) {
       return { candidate: c, class: "ineligible", excludedBy: f.excludedBy ?? "AGE_RESTRICTED", reasons: f.reasons, unresolved: f.unresolved, timing: f.timing, scores: { evidence: 0, fit: 0, appeal: 0, novelty: 0 }, cta: null, price: f.price };
     }
+    // Propagate the same per-person quote to card text, the API and saved snapshots.
+    if (f.visitPrice) c = { ...c, facts: { ...c.facts, price: f.visitPrice } };
     const { scores, extraReasons, dayPart, tasteLead } = scoreCandidate(c, ctx, f, policy, maxTravelFor(c, ctx), weights);
-    return { candidate: c, class: f.class, excludedBy: null, reasons: [...f.reasons, ...extraReasons], unresolved: f.unresolved, timing: f.timing, scores, cta: f.cta, price: f.price, dayPart, tasteLead };
+    // A station café may be across the platform. Preserve the requested
+    // drive and its parking budget. Offer a walking estimate only when the
+    // same visit passes every gate on foot, including the trip back.
+    let walkMinutes: number | undefined;
+    if (compareWalk && f.class === "ready" && extraReasons.includes("OUTING_IDEA") &&
+        f.timing.departAt.getTime() === ctx.now.getTime() && !f.visitPrice) {
+      const minutes = estimateTravel(ctx.origin, c.point, "walk").minutes;
+      if (minutes > 0 && minutes <= 12 && minutes + (ctx.budget === "free" ? 0 : 3) <= f.timing.travel.minutes) {
+        const walk = evaluateFeasibility(c, { ...ctx, mode: "walk" }, policy);
+        if (walk.class === "ready" && walk.timing && walk.timing.departAt.getTime() === ctx.now.getTime() &&
+            walk.timing.usefulMinutes >= f.timing.usefulMinutes) walkMinutes = minutes;
+      }
+    }
+    return { ...(walkMinutes && { walkMinutes }), candidate: c, class: f.class, excludedBy: null, reasons: [...f.reasons, ...extraReasons], unresolved: f.unresolved, timing: f.timing, scores, cta: f.cta, price: f.price, dayPart, tasteLead };
   });
   markLikelyOpen(evals, openShares(candidates, policies, fallback.minUsefulMinutes));
   markDetours(evals, ctx);
@@ -35,6 +58,32 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
 }
 
 export function recommend(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>, opts: { size?: number; offset?: number; maxOffset?: number } = {}): Shortlist {
+  // Keep aliases local to this search. The caller's card history stays unchanged.
+  if (!ctx.eventsOnly && (ctx.dismissedIds?.length || ctx.seenIds?.length)) {
+    ctx = {
+      ...ctx,
+      ...(ctx.dismissedIds?.length && { dismissedIds: includeParkAliases(candidates, ctx.dismissedIds) }),
+      ...(ctx.seenIds?.length && { seenIds: includeParkAliases(candidates, ctx.seenIds) }),
+    };
+  }
   const all = evaluateAll(candidates, ctx, policies);
-  return selectShortlist(all, ctx, opts);
+  const result = selectShortlist(all, ctx, opts);
+  if (!result.fewerThanThree || ctx.mode !== "drive" || ctx.requireWheelchair || !candidates.length) return result;
+
+  // Parking can cost more time than the walk. Only suggest a switch after checking
+  // what the first walking page would actually show under the same constraints.
+  const end = Math.min(deadlineOf(ctx).getTime(), ctx.backBy?.getTime() ?? Infinity);
+  const remaining = end - ctx.now.getTime();
+  if (remaining <= 0 || remaining > 90 * 60_000) return result;
+  if (!walkingWeather(ctx)) return result;
+
+  const walking: RequestContext = { ...ctx, mode: "walk" };
+  const onFoot = selectShortlist(evaluateAll(candidates, walking, policies), walking, opts);
+  const shown = includeParkAliases(candidates, result.items.map((e) => e.candidate.venueId));
+  const alreadyShown = new Set([...shown, ...(ctx.seenIds ?? [])]);
+  const admits = onFoot.items.filter(({ candidate, class: status, dayPart }) =>
+    status === "ready" && dayPart !== "off" && !alreadyShown.has(candidate.id) && !alreadyShown.has(candidate.venueId),
+  ).length;
+  if (admits) result.relaxations = [{ code: "walk_instead", text: "try walking", admits }, ...result.relaxations].slice(0, 3);
+  return result;
 }

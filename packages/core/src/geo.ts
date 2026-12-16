@@ -84,14 +84,52 @@ export function crossesTheSound(a: LatLon, b: LatLon): boolean {
   return sides.has(1) && sides.has(-1);
 }
 
+// Approximate channel crossings from NOAA's U.S. Coast Pilot 2, chapter 12, paragraph (11).
+const GEORGE_WASHINGTON: LatLon = { lat: 40.8517, lon: -73.9531 };
+const MARIO_CUOMO: LatLon = { lat: 41.0711, lon: -73.895 };
+
+/** The lower Hudson, roughly midriver from upper Manhattan to Croton Point. */
+const HUDSON_LINE: readonly LatLon[] = [
+  { lat: 40.8, lon: -73.981 }, GEORGE_WASHINGTON,
+  { lat: 40.875, lon: -73.939 }, { lat: 40.905, lon: -73.925 },
+  { lat: 40.94, lon: -73.911 }, { lat: 40.99, lon: -73.894 },
+  { lat: 41.04, lon: -73.89 }, MARIO_CUOMO,
+  { lat: 41.13, lon: -73.894 }, { lat: 41.16, lon: -73.904 }, { lat: 41.2, lon: -73.931 },
+];
+
 /**
- * The straight-line distance a trip covers: as the crow flies, or, when that line crosses the
- * Sound, to the bridge and on from it. Never shorter than the straight line, so a search radius
- * made from it still holds.
+ * The bank of each endpoint decides the crossing. A straight line between two points on
+ * the same bank can cut across a bend. Return zero on the line or outside this stretch,
+ * where other crossings may be closer.
  */
-export function tripMetres(from: LatLon, to: LatLon): number {
+function hudsonBank(p: LatLon): number {
+  if (p.lat < HUDSON_LINE[0]!.lat) return 0;
+  for (let i = 1; i < HUDSON_LINE.length; i++) {
+    const a = HUDSON_LINE[i - 1]!;
+    const b = HUDSON_LINE[i]!;
+    if (p.lat > b.lat) continue;
+    const midriver = a.lon + ((p.lat - a.lat) / (b.lat - a.lat)) * (b.lon - a.lon);
+    return Math.sign(p.lon - midriver);
+  }
+  return 0;
+}
+
+function soundMetres(from: LatLon, to: LatLon): number {
   if (!crossesTheSound(from, to)) return haversineMetres(from, to);
   return haversineMetres(from, THROGS_NECK) + haversineMetres(THROGS_NECK, to);
+}
+
+/**
+ * Use the shorter bridge trip between the Palisades and Westchester. The eastern leg
+ * may itself cross Long Island Sound. Each leg is at least the great-circle distance,
+ * so the search radius from maxReachMetres still covers every reachable place.
+ */
+export function tripMetres(from: LatLon, to: LatLon): number {
+  const bank = hudsonBank(from);
+  if (!bank || bank * hudsonBank(to) >= 0) return soundMetres(from, to);
+  const [west, east] = bank < 0 ? [from, to] : [to, from];
+  const via = (bridge: LatLon) => haversineMetres(west, bridge) + soundMetres(bridge, east);
+  return Math.min(via(GEORGE_WASHINGTON), via(MARIO_CUOMO));
 }
 
 export type TravelMode = "walk" | "drive" | "transit";
@@ -161,7 +199,7 @@ export interface TravelEstimate {
 }
 
 /**
- * v1 travel estimate. Straight-line distance (round by the bridge across the Sound, see tripMetres)
+ * v1 travel estimate. Straight-line distance (via bridges over the Sound and lower Hudson, see tripMetres)
  * × a detour factor at a speed by mode (a drive at town speed for its first few km, then road speed),
  * plus a fixed buffer for the mode (finding parking, waiting for a light).
  * Labeled as an estimate everywhere it is shown. Routed times come later via an adapter.

@@ -71,10 +71,13 @@ export function tasteWeights(ctx: Pick<RequestContext, "taste" | "mood" | "compa
  */
 export function candidateInterests(c: Candidate): InterestStrengths {
   const subtype = (c.facts.subtype?.value as { value?: unknown } | undefined)?.value;
-  const out = interestsOf({ category: c.category, subtype: typeof subtype === "string" ? subtype : null, title: c.kind === "occurrence" ? (c.occurrence?.title ?? c.name) : null });
   const kinds = c.kind === "occurrence" ? (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests : undefined;
-  if (Array.isArray(kinds)) for (const k of kinds) if (typeof k === "string" && isInterest(k)) out[k] = 1;
-  return out;
+  return interestsOf({
+    category: c.category,
+    subtype: typeof subtype === "string" ? subtype : null,
+    title: c.kind === "occurrence" ? (c.occurrence?.title ?? c.name) : null,
+    kinds: Array.isArray(kinds) ? kinds.filter((k): k is Interest => typeof k === "string" && isInterest(k)) : [],
+  });
 }
 
 export interface TasteMatch {

@@ -1,0 +1,237 @@
+import { resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { RecommendationRequest, RecommendationResponse } from "@outrn/contracts";
+import { setLaunchState, testDatabaseAvailable } from "@outrn/db";
+import { materializeSubjects, writeFacts } from "@outrn/facts";
+import { ingestDestinations, ingestGuide, ingestOsmArea, ingestOverture } from "@outrn/ingest";
+import { seedGolden } from "../scripts/golden-lib.js";
+import { placeDetails } from "../src/service/places.js";
+import { runEngine, search } from "../src/service/recommendations.js";
+
+const ROOT = resolve(__dirname, "../../..");
+const BASE = process.env["DATABASE_URL"] ?? "postgres://outrn@127.0.0.1:54329/outrn";
+const TEST_URL = BASE.replace(/\/[^/]+$/, "/outrn_test");
+const available = await testDatabaseAvailable(BASE);
+let db: pg.Pool;
+
+beforeAll(async () => {
+  if (!available) return;
+  const admin = new pg.Pool({ connectionString: BASE });
+  try {
+    if (!(await admin.query("select 1 from pg_database where datname = 'outrn_test'")).rowCount) await admin.query("create database outrn_test");
+  } finally {
+    await admin.end();
+  }
+  db = new pg.Pool({ connectionString: TEST_URL });
+  await db.query("create extension if not exists postgis; create extension if not exists pgcrypto;");
+  await seedGolden(db, ROOT, "les_bronxville");
+  const wp = { areaSlug: "white_plains", clock: () => new Date("2026-10-19T12:00:00Z") };
+  await ingestOsmArea(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains.json") });
+  await ingestOverture(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains-overture.json") });
+  await ingestDestinations(db, { ...wp, fromFile: resolve(ROOT, "fixtures/live/white_plains-destinations.json") });
+  // The Yonkers origin is outside Bronxville's catchment. Use the real area with overlapping captures in outrn_test only.
+  for (const slug of ["white_plains", "yonkers"]) await setLaunchState(db, slug, "test");
+  for (const slug of ["les", "bronxville", "white_plains", "yonkers"]) await ingestGuide(db, slug, new Date("2026-12-15T19:00:00Z"));
+}, 600_000);
+
+afterAll(async () => {
+  if (db) await db.end();
+});
+
+const bronxville = { areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 } };
+const scenarios = [
+  { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "18T19:30", windowMinutes: 150, company: "date" },
+  { areaId: "yonkers", origin: { lat: 40.936, lon: -73.878 }, start: "18T19:30", windowMinutes: 180, company: "friends" },
+  { ...bronxville, start: "19T13:00", windowMinutes: 180 },
+  { ...bronxville, start: "20T12:00", windowMinutes: 180, company: "family", youngestAge: 6 },
+  { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "19T19:00", windowMinutes: 180, company: "friends" },
+  { ...bronxville, start: "15T18:00", windowMinutes: 90, company: "alone" },
+  { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "17T13:00", windowMinutes: 120, company: "alone", budget: { kind: "free" } },
+  { areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, start: "20T13:00", windowMinutes: 180, company: "date" },
+  { ...bronxville, start: "18T20:15", windowMinutes: 120, company: "date" },
+];
+
+describe.skipIf(!available)("December local plans with a round trip", () => {
+  it("keeps a family-only event separate from the attraction's expired schedule and cheaper day price", async () => {
+    const page = async (options: Record<string, unknown>) => {
+      const request = RecommendationRequest.parse({
+        areaId: "yonkers", origin: { lat: 40.967, lon: -73.857 }, travelMode: "walk",
+        windowMinutes: 180, eventsOnly: true, ...options,
+      });
+      const { items } = await search(db, request, { clock: () => new Date("2026-12-31T10:30:00-05:00") });
+      return items.find((i) => i.name.includes("LEGO ball drop"));
+    };
+    const family = { company: "family", youngestAge: 6 };
+    expect(await page(family)).toMatchObject({
+      status: "check_first", callToAction: "book",
+      price: { kind: "paid", minCents: 2999, maxCents: null, per: "person" },
+      event: { startsAt: "2026-12-31T16:00:00.000Z", endsAt: "2026-12-31T18:00:00.000Z" },
+      reasons: expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("Adults and kids") })]),
+    });
+    for (const party of [{}, { youngestAge: 6 }, { company: "family" }, { company: "family", youngestAge: 18 },
+      { company: "alone", youngestAge: 13 }, { company: "friends", youngestAge: 15 }]) {
+      expect(await page(party)).toBeUndefined();
+    }
+    expect(await page({ ...family, budget: { kind: "max", maxCents: 2500, currency: "USD" } })).toBeUndefined();
+  });
+
+  it("does not show a guide-only escape room without its group rule while the expiry job is late", async () => {
+    const tx = await db.connect();
+    try {
+      await tx.query("begin");
+      const before = new Date("2026-12-23T21:00:00Z");
+      const expiry = new Date("2026-12-24T05:00:00Z");
+      const request = RecommendationRequest.parse({
+        areaId: "white_plains", origin: { lat: 41.029, lon: -73.766 }, travelMode: "walk", windowMinutes: 120, company: "alone",
+      });
+      const solo = (at: Date) => runEngine(tx, request, { clock: () => at, persist: false });
+      const listing = (await solo(before)).shortlist.all.find((e) => e.candidate.name === "The Puzzle Parlour")!;
+      expect(listing.excludedBy).toBe("GROUP_REQUIRED");
+      const id = listing.candidate.venueId;
+      expect((await placeDetails(tx, id, { clock: () => before })).contact.websiteUrl).toContain("thepuzzleparlour.com");
+      const expectGone = async () => {
+        expect((await solo(expiry)).candidates.some((c) => c.venueId === id)).toBe(false);
+        await expect(placeDetails(tx, id, { clock: () => expiry })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      };
+      await expectGone();
+      const recent = new Date(+expiry - 60_000);
+      const base = { subjectKind: "venue" as const, subjectId: id, fetchedAt: recent, confidence: 0.8 };
+      const extra = await writeFacts(tx, [
+        { ...base, sourceId: "user_observation", attribute: "queue", value: { value: "short" }, evidenceClass: "observation", observedAt: recent },
+        { ...base, sourceId: "firstparty_found", attribute: "opening_hours", value: { osm: "Mo-Su 12:00-21:00" },
+          evidenceClass: "published", evidence: "hours on the booking page" },
+      ]);
+      expect(extra.inserted).toBe(2);
+      // Both the observation and independently extracted hours are current at expiry.
+      await materializeSubjects(tx, "venue", [id], recent);
+      await expectGone();
+      await materializeSubjects(tx, "venue", [id], expiry);
+      await expectGone();
+      const stale = (await tx.query("select publish_state, facts_doc from venues where id = $1", [id])).rows[0];
+      expect(stale.publish_state).toBe("candidate");
+      expect(stale.facts_doc.queue.sources).toContain("user_observation");
+      expect(stale.facts_doc.opening_hours.sources).toContain("firstparty_found");
+
+      // A separate founder check keeps the venue visible without reviving its expired guide URL.
+      await writeFacts(tx, [{
+        subjectKind: "venue", subjectId: id, sourceId: "founder", attribute: "business_status",
+        value: { status: "operating" }, evidenceClass: "published", evidence: "visited", fetchedAt: before, confidence: 0.9,
+      }]);
+      await materializeSubjects(tx, "venue", [id], recent);
+      const live = (await solo(expiry)).candidates.find((c) => c.venueId === id)!;
+      expect(live.facts.business_status?.sources).toEqual(["founder"]);
+      expect(live.facts.opening_hours?.sources).toEqual(["firstparty_found"]);
+      expect((await placeDetails(tx, id, { clock: () => expiry })).contact.websiteUrl).toBeNull();
+      await materializeSubjects(tx, "venue", [id], expiry);
+      expect((await placeDetails(tx, id, { clock: () => expiry })).status).toBe("operating");
+    } finally {
+      await tx.query("rollback");
+      tx.release();
+    }
+  });
+
+  it("fits the daylighted river into a one-hour Yonkers round trip, without claiming an evening visit", async () => {
+    const run = async (hour: string, name: string) => {
+      const now = new Date(`2026-12-18T${hour}:00:00-05:00`);
+      const backBy = new Date(+now + 60 * 60_000).toISOString();
+      const request = RecommendationRequest.parse({ areaId: "yonkers", windowMinutes: 60, company: "alone", travelMode: "drive", backBy });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find((item) => item.name === name);
+    };
+    const park = await run("11", "Van der Donck Park");
+    expect(park?.reasons.some((r) => r.text.includes("eel mosaic"))).toBe(true);
+    expect(park?.timing.usefulMinutes).toBeGreaterThanOrEqual(15);
+    expect(park?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-18T17:00:00.000Z" }));
+    expect(await run("21", "Van der Donck Park")).toBeUndefined();
+    const counter = await run("21", "Capi's Pizza");
+    expect(counter?.timing.visit).toMatchObject({ style: "counter", isEstimate: true });
+    expect(counter?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-19T03:00:00.000Z" }));
+  }, 30_000);
+
+  it("retires the former Market Line beer bar even after overlapping area imports", async () => {
+    const { rows } = await db.query(`select v.publish_state from facts f join venues v on v.id = f.subject_id
+      where f.source_id = 'local_guide' and f.source_record = 'closure:osm:node/7191405785'
+        and f.superseded_at is null and f.value->>'status' = 'closed_permanently'`);
+    expect(rows).toEqual([{ publish_state: "excluded" }]);
+  });
+
+  it("keeps the closed City Center bookstore out of a downtown date without closing other branches", async () => {
+    const now = new Date("2026-12-19T00:00:00Z");
+    const request = RecommendationRequest.parse({
+      areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, company: "date",
+      windowMinutes: 60, travelMode: "walk", backBy: new Date(+now + 60 * 60_000).toISOString(),
+    });
+    const { items } = await search(db, request, { clock: () => now });
+    expect(items.length).toBeGreaterThan(0);
+    // This is a closure guard, not a pin on the first page's ranking. New
+    // nearby activities can displace the crepe shop without closing it.
+    const { shortlist } = await runEngine(db, request, { clock: () => now, persist: false });
+    const eligible = shortlist.all.filter((e) => e.class !== "ineligible");
+    expect(eligible.some((e) => e.candidate.name === "T-swirl Crêpe")).toBe(true);
+    expect(items.some((i) => /barnes.*noble/i.test(i.name))).toBe(false);
+    const { rows } = await db.query(`select f.source_record from facts f join venues v on v.id = f.subject_id
+      where f.source_id = 'local_guide' and f.attribute = 'business_status' and f.superseded_at is null
+        and f.value->>'status' = 'closed_permanently' and lower(v.canonical_name) like 'barnes%noble%'`);
+    expect(rows).toEqual([{ source_record: "closure:osm:node/3013650235" }]);
+  }, 30_000);
+
+  it("offers a free exterior mural on a short daylight visit and removes it after dark", async () => {
+    const lookup = async (hour: number) => {
+      const now = new Date(`2026-12-18T${hour}:00:00-05:00`);
+      const request = RecommendationRequest.parse({
+        areaId: "yonkers", origin: { lat: 40.936, lon: -73.878 }, budget: { kind: "free" },
+        windowMinutes: 60, travelMode: "drive", backBy: new Date(+now + 60 * 60_000).toISOString(),
+      });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find((i) => i.name === "Carpet Mills murals");
+    };
+    const art = await lookup(11);
+    expect(art?.reasons.some((note) => note.code === "DAWN_TO_DUSK" && note.text.includes("sidewalk"))).toBe(true);
+    expect(art?.timing.visit.style).toBe("walk");
+    expect(await lookup(19)).toBeUndefined();
+  }, 30_000);
+
+  it("keeps a brewery's class with no stated age off a family's first page, as at the bar itself", async () => {
+    const now = new Date("2026-12-22T18:25:00-05:00");
+    const page = async (party: Record<string, unknown>) => (await search(db, RecommendationRequest.parse({
+      areaId: "yonkers", origin: { lat: 40.935, lon: -73.9015 }, windowMinutes: 150, travelMode: "walk", ...party,
+    }), { clock: () => now })).items;
+    const cookies = (items: { name: string }[]) => items.find((i) => i.name.startsWith("Decorate four sugar cookies"));
+    expect(cookies(await page({ company: "friends" }))).toBeDefined();
+    expect(cookies(await page({ company: "family", youngestAge: 10 }))).toBeUndefined();
+  }, 30_000);
+
+  for (const { start, ...input } of scenarios) {
+    const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
+    it(label, async () => {
+      const now = new Date(`2026-12-${start}:00-05:00`);
+      const backBy = new Date(now.getTime() + input.windowMinutes * 60_000).toISOString();
+      const request = RecommendationRequest.parse({ ...input, backBy, travelMode: input.areaId === "les" ? "walk" : "drive" });
+      const { items } = RecommendationResponse.parse(await search(db, request, { clock: () => now }));
+      console.log(label, items.map((item) => {
+        const reason = item.reasons.find((r) => ["OUTING_IDEA", "DESTINATION"].includes(r.code)) ?? item.reasons[0];
+        return `${item.name} [${item.status}, ${item.timing.travel.minutes}m] ${reason?.text ?? item.placeName}`;
+      }).join(" | "));
+
+      expect(items).toHaveLength(3);
+      expect(new Set(items.map((item) => item.placeId)).size).toBe(3);
+      expect(items.some((item) => item.actions.websiteUrl && (item.kind === "event" || item.reasons.some((r) => r.code === "OUTING_IDEA" && r.text.trim())))).toBe(true);
+      for (const item of items) {
+        const name = `${item.name} ${item.placeName}`;
+        expect(name).not.toMatch(/growlers|ernie.s wine bar/i);
+        expect(item.plan.find((p) => p.kind === "arrive")?.at).toBe(item.timing.arriveAt);
+        if (start === "20T13:00") expect(name).not.toMatch(/bitforms/i);
+        if (request.budget?.kind === "free") expect(item.price.kind).toBe("free");
+        if (start.slice(3) >= "18:00") expect(name).not.toMatch(/opus.*lobby lounge/i);
+        if (request.company !== "family") expect(name).not.toMatch(/legoland/i);
+        if (request.youngestAge !== undefined) {
+          expect(name).not.toMatch(/5th dimension vr/i);
+          expect(item.ageLimit?.minAge ?? 0).toBeLessThanOrEqual(request.youngestAge);
+        }
+        expect(Date.parse(item.timing.finishBy)).toBeLessThan(Date.parse(backBy));
+        expect(item.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: backBy }));
+      }
+    }, 30_000);
+  }
+});

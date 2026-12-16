@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { fromLocal, validateFactValue } from "@outrn/core";
+import { evaluateHours } from "@outrn/facts";
+import { GUIDE } from "./guide-data.js";
+import { ownSiteUrl } from "./firstparty-job.js";
+import { guideFacts } from "./guide.js";
+
+const zone = "America/New_York";
+const now = fromLocal("2026-12-15", 12 * 60, zone);
+
+describe("time-limited venue guide", () => {
+  it("makes every recommendation traceable, parses its hours and expires without a new check", () => {
+    expect(new Set(GUIDE.map((v) => v.key)).size).toBe(GUIDE.length);
+    for (const v of GUIDE) {
+      const facts = guideFacts(v, "test", "replay", now);
+      expect(facts.length).toBeGreaterThan(5);
+      if (v.hours) expect(evaluateHours({ osm: v.hours }, now, zone, v).parseError, v.key).toBeFalsy();
+      else {
+        expect(v).toMatchObject({ category: "viewpoint", subtype: "public_art", price: { free: true } });
+        expect(facts.some((f) => f.attribute === "opening_hours")).toBe(false);
+        expect(facts.find((f) => f.attribute === "indoor_outdoor")?.value).toEqual({ value: "outdoor" });
+      }
+      for (const f of facts) {
+        expect(validateFactValue(f.attribute, f.value), v.key + "/" + f.attribute).toBeNull();
+        expect(f.evidence).toContain(v.url);
+        expect(f.sourceId).toBe("local_guide");
+        expect(f.sourceUpdatedAt).toBeUndefined();
+        const expiry = fromLocal(v.through, 1440, zone);
+        if (f.attribute === "entry_rules") {
+          expect(f.validUntil).toBeNull();
+          expect(f.value).toMatchObject({ reviewAfter: expiry.toISOString() });
+        } else expect(f.validUntil).toEqual(expiry);
+      }
+      expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
+    }
+  });
+
+  it("keeps a directory on the card without treating it as the bar's website", () => {
+    const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
+    expect(ownSiteUrl(venue.url)).toBeNull();
+    expect(guideFacts(venue, "test", "run", now).find((f) => f.attribute === "website")?.value).toEqual({ value: venue.url });
+  });
+
+  it("uses open lanes, including the Tuesday league break and the later Thursday start", () => {
+    const bowl = GUIDE.find((v) => v.key === "homefield_bowl")!;
+    const open = (date: string, at: number) => evaluateHours({ osm: bowl.hours }, fromLocal(date, at, zone), zone, bowl).openNow;
+    expect(evaluateHours({ osm: bowl.hours }, now, zone, bowl).approximate).toBe(false);
+    expect(open("2026-12-19", 30)).toBe(true);
+    expect(open("2026-12-15", 17 * 60)).toBe(true);
+    expect(open("2026-12-15", 20 * 60)).toBe(false);
+    expect(open("2026-12-15", 21 * 60 + 30)).toBe(true);
+    expect(open("2026-12-17", 21 * 60 + 30)).toBe(false);
+    expect(open("2026-12-17", 22 * 60)).toBe(true);
+  });
+
+  it("honors published exceptions and keeps the age floor separate from slot availability", () => {
+    const vr = GUIDE.find((v) => v.key === "5th_dimension_vr")!;
+    const facts = guideFacts(vr, "test", "run", now);
+    expect(facts.find((f) => f.attribute === "age_limit")?.value).toEqual({ minAge: 8 });
+    expect(facts.find((f) => f.attribute === "admission_status")).toBeUndefined();
+    const open = (day: string, hour: number) => evaluateHours({ osm: vr.hours }, fromLocal(day, hour * 60, zone), zone, vr).openNow;
+    expect(open("2026-12-18", 21)).toBe(true);
+    expect(open("2026-12-24", 19)).toBe(false);
+    expect(open("2026-12-25", 15)).toBe(false);
+  });
+
+  it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {
+    const museum = GUIDE.find((v) => v.key === "westchester_childrens_museum")!;
+    const at = (day: number, minute: number) => fromLocal(`2026-12-${day}`, minute, zone);
+    const open = (day: number, minute = 720) => evaluateHours({ osm: museum.hours }, at(day, minute), zone, museum).openNow;
+    for (const day of [22, 24, 25, 31]) expect(open(day), String(day)).toBe(false);
+    expect(open(29, 569)).toBe(false);
+    expect(open(29, 570)).toBe(true);
+    expect(open(29, 1049)).toBe(true);
+    expect(open(29, 1050)).toBe(false);
+    expect(guideFacts(museum, "test", "run", at(30, 720))).toContainEqual(
+      expect.objectContaining({ attribute: "price", value: expect.objectContaining({ min: 16 }) }),
+    );
+    expect(guideFacts(museum, "test", "run", at(31, 0))).toEqual([]);
+  });
+});

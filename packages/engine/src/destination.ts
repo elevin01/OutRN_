@@ -1,5 +1,12 @@
 import { DEFAULT_MAX_TRAVEL_MINUTES, destinationMaxTravel, isDestinationKind, minutesBetween, WALK_DESTINATIONS, type DestinationKind } from "@outrn/core";
+import { subtypeOf } from "./daypart.js";
 import type { Candidate, RequestContext } from "./types.js";
+
+/** A public exterior seen from the sidewalk. A gallery or studio still needs its own hours. */
+export function isStreetArt(c: Candidate): boolean {
+  return c.kind === "venue" && c.category === "viewpoint" && c.facts.subtype?.evidenceClass === "published"
+    && !c.facts.subtype.conflict && subtypeOf(c) === "public_art";
+}
 
 /** What makes a place a destination, when it is one (its destination fact, see ingestDestinations). */
 export interface DestinationView {
@@ -30,7 +37,9 @@ export function maxTravelFor(c: Candidate, ctx: RequestContext): number {
  * amusement park: they are behind a gate, and an amusement park's rides run in season only.
  */
 export function openDawnToDusk(c: Candidate): boolean {
-  if (c.category === "park") return true;
+  // A garden or estate can also be mapped as a public park. Its more
+  // specific kind takes precedence over the generic park assumption.
   const d = destinationOf(c);
-  return d !== null && d.kind !== "garden" && (WALK_DESTINATIONS.has(d.kind) || d.kind === "viewpoint");
+  if (!d) return c.category === "park";
+  return d.kind !== "garden" && (WALK_DESTINATIONS.has(d.kind) || d.kind === "viewpoint");
 }

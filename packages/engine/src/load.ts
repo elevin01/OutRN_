@@ -1,6 +1,7 @@
 import SunCalc from "suncalc";
-import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
+import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, matchKey, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, withoutStatusLabel, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
 import { loadCategoryPolicies, loadParkingRule, type Queryable } from "@outrn/db";
+import { identifiesVenue } from "@outrn/facts";
 import { loadNearbyParking } from "./parking.js";
 import type { Candidate, CategoryPolicy, FactView, NearbyParking, OccurrenceView, RequestContext, Shortlist } from "./types.js";
 
@@ -36,6 +37,20 @@ interface OccRow {
   status: OccurrenceView["status"];
 }
 
+export type ListingFacts = Record<string, Pick<VenueRow["facts"][string], "sources" | "valid_until" | "evidence_class" | "value">>;
+
+/** Until the expiry job runs, use the same identity check as materialization. A fresh report
+ * about an expired venue must not bring it back without its admission rules. */
+export function expiredGuideListing(doc: ListingFacts, now: Date): boolean {
+  let expired = false;
+  for (const [attribute, f] of Object.entries(doc)) {
+    if (f.valid_until && new Date(f.valid_until) <= now) {
+      if (f.sources?.includes("local_guide")) expired = true;
+    } else if (identifiesVenue(attribute, f.evidence_class, f.sources, f.value)) return false;
+  }
+  return expired;
+}
+
 function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, FactView>> {
   const out: Partial<Record<Attribute, FactView>> = {};
   for (const [k, v] of Object.entries(raw ?? {})) {
@@ -67,7 +82,7 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
           and (ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3) or v.facts_doc ? 'destination')`,
       [origin.lon, origin.lat, radius, now, destinationRadius],
     )
-  ).rows;
+  ).rows.filter((v) => !expiredGuideListing(v.facts, now));
   const byVenue = new Map(venues.map((v) => [v.id, v]));
   const candidates: Candidate[] = venues.map((v) => ({
     kind: "venue",
@@ -96,6 +111,17 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
       [venues.map((v) => v.id), now, windowEnd],
     )
   ).rows;
+  // The same show listed twice (a venue's own page and a town's calendar, at the same place, minute
+  // and title): a cancellation or sell-out in either listing holds for both, so a stale copy is
+  // never offered as available.
+  const showKey = (o: OccRow) => `${o.venue_id}|${Math.floor(o.start_at.getTime() / 60_000)}|${matchKey(withoutStatusLabel(o.title))}`;
+  const unavailable = new Map<string, OccRow["status"]>();
+  for (const o of occ) {
+    if (o.status !== "cancelled" && o.status !== "sold_out") continue;
+    const key = showKey(o);
+    if (unavailable.get(key) !== "cancelled") unavailable.set(key, o.status);
+  }
+  if (unavailable.size) for (const o of occ) if (o.status === "scheduled") o.status = unavailable.get(showKey(o)) ?? o.status;
   // A programme venue with occurrences in the window is represented by them, not by a venue row;
   // the venue row stays only when nothing is loaded, and the engine excludes it as NO_PROGRAMME.
   const withProgramme = new Set(occ.map((o) => o.venue_id));
@@ -114,11 +140,19 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
   for (const f of occFactRows) factsByOccurrence.set(f.subject_id, [...(factsByOccurrence.get(f.subject_id) ?? []), f]);
   for (const o of occ) {
     const v = byVenue.get(o.venue_id)!;
-    const venueFacts = toFacts(v.facts, now);
-    const facts = { ...venueFacts };
+    const facts = toFacts(v.facts, now);
     delete facts.opening_hours; // an occurrence has its own times
+    delete facts.outing_tip; // the host's drop-in idea and duration do not describe its show
+    // A free venue may charge for a show. Keep house restrictions (age, members
+    // only, tickets, closures), but only the event can grant entry or quote a price.
+    delete facts.price;
+    const door = (facts.admission?.value as { requirement?: string } | undefined)?.requirement;
+    if (door === "walk_in" || door === "reservation_available") delete facts.admission;
+    if ((facts.admission_status?.value as { status?: string } | undefined)?.status === "confirmed") delete facts.admission_status;
     for (const f of factsByOccurrence.get(o.id) ?? []) {
       if (f.valid_until && f.valid_until <= now) continue; // expiry enforced at request time, as for venue facts
+      // Walk-in or ticketed can describe a members' event. Neither opens a private venue to the public.
+      if (f.attribute === "admission" && door === "members_only") continue;
       facts[f.attribute] = { value: f.value, confidence: Number(f.confidence), evidenceClass: f.evidence_class, validUntil: f.valid_until, independentSources: f.independent_sources, sources: f.source_ids, conflict: f.conflict, verifiedAt: f.verified_at };
     }
     kept.push({

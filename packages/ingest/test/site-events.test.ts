@@ -8,7 +8,7 @@ import { extractPage, FetchFailed, parseICalendar, type CalendarEvent, type Firs
 import { ingestEvents } from "../src/events.js";
 import { registerSite, runFirstParty, type SiteFetcher } from "../src/firstparty-job.js";
 import { ingestOsmArea } from "../src/pipeline.js";
-import { calendarEventsOf, writeSiteEvents } from "../src/site-events.js";
+import { calendarEventsOf, readSiteFeed, SITE_EVENTS_MAX, siteEventWindow, writeSiteEvents } from "../src/site-events.js";
 
 /** Venues' own event listings, read with their pages: against a real Postgres + PostGIS (outrn_test, reset per file). */
 
@@ -71,7 +71,129 @@ const VIENNA_ICS = [
 
 const event = (over: Partial<CalendarEvent> & { title: string; start: string }): CalendarEvent => ({ uid: over.title, end: null, allDay: false, location: [], categories: [], url: null, cancelled: false, recurring: false, cost: null, text: "", ...over });
 
+describe("the first-party event window", () => {
+  const feed = { id: "site-playhouse.example" };
+  const until = new Date("2026-11-02T16:00:00Z");
+  const tonight = event({ title: "Jazz Quartet", start: "2026-10-03T23:00:00Z" });
+
+  it("uses a linked .ics download without withdrawing shows missing from a possible subset", async () => {
+    const home = "https://playhouse.example/";
+    const reader = { text: async () => VIENNA_ICS, page: async () => { throw new Error("expected iCalendar"); } };
+    for (const [html, complete] of [
+      ['<a href="/events.ics">Subscribe</a>', false],
+      ['<link rel="alternate" type="text/calendar" href="/events.ics">', true],
+    ] as const) {
+      const found = extractPage(html, home, NOW).eventsFeed!;
+      const { read } = await readSiteFeed(found, reader, { now: NOW, until, timeZone: "America/New_York" });
+      expect(read.status).toBe("ok");
+      expect(read.events.map((row) => row.title)).toContain("Poetry Night");
+      expect(read.complete).toBe(complete);
+    }
+  });
+
+  it("keeps ongoing shows and tonight's listings after a full archive of past dates", () => {
+    const archive = Array.from({ length: SITE_EVENTS_MAX }, (_, i) => event({ title: `Old gig ${i}`, start: "2026-09-30T18:00:00Z" }));
+    const running = event({ title: "Art Fair", start: "2026-10-03T12:00:00Z", end: "2026-10-03T20:00:00Z" });
+    const rows = [...archive, tonight, { ...tonight, title: "Online Concert" }, { ...tonight, start: "bad" }, running];
+    const selected = siteEventWindow(feed, rows, NOW, until);
+    expect(selected.soonest.map((s) => s.input.title)).toEqual(["Art Fair", "Jazz Quartet"]);
+    expect(selected.skipped).toEqual({ over: SITE_EVENTS_MAX, online: 1, no_place: 1 });
+    expect(selected.through).toEqual(until);
+  });
+
+  it("keeps a cancellation over duplicate versions in either order, even with a malformed link", () => {
+    const cancelled = { ...tonight, cancelled: true, url: "https://[" };
+    for (const rows of [[tonight, cancelled], [cancelled, tonight]]) {
+      const selected = siteEventWindow(feed, rows, NOW, until);
+      expect(selected.skipped.duplicate).toBe(1);
+      expect(selected.soonest).toHaveLength(1);
+      expect(selected.soonest[0]!.input.status).toBe("cancelled");
+      expect(selected.soonest[0]!.input).not.toHaveProperty("url");
+    }
+  });
+
+  it("caps place lookups and never withdraws a tied start beyond the cutoff", () => {
+    const rows = Array.from({ length: SITE_EVENTS_MAX + 1 }, (_, i) => ({ ...tonight, uid: String(i), title: `Set ${i}` }));
+    rows.push({ ...tonight, cancelled: true });
+    const selected = siteEventWindow(feed, rows, NOW, until);
+    expect(selected.soonest).toHaveLength(SITE_EVENTS_MAX);
+    expect(selected.soonest[0]!.input.status).toBe("cancelled");
+    expect(selected.through).toEqual(new Date(tonight.start));
+  });
+});
+
 describe.skipIf(!available)("a venue's own events", () => {
+  it("updates postponed or virtual starts on a partial read without losing a later show", async () => {
+    const site = { venueId: await venueId("Delancey Playhouse"), host: "changes.example" };
+    const early = event({ uid: "matinee", title: "Sunday trio", start: "2026-10-11T17:00:00Z" });
+    const middle = { ...early, uid: "second", start: "2026-10-11T19:00:00Z" };
+    const later = { ...early, uid: "evening", start: "2026-10-11T21:00:00Z" };
+    try {
+      await writeSiteEvents(db, site, [early, middle, later], NOW);
+      await writeSiteEvents(db, site, [
+        { ...early, title: "POSTPONED: Sunday trio", cancelled: true },
+        { ...middle, title: "Sunday trio (Moved online)", location: ["Zoom"], cancelled: true },
+      ], NOW);
+      const rows = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-changes.example/"));
+      expect(rows.map((o) => o.status)).toEqual(["cancelled", "cancelled", "scheduled"]);
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-changes.example/%'");
+    }
+  });
+
+  it("keeps the venue's own cancellation or sell-out of a show another source still lists", async () => {
+    const playhouse = await venueId("Delancey Playhouse");
+    const site = { venueId: playhouse, host: "own-word.example" };
+    const town = [
+      { id: "town/comedy", title: "Comedy Night", start: "2026-10-06T23:00:00.000Z" },
+      { id: "town/jazz", title: "Jazz Trio", start: "2026-10-07T23:00:00.000Z" },
+      { id: "town/poetry", title: "Poetry Slam", start: "2026-10-08T23:00:00.000Z" },
+      { id: "town/mic", title: "Open Mic", start: "2026-10-09T23:00:00.000Z" },
+    ];
+    try {
+      await ingestEvents(db, { source: "calendars", events: town.map((e) => ({ ...e, place: { venue: playhouse } })) }, { areaSlug: "les", now: NOW });
+      const s = await writeSiteEvents(db, site, [
+        event({ uid: "c", title: "Comedy Night (Cancelled)", start: "2026-10-06T23:00:00Z" }),
+        event({ uid: "j", title: "Jazz Trio - Sold Out", start: "2026-10-07T23:00:00Z" }),
+        event({ uid: "p", title: "Poetry Slam", start: "2026-10-08T23:00:00Z", cancelled: true }),
+        // What both list as on is still written once.
+        event({ uid: "m", title: "Open Mic", start: "2026-10-09T23:00:00Z" }),
+      ], NOW);
+      expect(s.skipped.duplicate).toBe(1);
+      const own = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-own-word.example/"));
+      expect(own.map((o) => `${o.title}: ${o.status}`)).toEqual(["Comedy Night (Cancelled): cancelled", "Jazz Trio - Sold Out: sold_out", "Poetry Slam: cancelled"]);
+      // The venue can correct its own status: same UID for comedy, a new UID
+      // for jazz. A partial update must leave the unrelated poetry cancellation.
+      const restored = await writeSiteEvents(db, site, [
+        event({ uid: "c", title: "Comedy Night", start: "2026-10-06T23:00:00Z" }),
+        event({ uid: "j-new", title: "Jazz Trio", start: "2026-10-07T23:00:00Z" }),
+      ], NOW);
+      expect(restored.written).toBe(2);
+      const after = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-own-word.example/"));
+      expect(after.map((o) => `${o.title}: ${o.status}`)).toEqual([
+        "Comedy Night: scheduled", "Jazz Trio: scheduled", "Jazz Trio - Sold Out: withdrawn", "Poetry Slam: cancelled",
+      ]);
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-own-word.example/%' or recurrence_key like 'calendars:town/%'");
+    }
+  });
+
+  it("retires a sold-out set's prior listing even when the feed and page have different IDs", async () => {
+    const site = { venueId: await venueId("Delancey Playhouse"), host: "availability.example" };
+    const set = event({ uid: "feed", title: "Winter quartet", start: "2026-10-11T21:00:00Z" });
+    const later = { ...set, start: "2026-10-11T23:00:00Z" };
+    const full = { ...set, uid: "page", title: "Winter quartet (Sold Out)" };
+    try {
+      await writeSiteEvents(db, site, [set, later], NOW);
+      await writeSiteEvents(db, site, [set, full], NOW);
+      const rows = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-availability.example/"));
+      expect(rows.map((o) => o.status).sort()).toEqual(["scheduled", "sold_out", "withdrawn"]);
+      expect(rows.at(-1)?.status).toBe("scheduled");
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-availability.example/%'");
+    }
+  });
+
   it("are at the venue, or at another place one names nearby; not for children when about drink; once; never withdrawn for missing", async () => {
     const playhouse = await venueId("Delancey Playhouse");
     // The way the job once wrote a site's events: straight into occurrences, keyed by host. One this
@@ -86,8 +208,8 @@ describe.skipIf(!available)("a venue's own events", () => {
       [
         event({ uid: "1", title: "Hamlet", start: "2026-10-03T23:00:00.000Z", end: "2026-10-04T01:30:00.000Z", categories: ["Theater"], url: "https://delanceyplayhouse.example/hamlet", cost: "$25 - $40" }),
         event({ uid: "https://delanceyplayhouse.example/hamlet", title: "Hamlet", start: "2026-10-03T23:00:00.000Z" }),
-        event({ uid: "2", title: "Jazz Night", start: "2026-10-04T00:00:00.000Z", location: ["Attorney Arts Center", "100 Attorney St"], categories: ["Concerts"] }),
-        event({ uid: "3", title: "Family Beer Garden", start: "2026-10-04T17:00:00.000Z", categories: ["Kids"] }),
+        event({ uid: "2", title: "Jazz Night", start: "2026-10-04T00:00:00.000Z", location: ["Attorney Arts Center", "100 Attorney St"], categories: ["Concerts"], cost: "From $29.99" }),
+        event({ uid: "3", title: "Family Beer Garden", start: "2026-10-04T17:00:00.000Z", categories: ["Kids"], cost: "$15" }),
         event({ uid: "4", title: "Puppet Show", start: "2026-10-04T15:00:00.000Z", categories: ["Theater", "Kids"], cost: "Free" }),
         event({ uid: "5", title: "Open Rehearsal", start: "2026-10-04T18:00:00.000Z" }),
         event({ uid: "6", title: "Last Week's Show", start: "2026-09-26T23:00:00.000Z" }),
@@ -105,6 +227,8 @@ describe.skipIf(!available)("a venue's own events", () => {
     ]);
     expect((await at("Attorney Arts Center")).map((o) => o.title)).toEqual(["Jazz Night"]);
     expect(await factsOf("Hamlet")).toMatchObject({ event_kind: { interests: ["theatre"] }, price: { min: 25, max: 40, currency: "USD" }, website: { value: "https://delanceyplayhouse.example/hamlet" } });
+    expect((await factsOf("Jazz Night")).price).toEqual({ min: 29.99, currency: "USD" });
+    expect((await factsOf("Family Beer Garden")).price).toEqual({ min: 15, max: 15, currency: "USD" });
     expect(await factsOf("Puppet Show")).toMatchObject({ audience: { kids: true }, price: { free: true } });
     expect(await factsOf("Family Beer Garden")).not.toHaveProperty("audience");
     expect((await at("Delancey Playhouse")).find((o) => o.title === "Hamlet")!.key).toMatch(/^venue_events:site-delanceyplayhouse\.example\//);
@@ -361,6 +485,8 @@ describe.skipIf(!available)("a venue's own events", () => {
 
   it("replay from a capture saved before feeds were read: its page events, with only the fields it kept (PR #61 review)", async () => {
     const delancey = await venueId("Delancey Playhouse");
+    // Simulate a fresh import. The previous test registered a different website.
+    await db.query(`delete from firstparty_sites where venue_id = $1`, [delancey]);
     await db.query(`delete from occurrences where venue_id = $1`, [delancey]);
     const key = (await db.query<{ key: string }>(`select se.source_id || ':' || se.external_id as key from entity_links l join source_entities se on se.id = l.source_entity_id where l.venue_id = $1 and se.source_id = 'osm' limit 1`, [delancey])).rows[0]!.key;
     const dir = mkdtempSync(join(tmpdir(), "outrn-old-capture-"));
