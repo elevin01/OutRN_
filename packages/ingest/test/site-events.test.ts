@@ -123,6 +123,22 @@ describe("the first-party event window", () => {
 });
 
 describe.skipIf(!available)("a venue's own events", () => {
+  it("retires a sold-out set's prior listing even when the feed and page have different IDs", async () => {
+    const site = { venueId: await venueId("Delancey Playhouse"), host: "availability.example" };
+    const set = event({ uid: "feed", title: "Winter quartet", start: "2026-10-11T21:00:00Z" });
+    const later = { ...set, start: "2026-10-11T23:00:00Z" };
+    const full = { ...set, uid: "page", title: "Winter quartet (Sold Out)" };
+    try {
+      await writeSiteEvents(db, site, [set, later], NOW);
+      await writeSiteEvents(db, site, [set, full], NOW);
+      const rows = (await at("Delancey Playhouse")).filter((o) => o.key?.startsWith("venue_events:site-availability.example/"));
+      expect(rows.map((o) => o.status).sort()).toEqual(["scheduled", "sold_out", "withdrawn"]);
+      expect(rows.at(-1)?.status).toBe("scheduled");
+    } finally {
+      await db.query("delete from occurrences where recurrence_key like 'venue_events:site-availability.example/%'");
+    }
+  });
+
   it("are at the venue, or at another place one names nearby; not for children when about drink; once; never withdrawn for missing", async () => {
     const playhouse = await venueId("Delancey Playhouse");
     // The way the job once wrote a site's events: straight into occurrences, keyed by host. One this

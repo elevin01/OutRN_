@@ -189,8 +189,7 @@ export function openingHoursFromSpec(spec: unknown): { weekly: WeeklyIntervals; 
   return { weekly, evidence: JSON.stringify(list).slice(0, 2000) };
 }
 
-function priceFromOffers(offers: unknown): ExtractedEvent["price"] {
-  const list = Array.isArray(offers) ? offers : offers ? [offers] : [];
+function priceFromOffers(list: readonly unknown[]): ExtractedEvent["price"] {
   let min: number | undefined;
   let max: number | undefined;
   let currency = "USD";
@@ -290,22 +289,31 @@ export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Dat
       if (!begins) continue;
       const start = begins.at;
       const end = schemaDate(n["endDate"], timeZone)?.at ?? null;
-      const st = typeof n["eventStatus"] === "string" ? n["eventStatus"].split("/").pop()! : "EventScheduled";
-      const status: ExtractedEvent["status"] = st === "EventCancelled" ? "cancelled" : "scheduled";
-      const offers = n["offers"];
-      const soldOut = Array.isArray(offers) ? offers.some((o) => typeof (o as Record<string, unknown>)?.["availability"] === "string" && String((o as Record<string, unknown>)["availability"]).endsWith("SoldOut")) : offers && typeof offers === "object" && String((offers as Record<string, unknown>)["availability"] ?? "").endsWith("SoldOut");
+      const st = typeof n["eventStatus"] === "string" ? n["eventStatus"].trim().replace(/\/$/, "").split("/").pop()! : "EventScheduled";
+      // An online or postponed event no longer has this in-person start.
+      const cancelled = ["EventCancelled", "EventPostponed", "EventMovedOnline"].includes(st);
+      const raw = n["offers"];
+      const offers = (Array.isArray(raw) ? raw : [raw]).filter((o) => o && typeof o === "object" && !Array.isArray(o));
+      const remaining = offers.filter((o) => {
+        const value: unknown = o["availability"];
+        return typeof value !== "string" || !/^(?:https?:\/\/schema\.org\/)?(?:SoldOut|OutOfStock)\/?$/i.test(value.trim());
+      });
+      const soldOut = offers.length > 0 && remaining.length === 0;
+      const price = priceFromOffers(soldOut ? offers : remaining);
+      const free = n["isAccessibleForFree"] === true || n["isAccessibleForFree"] === "true" || n["isAccessibleForFree"] === "True";
       events.push({
         title: (typeof n["name"] === "string" ? n["name"].replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_TITLE) : "") || "(untitled event)",
         kinds: [...new Set(ts.map((t) => ownValue(EVENT_TYPE_INTERESTS, t)).filter((k): k is Interest => k !== undefined))].slice(0, 4),
         start,
         end: end && !Number.isNaN(end.getTime()) ? end : null,
-        status: soldOut ? "sold_out" : status,
-        price: priceFromOffers(offers),
+        status: cancelled ? "cancelled" : soldOut ? "sold_out" : "scheduled",
+        // Keep historical prices when all tiers are gone. Never advertise a sold-out tier as the cheapest ticket.
+        price,
         url: typeof n["url"] === "string" ? n["url"] : null,
         evidence: JSON.stringify({ name: n["name"], startDate: n["startDate"], endDate: n["endDate"], eventStatus: n["eventStatus"], typicalAgeRange: n["typicalAgeRange"] }).slice(0, 1000),
         types: ts.filter((t) => t === "Event" || t.endsWith("Event") || t === "Festival").slice(0, 4),
         allDay: begins.allDay,
-        free: n["isAccessibleForFree"] === true || n["isAccessibleForFree"] === "true" || n["isAccessibleForFree"] === "True",
+        free: free && !(offers.length > remaining.length && (price?.min ?? 0) > 0),
         location: eventLocation(n["location"]),
         minAge: typicalMinAge(n["typicalAgeRange"]),
       });
