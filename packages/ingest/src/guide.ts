@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type LaneRates } from "@outrn/core";
+import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type LaneRates } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -25,6 +25,7 @@ export interface GuideVenue {
   through: string;
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
+  tipBudget?: IdeaBudget;
   /** Local arrival weekdays for the idea only. Sunday = 0. */
   tipDays?: number[];
   solo?: string;
@@ -83,6 +84,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("indoor_outdoor", { value: v.category === "park" || v.category === "viewpoint" ? "outdoor" : "indoor" });
   add("outing_tip", {
     text: v.tip,
+    ...(v.tipBudget && { budget: v.tipBudget }),
     ...(v.tipDays && { weekdays: v.tipDays }),
     ...(v.solo && { solo: v.solo }),
     ...(v.date && { date: v.date }),

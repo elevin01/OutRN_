@@ -37,7 +37,7 @@ export const GUIDE: GuideVenue[] = [
     url: "https://www.sourmousenyc.com/play", sources: ["https://www.sourmousenyc.com/contact"],
     hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
     through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
-    solo: "Try to clear a rack of pool in 15 shots. Tables are first come, first served, $25/hour Sun–Thu. Expect 21+ after 8pm.",
+    solo: "Try a 15-shot pool challenge. $25/hr Sun–Thu, $35/hr Fri–Sat from 9pm. Ask about minimums and other rates. 21+ after 8pm.",
     tip: "Play doubles pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for other rates. 21+ after 8pm.",
   },
   {

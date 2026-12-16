@@ -1,4 +1,4 @@
-import { estimateTravel } from "@outrn/core";
+import { CUISINE_CATEGORIES, estimateTravel, type IdeaBudget } from "@outrn/core";
 import { maxTravelFor } from "./destination.js";
 import { markDetours } from "./detour.js";
 import type { Candidate, CategoryPolicy, Evaluation, RequestContext, Shortlist } from "./types.js";
@@ -19,13 +19,40 @@ function walkingWeather(ctx: RequestContext): boolean {
   return !rainy && !cold && !hot && !(ctx.weather && ctx.weather.temperatureF >= WEATHER_LIMITS.hotF);
 }
 
+/** Choose the idea before its duration, ranking bonus or copy can affect this search.
+ * A menu item does not set the venue's minimum spend. Keep its price evidence intact. */
+function ideaForRequest(c: Candidate, { budget, diets }: RequestContext): Candidate {
+  const tip = c.facts.outing_tip;
+  if (!tip || c.kind !== "venue") return c;
+  // A venue may offer vegetarian options without the featured dish being one.
+  if (diets?.length && CUISINE_CATEGORIES.has(c.category)) {
+    const { outing_tip: _tip, ...facts } = c.facts;
+    return { ...c, facts };
+  }
+  if (budget === undefined) return c;
+  const idea = tip.value as { budget?: IdeaBudget; weekdays?: number[]; typical?: number; suggestedMinimum?: number };
+  const cap = budget === "free" ? 0 : budget;
+  if (!idea.budget || idea.budget.perPerson <= cap) return c;
+  const facts = { ...c.facts };
+  // Alternatives are listed in editorial preference order.
+  const alt = idea.budget.alternatives?.find((option) => option.perPerson <= cap);
+  if (alt) {
+    // Same visit, different activity. Do not retain a tailored order or session
+    // from the more expensive plan. The original candidate may be reused.
+    const { weekdays, typical, suggestedMinimum } = idea;
+    facts.outing_tip = { ...tip, value: { text: alt.text, solo: alt.solo, weekdays, typical, suggestedMinimum } };
+  } else delete facts.outing_tip;
+  return { ...c, facts };
+}
+
 export function evaluateAll(candidates: Candidate[], ctx: RequestContext, policies: Map<string, CategoryPolicy>): Evaluation[] {
   const fallback: CategoryPolicy = { category: "other", minUsefulMinutes: 45, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "browse" };
   const weights = tasteWeights(ctx);
   const compareWalk = ctx.mode === "drive" && !ctx.requireWheelchair && walkingWeather(ctx);
   // Events only: places are not candidates at all, so nothing about them is weighed or logged.
   const pool = ctx.eventsOnly ? candidates.filter((c) => c.kind === "occurrence") : candidates;
-  const evals: Evaluation[] = pool.map((c) => {
+  const evals: Evaluation[] = pool.map((candidate) => {
+    let c = ideaForRequest(candidate, ctx);
     const policy = policies.get(c.category) ?? fallback;
     const f = evaluateFeasibility(c, ctx, policy);
     // A nudge is not asked for, and shows no caveat it can be read by: it never offers an event that

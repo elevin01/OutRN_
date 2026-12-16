@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { RecommendationItem } from "@outrn/contracts";
+import { validateFactValue } from "@outrn/core";
+import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
+import { guideFacts } from "@outrn/ingest";
+import { GUIDE } from "../../ingest/src/guide-data.js";
+import { toItem } from "../src/map/item.js";
+
+const now = new Date("2026-12-18T18:00:00Z");
+const timezone = "America/New_York";
+
+function venue(key: string) {
+  const v = GUIDE.find((entry) => entry.key === key)!;
+  const facts: Candidate["facts"] = {};
+  for (const f of guideFacts(v, key, "test", now)) {
+    facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
+      validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
+  }
+  return { id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
+    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate;
+}
+
+function visit(c: Candidate, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
+  const ctx: RequestContext = { origin: c.point, now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
+  const policy: CategoryPolicy = { category: c.category, minUsefulMinutes: 60, admissionBufferMinutes: 10,
+    kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
+  const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
+  const item = RecommendationItem.parse(toItem(e, ctx));
+  return { e, item, text: item.copy.sentence };
+}
+
+describe("guide ideas under a per-person cap", () => {
+  it("drops an unaffordable order and its time and ranking benefits, without excluding the restaurant", () => {
+    const c = venue("ramen_ishida_ludlow");
+    const low = visit(c, 4.99);
+    expect(low.e.class).toBe("check_first");
+    expect(low.e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(low.e.reasons).not.toContain("OUTING_IDEA");
+    expect(low.e.timing!.minUsefulMinutes).toBe(60);
+    expect(JSON.stringify(low.item)).not.toContain("$19");
+    const regular = visit(c, 19);
+    expect(regular.text).toContain("$19");
+    expect(regular.e.timing!.minUsefulMinutes).toBe(35);
+    expect(regular.e.scores.appeal).toBeGreaterThan(low.e.scores.appeal);
+    expect(visit(c, undefined, "alone").text).toContain("truffle");
+  });
+
+  it.each([
+    ["ramen_ishida_ludlow", 10, "chāshū rice", "$19"],
+    ["ramen_ishida_ludlow", 15, "ramen salad", "$19"],
+    ["fan_szechuan", 10, "spring rolls", "dan dan"],
+    ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
+    ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
+  ] as const)("keeps %s specific without promising an all-in meal price", (key, budget, alternative, regular) => {
+    for (const company of ["date", "alone", "friends"] as const) {
+      const { e, item, text } = visit(venue(key), budget, company);
+      expect(text).toContain(alternative);
+      expect(text).not.toContain(regular);
+      expect(item.price).toEqual({ kind: "unknown" });
+      expect(e.unresolved).toContain("PRICE_UNKNOWN");
+      expect(e.reasons).not.toContain("FITS_BUDGET");
+    }
+  });
+
+  it("does not offer pork just because the restaurant has vegetarian options", () => {
+    const c = venue("ramen_ishida_ludlow");
+    c.facts.diets = { ...c.facts.name!, value: { vegetarian: "yes" } };
+    for (const budget of [10, 19, undefined]) {
+      const { e, item } = visit(c, budget, "alone", ["vegetarian"]);
+      expect(item.name).toBe("Ramen Ishida");
+      expect(e.reasons).not.toContain("OUTING_IDEA");
+      expect(JSON.stringify(item)).not.toContain("chāshū");
+    }
+    expect(visit(c, 10).text).toContain("chāshū");
+  });
+
+  it("keeps the exhibition free and personal without the paid booth", () => {
+    const gallery = venue("autophoto_orchard");
+    for (const cap of ["free", 0, 10] as const) {
+      const { e, text } = visit(gallery, cap);
+      expect(e.reasons).toContain("FREE");
+      expect(text).toContain("album");
+      expect(text).not.toContain("$20");
+      expect(visit(gallery, cap, "alone").text).not.toEqual(text);
+    }
+    expect(visit(gallery, 20).text).toContain("$20");
+  });
+
+  it("uses the day-of ticket rate for an immediate family visit", () => {
+    const c = venue("legoland_discovery_center_westchester");
+    const request: RequestContext = { origin: c.point, now, timezone, mode: "walk", company: "family",
+      youngestAge: 7, budget: 25, windowMinutes: 180 };
+    const policies = new Map<string, CategoryPolicy>();
+    expect(evaluateAll([c], request, policies)[0]?.excludedBy).toBe("OVER_BUDGET");
+    const exact = evaluateAll([c], { ...request, budget: 27.99 }, policies)[0]!;
+    expect(exact.class).toBe("check_first");
+    expect(exact.unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(exact.price.text).toBe("$27.99");
+  });
+
+  it("rejects invalid thresholds and suppresses even the alternative when it costs too much", () => {
+    expect(validateFactValue("outing_tip", { text: "Dish", budget: { perPerson: -1 } })).toBeTruthy();
+    expect(visit(venue("katzs_delicatessen"), 5.94).e.reasons).not.toContain("OUTING_IDEA");
+    expect(visit(venue("katzs_delicatessen"), 5.95).text).toContain("frankfurter");
+  });
+});

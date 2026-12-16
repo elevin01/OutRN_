@@ -9,6 +9,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
       "https://www.northamericanassociation.com/white-plains/biz/t-swirl-crepe-151-mamaroneck-ave/"],
     hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45",
     through: "2026-12-23", admission: "walk_in",
+    tipBudget: { perPerson: 13.50, alternatives: [{
+      perPerson: 9.50, text: "Try the Mini Banana Chocolate crêpe with chocolate truffles and granola at 151 Mamaroneck. $9.50 before tax.",
+    }] },
     tip: "At 151 Mamaroneck, try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). The pair runs $26 before tax.",
   },
   {
@@ -30,6 +33,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
       "https://www.openstreetmap.org/node/13069249663"],
     hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
     through: "2026-12-23", admission: "walk_in",
+    tipBudget: { perPerson: 10.95, alternatives: [{
+      perPerson: 5.95, text: "Stop for a snack at 103 Essex. Ask about two vegetable spring rolls, listed online at $5.95 before tax.",
+    }] },
     solo: "Order the dan dan noodles with minced pork (about $11). Stir from the bottom to coat them in chili sauce.",
     tip: "Split dan dan noodles with minced pork and chili-garlic wontons at 103 Essex. About $21–22 before tax and tip.",
   },
@@ -59,6 +65,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     // Use only the hours in the current capture. Sunday late seating varies.
     hours: "Mo-Th 08:00-22:15; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-22:15",
     through: "2026-12-23", admission: "walk_in",
+    tipBudget: { perPerson: 27.95, alternatives: [{
+      perPerson: 5.95, text: "Grab an all-beef frankfurter for $5.95 before tax. Keep your ticket until you pay, even if you share.",
+    }] },
     tip: "Get half a pastrami on rye with matzo ball soup for $27.95 before tax. Keep every ticket until you pay, even if sharing.",
   },
   {
