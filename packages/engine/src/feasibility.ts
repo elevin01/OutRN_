@@ -1,5 +1,5 @@
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type OpenInterval, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type LaneRates, type OpenInterval, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -539,16 +539,28 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
 /** Evaluate the range of *start times*, not the clock when the search ran.
  * A higher price that begins during the visit does not change that booking. */
-function priceForTwo(c: Candidate, ctx: RequestContext, t: Timing) {
+function priceForParty(c: Candidate, ctx: RequestContext, t: Timing) {
   const p = c.facts.price;
-  if (ctx.company !== "date" || c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
-  const rates = v.forTwo;
-  if (!rates) return;
+  if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
+  const v = p.value as { lane?: LaneRates; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const rates = ctx.company === "date" ? v.forTwo : undefined;
+  const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
+  if (!rates && !(v.lane && players)) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
   const lastClock = localClock(last, c.timezone);
+  if (v.lane && players) {
+    if (t.minUsefulMinutes !== 30 || (p.validUntil && t.latestFinish > p.validUntil)) return;
+    // An overnight lane may be priced by opening day or calendar day. Keep
+    // both rates when they differ instead of promising the cheaper one.
+    const { halfHourByDay, shoes } = v.lane;
+    const prices = [firstClock.weekday, lastClock.weekday];
+    if (firstClock.hour < 6) prices.push((firstClock.weekday + 6) % 7);
+    const amounts = prices.map((day) => halfHourByDay[day]! / players + shoes);
+    return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(...amounts), max: Math.max(...amounts) } };
+  }
+  if (!rates) return;
   const rate = (at: Date) => {
     const when = localClock(at, c.timezone);
     return rates.peakAfterHour.some(({ weekday, hour }) =>
@@ -598,11 +610,12 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");
 
   // Budget
-  const visitPrice = priceForTwo(c, ctx, timing);
+  const visitPrice = priceForParty(c, ctx, timing);
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
   // Only some possible starts fit the cap. Get the actual slot price before sending anyone.
-  if (typeof ctx.budget === "number" && pr.ok === "yes" && ctx.company === "date") {
-    if (visitPrice ? visitPrice.value.max > ctx.budget : (c.facts.price?.value as { forTwo?: unknown })?.forTwo) pr.ok = "unknown";
+  if (typeof ctx.budget === "number" && pr.ok === "yes") {
+    const missingPairRate = ctx.company === "date" && (c.facts.price?.value as { forTwo?: unknown })?.forTwo;
+    if (visitPrice ? visitPrice.value.max > ctx.budget : missingPairRate) pr.ok = "unknown";
   }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
   if (pr.ok === "unknown") {
