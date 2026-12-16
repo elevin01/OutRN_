@@ -81,7 +81,14 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       if (weekday === 6) skate("afternoon", 12 * 60);
       if (weekday === 0) skate("afternoon", 13 * 60);
       if (weekday === 5 || weekday === 6) skate("evening", 20 * 60 + 30);
+    }
 
+    // Dec 16 check. The flyer adds 1–3 pm Dec 28–31 to regular weekend sessions.
+    // No New Year's Day hours are published. Bound the weekend extension to Jan 3.
+    // Leave out residents-only, adults-only and pickup hockey sessions.
+    const holidaySkate = (date >= "2026-12-28" && date <= "2026-12-31") ||
+      (date >= "2026-12-26" && date <= "2027-01-03" && (weekday === 0 || weekday === 6));
+    if (holidaySkate || (date >= "2026-12-15" && date <= "2026-12-23")) {
       // Ebersole's earlier Friday slot is residents-only and Sunday morning is adults-only.
       const ebersole = (session: "half-price" | "late" | "afternoon", open: number) => {
         const discount = session === "half-price";
@@ -94,14 +101,15 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
             ? "Catch the one-hour Friday skate. Half-price adult entry is $6. Rentals are listed separately at $6. Confirm before leaving."
             : "Covered outdoor rink. $12 adults, $10 youth, $7 seniors. Add $6 for skates ($36 for two adults renting). Confirm first.",
           price: { min: discount ? 6 : 12, currency: "USD" },
-          evidence: "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
+          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult rate on the rink page."
+            : "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
         });
       };
-      if (weekday === 5) {
+      if (!holidaySkate && weekday === 5) {
         ebersole("half-price", 17 * 60 + 50);
         ebersole("late", 20 * 60 + 15);
       }
-      if (weekday === 0 || weekday === 6) ebersole("afternoon", 13 * 60);
+      if (holidaySkate || weekday === 0 || weekday === 6) ebersole("afternoon", 13 * 60);
     }
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));

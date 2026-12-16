@@ -43,10 +43,10 @@ describe("Westchester seasonal visits", () => {
 
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
-    for (const date of ["2026-12-21", "2026-12-24", "2026-12-31", "2027-01-01"]) {
+    for (const date of ["2026-12-21", "2026-12-24", "2027-01-01"]) {
       expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
     }
-    expect(on("2027-01-03")).toHaveLength(2);
+    expect(on("2027-01-03")).toHaveLength(3);
     expect(on("2027-01-04")).toEqual([]);
     expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17"]);
     expect(seasonalEvents(new Date("2027-01-17T22:00:00Z"))).toEqual([]);
@@ -71,12 +71,16 @@ describe("Westchester seasonal visits", () => {
   it("only includes unrestricted Ebersole sessions and ends the discount at the end of the hour", () => {
     const skating = visits.filter((e) => e.id.startsWith("ebersole-"));
     expect(skating.every((e) => e.admission === undefined && e.outdoors && e.selfPaced)).toBe(true);
-    expect(skating).toMatchObject([
+    expect(skating.slice(0, 4)).toMatchObject([
       { start: "2026-12-18T22:50:00.000Z", end: "2026-12-18T23:50:00.000Z", price: { min: 6 } },
       { start: "2026-12-19T01:15:00.000Z", end: "2026-12-19T03:15:00.000Z", price: { min: 12 } },
       { start: "2026-12-19T18:00:00.000Z", end: "2026-12-19T20:00:00.000Z", price: { min: 12 } },
       { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z", price: { min: 12 } },
     ]);
+    expect(skating.slice(4)).toMatchObject(["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29",
+      "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"].map((date) => ({
+      start: date + "T18:00:00.000Z", end: date + "T20:00:00.000Z", price: { min: 12 },
+    })));
     expect(seasonalEvents(new Date(skating[0]!.end!)).some((e) => e.id === skating[0]!.id)).toBe(false);
   });
 });

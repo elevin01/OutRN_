@@ -70,10 +70,10 @@ export const GUIDE: GuideVenue[] = [
     pin: "Bowlero directions destination, 47 Tarrytown Rd",
     url: "https://www.bowlero.com/location/bowlero-white-plains",
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00",
-    through: "2026-12-20",
+    through: "2026-12-22", // Rolling week checked Dec 16.
     admission: "reservation_available",
     solo: "Try to pick up three spares in a row. Check the lane wait before you leave.",
-    tip: "Play a best-of-three frame challenge. Loser picks the arcade rematch. Reserve a lane or check the wait.",
+    tip: "Play three frames, then let the loser pick an arcade rematch. Six per lane. Call 914-948-2677 to check the wait.",
   },
   {
     key: "hudson_river_museum",
