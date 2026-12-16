@@ -53,6 +53,24 @@ describe("Saved departure cues", () => {
 });
 
 describe("Saved Fits now API presentation", () => {
+  it("checks saved venues without changing an events-only Now deck or dropping other filters", async () => {
+    const filters = {
+      areaId: "les", windowMinutes: 90, travelMode: "transit" as const,
+      origin: { lat: 40.72, lon: -73.99 }, budget: { kind: "free" as const },
+      company: "family", youngestAge: 10, features: ["wheelchair"],
+      categories: [venue.category.id], taste: [{ interest: "live_music", weight: 0.8 }],
+      dismissedIds: ["00000000-0000-4000-8000-000000000001"],
+    };
+    const deck = { ...filters, eventsOnly: true, at: query.at };
+    const recommend = vi.fn().mockResolvedValue({
+      ...base, items: [venue], page: { ...base.page, nextCursor: null },
+    });
+    const result = await loadSavedMatches(deck, [venue.placeId], recommend, signal());
+    expect(recommend.mock.calls[0][0]).toEqual(filters);
+    expect(result.matches[venue.placeId]?.item).toEqual(venue);
+    expect(deck).toEqual({ ...filters, eventsOnly: true, at: query.at });
+  });
+
   it("stops once every venue has an answer, even when one needs checking", async () => {
     const recommend = vi.fn().mockResolvedValueOnce({
       ...base,

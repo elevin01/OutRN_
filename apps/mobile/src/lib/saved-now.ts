@@ -74,8 +74,10 @@ export async function loadSavedMatches(
   signal: AbortSignal,
 ): Promise<SavedMatches> {
   const request = { ...query };
-  // This control is explicitly for now; other time, travel, budget and party settings stay intact.
+  // Fits now checks saved venues, even when Now is browsing only scheduled events.
+  // Keep the window, return deadline, travel mode, party and other requirements.
   delete request.at;
+  delete request.eventsOnly;
   const wanted = new Set(placeIds);
   const matches: Record<string, SavedMatch> = Object.create(null);
   const first = await recommend(request, signal);
