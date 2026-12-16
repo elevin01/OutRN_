@@ -308,6 +308,16 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
       if (!e.reasons.includes("OUTING_IDEA")) return i;
       if (fallback < 0) fallback = i;
     }
+    // A mood can match every park on the block. Keep the strongest one,
+    // but let a different match replace a repeat with no outing of its own.
+    if (fallback < 0 && (ctx.mood === "active" || ctx.mood === "culture")) {
+      const first = page();
+      for (let i = first.length - 1; i > 0; i--) {
+        const e = first[i]!;
+        if (e.candidate.kind !== "venue" || e.tasteLead || e.reasons.includes("OUTING_IDEA")) continue;
+        if (first.slice(0, i).some((p) => p.candidate.category === e.candidate.category)) return i;
+      }
+    }
     return fallback;
   };
   const swapIn = (e: Evaluation, i: number) => {
@@ -334,7 +344,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
   }
   const kinds = new Set(page().map(hand).filter(Boolean));
   const i = slot();
-  if (i >= 0 && kinds.size < 2 && (!kinds.size || page().filter(stop).length >= 2)) {
+  if (i >= 0 && kinds.size < 2 && (!kinds.size || ctx.mood === "active" || page().filter(stop).length >= 2)) {
     const checkable = !page().some((p, j) => i !== j && p.class !== "ready");
     const next = ordered.slice(FIRST_PAGE).find((e) => {
       const kind = hand(e);

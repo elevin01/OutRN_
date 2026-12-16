@@ -2982,6 +2982,18 @@ describe("variety and refresh on Now", () => {
     expect(ids(options({ mood: "food" }))).not.toContain("Sport");
   });
 
+  it("makes room for a matching class among repeated parks without overriding personal preferences", () => {
+    const parks = ["River", "Lake", "Hill"].map((id) => venue({ id, category: "park" }));
+    const sport = workshop("Sport", "archery", "reservation");
+    const options = (over: Partial<RequestContext>) =>
+      recommend([...parks, sport], afternoon({ mood: "active", ...over }), POLICIES).items;
+    expect(options({}).find((e) => e.candidate.id === "Sport")).toMatchObject({ class: "check_first", cta: "book" });
+    expect(options({})[0]!.candidate.category).toBe("park");
+    expect(ids(options({ taste: new Map([["outdoors", 1]]) }))).not.toContain("Sport");
+    expect(ids(options({ taste: new Map([["sports", -1]]) }))).not.toContain("Sport");
+    expect(ids(options({ seenIds: ["Sport"] }))).not.toContain("Sport");
+  });
+
   it("shows a usable booking window without suggesting an exact-fit slot exists", () => {
     const sport = workshop("Sport", "archery", "reservation");
     const search = afternoon();
