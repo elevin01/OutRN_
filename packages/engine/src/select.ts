@@ -285,7 +285,7 @@ function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
  * there's room, pair a performance with something people can do themselves,
  * or two substantially different activities. No new eligibility or labels. */
 function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: RequestContext): void {
-  if (ctx.mood || ordered.length < 2) return;
+  if (!ordered.length || ctx.mood === "food" || ctx.mood === "relaxed") return;
   const page = () => ordered.slice(0, FIRST_PAGE);
   const stop = (e: Evaluation) => e.candidate.kind === "venue" &&
     ["food", "dessert", "drink", "browse"].includes(activity(e));
@@ -322,7 +322,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
   // that same host, never bypass a blocked parent or sibling venue.
   if (!page().some((e) => featuredShow(e, ctx))) {
     for (const show of eligible) {
-      if (!featuredShow(show, ctx)) continue;
+      if (!featuredShow(show, ctx) || (ctx.mood && !likes(show))) continue;
       const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
       if (host < 0 || (ordered[host] !== show && !available(ordered[host]!))) continue;
       const i = host < FIRST_PAGE ? host : slot();
@@ -338,11 +338,11 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
     const checkable = !page().some((p, j) => i !== j && p.class !== "ready");
     const next = ordered.slice(FIRST_PAGE).find((e) => {
       const kind = hand(e);
-      if (!kind || kinds.has(kind) || !goodFit(e) || hasAgeDoubt(e) || viewed(e, ctx) || !e.timing ||
+      if (!kind || kinds.has(kind) || (ctx.mood && !likes(e)) || !goodFit(e) || hasAgeDoubt(e) || viewed(e, ctx) || !e.timing ||
           e.timing.usefulMinutes < e.timing.visit.typicalMinutes || e.timing.travel.minutes > 25) return false;
       if (e.class === "ready") return true;
       const url = (e.candidate.facts.website?.value as { value?: string })?.value;
-      return checkable && e.unresolved.length === 1 && e.unresolved[0] === "ADMISSION_UNCONFIRMED" &&
+      return checkable && e.timing.usefulMinutes >= e.timing.visit.typicalMinutes + 15 && e.unresolved.length === 1 && e.unresolved[0] === "ADMISSION_UNCONFIRMED" &&
         !!url && !!websiteUrl(url) && !e.candidate.facts.website?.conflict;
     });
     if (next) swapIn(next, i);
@@ -350,7 +350,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
   const lead = ordered[0]!;
   if (!likes(lead) && (available(lead) || lead.class !== "ready")) {
     const index = page().findIndex((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
-      !hasAgeDoubt(e) && (hand(e) || featuredShow(e, ctx)));
+      !hasAgeDoubt(e) && (!ctx.mood || likes(e)) && (hand(e) || featuredShow(e, ctx)));
     if (index > 0) ordered.unshift(ordered.splice(index, 1)[0]!);
     else if (lead.class !== "ready" && (featuredShow(lead, ctx) || hand(lead)) && page().some((p) => p.class === "ready")) {
       ordered.splice(page().length - 1, 0, ordered.shift()!);

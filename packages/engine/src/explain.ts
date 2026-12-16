@@ -72,6 +72,22 @@ function checkInFor(e: Evaluation) {
   return lead ? { at: addMinutes(e.timing.arrival, -lead), lead } : null;
 }
 
+/** The actual window in which a full session would fit, not a claim about
+ * the operator's booking calendar. Check-in already precedes t.arrival. */
+function startWindow(e: Evaluation, tz: string): string {
+  const t = e.timing;
+  const c = e.candidate;
+  if (!t || c.kind !== "venue" || t.minUsefulIsEstimate ||
+      (c.category !== "activity" && c.category !== "arcade" && c.category !== "bowling" && !checkInFor(e))) return "";
+  const admission = (c.facts.admission?.value as { requirement?: string })?.requirement;
+  if (admission !== "ticket" && admission !== "reservation" && admission !== "reservation_available") return "";
+  const latest = addMinutes(t.latestFinish, -t.visit.typicalMinutes);
+  if (latest < t.arrival) return "";
+  const from = fmtTime(t.arrival, tz);
+  const until = fmtTime(latest, tz);
+  return from === until ? ` Only a ${from} start fits. Confirm first.` : ` Check for a start between ${from} and ${until}.`;
+}
+
 /** Why this option is good, in the order the card sentence reads them. Only reasons the sentence would use. */
 export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext["company"], budget?: RequestContext["budget"]): Note[] {
   const t = e.timing;
@@ -105,7 +121,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
       pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
     const suggestion = company === "alone" && idea.solo ? idea.solo : idea.text;
-    add("OUTING_IDEA", (fits ? session.text : suggestion) + pair);
+    add("OUTING_IDEA", (fits ? session.text : suggestion + startWindow(e, tz)) + pair);
   }
   if (has("EVENT_STARTS_SOON")) add("EVENT_STARTS_SOON", "starts soon", { startsAt: iso(e.candidate.occurrence?.start) });
   if (has("POPULAR_NOW")) {

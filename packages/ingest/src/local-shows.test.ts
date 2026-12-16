@@ -24,6 +24,14 @@ describe("dated local programs", () => {
     }
   });
 
+  it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
+    const sky = localShows(now).filter((e) => e.id.startsWith("show:little-skywatchers:"));
+    expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
+      end: "2026-12-20T17:00:00.000Z", forKids: true, admission: "ticket",
+    });
+    expect(sky.some((e) => e.start >= "2026-12-26" && e.start < "2027-01-09")).toBe(false);
+  });
+
   it("treats a billed start as the last opportunity when no finish was published", () => {
     const gig = localShows(now, "les").find((e) => e.kinds?.includes("live_music"))!;
     expect(gig).toMatchObject({ end: null, minAge: 21 });

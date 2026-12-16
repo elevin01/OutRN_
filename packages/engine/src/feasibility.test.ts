@@ -2943,6 +2943,7 @@ describe("variety and refresh on Now", () => {
     expect(ids(result.ordered)).not.toContain("Pub");
     expect(new Set(ids(result.ordered)).size).toBe(result.ordered.length);
     expect(ids(recommend(pool, evening({ seenIds: ["Gig"] }), POLICIES).items)).not.toContain("Gig");
+    expect(ids(recommend(pool, evening({ mood: "culture" }), POLICIES).items)).toContain("Gig");
     show.occurrence!.title = "Financial planning lecture";
     expect(ids(recommend(pool, evening(), POLICIES).items)).toContain("Pub");
     show.occurrence!.title = "Pop-up band";
@@ -2960,6 +2961,21 @@ describe("variety and refresh on Now", () => {
     expect(ids(options({ seenIds: ["Sport"] }))).not.toContain("Sport");
     expect(ids(options({ categories: ["restaurant"] })).sort()).toEqual(["Ethiopian", "Indian", "Thai"]);
     expect(ids(options({ mood: "food" }))).not.toContain("Sport");
+  });
+
+  it("shows a usable booking window without suggesting an exact-fit slot exists", () => {
+    const sport = workshop("Sport", "archery", "reservation");
+    const search = afternoon();
+    const arrival = one(sport, search).timing!.arrival;
+    const tight = { ...search, endAt: new Date(+arrival + 75 * 60_000) };
+    const idea = (x: RequestContext) => reasonNotes(one(sport, x), TZ).find((r) => r.code === "OUTING_IDEA")!.text;
+    expect(idea(tight)).toContain("Confirm first");
+    expect(idea(search)).toContain("Check for a start between");
+    const cafes = ["Oak", "Pine", "Elm"].map((id) => venue({ id, category: "cafe" }));
+    const result = recommend([...cafes, sport], tight, POLICIES);
+    expect(result.items.every((e) => e.class === "ready")).toBe(true);
+    expect(ids(result.items)).not.toContain("Sport");
+    expect(ids(result.ordered)).toContain("Sport");
   });
 
   it("never promises a precise finish for a set and honors a firm return", () => {
