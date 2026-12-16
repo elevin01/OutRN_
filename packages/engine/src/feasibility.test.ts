@@ -3149,6 +3149,60 @@ describe("variety and refresh on Now", () => {
     expect(ids(recommend(pool, evening(), POLICIES).items)).toContain("Pub");
   });
 
+  const listedAt = (name: string) => {
+    const gig = concert(fromLocal("2026-10-03", 21 * 60, TZ));
+    gig.category = "event_site";
+    gig.venueId = "site";
+    gig.venueName = name;
+    gig.facts.event_kind = { ...gig.facts.name!, value: { interests: ["live_music"] } };
+    return gig;
+  };
+
+  it("shows a nearby calendar site and its host once across pages, keeping the linked gig and ticket check", () => {
+    const pub = venue({ id: "Pub", category: "bar", name: "The Blue Room" });
+    const gig = listedAt("Blue Room");
+    gig.point = { ...NEAR, lat: NEAR.lat + 35 / 111_000 };
+    for (const pair of [[pub, gig], [gig, pub]]) {
+      const pool = [...meals(), ...pair];
+      const result = recommend(pool, evening(), POLICIES);
+      expect(ids(result.ordered)).not.toContain("Pub");
+      expect(result.items.find((e) => e.candidate.id === "Gig")).toMatchObject({
+        class: "check_first", unresolved: ["ADMISSION_UNCONFIRMED"],
+      });
+      expect(recommend(pair, evening(), POLICIES, { size: 1 }).hasMore).toBe(false);
+      expect(ids(recommend(pool, evening({ seenIds: ["Gig"] }), POLICIES).ordered)).toContain("Pub");
+    }
+    gig.occurrence!.status = "sold_out";
+    expect(ids(recommend([pub, gig], evening(), POLICIES).items)).toEqual(["Pub"]);
+  });
+
+  it("keeps a preferred workshop instead of repeating its museum on the next page", () => {
+    const museum = venue({ id: "museum", category: "museum", name: "Westchester Children's Museum", admission: "ticket" });
+    const classAtMuseum = listedAt("Westchester Children’s Museum");
+    classAtMuseum.id = classAtMuseum.occurrence!.id = "lanterns";
+    classAtMuseum.name = classAtMuseum.occurrence!.title = "Make solstice lanterns";
+    classAtMuseum.facts.event_kind!.value = { interests: ["art"] };
+    classAtMuseum.facts.audience = { ...classAtMuseum.facts.name!, value: { kids: true } };
+    const family = evening({ company: "family", youngestAge: 6, taste: new Map([["art", 1]]) });
+    const pool = [museum, classAtMuseum];
+    const result = recommend(pool, family, POLICIES, { size: 1 });
+    expect(ids(result.items)).toEqual(["lanterns"]);
+    expect(result.hasMore).toBe(false);
+    expect(result.items[0]!.unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(ids(recommend(pool, { ...family, categories: ["museum"] }, POLICIES).ordered)).toEqual(["museum"]);
+  });
+
+  it("matches by host only, preserves distant branches and never trades away a family age warning", () => {
+    const gig = listedAt("Blue Room");
+    const farther = venue({ id: "Far", category: "attraction", name: "Blue Room", point: { ...NEAR, lat: NEAR.lat + 350 / 111_000 } });
+    const title = venue({ id: "Title", name: gig.name });
+    expect(ids(recommend([title, farther, gig], evening(), POLICIES).ordered).sort()).toEqual(["Far", "Gig", "Title"]);
+    const bar = venue({ id: "Bar", name: "Blue Room", category: "bar" });
+    const family = recommend([bar, gig], evening({ company: "family" }), POLICIES);
+    expect(ids(family.ordered).sort()).toEqual(["Bar", "Gig"]);
+    expect(family.ordered.find((e) => e.candidate.id === "Bar")!.unresolved).toContain("KIDS_UNCERTAIN");
+  });
+
   it("makes a linked neighborhood gig worth checking without inventing a cover", () => {
     const show = concert(fromLocal("2026-10-03", 21 * 60, TZ));
     show.category = "event_site";

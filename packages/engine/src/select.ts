@@ -1,4 +1,4 @@
-import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl, type LatLon } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
@@ -310,7 +310,7 @@ function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
 /** Give a concrete thing to do the lead over an interchangeable stop. If
  * there's room, pair a performance with something people can do themselves,
  * or two substantially different activities. No new eligibility or labels. */
-function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: RequestContext): void {
+function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: RequestContext, hostIndex: (show: Evaluation) => number): void {
   if (!ordered.length || ctx.mood === "food" || ctx.mood === "relaxed") return;
   const page = () => ordered.slice(0, FIRST_PAGE);
   const stop = (e: Evaluation) => e.candidate.kind === "venue" &&
@@ -359,8 +359,8 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
   if (!page().some((e) => featuredShow(e, ctx))) {
     for (const show of eligible) {
       if (!featuredShow(show, ctx) || (ctx.mood && !likes(show))) continue;
-      const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
-      if (host < 0 || (ordered[host] !== show && !available(ordered[host]!))) continue;
+      const host = hostIndex(show);
+      if (host < 0 || hasAgeDoubt(ordered[host]!) || (ordered[host] !== show && !available(ordered[host]!))) continue;
       // Prefer a dated listing to an unconfirmed generic venue. Keep the
       // existing limit of one Check first card when promoting a show.
       const unverified = page().findIndex((p) => p.class === "check_first" && p.candidate.kind === "venue" &&
@@ -482,12 +482,15 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   const usedVenues = new Set<string>();
   const usedActivities = new Set<string>();
   // Where each name already shown is (places, not events: an event's title is not a place's name).
-  const shownNames = new Map<string, { point: LatLon; within: number; ageDoubt: boolean }[]>();
+  const shownNames = new Map<string, { entry: Evaluation; within: number }[]>();
   const nameKeys = new Map<Evaluation, { key: string; within: number }[]>();
   const keysOf = (e: Evaluation) => {
     const known = nameKeys.get(e);
     if (known) return known;
-    const key = e.candidate.kind === "venue" ? matchKey(e.candidate.name) : "";
+    // Guide events have their own site id even when held at a listed venue.
+    const c = e.candidate;
+    const name = c.kind === "venue" ? c.name : c.category === "event_site" ? c.venueName : undefined;
+    const key = name ? matchKey(name) : "";
     const keys = key ? [{ key, within: sameWithin(e) }] : [];
     const park = parkKey(e.candidate, key);
     if (park) keys.push({ key: "park:" + park, within: SAME_PLACE_M });
@@ -497,8 +500,13 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   // A record that warns the party of an age limit is never held back behind one of its name that does
   // not: the warning is what this party most needs to see (a brewpub OSM files as a bar and Overture as a restaurant).
   const shownAlready = (e: Evaluation, requireWarning = hasAgeDoubt(e)) => {
-    return keysOf(e).some(({ key, within }) => shownNames.get(key)?.some((p) =>
-      (p.ageDoubt || !requireWarning) && haversineMetres(p.point, e.candidate.point) <= Math.max(p.within, within)));
+    return keysOf(e).some(({ key, within }) => shownNames.get(key)?.some((p) => {
+      if (requireWarning && !hasAgeDoubt(p.entry)) return false;
+      // A performance has a specific pin even on sprawling grounds.
+      const bothVenues = p.entry.candidate.kind === "venue" && e.candidate.kind === "venue";
+      const radius = bothVenues ? Math.max(p.within, within) : SAME_PLACE_M;
+      return haversineMetres(p.entry.candidate.point, e.candidate.point) <= radius;
+    }));
   };
   // A museum café is not a destination while the museum itself qualifies: hold children back when their parent is eligible.
   const eligibleVenueIds = new Set(eligible.map((e) => e.candidate.venueId));
@@ -535,7 +543,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (e.candidate.parentVenueId) usedVenues.add(e.candidate.parentVenueId);
     usedActivities.add(activity(e));
     for (const { key, within } of keysOf(e)) {
-      shownNames.set(key, [...(shownNames.get(key) ?? []), { point: e.candidate.point, within, ageDoubt: hasAgeDoubt(e) }]);
+      shownNames.set(key, [...(shownNames.get(key) ?? []), { entry: e, within }]);
     }
   };
 
@@ -575,7 +583,17 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
     keepActivityOnFirstPage(ordered, ctx);
     roundOutPage(ordered, ctx);
-    featureOutings(ordered, eligible, ctx);
+    featureOutings(ordered, eligible, ctx, (show) => {
+      const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
+      if (host >= 0 || show.candidate.parentVenueId || usedVenues.has(show.candidate.venueId)) return host;
+      // Only a single nearby host can stand in for a separately pinned event.
+      // Never displace another performance or guess between two branches.
+      const key = keysOf(show)[0]?.key;
+      if (!key) return -1;
+      const nearby = shownNames.get(key)?.filter(({ entry }) =>
+        haversineMetres(entry.candidate.point, show.candidate.point) <= SAME_PLACE_M);
+      return nearby?.length === 1 && nearby[0]!.entry.candidate.kind === "venue" ? ordered.indexOf(nearby[0]!.entry) : -1;
+    });
   }
   return ordered;
 }
