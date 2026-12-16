@@ -140,7 +140,12 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
       windowMinutes: 60, travelMode: "walk", backBy: new Date(+now + 60 * 60_000).toISOString(),
     });
     const { items } = await search(db, request, { clock: () => now });
-    expect(items.some((i) => i.name === "T-swirl Crêpe")).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    // This is a closure guard, not a pin on the first page's ranking. New
+    // nearby activities can displace the crepe shop without closing it.
+    const { shortlist } = await runEngine(db, request, { clock: () => now, persist: false });
+    const eligible = shortlist.all.filter((e) => e.class !== "ineligible");
+    expect(eligible.some((e) => e.candidate.name === "T-swirl Crêpe")).toBe(true);
     expect(items.some((i) => /barnes.*noble/i.test(i.name))).toBe(false);
     const { rows } = await db.query(`select f.source_record from facts f join venues v on v.id = f.subject_id
       where f.source_id = 'local_guide' and f.attribute = 'business_status' and f.superseded_at is null
