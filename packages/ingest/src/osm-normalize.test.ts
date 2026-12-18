@@ -270,6 +270,20 @@ describe("OSM normalization", () => {
     expect(fact(rec({ name: "Books", shop: "books", outdoor_seating: "yes" }), "outdoor_seating")).toBeUndefined();
   });
 
+  it("withholds only the disputed kosher tag on the mapped Katz’s deli", () => {
+    const tags = { name: "Katz's Delicatessen", amenity: "restaurant", "diet:kosher": "yes" };
+    const diets = (extra: Record<string, string>) => fact(normalizeOsm({ externalId: "node/1915398676",
+      point: { lat: 40.7223431, lon: -73.987353 }, timezone: "America/New_York", tags: { ...tags, ...extra },
+      sourceUpdatedAt: new Date("2024-01-12T22:12:22Z") }, NOW), "diets");
+    expect(diets({})).toBeUndefined();
+    expect(diets({ "diet:vegan": "limited", "diet:kosher": " ONLY " })).toMatchObject({
+      value: { vegan: "limited" }, evidence: "diet:vegan=limited",
+    });
+    expect(diets({ "diet:kosher": "no" })?.value).toEqual({ kosher: "no" });
+    expect(diets({ name: "Another Deli" })?.value).toEqual({ kosher: "yes" });
+    expect(fact(rec(tags), "diets")?.value).toEqual({ kosher: "yes" });
+  });
+
   it("diets come from diet:* tags where food is served, else from the name as an estimate; wifi from internet_access anywhere", () => {
     expect(fact(rec({ name: "Jisu Vegetarian", amenity: "restaurant", "diet:vegan": "yes", "diet:vegetarian": "yes" }), "diets")).toMatchObject({ evidenceClass: "published", value: { vegetarian: "yes", vegan: "yes" }, evidence: "diet:vegetarian=yes; diet:vegan=yes" });
     // No tags: the name, as an estimate. With tags, the name adds nothing (the mapper said what they know).
