@@ -157,14 +157,26 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
       select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
        where se.source_id = 'osm' and se.external_id = 'node/1915398676' and el.superseded_by is null`);
     expect(rows).toHaveLength(1);
-    for (const day of ["2026-12-18", "2027-01-06"]) {
-      const clock = () => new Date(day + "T13:00:00-05:00");
-      const request = RecommendationRequest.parse({ areaId: "les", origin: { lat: 40.719, lon: -73.988 },
-        travelMode: "walk", windowMinutes: 120, company: "alone", diets: ["kosher"] });
-      const { shortlist } = await runEngine(db, request, { clock, persist: false });
-      const deli = shortlist.all.find((e) => e.candidate.id === rows[0]!.id);
-      expect(deli?.excludedBy).toBe("DIET_NOT_KNOWN");
-      expect(deli?.candidate.facts.diets).toBeUndefined();
+    const id = rows[0]!.id;
+    const tx = await db.connect();
+    try {
+      await tx.query("begin");
+      for (const day of ["2026-12-18", "2027-01-06"]) {
+        const now = new Date(day + "T13:00:00-05:00");
+        // Run the expiry sweep's materialization so the independent map listing is evaluated
+        // again, even when the last cached identity facts were from the expired guide.
+        await materializeSubjects(tx, "venue", [id], now);
+        const request = RecommendationRequest.parse({ areaId: "les", origin: { lat: 40.719, lon: -73.988 },
+          travelMode: "walk", windowMinutes: 120, company: "alone", diets: ["kosher"] });
+        const { shortlist } = await runEngine(tx, request, { clock: () => now, persist: false });
+        const deli = shortlist.all.find((e) => e.candidate.id === id);
+        expect(deli, day).toBeDefined();
+        expect(deli!.excludedBy, day).toBe("DIET_NOT_KNOWN");
+        expect(deli!.candidate.facts.diets, day).toBeUndefined();
+      }
+    } finally {
+      await tx.query("rollback");
+      tx.release();
     }
   });
 
