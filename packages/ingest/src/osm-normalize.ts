@@ -22,7 +22,7 @@ import { categoryEvidence, categoryFromOsmTags, subtypeFromOsmTags } from "@outr
  * facts, or store them differently (per-record claims): the next ingest then re-normalizes every
  * record in its capture, not only the edited ones.
  */
-export const OSM_NORMALIZE_VERSION = "2026-12-15.1";
+export const OSM_NORMALIZE_VERSION = "2026-12-18.1";
 
 export interface OsmRecord {
   externalId: string;
@@ -537,7 +537,11 @@ export function normalizeOsm(rec: OsmRecord, now = new Date()): OsmNormalized {
     // What it serves for diets: the diet:* tags when a mapper gave any (they say more than a name;
     // tags we can't read say nothing, and the name doesn't overrule them), else what its name says
     // ("Jisu Vegetarian", "Madina Halal"), as an estimate.
-    const tagged = dietsFromTags(t);
+    // The Houston Street deli explicitly disclaims kosher status (https://katzsdelicatessen.com/faqs,
+    // checked Dec 18, 2026). Withhold the conflicting map claim even when the seasonal guide expires.
+    const disputedKosher = rec.externalId === "node/1915398676" && /^katz['’]s delicatessen$/i.test(name)
+      && /^(yes|only|limited)$/i.test(t["diet:kosher"]?.trim() ?? "");
+    const tagged = dietsFromTags(disputedKosher ? { ...t, "diet:kosher": "" } : t);
     if (tagged) pub("diets", tagged.levels, tagged.evidence, 0.7);
     else if (name && !hasDietTags(t)) {
       const named = dietsFromName(name);

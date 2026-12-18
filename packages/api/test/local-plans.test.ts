@@ -152,6 +152,22 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(counter?.plan).toContainEqual(expect.objectContaining({ kind: "back_by", at: "2026-12-19T03:00:00.000Z" }));
   }, 30_000);
 
+  it("does not offer Katz’s for a kosher search, including after the guide expires", async () => {
+    const { rows } = await db.query<{ id: string }>(`
+      select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
+       where se.source_id = 'osm' and se.external_id = 'node/1915398676' and el.superseded_by is null`);
+    expect(rows).toHaveLength(1);
+    for (const day of ["2026-12-18", "2027-01-06"]) {
+      const clock = () => new Date(day + "T13:00:00-05:00");
+      const request = RecommendationRequest.parse({ areaId: "les", origin: { lat: 40.719, lon: -73.988 },
+        travelMode: "walk", windowMinutes: 120, company: "alone", diets: ["kosher"] });
+      const { shortlist } = await runEngine(db, request, { clock, persist: false });
+      const deli = shortlist.all.find((e) => e.candidate.id === rows[0]!.id);
+      expect(deli?.excludedBy).toBe("DIET_NOT_KNOWN");
+      expect(deli?.candidate.facts.diets).toBeUndefined();
+    }
+  });
+
   it("adds the free market walk and Dia stop to their existing LES map records", async () => {
     const { rows } = await db.query<{ id: string; guide: string; osm: string }>(`
       select gl.venue_id as id, g.external_id as guide, o.external_id as osm
