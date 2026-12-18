@@ -118,12 +118,35 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(dia, "test", "run", now).find((f) => f.attribute === "wheelchair")?.value).toEqual({ value: "no" });
   });
 
+  it("uses Krause’s posted public hours and keeps holiday gallery visits unconfirmed", () => {
+    const krause = GUIDE.find((v) => v.key === "krause_orchard")!;
+    const smith = GUIDE.find((v) => v.key === "ki_smith_forsyth")!;
+    const open = (v: typeof krause, day: number, hour: number) =>
+      evaluateHours({ osm: v.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, v).openNow;
+    expect(open(krause, 18, 16)).toBe(true);
+    expect(open(krause, 18, 17)).toBe(false);
+    expect(open(krause, 19, 17)).toBe(true);
+    for (const day of [20, 21, 22]) expect(open(krause, day, 13)).toBeNull();
+    expect(open(smith, 20, 13)).toBe(true);
+    for (const gallery of [krause, smith]) {
+      for (const day of [24, 25, 26, 27, 30, 31]) expect(open(gallery, day, 13)).toBeNull();
+    }
+    expect(guideFacts(smith, "test", "run", fromLocal("2027-01-04", 0, zone))).toEqual([]);
+    const address = guideFacts(krause, "test", "run", now).find((f) => f.attribute === "address");
+    expect(address).toMatchObject({ value: { value: "149 Orchard Street, New York, NY 10002" }, evidenceClass: "published" });
+    expect(address?.evidence).toContain("krausegallery.com/about");
+  });
+
   it("publishes free bitforms admission without assuming the gallery opens over the holidays", () => {
     const gallery = GUIDE.find((v) => v.key === "bitforms")!;
     const facts = guideFacts(gallery, "test", "run", fromLocal("2026-12-23", 720, zone));
     expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
     expect(facts.find((f) => f.attribute === "outing_tip")?.evidence).toContain("exhibition/to-see-for-oneself");
-    expect(guideFacts(gallery, "test", "run", fromLocal("2026-12-24", 0, zone))).toEqual([]);
+    const open = (date: string) => evaluateHours({ osm: gallery.hours }, fromLocal(date, 780, zone), zone, gallery).openNow;
+    for (const date of ["2026-12-24", "2026-12-27", "2026-12-31", "2027-01-01"]) expect(open(date)).toBeNull();
+    expect(open("2027-01-03")).toBe(false);
+    expect(open("2027-01-09")).toBe(true);
+    expect(guideFacts(gallery, "test", "run", fromLocal("2027-01-10", 0, zone))).toEqual([]);
   });
 
   it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {

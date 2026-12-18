@@ -17,6 +17,8 @@ export interface GuideVenue {
   lat: number;
   lon: number;
   pin: string;
+  /** A sourced correction for place details. Keep it out of the identity keys it corrects. */
+  address?: string;
   url: string;
   sources?: string[];
   /** Sidewalk art has a daylight viewing window but no posted opening hours. */
@@ -80,6 +82,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   };
   add("name", { value: v.name });
   add("category", { value: v.category });
+  if (v.address) add("address", { value: v.address });
   add("website", { value: v.url });
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);

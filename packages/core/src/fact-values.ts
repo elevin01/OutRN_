@@ -105,6 +105,7 @@ const hours = z.union([
 
 export const FACT_VALUE_SCHEMAS = {
   name: text,
+  address: text,
   category: z.object({ value: z.enum(CATEGORIES) }).strict(),
   opening_hours: hours,
   kitchen_hours: hours,

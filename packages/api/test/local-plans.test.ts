@@ -169,6 +169,38 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect((await hall(27)).hoursNow.state).toBe("open");
   });
 
+  it("corrects the existing Krause pin without showing a second address or dropping its phone", async () => {
+    const { rows } = await db.query<{ id: string }>(`
+      select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
+       where se.source_id = 'osm' and se.external_id = 'node/2555126629' and el.superseded_by is null`);
+    expect(rows).toHaveLength(1);
+    const detail = (day: number) => placeDetails(db, rows[0]!.id, { clock: () => new Date(`2026-12-${day}T13:00:00-05:00`) });
+    const friday = await detail(18);
+    expect(friday.address).toBe("149 Orchard Street, New York, NY 10002");
+    expect(friday.contact.phone?.replace(/\D/g, "")).toContain("2127777799");
+    expect(friday.facts.some((f) => f.attribute === "address")).toBe(false);
+    expect(friday.hoursNow).toMatchObject({ state: "open", closesAt: "2026-12-18T22:00:00.000Z" });
+    expect((await detail(20)).hoursNow.state).toBe("unknown");
+  });
+
+  it("does not restore stale Sunday hours when refreshing gallery facts over the holidays", async () => {
+    const tx = await db.connect();
+    try {
+      await tx.query("begin");
+      const { rows } = await tx.query<{ id: string }>(`
+        select distinct el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
+         where el.superseded_by is null and se.source_id = 'osm'
+           and se.external_id in ('node/6236928057', 'node/2555126629', 'node/12852178435')`);
+      expect(rows).toHaveLength(3);
+      const now = new Date("2026-12-27T13:00:00-05:00");
+      await materializeSubjects(tx, "venue", rows.map((r) => r.id), now);
+      for (const { id } of rows) expect((await placeDetails(tx, id, { clock: () => now })).hoursNow.state).toBe("unknown");
+    } finally {
+      await tx.query("rollback");
+      tx.release();
+    }
+  });
+
   it("retires the former Market Line beer bar even after overlapping area imports", async () => {
     const { rows } = await db.query(`select v.publish_state from facts f join venues v on v.id = f.subject_id
       where f.source_id = 'local_guide' and f.source_record = 'closure:osm:node/7191405785'
@@ -242,6 +274,7 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
         expect(name).not.toMatch(/growlers|ernie.s wine bar/i);
         expect(item.plan.find((p) => p.kind === "arrive")?.at).toBe(item.timing.arriveAt);
         if (start === "20T13:00") expect(name).not.toMatch(/bitforms/i);
+        if (input.areaId === "les" && start === "27T13:00") expect(name).not.toMatch(/Krause|Ki Smith|bitforms/i);
         if (request.budget?.kind === "free") expect(item.price.kind).toBe("free");
         if (start.slice(3) >= "18:00") expect(name).not.toMatch(/opus.*lobby lounge/i);
         if (request.company !== "family") expect(name).not.toMatch(/legoland/i);

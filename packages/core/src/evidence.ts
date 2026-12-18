@@ -9,6 +9,7 @@ export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
  * Attributes a fact can carry. Values are JSON; the shape per attribute is
  * documented here and validated in @outrn/facts.
  *
+ *  - address            : { value: string }  published visitor address for display, separate from map matching
  *  - opening_hours      : { osm: string } | { weekly: WeeklyIntervals }  (see time.ts)
  *  - kitchen_hours      : same shape as opening_hours; when food is served (last orders at the close)
  *  - happy_hours        : same shape as opening_hours; when drinks (and often food) are discounted
@@ -51,6 +52,7 @@ export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
  */
 export const ATTRIBUTES = [
   "name",
+  "address",
   "category",
   "opening_hours",
   "kitchen_hours",
