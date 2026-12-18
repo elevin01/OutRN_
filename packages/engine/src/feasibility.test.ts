@@ -1614,6 +1614,19 @@ describe("plan steps", () => {
     ]);
   });
 
+  it("does not give an order or entry instruction after the visit ends", () => {
+    const hours = "Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00";
+    const request = ctx("2026-12-18 21:07", 150);
+    for (const c of [
+      venue({ category: "restaurant", hours, kitchen: hours }),
+      venue({ category: "museum", hours, lastEntry: 45 }),
+    ]) {
+      const steps = planSteps(one(c, request), { timezone: TZ });
+      expect(steps.map(s => s.kind)).toEqual(["leave", "arrive", "wrap_up"]);
+      expect(steps[1]!.text).not.toContain("may have passed");
+    }
+  });
+
   it("an estimated last entry says so; waiting for an opening says so", () => {
     const museum = one(venue({ category: "museum", hours: "Mo-Su 10:00-18:00" }), ctx("2026-10-03 15:00", 240));
     expect(planSteps(museum, { timezone: TZ }).find((s) => s.kind === "last_entry")).toMatchObject({ text: "Last entry likely around 5pm", isEstimate: true });
@@ -2139,6 +2152,9 @@ describe("what a place offers at the hour: happy hour, tables outside", () => {
     expect(one(happy("weekend", "Sa-Su 17:00-19:00"), friday()).reasons).not.toContain("HAPPY_HOUR");
     // A happy hour that never ends is no reason to go now.
     expect(one(happy("always", "24/7"), friday()).reasons).not.toContain("HAPPY_HOUR");
+    expect(sentence(happy("overnight", "Fr 16:00-24:00; Sa 00:00-12:00"), friday())).toContain("happy hour until 12pm tomorrow");
+    expect(one(happy("long", "Fr-Su 00:00-24:00"), friday()).reasons).not.toContain("HAPPY_HOUR");
+    expect(one(happy("uncertain", "Fr 16:00-19:00; Fr 19:00-21:00 unknown"), friday()).reasons).not.toContain("HAPPY_HOUR");
   });
 
   it("happy hour is never a reason for a party with a child", () => {

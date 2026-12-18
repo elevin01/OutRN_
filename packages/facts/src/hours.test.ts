@@ -52,6 +52,15 @@ describe("opening hours evaluation", () => {
     expect(ev.interval!.close.getTime()).toBe(at("2026-10-04", 2).getTime());
   });
 
+  it("distinguishes a real close 36 hours away from the end of a search window", () => {
+    const hours = { osm: "Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00" };
+    const clipped = evaluateHours(hours, at("2026-12-19", 10, 59), TZ);
+    expect(clipped.closeUnconfirmed).toBe(true);
+    const exact = evaluateHours(hours, at("2026-12-19", 11), TZ);
+    expect(exact.interval?.close).toEqual(at("2026-12-20", 23));
+    expect(exact.closeUnconfirmed).toBeFalsy();
+  });
+
   it("24/7 and off are handled without the parser", () => {
     expect(evaluateHours({ osm: "24/7" }, at("2026-10-03", 3), TZ).always).toBe(true);
     expect(evaluateHours({ osm: "off" }, at("2026-10-03", 12), TZ).openNow).toBe(false);

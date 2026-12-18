@@ -194,7 +194,7 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   }
   if (has("SHORT_TRAVEL")) add("SHORT_TRAVEL", t.travel.mode === "walk" ? "a short walk" : t.travel.mode === "drive" ? "a short drive" : "a short trip", { mode: t.travel.mode, minutes: t.travel.minutes });
   const happy = has("HAPPY_HOUR") ? happyHourAt(e.candidate, t.arrival, t.latestFinish) : null;
-  if (happy) add("HAPPY_HOUR", happy.from ? `happy hour from ${fmtTime(happy.from, tz)}` : `happy hour until ${fmtTime(happy.until, tz)}`, { from: iso(happy.from), until: iso(happy.until) });
+  if (happy) add("HAPPY_HOUR", happy.from ? `happy hour from ${fmtTime(happy.from, tz)}` : `happy hour until ${fmtUntil(happy.until, t.arrival, tz)}`, { from: iso(happy.from), until: iso(happy.until) });
   // A park's dawn to dusk is inferred: its opening is sunrise and its close dusk, both estimates
   // that say so, never a posted time.
   const dawnToDusk = has("DAWN_TO_DUSK");
@@ -347,7 +347,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
     steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
   } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise && isStreetArt(e.candidate) ? `Arrive around ${at(t.arrival)}` : atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
   if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
-  if (la && t.latestArrivalKind) {
+  if (la && la <= t.latestFinish && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });
     else if (t.latestArrivalKind === "last_entry") steps.push({ kind: "last_entry", at: la, isEstimate: t.latestArrivalIsEstimate, text: t.latestArrivalIsEstimate ? `Last entry likely around ${at(la)}` : `Last entry ${at(la)}` });
     else steps.push({ kind: "entry_by", at: la, isEstimate: false, text: `Get in by ${at(la)}` });

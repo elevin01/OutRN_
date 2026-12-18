@@ -14,6 +14,17 @@ describe("detail page facts", () => {
     expect(hoursToday(hours, fromLocal("2026-12-30", 1080, TZ), TZ, P)).toBeNull();
   });
 
+  it("never reports the time of a weekend search plus 36 hours as closing time", () => {
+    const weekend = { osm: "Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00" };
+    for (const minute of [7, 43]) {
+      const friday = fromLocal("2026-12-18", 21 * 60 + minute, TZ);
+      expect(hoursToday(weekend, friday, TZ, P)).toBe("Open now");
+      expect(happyHourToday(weekend, friday, TZ, P)).toBe("On now");
+    }
+    expect(hoursToday(weekend, fromLocal("2026-12-19", 11 * 60, TZ), TZ, P)).toBe("Open now until 11pm tomorrow");
+    expect(hoursToday(weekend, fromLocal("2026-12-20", 18 * 60, TZ), TZ, P)).toBe("Open now until 11pm");
+  });
+
   it("formats status and admission as words, never JSON", () => {
     expect(formatFactValue("business_status", { status: "operating" })).toBe("Operating");
     expect(formatFactValue("business_status", { status: "closed_permanently" })).toBe("Closed permanently");

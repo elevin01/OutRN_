@@ -27,7 +27,7 @@ export function happyHourAt(c: Candidate, arrival: Date, finish: Date): { from: 
   const f = c.kind === "venue" ? c.facts.happy_hours : undefined;
   if (!f || !isHoursValue(f.value)) return null;
   const ev = evaluateHours(f.value, arrival, c.timezone, c.point);
-  if (!ev.interval || ev.always) return null;
+  if (!ev.interval || ev.always || ev.closeUnconfirmed) return null;
   const { open, close } = ev.interval;
   if (ev.openNow) return minutesBetween(arrival, close) >= OFFERS.happyHourMinLeft ? { from: null, until: close } : null;
   const startsIn = minutesBetween(arrival, open);
