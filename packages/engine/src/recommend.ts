@@ -64,9 +64,12 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
     // prices or links. Persistent admission restrictions remain in force.
     if (f.expiredGuideAt) {
       const until = f.expiredGuideAt;
-      // Queue and crowd reports have their own arrival-time checks.
-      const keep = Object.entries(c.facts).filter(([, v]) =>
-        !v.sources?.includes("local_guide") || !v.validUntil || v.validUntil > until);
+      // Queue and crowd reports have their own arrival-time checks. A lapsed
+      // age limit is no evidence the rule was lifted (ingestGuide keeps the
+      // entry rules for the same reason), so it stays for the whole visit.
+      const keep = Object.entries(c.facts).flatMap(([key, v]) =>
+        !v.sources?.includes("local_guide") || !v.validUntil || v.validUntil > until ? [[key, v] as const]
+          : key === "age_limit" ? [[key, { ...v, validUntil: null }] as const] : []);
       const facts: Candidate["facts"] = Object.fromEntries(keep);
       const hours = facts.opening_hours;
       if (hours && hours.evidenceClass === "published") {

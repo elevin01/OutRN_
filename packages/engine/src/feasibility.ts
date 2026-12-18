@@ -243,6 +243,8 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const pending = !!entry?.reviewAfter && Date.parse(entry.reviewAfter) <= +ctx.now;
   if (pending && entry?.ageFloor && youngest !== undefined && (!limit || limit.isEstimate)) {
     if (youngest === "minor" ? entry.ageFloor >= 18 : youngest < entry.ageFloor) return out("AGE_RESTRICTED");
+    // The rule outlives its timetable. With children whose ages we don't know, name it.
+    if (youngest === "minor" && (!limit || limit.minAge <= 0)) unresolved.push("AGE_LIMIT_UNCERTAIN");
   }
   if (limit && limit.minAge > 0 && youngest !== undefined) {
     const tooYoung = youngest === "minor" ? limit.minAge >= 18 : youngest < limit.minAge;
