@@ -8,13 +8,23 @@ const readAt = fromLocal("2026-12-15", 0, ZONE);
 export interface GuideClosure {
   id: string;
   name: string;
-  alias: string;
+  alias?: string;
+  /** A relocation keeps the name. Only retire the former storefront. */
+  formerPin?: { lat: number; lon: number };
   /** Local date the source reported the closure, independent of the guide import. */
   reported: string;
   evidence: string;
 }
 
 export const GUIDE_CLOSURES: readonly GuideClosure[] = [
+  {
+    id: "node/11515450682", name: "harkawik", reported: "2024-08-01",
+    formerPin: { lat: 40.7156401, lon: -73.9913906 },
+    evidence: "Harkawik moved from 30 Orchard Street to 88 Walker Street in Tribeca. " +
+      "https://twocoatsofpaint.com/2024/08/nyc-selected-gallery-guide-august-2024.html " +
+      "https://alexfeim.substack.com/p/2024-nyc-gallery-landscape-shifts " +
+      "https://www.harkawik.com/about",
+  },
   {
     id: "node/7191405785", name: "the grand delancey", alias: "grand delancey", reported: "2024-02-09",
     evidence: "The beer bar at 115 Delancey St closed before the rest of the Market Line. " +
@@ -55,8 +65,12 @@ export async function applyGuideClosures(
          join entity_links l on l.source_entity_id = s.id and l.superseded_by is null and l.decision <> 'rejected'
          join venues v on v.id = l.venue_id and v.publish_state <> 'merged'
         where s.source_id = 'osm' and s.external_id = $1 and s.deleted_at is null
-          and lower(s.raw->'tags'->>'name') = $2 and lower(v.canonical_name) in ($2, $3)`,
-      [entry.id, entry.name, entry.alias],
+          and lower(s.raw->'tags'->>'name') = $2 and lower(v.canonical_name) in ($2, $3)
+          and ($4::float8 is null or (
+            ST_DWithin(s.geom, ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography, 20)
+            and ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($4, $5), 4326)::geography, 20)
+          ))`,
+      [entry.id, entry.name, entry.alias ?? entry.name, entry.formerPin?.lon ?? null, entry.formerPin?.lat ?? null],
     );
     if (rows.length !== 1) continue;
     const id = rows[0]!.id;
