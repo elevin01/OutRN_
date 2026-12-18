@@ -5,7 +5,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
-/** Dated programs checked Dec 15–16, 2026. No ticket inventory or late entry is implied. */
+/** Dated programs checked Dec 15–18, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
@@ -19,6 +19,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "yonkers") {
+    // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
+    // https://www.yonkersny.gov/DocumentCenter/View/16027/2026-Tentative-Assessment-Roll-Section-8-PDF#page=373
+    show("west-center-opera", "2026-12-20", 14 * 60, 16 * 60, {
+      place: { name: "West Center Church", lat: 40.944565, lon: -73.842487 },
+      title: "Hear Verdi and join the Christmas carol sing",
+      kinds: ["live_music"], minAge: 0, price: { free: true },
+      url: "https://www.eventbrite.com/e/christmas-at-the-opera-tickets-2006677414164",
+      tip: "Christmas at the Opera with Kelly Guerra Sedgwick, 101 Pondfield Rd West. Donations optional. Check entry at 914-337-3829.",
+      evidence: "West Center Church lists a free all-ages concert and carol sing on Dec 20 from 2 to 4 pm.",
+    });
+
     // 92 Main Street, Westchester KidsOutAndAbout venue directory. A brewery: a listing that states
     // no age is a question for a party with a minor (atBar), as it would be at the bar itself.
     const place = { name: "Yonkers Brewing Co.", lat: 40.934397, lon: -73.902822 };

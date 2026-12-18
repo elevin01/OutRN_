@@ -107,6 +107,18 @@ describe("dated local programs", () => {
     }
   });
 
+  it("keeps the free all-ages West Center concert at its fixed time without promising walk-in entry", () => {
+    const concert = guideEvents(now, "yonkers").filter((e) => e.id.startsWith("show:west-center-opera:"));
+    expect(concert).toMatchObject([{
+      place: { name: "West Center Church", lat: 40.944565, lon: -73.842487 },
+      start: "2026-12-20T19:00:00.000Z", end: "2026-12-20T21:00:00.000Z",
+      kinds: ["live_music"], minAge: 0, price: { free: true },
+    }]);
+    expect(concert[0]!.admission).toBeUndefined();
+    expect(concert[0]!.selfPaced).toBeUndefined();
+    expect(concert[0]!.forKids).toBeUndefined();
+  });
+
   it("lists the free Mount Vernon concerts at their scheduled starts without assuming late entry or an end", () => {
     const concerts = localShows(now, "bronxville").filter((e) => e.id.startsWith("show:st-pauls:"));
     expect(concerts.map(({ start, end }) => [start, end])).toEqual([
