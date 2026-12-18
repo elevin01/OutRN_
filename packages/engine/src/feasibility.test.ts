@@ -340,6 +340,16 @@ describe("feasibility: opening hours", () => {
     expect(at("Mo-Su 18:00-02:00", "2026-10-24 20:00", 180)).toContain("OPEN_LATE");
   });
 
+  it("keeps a verified late opening without turning the lookahead limit into an exact close", () => {
+    const c = venue({ category: "restaurant", hours: "Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00" });
+    const morning = ctx("2026-12-19 10:00", 180);
+    const e = one(c, morning);
+    expect(e.timing!.closesAt).toBeNull();
+    expect(reasonNotes(e, TZ)).toContainEqual(expect.objectContaining({ code: "OPEN_LATE", params: { closesAt: null } }));
+    c.facts.opening_hours!.validUntil = fromLocal("2026-12-19", 14 * 60, TZ);
+    expect(one(c, morning).reasons).not.toContain("OPEN_LATE");
+  });
+
   it("a range that ends when it starts (10:00-10:00) is Check first, never 'open all night'", () => {
     // At a bookshop it looks mistyped: its hours are doubted, and no close is claimed (it was "until 7pm tomorrow").
     const slip = one(venue({ category: "bookshop", hours: "Su 10:00-19:00; Mo-Th 10:00-21:00; Fr,Sa 10:00-10:00", point: NEAR }), ctx("2026-10-24 20:00", 180));
