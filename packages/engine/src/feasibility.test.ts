@@ -379,6 +379,32 @@ describe("feasibility: last entry", () => {
     expect(e.timing!.latestFinish.getTime()).toBe(fromLocal("2026-10-03", 17 * 60 + 30, TZ).getTime());
   });
 
+  it("still questions a midnight gallery schedule before an unknown holiday", () => {
+    const c = venue({ category: "gallery", hours: "Mo-Su 10:00-24:00; 2026 Dec 31 unknown" });
+    const e = one(c, ctx("2026-12-30 22:15", 180));
+    expect(e.class).toBe("check_first");
+    expect(e.unresolved).toContain("HOURS_DOUBTFUL");
+    expect(e.timing).toMatchObject({ latestFinish: fromLocal("2026-12-31", 0, TZ), closesAt: null });
+  });
+
+  it("limits a visit to confirmed hours without publishing a guessed close or last entry", () => {
+    const hours = "Mo-Su 09:00-17:00; 17:00-20:00 unknown";
+    const request = ctx("2026-10-03 15:30", 210);
+    const c = venue({ category: "gallery", hours, lastEntry: 30 });
+    const at = (minute: number) => fromLocal("2026-10-03", minute, TZ);
+    expect(one(c, request).timing).toMatchObject({
+      latestArrival: at(990), latestArrivalIsEstimate: true, latestFinish: at(1020), closesAt: null,
+    });
+    expect(one(venue({ hours, hoursConf: 0.3 }), request).unresolved).toContain("HOURS_UNVERIFIED");
+    for (const minute of [1005, 1020, 1080]) {
+      c.facts.scheduled_closure = { value: { at: at(minute).toISOString() }, confidence: 0.9,
+        evidenceClass: "published", validUntil: null, independentSources: 1 };
+      expect(one(c, request).timing).toMatchObject({
+        latestFinish: at(Math.min(minute, 1020)), closesAt: minute <= 1020 ? at(minute) : null,
+      });
+    }
+  });
+
   it("arriving after a PUBLISHED last entry → LAST_ENTRY_PASSED", () => {
     const e = one(venue({ category: "museum", hours: "Mo-Su 10:00-17:30", lastEntry: 60 }), ctx("2026-10-03 16:25", 180));
     expect(e.excludedBy).toBe("LAST_ENTRY_PASSED");
@@ -2680,6 +2706,20 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(kid.scores.taste).toBe(0.5);
     expect(kid.reasons).not.toContain("TASTE_MATCH");
     expect(one(fest, ctx("2026-10-03 20:00", 180, { taste: loves })).scores.taste).toBe(1);
+  });
+
+  it("leaves a gap before suggesting a likely age-restricted event to a family", () => {
+    const id = "Cookie decorating at the brewery";
+    const c = venue({ kind: "occurrence", category: "event_site", hours: null, admission: "ticket",
+      occurrence: { id, title: id, start: fromLocal("2026-10-03", 19 * 60, TZ),
+        end: fromLocal("2026-10-03", 20 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
+    c.facts.age_limit = { value: { minAge: 21 }, confidence: 0.5, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const family = ctx("2026-10-03 18:25", 150, { company: "family", youngestAge: 10 });
+    const cafe = venue({ category: "cafe" });
+    expect(recommend([c, cafe], family, POLICIES).items.map(e => e.candidate.id)).toEqual([cafe.id]);
+    expect(recommend([c], ctx("2026-10-03 18:25", 150, { company: "friends" }), POLICIES).items).toHaveLength(1);
+    c.facts.age_limit = { ...c.facts.age_limit, value: { minAge: 0 }, evidenceClass: "published" };
+    expect(recommend([c], family, POLICIES).items).toHaveLength(1);
   });
 
   it("takes a drink event with no age stated as probably 21+ wherever it is held", () => {

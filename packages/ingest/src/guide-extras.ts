@@ -7,11 +7,16 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     url: "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/van-der-donck-park-at-larkin-plaza/",
     sources: [
       "https://www.groundworkhv.org/wp-content/uploads/2020/08/Daylighting-Curriculum-Gr-3-8-compressed.pdf#page=4",
-      "https://www.waze.com/live-map/directions/us/ny/yonkers/van-der-donck-park?to=place.ChIJp-pkqXDywokRayOCsso9oPs",
+      "https://www.yonkersny.gov/1108/Parks",
+      "https://ecode360.com/15090302",
+      "https://www.thenineonefour.com/p/yonkers-used-to-park-cars-on-top-of-a-river",
       "https://www.anyplaceamerica.com/directory/ny/westchester-county-36119/parks/larkin-plaza-2063148/",
     ],
-    hours: "Mo-Su 06:00-19:00", through: "2027-01-10", admission: "walk_in",
-    minimum: 15, typical: 25,
+    // Yonkers §100-17 permits an evening stay only in lighted parks. Lighting here is unconfirmed.
+    hours: "Mo-Su 08:00-sunset; sunset-22:00 unknown", through: "2027-01-10", admission: "walk_in",
+    price: { free: true }, suggestedMinimum: 15, typical: 25,
+    solo: "Start across from Yonkers station at the eel mosaic. Follow the uncovered Saw Mill River toward Mill Street.",
+    family: "Find the eel mosaic together. Look at the river displays and see who can spot where the water goes under the street.",
     tip: "Find the eel mosaic at Larkin Plaza, then follow the river to the tidal pool. This stretch used to be under pavement.",
   },
   {

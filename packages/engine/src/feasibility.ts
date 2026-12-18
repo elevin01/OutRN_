@@ -497,8 +497,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     }
     // A close that looks mistyped (a gallery to 6am) is no close: the visit is bounded by the window
     // alone, Check first with the doubt named. The opening, and every other day, stand as listed.
-    if (doubtfulClose(c.category, ev.interval, c.timezone)) unresolved.push("HOURS_DOUBTFUL");
-    else closesAt = ev.interval.close;
+    const doubtful = doubtfulClose(c.category, ev.interval, c.timezone);
+    if (doubtful) unresolved.push("HOURS_DOUBTFUL");
+    // Even a doubtful schedule cannot support a visit into an explicitly unknown period.
+    if (!doubtful || ev.closeUnconfirmed) closesAt = ev.interval.close;
   }
   // Published kitchen hours decide when a meal can start, whether or not the venue ever closes.
   const kitchen = kitchenGate();
@@ -515,6 +517,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
       const lastEntry = addMinutes(closesAt, -lastEntryPub.value.minutes);
       if (!latestArrival || lastEntry < latestArrival) {
         latestArrival = lastEntry;
+        latestArrivalIsEstimate = !!ev.closeUnconfirmed;
         latestArrivalKind = "last_entry";
       }
       if (arrival > lastEntry) return out("LAST_ENTRY_PASSED");
@@ -530,14 +533,18 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const useful = minutesBetween(arrival, latestFinish);
   if (arrival > addMinutes(latestFinish, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
   // A binding closure is this visit's closing time, shown and reasoned about like one.
-  if (closureBinds && (!closesAt || closureAt! < closesAt)) closesAt = closureAt;
+  const closureFirst = closureBinds && (!closesAt || closureAt! <= closesAt);
+  if (closureFirst) closesAt = closureAt;
   const duskBinds = !!viewing && (!closesAt || viewing.dusk < closesAt);
   if (duskBinds) closesAt = viewing!.dusk;
+  // Keep the planning deadline and confidence check without claiming a posted close.
+  const hadClosingTime = closesAt !== null;
+  if (ev.closeUnconfirmed && !closureFirst && !duskBinds) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   // Only on hours read exactly: approximate ones (a 10:00-10:00 slip read as all night) claim no late close.
   if (!viewing && closesAt && !ev.approximate && closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
   const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
-  return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
+  return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
 
 /** Evaluate the range of *start times*, not the clock when the search ran.
@@ -600,11 +607,10 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: false };
 }
 
-function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number): FeasibilityOutcome {
+function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number, hadClosingTime = base.closesAt !== null): FeasibilityOutcome {
   // Clipping a visit to the guide's coverage must not make a previously
   // uncertain lane or admission quote appear valid for the original window.
   const visitPrice = priceForParty(c, ctx, base);
-  const hadClosingTime = base.closesAt !== null;
   if (c.kind === "venue") {
     // Recurring hours can run past the last date we checked. The guide's
     // expiry bounds the plan but says nothing about when the doors close.

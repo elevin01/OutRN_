@@ -104,6 +104,27 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(gallery, 20).text).toContain("$20");
   });
 
+  it("fits a free downtown Yonkers walk into confirmed daylight without claiming a sunset closing", () => {
+    const park = venue("van_der_donck");
+    const policy: CategoryPolicy = { category: "park", minUsefulMinutes: 45, admissionBufferMinutes: 5,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "outdoors" };
+    function walk(time: string, company: "alone" | "family" = "alone") {
+      const at = new Date("2026-12-30T" + time + ":00-05:00");
+      const ctx: RequestContext = { origin: { lat: 40.935, lon: -73.902 }, now: at, timezone, mode: "walk", company,
+        budget: "free", windowMinutes: 90, backBy: new Date(+at + 90 * 60_000) };
+      const e = evaluateAll([park], ctx, new Map([[park.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    const noon = walk("12:00");
+    expect(noon).toMatchObject({ status: "ready", price: { kind: "free" } });
+    expect(noon?.copy.sentence).toContain("Mill Street");
+    expect(walk("12:00", "family")?.copy.sentence).toContain("river displays");
+    const late = walk("16:00");
+    expect(late?.timing.closesAt).toBeNull();
+    expect(late?.timing.finishBy).toMatch(/^2026-12-30T21:[34]/);
+    for (const time of ["06:00", "16:30", "18:00"]) expect(walk(time)).toBeNull();
+  });
+
   it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
     const plaza = venue("ridge_hill_park_plaza");
     const park: CategoryPolicy = { category: "park", minUsefulMinutes: 45, admissionBufferMinutes: 5,

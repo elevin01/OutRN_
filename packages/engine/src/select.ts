@@ -538,6 +538,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
     // variety, no class pass, no demotion of the rest puts it before what they can surely do.
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;
+    // A sparse page still shouldn't send a family to a timed event that will likely turn them away.
+    // Keep the estimate available for checking on later pages and when inspecting a saved event.
+    if (ordered.length < FIRST_PAGE && e.candidate.kind === "occurrence" && e.unresolved.includes("AGE_LIMIT_LIKELY")) return false;
     const parent = e.candidate.parentVenueId;
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
     // Preserve the warning for a displayed twin without recommending an unverified stop on its own.
