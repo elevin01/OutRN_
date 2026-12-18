@@ -64,11 +64,20 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
     lat: 40.7223431, lon: -73.987353, pin: "LES capture, OpenStreetMap node 1915398676",
     url: "https://katzsdelicatessen.com/store-menu",
-    sources: ["https://www.openstreetmap.org/node/1915398676"],
-    // Use only the hours in the current capture. Sunday late seating varies.
-    hours: "Mo-Th 08:00-22:15; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-22:15",
-    through: "2026-12-23", admission: "walk_in",
+    sources: ["https://katzsdelicatessen.com/location", "https://katzsdelicatessen.com/address",
+      "https://www.iknowaguy.nyc/post/i-ll-have-what-she-s-having-a-guide-to-eating-at-katz-s-deli",
+      "https://www.openstreetmap.org/node/1915398676"],
+    // Dec 18 check. No confirmed Christmas Day hours or overnight service into Saturday.
+    hours: "Mo-Th 08:00-23:00; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00; 2026 Dec 24 08:00-22:30; 2026 Dec 25 unknown; 2026 Dec 26 00:00-08:00 unknown, 2026 Dec 26 08:00-24:00",
+    through: "2026-12-30", admission: "walk_in",
+    // Half sandwich with soup ($26.95) plus $1 for pastrami. Soup ($10.95) plus a square knish ($7.95).
     tipBudget: { perPerson: 27.95, alternatives: [{
+      perPerson: 18.90,
+      text: "Compare split pea and matzo ball soup. With a square potato knish each, it’s $18.90 per person before tax.",
+      solo: "Pair matzo ball soup with a square potato knish for $18.90 before tax. Keep your ticket until you pay.",
+    }, {
+      perPerson: 10.95, text: "Warm up with a bowl of matzo ball soup for $10.95 before tax. Keep your ticket until you pay.",
+    }, {
       perPerson: 5.95, text: "Grab an all-beef frankfurter for $5.95 before tax. Keep your ticket until you pay, even if you share.",
     }] },
     tip: "Get half a pastrami on rye with matzo ball soup for $27.95 before tax. Keep every ticket until you pay, even if sharing.",
