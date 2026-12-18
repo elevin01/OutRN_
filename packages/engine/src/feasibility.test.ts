@@ -2708,6 +2708,20 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(fest, ctx("2026-10-03 20:00", 180, { taste: loves })).scores.taste).toBe(1);
   });
 
+  it("leaves a gap before suggesting a likely age-restricted event to a family", () => {
+    const id = "Cookie decorating at the brewery";
+    const c = venue({ kind: "occurrence", category: "event_site", hours: null, admission: "ticket",
+      occurrence: { id, title: id, start: fromLocal("2026-10-03", 19 * 60, TZ),
+        end: fromLocal("2026-10-03", 20 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
+    c.facts.age_limit = { value: { minAge: 21 }, confidence: 0.5, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const family = ctx("2026-10-03 18:25", 150, { company: "family", youngestAge: 10 });
+    const cafe = venue({ category: "cafe" });
+    expect(recommend([c, cafe], family, POLICIES).items.map(e => e.candidate.id)).toEqual([cafe.id]);
+    expect(recommend([c], ctx("2026-10-03 18:25", 150, { company: "friends" }), POLICIES).items).toHaveLength(1);
+    c.facts.age_limit = { ...c.facts.age_limit, value: { minAge: 0 }, evidenceClass: "published" };
+    expect(recommend([c], family, POLICIES).items).toHaveLength(1);
+  });
+
   it("takes a drink event with no age stated as probably 21+ wherever it is held", () => {
     const held = (category: Category, title: string, kinds?: string[], minAge?: number) => {
       const c = venue({ kind: "occurrence", id: `${category}-${title}`, category, hours: null, admission: "walk_in", occurrence: { id: `o-${category}-${title}`, title, start: fromLocal("2026-10-03", 19 * 60 + 30, TZ), end: fromLocal("2026-10-03", 21 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
