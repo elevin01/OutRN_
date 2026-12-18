@@ -5,6 +5,7 @@ import { RecommendationRequest, RecommendationResponse } from "@outrn/contracts"
 import { setLaunchState, testDatabaseAvailable } from "@outrn/db";
 import { materializeSubjects, writeFacts } from "@outrn/facts";
 import { ingestDestinations, ingestGuide, ingestOsmArea, ingestOverture } from "@outrn/ingest";
+import { applyGuideClosures } from "../../ingest/src/guide-closures.js";
 import { seedGolden } from "../scripts/golden-lib.js";
 import { placeDetails } from "../src/service/places.js";
 import { runEngine, search } from "../src/service/recommendations.js";
@@ -221,6 +222,43 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect(cookies(await page({ company: "friends" }))).toBeDefined();
     expect(cookies(await page({ company: "family", youngestAge: 10 }))).toBeUndefined();
   }, 30_000);
+
+  it("retires the Orchard Street Harkawik pin without closing its new location", async () => {
+    const tx = await db.connect();
+    try {
+      await tx.query("begin");
+      const active = async () => (await tx.query<{ id: string; run: string; publish_state: string }>(
+        `select v.id, f.ingestion_run_id as run, v.publish_state from facts f join venues v on v.id = f.subject_id
+          where f.source_id = 'local_guide' and f.source_record = 'closure:osm:node/11515450682'
+            and f.superseded_at is null and f.value->>'status' = 'closed_permanently'`,
+      )).rows;
+      const original = await active();
+      expect(original).toMatchObject([{ publish_state: "excluded" }]);
+      const { id, run } = original[0]!;
+      const now = new Date("2026-12-27T13:00:00-05:00");
+      await expect(placeDetails(tx, id, { clock: () => now })).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+      // The source node and the linked venue can move independently on a reimport.
+      const walker = "SRID=4326;POINT(-74.001148 40.71817)";
+      for (const [sql, key] of [
+        ["update source_entities set geom = $1::geography where source_id = 'osm' and external_id = $2", "node/11515450682"],
+        ["update venues set geom = $1::geography where id = $2", id],
+      ] as const) {
+        await tx.query("savepoint before_move");
+        expect((await tx.query(sql, [walker, key])).rowCount).toBe(1);
+        const touched = await applyGuideClosures(tx, "les", run, now);
+        expect(touched).toContain(id);
+        await materializeSubjects(tx, "venue", touched, now);
+        expect(await active()).toEqual([]);
+        const venue = await tx.query("select publish_state from venues where id = $1", [id]);
+        expect(venue.rows[0].publish_state).not.toBe("excluded");
+        await tx.query("rollback to before_move");
+      }
+    } finally {
+      await tx.query("rollback");
+      tx.release();
+    }
+  });
 
   for (const { start, ...input } of scenarios) {
     const label = `${input.areaId} ${input.company ?? "any"} Dec ${start.replace("T", " ")}`;
