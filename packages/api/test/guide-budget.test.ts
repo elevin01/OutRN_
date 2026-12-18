@@ -80,6 +80,32 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(c, regular).text).toContain(dish);
   });
 
+  it("steps up Katz’s order only when each person can cover the posted menu price", () => {
+    const deli = venue("katzs_delicatessen");
+    expect(visit(deli, 10.94).text).toContain("frankfurter");
+    expect(visit(deli, 10.95).text).toContain("matzo ball soup for $10.95 before tax");
+    expect(visit(deli, 18.89).text).not.toContain("knish");
+    expect(visit(deli, 18.90, "friends").text).toContain("Compare split pea and matzo ball soup");
+    expect(visit(deli, 27.94).text).toContain("$18.90 per person before tax");
+    expect(visit(deli, 27.95).text).toContain("pastrami");
+  });
+
+  it("offers a solo LES dinner with one line warning for a tight walk home", () => {
+    const deli = venue("katzs_delicatessen");
+    const ctx: RequestContext = { origin: { lat: 40.719, lon: -73.988 }, timezone, mode: "walk",
+      now: new Date("2026-12-30T20:00:00-05:00"), backBy: new Date("2026-12-30T21:30:00-05:00"),
+      windowMinutes: 90, company: "alone", budget: 25 };
+    const policy: CategoryPolicy = { category: "restaurant", minUsefulMinutes: 60, admissionBufferMinutes: 10,
+      kitchenCloseOffsetMinutes: 40, lastEntryDefaultMinutes: null, activityType: "food" };
+    const e = evaluateAll([deli], ctx, new Map([[policy.category, policy]]))[0]!;
+    const item = RecommendationItem.parse(toItem(e, ctx));
+    expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+    expect(e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(item.copy.sentence).toContain("Pair matzo ball soup with a square potato knish for $18.90 before tax");
+    expect(item.copy.sentence).toContain("Skip it if there’s a line. Wrap up by 9:18pm.");
+    expect(item.copy.sentence).not.toMatch(/check the line/i);
+  });
+
   it("does not offer pork just because the restaurant has vegetarian options", () => {
     const c = venue("ramen_ishida_ludlow");
     c.facts.diets = { ...c.facts.name!, value: { vegetarian: "yes" } };

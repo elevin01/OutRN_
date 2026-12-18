@@ -95,6 +95,21 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(icp, "test", "run", fromLocal("2027-01-12", 0, zone))).toEqual([]);
   });
 
+  it("keeps Katz’s Christmas hours unconfirmed until Saturday morning and retires the guide before New Year’s Eve", () => {
+    const deli = GUIDE.find((v) => v.key === "katzs_delicatessen")!;
+    const open = (day: number, minute: number) =>
+      evaluateHours({ osm: deli.hours }, fromLocal(`2026-12-${day}`, minute, zone), zone, deli).openNow;
+    expect(open(19, 60)).toBe(true);
+    expect(open(24, 22 * 60 + 29)).toBe(true);
+    expect(open(24, 22 * 60 + 30)).toBe(false);
+    expect(open(25, 12 * 60)).toBeNull();
+    expect(open(26, 8 * 60 - 1)).toBeNull();
+    expect(open(26, 8 * 60)).toBe(true);
+    expect(open(26, 12 * 60)).toBe(true);
+    expect(open(30, 23 * 60)).toBe(false);
+    expect(guideFacts(deli, "test", "run", fromLocal("2026-12-31", 0, zone))).toEqual([]);
+  });
+
   it("separates Essex hall hours from Dia’s afternoon break and holiday closures", () => {
     const dia = GUIDE.find((v) => v.key === "broken_kilometer")!;
     const hall = GUIDE.find((v) => v.key === "essex_market")!;
