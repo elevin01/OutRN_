@@ -8,6 +8,12 @@ const NOW = fromLocal("2026-09-26", 21 * 60 + 37, TZ); // Sat 9:37 pm
 const rec = (over: Partial<FactRecord> & { value: unknown }): FactRecord => ({ confidence: 0.6, evidenceClass: "published", sources: ["osm"], asOf: new Date("2024-07-14T12:00:00Z"), fetchedAt: new Date("2026-09-27T01:00:00Z"), ...over });
 
 describe("detail page facts", () => {
+  it("keeps the end of confirmed hours distinct from a posted close", () => {
+    const hours = { osm: "Mo-Su 08:00-sunset; sunset-22:00 unknown" };
+    expect(hoursToday(hours, fromLocal("2026-12-30", 720, TZ), TZ, P)).toBe("Open now");
+    expect(hoursToday(hours, fromLocal("2026-12-30", 1080, TZ), TZ, P)).toBeNull();
+  });
+
   it("formats status and admission as words, never JSON", () => {
     expect(formatFactValue("business_status", { status: "operating" })).toBe("Operating");
     expect(formatFactValue("business_status", { status: "closed_permanently" })).toBe("Closed permanently");

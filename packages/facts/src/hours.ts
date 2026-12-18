@@ -25,6 +25,8 @@ export interface HoursEvaluation {
   openNow: boolean | null;
   /** The interval containing `at` if open, else the next opening interval within 36h, else null. */
   interval: OpenInterval | null;
+  /** The visit must fit before the next unknown period, but the venue may stay open. */
+  closeUnconfirmed?: boolean;
   /** True when the venue is open 24/7 (no closing constraint). */
   always: boolean;
   parseError: string | null;
@@ -232,19 +234,11 @@ export function evaluateHours(value: HoursValue, at: Date, timeZone: string, geo
       const t = Math.min(to.getTime(), hi);
       if (t > f) its.push([new Date(f), new Date(t)]);
     }
-    let interval: OpenInterval | null = null;
-    for (const [from, to] of its) {
-      if (from <= shifted && shifted < to) {
-        openNow = true;
-        interval = { open: fromWallClockDate(from, timeZone), close: fromWallClockDate(to, timeZone) };
-        break;
-      }
-    }
-    if (!interval) {
-      const next = its.find(([from]) => from > shifted);
-      if (next) interval = { open: fromWallClockDate(next[0], timeZone), close: fromWallClockDate(next[1], timeZone) };
-    }
-    return { openNow, interval, always: false, parseError: null, approximate };
+    const next = its.find(([, to]) => shifted < to);
+    if (next && next[0] <= shifted) openNow = true;
+    const interval = next ? { open: fromWallClockDate(next[0], timeZone), close: fromWallClockDate(next[1], timeZone) } : null;
+    const closeUnconfirmed = next && wide.some(([from, , unknown]) => unknown && +from === +next[1]);
+    return { openNow, interval, always: false, parseError: null, approximate, ...(closeUnconfirmed && { closeUnconfirmed }) };
   }
   // weekly intervals
   const clock = localClock(at, timeZone);

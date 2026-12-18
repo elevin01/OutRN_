@@ -379,6 +379,32 @@ describe("feasibility: last entry", () => {
     expect(e.timing!.latestFinish.getTime()).toBe(fromLocal("2026-10-03", 17 * 60 + 30, TZ).getTime());
   });
 
+  it("still questions a midnight gallery schedule before an unknown holiday", () => {
+    const c = venue({ category: "gallery", hours: "Mo-Su 10:00-24:00; 2026 Dec 31 unknown" });
+    const e = one(c, ctx("2026-12-30 22:15", 180));
+    expect(e.class).toBe("check_first");
+    expect(e.unresolved).toContain("HOURS_DOUBTFUL");
+    expect(e.timing).toMatchObject({ latestFinish: fromLocal("2026-12-31", 0, TZ), closesAt: null });
+  });
+
+  it("limits a visit to confirmed hours without publishing a guessed close or last entry", () => {
+    const hours = "Mo-Su 09:00-17:00; 17:00-20:00 unknown";
+    const request = ctx("2026-10-03 15:30", 210);
+    const c = venue({ category: "gallery", hours, lastEntry: 30 });
+    const at = (minute: number) => fromLocal("2026-10-03", minute, TZ);
+    expect(one(c, request).timing).toMatchObject({
+      latestArrival: at(990), latestArrivalIsEstimate: true, latestFinish: at(1020), closesAt: null,
+    });
+    expect(one(venue({ hours, hoursConf: 0.3 }), request).unresolved).toContain("HOURS_UNVERIFIED");
+    for (const minute of [1005, 1020, 1080]) {
+      c.facts.scheduled_closure = { value: { at: at(minute).toISOString() }, confidence: 0.9,
+        evidenceClass: "published", validUntil: null, independentSources: 1 };
+      expect(one(c, request).timing).toMatchObject({
+        latestFinish: at(Math.min(minute, 1020)), closesAt: minute <= 1020 ? at(minute) : null,
+      });
+    }
+  });
+
   it("arriving after a PUBLISHED last entry → LAST_ENTRY_PASSED", () => {
     const e = one(venue({ category: "museum", hours: "Mo-Su 10:00-17:30", lastEntry: 60 }), ctx("2026-10-03 16:25", 180));
     expect(e.excludedBy).toBe("LAST_ENTRY_PASSED");

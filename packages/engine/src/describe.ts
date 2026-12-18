@@ -279,7 +279,7 @@ export function hoursToday(value: unknown, now: Date, tz: string, point: LatLon)
   const ev = evaluateHours(value, now, tz, point);
   if (ev.openNow === null) return null;
   if (ev.always) return "Open 24/7";
-  if (ev.openNow && ev.interval) return `Open now until ${fmtTime(ev.interval.close, tz)}`;
+  if (ev.openNow && ev.interval) return ev.closeUnconfirmed ? "Open now" : `Open now until ${fmtTime(ev.interval.close, tz)}`;
   if (ev.interval) {
     const opens = localClock(ev.interval.open, tz);
     const today = localClock(now, tz);
