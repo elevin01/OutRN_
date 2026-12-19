@@ -1243,8 +1243,14 @@ describe("appeal signals", () => {
     const casino = venue({ id: "casino", category: "activity", subtype: "casino", hours: "24/7" });
     casino.facts.age_limit = { value: { minAge: 21 }, confidence: 0.5, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
     for (const party of [{ company: "family" as const }, { youngestAge: 10 }]) {
-      const late = recommend([bar, casino, park], ctx("2026-10-03 22:30", 120, { sunset, ...party }), POLICIES);
-      expect(late.ordered.map((e) => e.candidate.id), JSON.stringify(party)).toEqual(["park", "bar", "casino"]);
+      const evening = recommend([bar, casino, park], ctx("2026-10-03 20:30", 120, { sunset, ...party }), POLICIES);
+      expect(evening.ordered.map((e) => e.candidate.id), JSON.stringify(party)).toEqual(["park", "bar", "casino"]);
+      const x = ctx("2026-10-03 22:30", 120, { sunset, ...party });
+      const late = recommend([bar, casino, park], x, POLICIES);
+      expect(late.ordered.map((e) => e.candidate.id)).toEqual(["park"]);
+      const alternatives = ["a", "b"].map((id) => venue({ id, category: "dessert", hours: "24/7" }));
+      const later = recommend([bar, casino, park, ...alternatives], x, POLICIES, { offset: 3 });
+      expect(later.items.map((e) => e.candidate.id)).toEqual(["bar", "casino"]);
     }
     // Adults out late: the bar comes before the dark lawn, as above.
     expect(recommend([bar, park], ctx("2026-10-03 22:30", 120, { sunset }), POLICIES).ordered.map((e) => e.candidate.id)).toEqual(["bar", "park"]);
@@ -1977,6 +1983,31 @@ describe("feasibility: who can go", () => {
     expect(order).toEqual(["park", "pub"]);
     // Adults only: no flag.
     expect(one(pub, ctx("2026-10-04 13:00", 180, { company: "friends" })).unresolved).not.toContain("KIDS_UNCERTAIN");
+  });
+
+  it("keeps uncertain late-night bar visits out of a family's first suggestions without asserting a door rule", () => {
+    const pub = venue({ id: "pub", name: "Main Street Pub", category: "bar", hours: "Mo-Su 11:00-04:00" });
+    const club = venue({ id: "club", category: "nightclub", hours: "Mo-Su 20:00-04:00" });
+    const trip = ctx("2026-12-30 22:45", 180, { company: "family", youngestAge: 7 });
+    for (const c of [pub, club]) {
+      for (const x of [trip, ctx("2026-12-30 20:59", 180, { company: "family" }),
+        ctx("2026-12-31 00:15", 120, { company: "friends", youngestAge: 15 })]) {
+        const result = recommend([c], x, POLICIES);
+        expect(result.all[0]).toMatchObject({ class: "check_first", unresolved: expect.arrayContaining(["KIDS_UNCERTAIN"]) });
+        expect(result.items).toEqual([]);
+        expect(result.fewerThanThree).toBe(true);
+        expect(result.hasMore).toBe(false);
+        const explicit = recommend([c], { ...x, categories: [c.category] }, POLICIES);
+        expect(explicit.items[0]?.unresolved).toContain("KIDS_UNCERTAIN");
+      }
+      expect(recommend([c], { ...trip, youngestAge: 23 }, POLICIES).items).toHaveLength(1);
+    }
+    const earlier = ctx("2026-12-30 20:30", 120, { company: "family" });
+    expect(recommend([pub], earlier, POLICIES).items[0]?.unresolved).toContain("KIDS_UNCERTAIN");
+    const restaurant = venue({ id: "kitchen", name: pub.name, category: "restaurant", hours: "Mo-Su 11:00-04:00" });
+    expect(recommend([restaurant, pub], trip, POLICIES).items[1]?.unresolved).toContain("KIDS_UNCERTAIN");
+    pub.facts.age_limit = { ...pub.facts.name!, value: { minAge: 0 } };
+    expect(recommend([pub], trip, POLICIES).items).toHaveLength(1);
   });
 
   it("a child's age, when given, flags such a bar just the same, whoever the child is with; an adult's never does", () => {

@@ -19,6 +19,7 @@ import { LIKELY_OPEN } from "./likely.js";
 
 /** What a 9pm+ window is for: bars and late food. */
 const LATE_NIGHT = new Set(["bar", "nightclub", "restaurant"]);
+export const isLateNightHour = (hour: number) => hour >= 21 || hour < 4;
 
 /**
  * An event is pushed: it happens now and not tomorrow, and it is what someone out tonight is looking
@@ -192,7 +193,7 @@ export function scoreCandidate(
   // A franchise is the same everywhere; prefer the local place unless the user asked for that kind of place.
   if (c.brand && !ctx.categories?.includes(c.category)) appeal -= APPEAL_WEIGHTS.chainPenalty;
   const arrivalHour = localClock(t.arrival, ctx.timezone).hour;
-  if ((arrivalHour >= 21 || arrivalHour < 4) && LATE_NIGHT.has(c.category)) appeal += APPEAL_WEIGHTS.lateNight;
+  if (isLateNightHour(arrivalHour) && LATE_NIGHT.has(c.category)) appeal += APPEAL_WEIGHTS.lateNight;
   // Open isn't the same as a good idea: a park after dark or a bar at 10am sinks, a café at 8am rises.
   // An event is its own time, so the kind of place it is held in doesn't judge it.
   const part = c.kind === "occurrence" ? null : dayPart(c.category, t.arrival, ctx.timezone, ctx.sunset, subtypeOf(c));
