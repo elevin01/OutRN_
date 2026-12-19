@@ -540,7 +540,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;
     // A sparse page still shouldn't send a family to a timed event that will likely turn them away.
     // Keep the estimate available for checking on later pages and when inspecting a saved event.
-    if (ordered.length < FIRST_PAGE && e.candidate.kind === "occurrence" && e.unresolved.includes("AGE_LIMIT_LIKELY")) return false;
+    // Once a record of its name is listed (the host it is held in), the warning is what the party
+    // most needs to see: never hold it back behind one that does not carry it.
+    if (ordered.length < FIRST_PAGE && e.candidate.kind === "occurrence" && e.unresolved.includes("AGE_LIMIT_LIKELY") && !shownAlready(e, false)) return false;
     const parent = e.candidate.parentVenueId;
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
     // Preserve the warning for a displayed twin without recommending an unverified stop on its own.
