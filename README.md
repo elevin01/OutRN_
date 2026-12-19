@@ -228,6 +228,29 @@ Alternatively run `pnpm outrn refresh --once` every five minutes from cron in th
 with the API database configured. An always-on host is needed for continuous updates.
 The Compose database and the disposable local preview database are distinct.
 
+### Refreshing the underlying catalog
+
+The ordinary refresh loop can update a website without updating the underlying map entry.
+Run the catalog worker alongside it on the same persistent database. It uses the existing
+source policies and live importers. Configure a real contact in `OUTRN_USER_AGENT`.
+For unattended OSM imports set `OVERPASS_URL` to a dedicated endpoint. The public
+overpass-api.de default is disabled for scheduled reads. Without one, the remaining feeds
+still run. Check disabled feeds in status, even on a healthy worker.
+
+- After migration and initial loading, run `docker compose up -d --build refresh catalog`
+  or schedule `pnpm outrn refresh --catalog --once` every five minutes alongside ordinary refresh.
+- Use `pnpm outrn refresh --catalog --status` or `docker compose exec catalog node packages/cli/dist/main.js refresh --catalog --status`.
+  Check both worker health checks. Restart the catalog worker after adding service areas.
+- Each served area gets separate checkpoints for daily OSM, weekly Overture and Wikimedia
+  photos, and destination imports every two weeks. To limit a run, use for example
+  `pnpm outrn refresh --catalog --only photos:bronxville --once`. Large Overture reads
+  can transfer hundreds of MB per area. A fresh preview would repeat these downloads.
+- Scheduled OSM reads reject undated or empty snapshots and drops over 30% from at least
+  20 previously held records. Investigate a rejected snapshot before manually importing it.
+  HTTP success with an Overpass error remark also fails before any withdrawals.
+- For a disposable Expo preview only, `CATALOG_REFRESH=1` opts into catalog reads on
+  `pnpm real`. That command recreates the preview database and its checkpoints on each launch.
+
 Recommendations are for right now, as they would be for someone there. The only database it
 touches is `outrn_real` on the local cluster, dropped and recreated each run; it takes no database
 URL. A capture named after something that isn't an area is skipped. A capture of a real area that

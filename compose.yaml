@@ -52,6 +52,28 @@ services:
       db:
         condition: service_healthy
 
+  # Large, infrequent reads use their own process so they cannot delay hourly checks.
+  catalog:
+    profiles: ["refresh"]
+    build:
+      context: .
+    command: ["refresh", "--catalog"]
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgres://outrn:outrn@db:5432/outrn
+      OUTRN_USER_AGENT: ${OUTRN_USER_AGENT:-}
+      OVERPASS_URL: ${OVERPASS_URL:-}
+    healthcheck:
+      test: ["CMD", "node", "packages/cli/dist/main.js", "refresh", "--catalog", "--health"]
+      interval: 5m
+      timeout: 30s
+      start_period: 30m
+      retries: 2
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build:
       context: .
