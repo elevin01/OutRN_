@@ -2706,6 +2706,17 @@ describe("pop-ups: an event site is nothing but its events", () => {
     for (const c of [site(), withSite]) expect(one(c, ctx("2026-10-03 20:00", 180)).excludedBy).toBe("NO_PROGRAMME");
   });
 
+  it("does not sell a DJ night as a match for someone who loves theatre", () => {
+    const title = "Dance to three decades of vinyl with DJ Vinnie Campisi";
+    const theatre = ctx("2026-10-03 20:00", 180, { taste: new Map([["theatre", 1]]) });
+    const dj = show(title, ["nightlife"]);
+    const e = one(dj, theatre);
+    expect(e.scores.taste).toBe(0.5);
+    expect(e.reasons).not.toContain("TASTE_MATCH");
+    expect(one(dj, { ...theatre, taste: new Map([["nightlife", 1]]) }).tasteLead).toBe("nightlife");
+    expect(one(show(title, ["theatre"]), theatre).tasteLead).toBe("theatre");
+  });
+
   it("offers the event, and reads what it is from its source's kinds before its title", () => {
     const e = one(show("Fireworks over the East River"), ctx("2026-10-03 20:00", 180));
     expect(e.excludedBy).toBeNull();
