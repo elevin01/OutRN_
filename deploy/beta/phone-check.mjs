@@ -1,6 +1,7 @@
 // Use Playwright's mobile WebKit engine against the published JS and real function.
 // Fulfill the synthetic origin in-process to avoid sending test requests to a live site.
 import {webkit,devices} from 'playwright';
+import {readFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
 import handle from './output/nearby.mjs';
@@ -8,6 +9,10 @@ import {mock} from 'node:test';
 
 const origin='https://phone.example.invalid';
 const dist=resolve('apps/mobile/dist');
+// Exercise the exported app under the same script restrictions as the phone link.
+const config=await readFile('netlify.toml','utf8');
+const csp=config.match(/^\s*Content-Security-Policy\s*=\s*"([^"]+)"/m)?.[1];
+assert.match(csp ?? '',/(?:^|;)\s*script-src 'self'\s*(?:;|$)/);
 const browser=await webkit.launch();
 const page=await browser.newPage({...devices['iPhone 15'],timezoneId:'America/New_York'});
 const errors=[];
@@ -25,7 +30,8 @@ await page.route('**/*',async route=>{
   }
   const file=resolve(dist,r.isNavigationRequest()?'index.html':decodeURIComponent(u.pathname.slice(1)));
   if(!file.startsWith(dist+sep)) return route.abort();
-  return route.fulfill({path:file}).catch(()=>route.abort());
+  const headers=r.isNavigationRequest() ? {'Content-Security-Policy':csp} : {};
+  return route.fulfill({path:file,headers}).catch(()=>route.abort());
 });
 try {
   // Fix both clocks so overnight CI also exercises real daytime inventory.
