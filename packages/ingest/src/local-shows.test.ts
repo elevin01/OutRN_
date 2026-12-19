@@ -158,7 +158,7 @@ describe("dated local programs", () => {
 
   it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
-    expect(sets).toHaveLength(10);
+    expect(sets).toHaveLength(11);
     expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
     for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
     expect(sets.filter((e) => e.price)).toMatchObject([{
@@ -168,6 +168,44 @@ describe("dated local programs", () => {
     expect(sets.filter((e) => e.title.includes("Quintet"))).toMatchObject([{
       start: "2026-12-22T01:00:00.000Z", end: "2026-12-22T04:00:00.000Z",
     }]);
+  });
+
+  it("keeps the Sunday Irish session separate from carols and rolls the finish into Monday", () => {
+    const sunday = guideEvents(now, "les").filter((e) => e.id.startsWith("gig:11th-st:2026-12-20:"));
+    expect(sunday).toMatchObject([
+      { start: "2026-12-20T23:00:00.000Z", end: "2026-12-21T02:00:00.000Z" },
+      { start: "2026-12-21T03:00:00.000Z", end: "2026-12-21T07:00:00.000Z",
+        kinds: ["live_music"], atBar: true, title: expect.stringContaining("Tony DeMarco") },
+    ]);
+    expect(sunday[1]!.price).toBeUndefined();
+    expect(sunday[1]!.admission).toBeUndefined();
+  });
+
+  it("keeps Sunday yoga separate from museum admission, without inventing a weekly repeat", () => {
+    const yoga = guideEvents(now, "yonkers").filter((e) => e.id.startsWith("show:philipse-yoga:"));
+    expect(yoga).toMatchObject([{
+      place: { name: "Philipse Manor Hall" }, kinds: ["sports"], price: { min: 18, currency: "USD" },
+      admission: "reservation", lateEntry: false,
+      start: "2026-12-20T15:30:00.000Z", end: "2026-12-20T16:45:00.000Z",
+    }]);
+    expect(yoga[0]!.selfPaced).toBeUndefined();
+    expect(yoga[0]!.minAge).toBeUndefined();
+  });
+
+  it("distinguishes free and paid Pianos nights, including the later holiday screenings", () => {
+    const shows = guideEvents(now, "les").filter((e) =>
+      /^show:(holiday-karaoke|nino|holiday-screening|santos|theywantnick|sneaki-bandit):/.test(e.id));
+    expect(shows.map((e) => [e.start, e.kinds, e.price])).toEqual([
+      ["2026-12-20T00:00:00.000Z", ["nightlife"], { free: true }],
+      ["2026-12-23T00:00:00.000Z", ["nightlife"], { min: 10, currency: "USD" }],
+      ["2026-12-25T01:00:00.000Z", ["film"], { free: true }],
+      ["2026-12-26T01:00:00.000Z", ["film"], { free: true }],
+      ...["27", "28", "30"].map(day => [`2026-12-${day}T00:00:00.000Z`, ["live_music"], { min: 17, currency: "USD" }]),
+    ]);
+    for (const e of shows) {
+      expect(e).toMatchObject({ minAge: 21, end: null, admission: e.price && "free" in e.price ? "reservation" : "ticket" });
+      expect(e.tip).toContain("physical ID");
+    }
   });
 
   it("keeps the three year-end songwriter sets on their published New York evenings without assuming admission", () => {

@@ -64,11 +64,11 @@ export const RECREATION_GUIDE: GuideVenue[] = [
   {
     key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
     lat: 40.961833, lon: -73.856074, pin: "51 Market St, Yonkers. Yelp 4FXGePWYJJCkbwSPSD9m4g",
-    url: "https://hapik.us/your-center/ridge-hill-yonkers-ny",
+    url: "https://hapik.us/your-center/ridge-hill-yonkers-ny", phone: "315-690-3602",
     sources: ["https://hapik.us/climbing-passes", "https://mininavigators.com/listing/hapik-yonkers/"],
     hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00",
     through: "2026-12-23", admission: "ticket", price: { min: 29.90 }, minimum: 110, typical: 110,
-    tip: "Book a 110-minute climb. Climbers must weigh 35–275 lb. Kids need adult supervision. Non-climbing guardians enter free.",
+    tip: "20 min prep + 90 min climbing. Waivers for all. Closed-toe shoes, 35–275 lb. Supervise kids. Nonclimbing guardians free.",
   },
   {
     key: "hard_luck_white_plains", area: "white_plains", name: "Hard Luck Pool Hall", category: "bar", subtype: "billiards",

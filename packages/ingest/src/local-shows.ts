@@ -6,7 +6,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
-/** Dated programs checked Dec 15–18, 2026. No ticket inventory or late entry is implied. */
+/** Dated programs checked Dec 15–19, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
@@ -20,6 +20,15 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "yonkers") {
+    show("philipse-yoga", "2026-12-20", 630, 705, {
+      place: { name: "Philipse Manor Hall", lat: 40.93556, lon: -73.89972 },
+      title: "Try Hatha yoga with Berto in the Gothic Chamber",
+      kinds: ["sports"], admission: "reservation", lateEntry: false, price: { min: 18, currency: "USD" },
+      url: "https://www.philipsemanorhall.com/programs-and-events/morning-hatha-yoga-12-20-2026",
+      tip: "Register first for the beginner-friendly 75-minute class at 29 Warburton Ave. Check space and what to bring.",
+      evidence: "Museum requires registration at $18 per person. Instructor lists 10:30–11:45 am ET at https://neem-dewji.offeringtree.com/schedule/66593560-8946-4042-ad73-5ce4a9898908_1797780600",
+    });
+
     // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
     // https://www.yonkersny.gov/DocumentCenter/View/16027/2026-Tentative-Assessment-Roll-Section-8-PDF#page=373
     show("west-center-opera", "2026-12-20", 14 * 60, 16 * 60, {
@@ -365,13 +374,13 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
-    function showroom(key: string, date: string, title: string, ticket: number, tip: string, kind = "live_music") {
-      show(key, date, 19 * 60, null, {
+    function showroom(key: string, date: string, title: string, ticket: number, tip: string, kind = "live_music", hour = 19) {
+      show(key, date, hour * 60, null, {
         place: { name: "Pianos, Showroom", lat: 40.721052, lon: -73.987751 },
         title, kinds: [kind], minAge: 21, admission: ticket === 0 ? "reservation" : "ticket",
         price: ticket === 0 ? { free: true } : { min: ticket, currency: "USD" },
         url: "https://pianosnyc.com/shows", tip: `${tip} Bring physical ID, 21+.`,
-        evidence: "Pianos lists a 7 pm Showroom event. Check the date on the venue calendar for ticket availability. ID policy at https://pianosnyc.com/faq",
+        evidence: `Pianos lists a ${hour - 12} pm Showroom event. Check the date on the venue calendar for ticket availability. ID policy at https://pianosnyc.com/faq`,
       });
     }
     for (const date of ["2026-12-16", "2026-12-17"]) {
@@ -380,12 +389,24 @@ export function localShows(now: Date, area?: string): EventInput[] {
     }
     showroom("martin-rev", "2026-12-18", "See Martin Rev and Point Break 2 at a tribute to Suicide", 28.33,
       "Justin Strauss, Muscle Memory and Delicate Steve are also on the bill.");
+    showroom("holiday-karaoke", "2026-12-19", "Sing holiday karaoke in the Pianos Showroom", 0,
+      "Check the free Saturday ticket and ask how to join the song queue.", "nightlife");
     showroom("stereo-mandrax", "2026-12-20", "Catch Liz Lamere and Nightshining at Stereo Mandrax", 0,
       "RSVP for the free Sunday bill with Threat of Innocence.");
     showroom("nino", "2026-12-22", "Sing holiday karaoke with Nino in the Showroom", 10,
       "Look for the holiday karaoke ticket on the Tuesday calendar.", "nightlife");
     showroom("nothing-happens", "2026-12-23", "Catch the Nothing Happens Film Fest", 0,
       "Check the venue calendar for a free ticket to Wednesday’s screening.", "film");
+    for (const [date, night] of [["2026-12-24", "Christmas Eve"], ["2026-12-25", "Christmas Day"]] as const) {
+      showroom("holiday-screening", date, `Catch a free ${night} movie at Pianos`, 0,
+        "Check the film and free tickets on the Showroom calendar before heading out.", "film", 20);
+    }
+    showroom("santos", "2026-12-26", "Hear Santos in the Pianos Showroom", 17,
+      "Look for the Saturday show at Pianos and check ticket fees.");
+    showroom("theywantnick", "2026-12-27", "Catch TheyWantNick live at Pianos", 17,
+      "Check the Sunday Showroom ticket and final price before going.");
+    showroom("sneaki-bandit", "2026-12-29", "Hear Sneaki Bandit and Olivia Himes at Pianos", 17,
+      "Tyler Berd and Emily Ringel share the bill. Check final ticket fees.");
     showroom("half-dizzy", "2026-12-30", "Catch Half Dizzy and Dead Vixens on a four-band bill", 17,
       "One ticket covers Regular Degular and Bad Static too.");
     showroom("galland", "2027-01-02", "Hear Jordan Galland, Only Son and Maya Luz", 17,

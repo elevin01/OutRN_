@@ -165,11 +165,11 @@ export const GUIDE: GuideVenue[] = [
     lon: -73.7029822,
     pin: "OpenStreetMap way 863217939, White Plains capture",
     url: "https://www.purchase.edu/neuberger-museum-of-art/visit/",
-    sources: ["https://www.openstreetmap.org/way/863217939"],
+    sources: ["https://www.openstreetmap.org/way/863217939", "https://www.purchase.edu/live/news/9383-the-guerrilla-girls-complaints-department"],
     hours: "We-Su 12:00-17:00",
     through: "2026-12-20",
     admission: "walk_in",
-    tip: "Explore the galleries at Purchase College for free. Parking in lot W1 costs extra. Groups of 10+ must book.",
+    tip: "Chalk a complaint on the Guerrilla Girls’ wall in Klein Gallery. Free entry. Nonmembers pay at W1. Groups of 10+ must book.",
     price: { free: true },
   },
 ];
