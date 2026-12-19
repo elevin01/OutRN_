@@ -11,8 +11,10 @@ export const CRAFT_GUIDE: GuideVenue[] = [
       "https://www.google.com/maps/search/?api=1&query=40.950259,-73.827473&query_place_id=ChIJrVlEIzE6tSsR65Il-5TO4tU",
     ],
     // The weekend drop-in schedule has midday gaps even while the shop is open.
-    hours: "Mo 10:00-19:00; Tu-Fr 10:00-20:30; Sa 11:00-14:00,16:00-20:30; Su 10:00-13:00,15:00-19:00",
-    through: "2026-12-23",
+    // Regular schedule rechecked Dec 19. Do not infer holiday opening or a class slot.
+    address: "50 Main St, Tuckahoe, NY",
+    hours: "Mo-Fr 10:00-20:30; Sa 11:00-14:00,16:00-20:30; Su 10:00-13:00,15:00-19:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-17",
     admission: "walk_in", minAge: 3, minimum: 60, typical: 90,
     // The studio charges by the piece, not per guest.
     date: "Paint each other a piece at the bookshop. Two usually cost $50–110. Walk in and pick them up in 1–2 weeks.",

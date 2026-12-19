@@ -118,7 +118,8 @@ describe("requests", () => {
 
   it("bound the window and the age", () => {
     expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 29 }).success).toBe(false);
-    expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 481 }).success).toBe(false);
+    expect(RecommendationRequest.safeParse({ areaId: "smithtown", windowMinutes: 600 }).success).toBe(true);
+    expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 601 }).success).toBe(false);
     expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 120, youngestAge: -1 }).success).toBe(false);
     expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 120, at: "tomorrow" }).success).toBe(false);
     expect(RecommendationRequest.safeParse({ areaId: "les", windowMinutes: 120, at: "2026-10-03T22:30:00Z" }).success).toBe(true);

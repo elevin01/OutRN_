@@ -1,4 +1,4 @@
-import { RecommendationRequest, type RecommendationResponse, type RecommendationsBody } from "@outrn/contracts";
+import { type AreasResponse, RecommendationRequest, type RecommendationResponse, type RecommendationsBody } from "@outrn/contracts";
 
 // Four pages at most, for the lifetime of a typical search. Never write this to device storage.
 const LIMIT = 12;
@@ -122,4 +122,35 @@ export function createRecentPicks() {
   }
 
   return { prepare, record, clear: () => shown.clear() };
+}
+
+/** A one-search exclusion, applied after preparing the editable plan. Explicit
+ * dismissals take priority. No taste updates and no persistent dislikes. */
+export function skipForSearch(body: RecommendationsBody, skip: readonly string[]): RecommendationsBody {
+  if ("cursor" in body || !skip.length) return body;
+  const ids = new Set(body.dismissedIds);
+  for (const id of skip) {
+    if (ids.size >= 200) break;
+    if (feedbackId(id)) ids.add(id);
+  }
+  return { ...body, dismissedIds: [...ids] };
+}
+
+/** Offer a single explicit change after the last card. No assumption that more
+ * time guarantees results. Never move a fixed departure or a return deadline. */
+export function longerWindow(
+  query: RecommendationRequest,
+  request: RecommendationResponse["request"],
+  windows: AreasResponse["filters"]["windows"],
+) {
+  if (query.backBy || request.backBy || query.at || request.atIsExplicit ||
+      query.areaId !== request.areaId || query.windowMinutes !== request.windowMinutes)
+    return undefined;
+  const next = windows.filter((w) => w.minutes > request.windowMinutes)
+    .sort((a, b) => a.minutes - b.minutes)[0];
+  if (!next) return undefined;
+  return {
+    label: `Try ${next.label}`,
+    request: { ...query, windowMinutes: next.minutes },
+  };
 }

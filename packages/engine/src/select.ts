@@ -164,9 +164,8 @@ function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void 
 function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void {
   if (ordered.length <= FIRST_PAGE) return;
   const page = ordered.slice(0, FIRST_PAGE);
-  const food = ctx.mood === "food";
-  const dining = (e: Evaluation) => e.candidate.kind === "venue" && ["restaurant", "cafe", "dessert"].includes(e.candidate.category);
-  if (food ? page.some(dining) : page.some((e) => e.candidate.kind === "occurrence")) return;
+  // A Food search already contains only dining options or food events.
+  if (ctx.mood === "food" || page.some((e) => e.candidate.kind === "occurrence")) return;
   const hasActivity = page.some((e) => ["entertainment", "culture", "outdoors"].includes(activity(e)) && !incidental(e, ctx));
   // Keep explicit matches. With a mood, the new activity must match it too.
   let slot = FIRST_PAGE - 1;
@@ -180,17 +179,6 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
     const c = e.candidate;
     const site = (c.facts.website?.value as { value?: unknown })?.value;
     const canCheck = e.unresolved.length === 1 && typeof site === "string" && !!websiteUrl(site);
-    if (food) {
-      // A listed order can make lunch worth checking even when the venue has
-      // no price range. Leave room for extras and keep the price warning.
-      const cost = (c.facts.outing_tip?.value as { budget?: { perPerson: number } })?.budget?.perPerson;
-      const { website, opening_hours, kitchen_hours, admission, outing_tip, price } = c.facts;
-      return dining(e) && e.class === "check_first" && canCheck &&
-        ![website, opening_hours, kitchen_hours, admission, outing_tip, price].some((fact) => fact?.conflict) &&
-        e.unresolved[0] === "PRICE_UNKNOWN" && e.reasons.includes("OUTING_IDEA") &&
-        typeof ctx.budget === "number" && cost !== undefined && cost > 0 && cost < ctx.budget &&
-        !!e.timing && e.timing.travel.minutes <= 20 && +e.timing.departAt === +ctx.now;
-    }
     if (c.kind === "occurrence") {
       if (kidsOnly(e, ctx)) return false;
       // A drop-in exhibit or light walk can be joined after it opens.
@@ -204,11 +192,6 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
         (e.unresolved[0] === "ADMISSION_UNKNOWN" && c.facts.price?.evidenceClass === "published" && !!c.occurrence?.end);
       return e.class === "ready" || (canCheck && checkAdmission);
     }
-    // An explicitly requested culture outing should not be crowded out by
-    // restaurants and parks if a nearby gallery's hours are all that is missing.
-    if (ctx.mood === "culture" && c.category === "gallery" && !page.some(likes) && !c.brand &&
-        e.dayPart === "prime" && canCheck && e.unresolved[0] === "HOURS_UNKNOWN" && e.timing &&
-        e.timing.travel.minutes <= 20 && 2 * e.timing.travel.minutes <= e.timing.visit.typicalMinutes) return true;
     if (hasActivity || activity(e) !== "entertainment" || subtypeOf(c) === "casino") return false;
     if (e.class === "ready") return true;
     // For a social outing, a nearby game with a site to check can be worth

@@ -46,7 +46,7 @@ export const GOLDEN_SCENARIOS: GoldenScenario[] = [
   { id: "les-tue-wifi", title: "LES, Tuesday 9am, 3 hours, wifi", at: "2026-09-29T13:00:00Z", request: { areaId: "les", windowMinutes: 180, features: ["wifi"] } },
   { id: "les-fri-dinner-wheelchair", title: "LES, Friday 7pm, 2 hours, dinner, step-free", at: "2026-10-02T23:00:00Z", request: { areaId: "les", windowMinutes: 120, categories: ["restaurant"], features: ["wheelchair"] } },
   { id: "les-sun-toddler", title: "LES, Sunday 12:30pm, 2 hours, food with a 2-year-old", at: "2026-10-04T16:30:00Z", request: { areaId: "les", windowMinutes: 120, categories: ["restaurant", "cafe", "dessert"], youngestAge: 2 } },
-  // Taste: what the person likes leads, a skip sinks, a mood is a like for this search.
+  // Taste: what the person likes leads, a skip sinks, a mood restricts this search.
   { id: "les-sat-evening-music-lover", title: "LES, Saturday 6:30pm, 3 hours, loves live music", at: "2026-10-03T22:30:00Z", request: { areaId: "les", windowMinutes: 180, taste: [{ interest: "live_music", weight: 1 }] } },
   { id: "les-sat-afternoon-art-no-bars", title: "LES, Saturday 2pm, 2 hours, loves art, skips bars", at: "2026-10-03T18:00:00Z", request: { areaId: "les", windowMinutes: 120, taste: [{ interest: "art", weight: 1 }, { interest: "drinks", weight: -1 }] } },
   // A taste never pushes a bar for a party with a child: the like of drinks is not applied.

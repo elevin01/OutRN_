@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -25,10 +26,11 @@ import {
   type Taste,
 } from "../lib/onboarding";
 import { deviceOrigin } from "../lib/device-location";
+import { sharedAreaQuery } from "../lib/starting-point";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
 import { happeningRequest } from "../lib/happening";
-import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks";
+import { allPicksSeen, createRecentPicks, feedbackId, skipForSearch } from "../lib/recent-picks";
 import { useSavedLibrary } from "./saved-library";
 import type { SavedMatch } from "../lib/saved-now";
 export type { SavedPlace } from "../lib/saved-library";
@@ -49,6 +51,7 @@ function useAppState() {
   const preferences = usePreferences();
   const [areas, setAreas] = useState<AreasResponse>();
   const areasRef = useRef<AreasResponse | undefined>(undefined);
+  const sharedArea = useRef<string | undefined>(undefined);
   const [initialized, setInitialized] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(true);
   const [setupNotice, setSetupNotice] = useState<string>();
@@ -68,6 +71,16 @@ function useAppState() {
   const dismissed = useRef<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
   const [recent] = useState(createRecentPicks);
+  // Keep actual views across cursor pages for an explicit "show other picks".
+  // A normal refresh still uses the existing soft, short-lived recent history.
+  const viewed = useRef(new Set<string>());
+  const recordPick = useCallback((id: string) => {
+    viewed.current.add(id);
+    recent.record(id);
+  }, [recent]);
+  function searchBeyond(plan: RecommendationRequest, events: readonly string[] = []) {
+    return search(plan, undefined, [...events, ...viewed.current]);
+  }
   function setTaste(taste: Taste) {
     // Explicit changes to interests start a new search. Passive feedback keeps the deck history.
     if (taste.weights !== preferences.current.current.taste.weights) recent.clear();
@@ -138,8 +151,11 @@ function useAppState() {
   async function search(
     body: RecommendationsBody,
     nextQuery?: RecommendationRequest,
+    skip: readonly string[] = [],
   ) {
     if ("areaId" in body) {
+      // Carry skips through consecutive alternatives only, never a new plan.
+      viewed.current = new Set(skip);
       // A new area or party must never show the previous search's event nudge while loading.
       happeningController.current?.abort();
       setHappening(undefined);
@@ -157,10 +173,16 @@ function useAppState() {
       const setup = preferences.current.current.setup;
       // Only setup, area selection and applying filters explicitly commit a plan.
       // Trying a walking alternative and refreshing it keep the saved driving preference.
-      if (nextQuery && setup.completed && offered) {
+      // Tweaking a shared plan's filters must not replace the person's usual starting point.
+      const saveStart = sharedArea.current
+        ? plan.areaId !== sharedArea.current || !!plan.origin
+        : setup.completed;
+      if (nextQuery && saveStart && offered) {
+        sharedArea.current = undefined;
         void preferences.update({
           setup: {
             ...setup,
+            completed: true,
             areaId: plan.areaId,
             travelMode:
               plan.travelMode ||
@@ -172,11 +194,12 @@ function useAppState() {
       }
     } else if (nextQuery) setQuery(nextQuery);
     try {
-      const data = await api.recommend(request, controller.signal);
+      const data = await api.recommend(skipForSearch(request, skip), controller.signal);
       if (!controller.signal.aborted) {
         setSeenPage(allPicksSeen(request, data.items));
         setResult(data);
-        if (plan) refreshHappening(plan);
+        // Leaving the event deck should not immediately promote the same events again.
+        if (plan && !skip.length) refreshHappening(plan);
       }
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -207,6 +230,16 @@ function useAppState() {
         setAreas(data);
         areasRef.current = data;
         setError(undefined);
+        const shared = sharedAreaQuery(
+          data,
+          typeof document === "undefined" ? undefined : document.location,
+        );
+        if (shared) {
+          sharedArea.current = shared.areaId;
+          setNeedsSetup(false);
+          void search(shared);
+          return;
+        }
         const setup = preferences.current.current.setup;
         if (!setup.completed || !data.areas.length) {
           setBusy(false);
@@ -327,7 +360,8 @@ function useAppState() {
     tasteHydrated: preferences.ready,
     setTaste,
     learn,
-    recordPick: recent.record,
+    recordPick,
+    searchBeyond,
     seenPage,
     firstArrival,
     dismissArrival: () => setFirstArrival(false),

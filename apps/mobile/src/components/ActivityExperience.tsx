@@ -71,6 +71,7 @@ export function ActivityExperience({
   response,
   position,
   onNext,
+  atEnd,
   onPrevious,
   onRefresh,
   seenPage,
@@ -85,6 +86,7 @@ export function ActivityExperience({
   response?: RecommendationResponse;
   position?: number;
   onNext?: () => void;
+  atEnd?: boolean;
   onPrevious?: () => void;
   onRefresh?: () => void;
   seenPage?: boolean;
@@ -305,7 +307,7 @@ export function ActivityExperience({
               ? (item?.kind === "event" ? "This event needs a fresh time check." : "This visit needs a fresh time check.")
               : "This recommendation has expired."}
           </Copy>
-          {needsTimeCheck && onNext && <Button label="Next activity" onPress={onNext} />}
+          {needsTimeCheck && onNext && <Button label={atEnd ? "Try something else" : "Next activity"} onPress={onNext} />}
           <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
           {onBack && <Button label="Back" secondary onPress={onBack} />}
         </Panel>
@@ -408,6 +410,7 @@ export function ActivityExperience({
             }
             onStart={status === "Ready now" ? start : undefined}
             onNext={onNext}
+            atEnd={atEnd}
             onBack={onBack}
             onDetails={() =>
               scroll.current?.scrollTo({
@@ -680,8 +683,8 @@ export function ActivityExperience({
           {onNext && (
             <Button
               secondary
-              label="See the next activity"
-              icon="arrow-right"
+              label={atEnd ? "Try something else" : "See the next activity"}
+              icon={atEnd ? "shuffle" : "arrow-right"}
               onPress={onNext}
             />
           )}

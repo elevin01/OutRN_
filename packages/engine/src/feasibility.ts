@@ -1,3 +1,4 @@
+import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
 import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
@@ -116,6 +117,25 @@ function isDrinkEvent(c: Candidate): boolean {
   return isDrinkTitle(c.occurrence?.title ?? c.name);
 }
 
+/** A pop-up can be a live set even when the pin belongs to a café or an event site.
+ * Keep the host category for all other checks, including age and admission. */
+function matchesCategory(c: Candidate, wanted: Category[]): boolean {
+  if (wanted.includes(c.category)) return true;
+  if (c.kind !== "occurrence") return false;
+  const tags = (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests;
+  if (!Array.isArray(tags)) return false;
+  if (wanted.includes("live_music") && tags.includes("live_music")) return true;
+  if (wanted.includes("theatre") && tags.includes("theatre")) return true;
+  if (wanted.includes("cinema") && tags.includes("film")) return true;
+  // Only participatory sessions, not sports tickets or exhibitions with the same broad interest.
+  if (!wanted.includes("activity")) return false;
+  const title = c.occurrence?.title ?? c.name;
+  if (/\b(?:watch|screening|spectator|vs\.?|exhibition|performance)\b/i.test(title)) return false;
+  if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|pickup|drop-in)\b/i.test(title)) return true;
+  return (tags.includes("games") || tags.includes("art")) &&
+    /\b(?:workshop|make|mix paint|decorate|class|board game night|open studio|paint your own)\b/i.test(title);
+}
+
 export function deadlineOf(ctx: RequestContext): Date {
   if (ctx.endAt) return ctx.endAt;
   return addMinutes(ctx.now, ctx.windowMinutes ?? 180);
@@ -199,7 +219,8 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   if (c.excluded) return out("EXCLUDED_BY_OVERRIDE");
   if (ctx.dismissedIds?.includes(c.id)) return out("DISMISSED");
-  if (ctx.categories?.length && !ctx.categories.includes(c.category)) return out("NOT_REQUESTED");
+  if (ctx.mood && !matchesMood(c, ctx.mood)) return out("OTHER_MOOD");
+  if (ctx.categories?.length && !matchesCategory(c, ctx.categories)) return out("NOT_REQUESTED");
   if (ctx.cuisines?.length) {
     // A cuisine search is a search for food: nothing else was asked for, and a place whose cuisine
     // isn't known is not known to serve it.

@@ -1,4 +1,4 @@
-import type { AreasResponse, Option } from "@outrn/contracts";
+import { MAX_WINDOW_MINUTES, type AreasResponse, type Option } from "@outrn/contracts";
 import { CATEGORIES, CUISINE_FILTERS, DIETS, FEATURES, INTERESTS } from "@outrn/core";
 import type { Company, Mood } from "@outrn/engine";
 
@@ -35,12 +35,10 @@ export const REQUESTABLE_CATEGORIES = CATEGORIES.filter((c) => c !== "other" && 
 const options = (labels: Record<string, string>): Option[] => Object.entries(labels).map(([id, label]) => ({ id, label }));
 
 export const FILTERS: AreasResponse["filters"] = {
-  windows: [
-    { minutes: 60, label: "1 hour" },
-    { minutes: 120, label: "2 hours" },
-    { minutes: 180, label: "3 hours" },
-    { minutes: 240, label: "4 hours" },
-  ],
+  windows: Array.from({ length: MAX_WINDOW_MINUTES / 60 }, (_, i) => ({
+    minutes: (i + 1) * 60,
+    label: i === 0 ? "1 hour" : `${i + 1} hours`,
+  })),
   defaultWindowMinutes: 180,
   travelModes: [
     { id: "walk", label: "Walk" },
@@ -63,7 +61,7 @@ export const FILTERS: AreasResponse["filters"] = {
 };
 
 export const LIMITS: AreasResponse["limits"] = {
-  windowMinutes: { min: 30, max: 480 },
+  windowMinutes: { min: 30, max: MAX_WINDOW_MINUTES },
   youngestAge: { min: 0, max: 120 },
   maxCategories: 5,
   maxCuisines: 5,

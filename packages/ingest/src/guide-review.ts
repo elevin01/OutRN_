@@ -38,7 +38,7 @@ export function guideReview(now = new Date()) {
 
   // Start before the first listing to include expired seasons. One review per activity, not per visit.
   const seasons = new Map<string, Omit<ReviewItem, "expired">>();
-  for (const area of ["white_plains", "yonkers", "bronxville", "les"]) for (const event of guideEvents(new Date(0), area)) {
+  for (const area of ["white_plains", "yonkers", "bronxville", "les", "smithtown"]) for (const event of guideEvents(new Date(0), area)) {
     if (!event.url) continue;
     const key = event.url + " " + event.title;
     const expires = new Date(event.end ?? event.start);

@@ -69,7 +69,7 @@ Ops routes need `Authorization: Bearer <OUTRN_OPS_TOKEN>` and are not for consum
     - An id that is not offered is ignored, not an error, so a stored profile outlives a change to the list. A weight of `0` is no view. An id may appear once (`VALIDATION_FAILED` on `taste.<i>.interest`).
   - `ResolvedRequest.taste` lists the taste applied (`[]` by default).
   - The reason `TASTE_MATCH` ("matches your taste for live music", `params.interest`) leads the card's sentence when an option is one of the person's own likes. A mood alone never claims it.
-  - A mood is now a like for the search: what it is in the mood for (culture: art, museums, theatre, movies, live music, comedy) is weighed like a taste of `0.6`. It never overrides a skip.
+  - A selected mood restricts the search, including events and later pages. Active requires physical participation, such as skating, climbing or a trail walk. Food covers dining, cafés and sweets. Relaxed covers cafés, outdoors, books and markets. Culture covers art, museums, theatre, film, live music and comedy. Saved interests rank qualifying results. A search can return fewer than three options or none.
   - Events are pushed harder: an event competes with places on one list with a stronger boost, more when it starts soon.
   - Runs stored for diagnostics keep only how many interests a taste weighed, never which, and no option's match. `OpsCandidate.scores.taste` is the match (`null` without a taste or mood, and in stored runs).
   - Snapshots stored by a 1.7 API page with `taste: []`.
