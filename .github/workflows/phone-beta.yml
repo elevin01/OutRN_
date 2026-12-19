@@ -1,0 +1,25 @@
+name: Phone beta bundle
+on:
+  pull_request:
+    paths:
+      - 'deploy/beta/**'
+      - 'netlify.toml'
+      - '.github/workflows/phone-beta.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - run: bash deploy/beta/build.sh
+        env:
+          URL: https://phone.example.invalid
+      - run: pnpm test packages/api/test/phone-beta.test.ts

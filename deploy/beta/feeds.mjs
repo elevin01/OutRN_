@@ -1,0 +1,39 @@
+import {readCalendar} from '../../packages/sources/src/calendars.ts';
+import {fetchNycParksEvents} from '../../packages/sources/src/nycparks.ts';
+import {nycParksEvents} from '../../packages/ingest/src/nyc-parks.ts';
+import {CALENDAR_FEEDS, calendarEventInput, namesAnotherPlace} from '../../packages/ingest/src/calendars.ts';
+import {timezone} from './catalog.mjs';
+
+export const sources=[
+  ...CALENDAR_FEEDS.filter(f=>['tuckahoe-library','eastchester-library','greenburgh-library',
+    'dobbs-ferry-library','sheldrake','mamaroneck-library'].includes(f.id)),
+  {id:'emelin',name:'Emelin Theatre',format:'tec',url:'https://emelin.org/wp-json/tribe/events/v1/events',
+   venue:{aliases:['Emelin Theatre','Emelin Theater'],at:{lat:40.9492597,lon:-73.7340167}}},
+  {id:'leftys',name:'Uncle Lefty’s',format:'tec',url:'https://www.uncleleftys.com/wp-json/tribe/events/v1/events',
+   venue:{aliases:['Uncle Lefty’s',"Uncle Lefty's"],at:{lat:40.996193,lon:-73.882310}}},
+];
+export const ids=['nyc-parks',...sources.map(f=>f.id)];
+export function program(feed, event, now, until) {
+  const row=calendarEventInput(feed,event,now,until);
+  if('skip' in row || !row.url || namesAnotherPlace(event.location,feed.venue.aliases)) return null;
+  if(!row.status && (!row.kinds?.length || /\b(closed|cancelled|postponed|rescheduled)\b/i.test(row.title))) return null;
+  return {...row,place:{name:feed.name,...feed.venue.at},...(feed.id==='leftys'?{atBar:true}:{})};
+}
+
+// Public event records only. Every host has its own checkpoint, no user data or credentials.
+export async function update(save, now=new Date()) {
+  const until=new Date(+now+14*86400000);
+  const jobs=sources.map(async feed=>{
+    const data=await readCalendar(feed,{timeZone:timezone,from:now,until,robots:new Map()});
+    if(data.status!=='ok'||!data.complete) return;
+    const events=data.events.map(e=>program(feed,e,now,until)).filter(Boolean);
+    await save({id:feed.id,source:'calendars',time:+now,events});
+  });
+  jobs.push((async()=>{
+    const capture=await fetchNycParksEvents();
+    if(capture.unreadable || !capture.rows.length) return;
+    const {events}=nycParksEvents(capture.rows,{center:{lat:40.835,lon:-73.9},radiusM:35000,timezone},now);
+    await save({id:'nyc-parks',source:'nyc_parks',time:+now,events});
+  })());
+  return Promise.allSettled(jobs);
+}

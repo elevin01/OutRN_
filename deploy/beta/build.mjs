@@ -1,0 +1,65 @@
+import {build} from 'esbuild';
+import {mkdir} from 'node:fs/promises';
+import {readPolicies} from './policies.mjs';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+
+const cwd=fileURLToPath(new URL('.',import.meta.url));
+const dir=resolve(cwd,'output');
+await mkdir(dir,{recursive:true});
+const policies=readPolicies();
+const banner="import { createRequire as makeRequire } from 'node:module'; const require = makeRequire(import.meta.url);";
+async function pack(name,source,config){
+  await build({
+    stdin:{contents:source,resolveDir:cwd,loader:'js'}, bundle:true,format:'esm',platform:'node',
+    target:'node22',conditions:['outrn-src'],external:['pg-native'],banner:{js:banner},
+    footer:{js:'export const config = '+config+';'},outfile:resolve(dir,name+'.mjs'),
+  });
+}
+// Seed a best-effort snapshot so the first search need not wait for a scheduled run.
+await pack('seed',`export {update} from './feeds.mjs';`,'{}');
+const seed=[];
+if(process.env.NETLIFY==='true'){
+  const {update}=await import('./output/seed.mjs');
+  await Promise.race([update(async row=>seed.push(row)),new Promise(done=>setTimeout(done,45000).unref())]);
+}
+const {unlink}=await import('node:fs/promises');
+await unlink(resolve(dir,'seed.mjs'));
+const common=`import {getStore} from '@netlify/blobs';
+const store=()=>getStore("outrn-public-events");`;
+await pack('nearby',common+`
+  import {handler} from './api.mjs';
+  import {ids} from './feeds.mjs';
+  const seed=`+JSON.stringify(seed)+`;
+  let cached;
+  async function feeds(){
+    if(cached && Date.now()<cached.until) return cached.rows;
+    const rows=(await Promise.all(ids.map(async id=>{
+      const initial=seed.find(x=>x.id===id);
+      try{
+        const value=await store().get(id,{type:'json'});
+        if(value && (!initial || value.time>=initial.time)) return value;
+      }catch { /* The build snapshot has the same 12-hour expiry. */ }
+      return initial;
+    }))).filter(Boolean);
+    cached={until:Date.now()+300000,rows};
+    return rows;
+  }
+  export default handler(new Map(`+JSON.stringify(policies)+`), feeds);`,
+  '{ path: "/v1/*" }');
+await pack('refresh',common+`
+  import {update} from './feeds.mjs';
+  export default async () => {
+    const saved=[];
+    await update(async row=>{await store().setJSON(row.id,row);saved.push(row.id)});
+    console.log("Refreshed public feeds",saved);
+    if(!saved.length) throw new Error("No complete calendar reads");
+  };`, '{ schedule: "8 */4 * * *" }');
+const {default:serve}=await import('./output/nearby.mjs');
+const areas=await serve(new Request('https://example.org/v1/areas'));
+assert.equal(areas.status,200);
+assert.equal((await areas.json()).defaultAreaId,'yonkers');
+const {default:refresh}=await import('./output/refresh.mjs');
+assert.equal(typeof refresh,'function');
+console.log('Beta bundle OK. Complete feed snapshots:',seed.map(f=>f.id));

@@ -1,0 +1,25 @@
+# Standalone mobile beta. No dependency on the landing site or a local development host.
+[build]
+  command = "bash deploy/beta/build.sh"
+  publish = "apps/mobile/dist"
+  functions = "deploy/beta/output"
+
+[build.environment]
+  NODE_VERSION = "22.16.0"
+  PNPM_VERSION = "10.28.0"
+  EXPO_PUBLIC_DEMO_MODE = "false"
+  EXPO_NO_TELEMETRY = "1"
+  TZ = "UTC"
+  OUTRN_USER_AGENT = "OutRN/0.1 (+https://getoutrn.com)"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
