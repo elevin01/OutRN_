@@ -61,6 +61,7 @@ export function partyYoungest(ctx: Pick<RequestContext, "youngestAge" | "company
 /** Whether anyone under 18 is going: a family of unknown ages, or a youngest age under 18, whatever the company. */
 /** "Open late" is the evening's: a close at 9pm or after (past midnight too), not a library's 5pm. */
 const OPEN_LATE_FROM_HOUR = 21;
+const MIN_HOURS_CONFIDENCE = 0.4;
 function closesLate(closesAt: Date, arrival: Date, timeZone: string): boolean {
   const c = localClock(closesAt, timeZone);
   return c.date !== localClock(arrival, timeZone).date || c.hour >= OPEN_LATE_FROM_HOUR;
@@ -537,12 +538,15 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (closureFirst) closesAt = closureAt;
   const duskBinds = !!viewing && (!closesAt || viewing.dusk < closesAt);
   if (duskBinds) closesAt = viewing!.dusk;
+  // A long confirmed opening can support "open late" without an exact closing time.
+  // Neither a doubtful schedule nor a window extending past its evidence can establish that.
+  if (!viewing && closesAt && hoursConfidence >= MIN_HOURS_CONFIDENCE && !ev.approximate && !unresolved.includes("HOURS_DOUBTFUL") &&
+      (!hours?.validUntil || hours.validUntil >= closesAt) && (!closureAt || closureAt >= closesAt) &&
+      closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
   // Keep the planning deadline and confidence check without claiming a posted close.
   const hadClosingTime = closesAt !== null;
   if (ev.closeUnconfirmed && !closureFirst && !duskBinds) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
-  // Only on hours read exactly: approximate ones (a 10:00-10:00 slip read as all night) claim no late close.
-  if (!viewing && closesAt && !ev.approximate && closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
   const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
@@ -706,7 +710,7 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   }
 
   // Evidence on hours
-  if (hadClosingTime && hoursConfidence < 0.4) unresolved.push("HOURS_UNVERIFIED");
+  if (hadClosingTime && hoursConfidence < MIN_HOURS_CONFIDENCE) unresolved.push("HOURS_UNVERIFIED");
   // An expected wait is an estimate: when it could eat the visit or run past last orders, check first.
   if (waitMayNotFit(timing, timing.conditions)) unresolved.push("WAIT_MAY_NOT_FIT");
   // Rain likely outdoors: a forecast, so it never excludes a place, but look at the sky before going.

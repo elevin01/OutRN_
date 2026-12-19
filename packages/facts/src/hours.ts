@@ -25,7 +25,7 @@ export interface HoursEvaluation {
   openNow: boolean | null;
   /** The interval containing `at` if open, else the next opening interval within 36h, else null. */
   interval: OpenInterval | null;
-  /** The visit must fit before the next unknown period, but the venue may stay open. */
+  /** The confirmed interval ends at unknown hours or the lookahead limit, not a known close. */
   closeUnconfirmed?: boolean;
   /** True when the venue is open 24/7 (no closing constraint). */
   always: boolean;
@@ -237,7 +237,11 @@ export function evaluateHours(value: HoursValue, at: Date, timeZone: string, geo
     const next = its.find(([, to]) => shifted < to);
     if (next && next[0] <= shifted) openNow = true;
     const interval = next ? { open: fromWallClockDate(next[0], timeZone), close: fromWallClockDate(next[1], timeZone) } : null;
-    const closeUnconfirmed = next && wide.some(([from, , unknown]) => unknown && +from === +next[1]);
+    // The parser clips long openings at the query horizon. Only withhold a close there if
+    // the wider cached interval continues past it. A real close exactly 36 hours away counts.
+    const closeUnconfirmed = next && wide.some(([from, to, unknown]) =>
+      unknown ? +from === +next[1] : +next[1] === hi && +from < hi && hi < +to,
+    );
     return { openNow, interval, always: false, parseError: null, approximate, ...(closeUnconfirmed && { closeUnconfirmed }) };
   }
   // weekly intervals

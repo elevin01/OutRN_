@@ -1,6 +1,6 @@
 import { DESTINATION_LABEL, DIETS, dietLabel, isDestinationKind, isFreshConfirmation, KID_FACILITIES, localClock, ownValue, type Diet, type KidFacility, type LatLon } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
-import { fmtTime } from "./explain.js";
+import { fmtTime, fmtUntil } from "./format.js";
 
 /**
  * Detail-page copy for a venue's current facts. Same rules as the cards: an estimate is labelled
@@ -279,7 +279,7 @@ export function hoursToday(value: unknown, now: Date, tz: string, point: LatLon)
   const ev = evaluateHours(value, now, tz, point);
   if (ev.openNow === null) return null;
   if (ev.always) return "Open 24/7";
-  if (ev.openNow && ev.interval) return ev.closeUnconfirmed ? "Open now" : `Open now until ${fmtTime(ev.interval.close, tz)}`;
+  if (ev.openNow && ev.interval) return ev.closeUnconfirmed ? "Open now" : `Open now until ${fmtUntil(ev.interval.close, now, tz)}`;
   if (ev.interval) {
     const opens = localClock(ev.interval.open, tz);
     const today = localClock(now, tz);
@@ -293,7 +293,7 @@ export function happyHourToday(value: unknown, now: Date, tz: string, point: Lat
   if (!isHoursValue(value)) return null;
   const ev = evaluateHours(value, now, tz, point);
   if (ev.parseError || ev.always || !ev.interval) return null;
-  if (ev.openNow) return `On now until ${fmtTime(ev.interval.close, tz)}`;
+  if (ev.openNow) return ev.closeUnconfirmed ? "On now" : `On now until ${fmtUntil(ev.interval.close, now, tz)}`;
   return localClock(ev.interval.open, tz).date === localClock(now, tz).date ? `Today from ${fmtTime(ev.interval.open, tz)}` : null;
 }
 
