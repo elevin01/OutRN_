@@ -63,14 +63,16 @@ export const ESSEX: GuideVenue[] = [
     lat: 40.7195, lon: -73.9897, pin: "Booth Beacon, 121 Orchard St",
     url: "https://www.autophoto.org/on-the-record",
     sources: ["https://www.autophoto.org/newyork", "https://boothbeacon.org/booth/autophoto-new-york-usa"],
-    hours: "Tu-Su 12:00-22:00", through: "2026-12-23", admission: "walk_in",
+    // Dec 18. The gallery lists regular hours and free entry, with no holiday schedule or booth inventory.
+    hours: "Tu-Su 12:00-22:00, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
+    through: "2026-12-30", admission: "walk_in",
     suggestedMinimum: 20, typical: 30, price: { free: true },
     tipBudget: { perPerson: 20, alternatives: [{
       perPerson: 0, text: "Browse the free show at 121 Orchard. Pick an album cover for each other, then listen to vintage recorded letters.",
       solo: "Listen to vintage voice letters at 121 Orchard. Find a musician’s photo strip you’d use as an album cover. Free entry.",
     }] },
-    tip: "See musicians’ photo strips for free at 121 Orchard. For $20, record a two-minute duet on vinyl in a 1950s booth.",
-    solo: "Browse album art for free at 121 Orchard. Record a two-minute letter to your future self on vinyl for $20.",
+    tip: "See musicians’ photo strips free at 121 Orchard. Ask about a $20 vinyl recording, up to two minutes in a 1950s booth.",
+    solo: "Browse album art free at 121 Orchard. Ask about recording a note to your future self on vinyl. $20 for up to two minutes.",
   },
   {
     key: "holographic_studios", area: "les", name: "Holographic Studios NYC", category: "gallery",

@@ -179,8 +179,11 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     lat: 40.7164085, lon: -73.9912406, pin: "LES capture, OpenStreetMap node 13095285102",
     url: "https://www.sweetpicklebooks.com/about/",
     sources: ["https://www.openstreetmap.org/node/13095285102"],
-    hours: "Mo-Sa 10:00-21:00; Su 10:00-20:00", through: "2026-12-23", admission: "walk_in",
+    // Dec 18. In-store donations are still limited to Tuesdays and Wednesdays.
+    hours: "Mo-Sa 10:00-21:00; Su 10:00-20:00, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
+    through: "2026-12-30", admission: "walk_in",
     tipDays: [2, 3],
     tip: "Browse the used shelves at 47 Orchard. On Tuesdays and Wednesdays, bring a book or record to trade for pickles.",
+    solo: "Look for a book with a handwritten dedication at 47 Orchard. On Tue or Wed, swap a book or record for pickles.",
   },
 ];
