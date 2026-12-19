@@ -65,7 +65,8 @@ describe.skipIf(!available)("local guide replay", () => {
   }, 30_000);
 
   it("guards a separately listed venue without restoring expired guide details or restricting a replacement tenant", async () => {
-    const v = GUIDE.find((g) => g.requiresGroup)!;
+    // Only the White Plains guide was replayed above. Other areas can require groups too.
+    const v = GUIDE.find((g) => g.area === "white_plains" && g.requiresGroup)!;
     const after = new Date("2027-02-01T18:00:00Z");
     const { id } = (await db.query<{id: string}>(`select id from venues where canonical_name = $1`, [v.name])).rows[0]!;
     const publish = async (name: string) => {
