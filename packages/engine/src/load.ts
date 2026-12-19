@@ -67,7 +67,13 @@ function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, F
 function applyShowWarnings(rows: OccRow[], venues: Map<string, VenueRow>, checks: Map<string, string>): void {
   type Warnings = Map<string, "cancelled" | "sold_out">;
   const warnings = new Map<string, Warnings>();
-  const key = (o: OccRow) => Math.floor(+o.start_at / 60_000) + "|" + matchKey(withoutStatusLabel(o.title));
+  // matchKey drops non-Latin letters. Preserve those names rather than
+  // treating unrelated titles (including mixed-script titles) as identical.
+  const identity = (value: string) => {
+    const plain = value.normalize("NFKD").replace(/\p{M}/gu, "");
+    return /[\p{L}\p{N}]/u.test(plain.replace(/[a-z0-9]/gi, "")) ? value : matchKey(value) || value;
+  };
+  const key = (o: OccRow) => Math.floor(+o.start_at / 60_000) + "|" + identity(withoutStatusLabel(o.title));
   for (const o of rows) {
     const check = checks.get(o.id);
     const status = o.status === "cancelled" || check === "cancelled" ? "cancelled"
@@ -86,9 +92,9 @@ function applyShowWarnings(rows: OccRow[], venues: Map<string, VenueRow>, checks
     const hosts = warnings.get(show);
     if (!hosts) continue;
     const v = venues.get(o.venue_id)!;
-    const name = matchKey(v.canonical_name);
-    if (!name || show.endsWith("|")) continue;
-    const group = show + "|" + name;
+    const name = identity(v.canonical_name);
+    if (!name) continue;
+    const group = JSON.stringify([show, name]);
     const entry = groups.get(group) ?? { hosts, pins: new Map<string, VenueRow>() };
     entry.pins.set(v.id, v);
     groups.set(group, entry);

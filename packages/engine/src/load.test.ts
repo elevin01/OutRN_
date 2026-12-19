@@ -51,9 +51,15 @@ describe("duplicate show updates", () => {
     const rows = () => [listing("guide", "site"), listing("feed", "hall"), listing("duplicate", "hall")];
     expect(await statuses(rows(), [warning("feed", "sold_out", new Date(+now + 1))]))
       .toEqual({ guide: "sold_out", feed: "sold_out", duplicate: "sold_out" });
-    for (const update of [warning("feed", "cancelled", now), warning("feed", "confirmed")]) {
+    for (const update of [warning("feed", "cancelled", now), warning("feed", "confirmed"), { ...warning("feed", "sold_out"), conflict: true }]) {
       expect(await statuses(rows(), [update])).toEqual({ guide: "scheduled", feed: "scheduled", duplicate: "scheduled" });
     }
+  });
+
+  it("does not collapse different titles when name normalization drops their script", async () => {
+    const shows = [listing("feed", "hall", "cancelled", "京剧"), listing("other", "hall", "scheduled", "书法"),
+      listing("guide", "site", "scheduled", "京剧")];
+    expect(await statuses(shows)).toEqual({ feed: "cancelled", other: "scheduled", guide: "cancelled" });
   });
 
   it("requires an unambiguous nearby site and venue pair, with matching names, show and minute", async () => {
