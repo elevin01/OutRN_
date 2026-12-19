@@ -173,7 +173,8 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
   if (Object.keys(skipped).length) log(`left out: ${Object.entries(skipped).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   // Every page read is the area's whole listing, even an empty one (the API said there are none, not
   // that it failed: a failure throws above). A replay saved for another area holds that area's only.
-  const complete = capture.complete && capture.area === area.slug;
+  const sameArea = capture.area === area.slug;
+  const complete = capture.complete && sameArea;
   // And the other's copy of an adults-only event, listed before this one, gives way to it in the same
   // transaction: it says nothing of age (SeatGeek never does), so a party with a minor would see it.
   const adultsOnly = events.filter((e) => e.minAge !== undefined).map((e) => `${source}:${e.id}`);
@@ -187,6 +188,8 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
     for (const o of mine.rows) copies.push(...(await otherListings(tx, source, o.venue_id, o.title, o.start_at)));
     if (copies.length) await tx.query(`update occurrences set status = 'withdrawn', updated_at = now() where id = any($1::uuid[]) and status in ('scheduled', 'sold_out')`, [copies]);
   };
-  const s = await ingestEvents(db, { source, events }, { areaSlug: area.slug, now, actor: source, complete, afterWrite, replay: opts.fromFile !== undefined });
+  const s = await ingestEvents(db, { source, events }, {
+    areaSlug: area.slug, now, actor: source, complete, trackListings: sameArea, afterWrite, replay: opts.fromFile !== undefined,
+  });
   return { ...s, read: capture.events.length, skipped };
 }

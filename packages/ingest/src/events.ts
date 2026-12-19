@@ -203,6 +203,8 @@ export interface IngestEventsOptions {
    * one that has not ended and that no area lists any more is withdrawn.
    */
   complete?: boolean;
+  /** Record what a partial area read did see, without withdrawing what it missed. */
+  trackListings?: boolean;
   /** Calendar feeds share one source. Track all observations, retire only within a feed's complete read. */
   calendarCoverage?: { feeds: string[]; until: Date; fetchedAt: Date };
   /**
@@ -296,13 +298,15 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         summary.written++;
       }
-      if (opts.complete || coverage) {
+      if (opts.complete || opts.trackListings || coverage) {
         // Track partial reads too, so a later full read can retire these observations.
         await tx.query(
           `insert into event_listings (source_id, area_id, occurrence_id, run_id, seen_at) select $1, $2, o, $4, $5 from unnest($3::uuid[]) o
            on conflict (source_id, area_id, occurrence_id) do update set run_id = excluded.run_id, seen_at = excluded.seen_at`,
           [source, area.id, occurrences, runId, observedAt],
         );
+      }
+      if (opts.complete || coverage) {
         // Calendar recurrence keys are calendars:<feed-id>/<hash>. A refusal or cap on another
         // host must neither erase that host's shows nor keep a removed event here alive forever.
         const rejected = new Set(summary.rejected.map((r) => r.id?.split("/")[0]));
