@@ -207,6 +207,8 @@ describe.skipIf(!available)("the refresh loop and the sources' own runs", () => 
   });
 
   it("a keyed API's failure reaches neither the job's error nor the refresh log with its key", async () => {
+    // Previous scenarios completed films; this scenario must exercise a fresh attempt.
+    await db.query("delete from refresh_state where job in ('ticketmaster', 'seatgeek', 'films')");
     const KEY = "synthetic-review-secret-69";
     const lines: string[] = [];
     for (const [id, env] of [["ticketmaster", { TICKETMASTER_API_KEY: KEY }], ["seatgeek", { SEATGEEK_CLIENT_ID: KEY }], ["films", { TMDB_API_KEY: KEY }]] as const) {
