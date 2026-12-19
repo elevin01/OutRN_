@@ -151,6 +151,26 @@ describe("guide ideas under a per-person cap", () => {
     for (const time of ["06:00", "16:30", "18:00"]) expect(walk(time)).toBeNull();
   });
 
+  it("fits a family walk into PLAY’s own hours even when the mall is open longer", () => {
+    const play = venue("play_at_the_westchester");
+    const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
+    function walk(start: string, family = true) {
+      const at = new Date("2026-12-" + start + ":00-05:00");
+      const ctx: RequestContext = { origin: { lat: 41.032, lon: -73.760 }, now: at, timezone, mode: "walk",
+        company: family ? "family" : "alone", ...(family && { youngestAge: 4 }),
+        budget: "free", windowMinutes: 60, backBy: new Date(+at + 3_600_000) };
+      const e = evaluateAll([play], ctx, new Map([[play.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    for (const time of ["19T09:00", "20T10:15", "20T18:10", "21T20:10"]) expect(walk(time), time).toBeNull();
+    const visit = walk("20T13:00");
+    expect(visit).toMatchObject({ status: "ready", price: { kind: "free" }, timing: { closesAt: null } });
+    expect(visit?.copy.sentence).toContain("lighted tile table");
+    expect(walk("20T17:15")?.timing.finishBy).toBe("2026-12-20T23:00:00.000Z");
+    expect(walk("20T13:00", false)).toBeNull();
+  });
+
   it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
     const plaza = venue("ridge_hill_park_plaza");
     const park: CategoryPolicy = { category: "park", minUsefulMinutes: 45, admissionBufferMinutes: 5,

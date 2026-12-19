@@ -33,12 +33,15 @@ export const QUICK_GUIDE: GuideVenue[] = [
     url: "https://www.simon.com/mall/the-westchester/stores/play",
     sources: [
       "https://www.simon.com/mall/the-westchester/hours",
-      "https://mommypoppins.com/westchester-kids/free-activities/visiting-play-the-new-indoor-spot-at-the-westchester-mall",
+      "https://www.simon.com/mall/the-westchester/about",
+      "https://mommypoppins.com/westchester-kids/summer-activities/heat-wave-hot-list-24-cool-things-to-do-in-westchester-and-the",
       "https://maps.roadtrippers.com/us/white-plains-ny/shopping/savor-westchester",
     ],
-    hours: "Tu-Fr 10:00-21:00; Sa 09:00-21:00; Su 10:00-19:00; Mo 09:00-21:00",
+    // Dec 18 check. PLAY lists its own hours. Holiday shopping hours extend beyond them.
+    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 12:00-18:00" +
+      ", 2026 Dec 19 09:00-10:00 unknown, 2026 Dec 20 10:00-12:00,18:00-19:00 unknown, 2026 Dec 21 09:00-10:00,20:00-21:00 unknown",
     through: "2026-12-21", admission: "walk_in", familyOnly: true,
     suggestedMinimum: 15, typical: 25, price: { free: true },
-    tip: "Take little kids to the play area on level 4 in Savor Food Hall. Look for the floor piano. Garage parking costs extra.",
+    tip: "Build a tower at the lighted tile table or try soft play for babies. Savor Food Hall, level 4. Garage parking is $5.",
   },
 ];
