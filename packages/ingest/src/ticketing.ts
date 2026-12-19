@@ -100,7 +100,7 @@ function sameShow(a: string, b: string): boolean {
 async function otherListings(q: Queryable, source: TicketingSource, venueId: string, title: string, start: string | Date): Promise<string[]> {
   const other = source === "ticketmaster" ? "seatgeek" : "ticketmaster";
   const r = await q.query<{ id: string; title: string }>(
-    `select id, title from occurrences where venue_id = $1 and recurrence_key like $2 and status not in ('withdrawn', 'ended')
+    `select id, title from occurrences where venue_id = $1 and recurrence_key like $2 and status in ('scheduled', 'sold_out')
         and start_at between $3::timestamptz - make_interval(mins => $4) and $3::timestamptz + make_interval(mins => $4)`,
     [venueId, `${other}:%`, start, SAME_EVENT_MINUTES],
   );
@@ -154,7 +154,12 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
   const skip = (k: TicketingSkip) => (skipped[k] = (skipped[k] ?? 0) + 1);
   const memo = new Map<string, Awaited<ReturnType<typeof placeOf>>>();
   const events: EventInput[] = [];
+  // A cancellation is evidence for the loader's exact show match, never a reason to
+  // suppress another set within the looser 30-minute duplicate window. Pages may overlap.
+  const cancelled = new Set(capture.events.filter((e) => e.status === "cancelled").map((e) => e.id));
+  const shadowed: { key: string; venue: string; start: string }[] = [];
   for (const e of capture.events) {
+    if (e.status === "scheduled" && cancelled.has(e.id)) continue;
     const at = { lat: e.venue.lat, lon: e.venue.lon };
     const placed = await placeOf(db, [e.venue.name, ...(e.venue.address ? [e.venue.address] : [])], at, VENUE_MATCH_M, memo);
     if (placed && placed.area !== area.slug) {
@@ -164,7 +169,8 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
     }
     // Never one the API says is for adults: the other's listing (SeatGeek says nothing of age) must
     // not stand in for the one that carries the limit.
-    if (placed && !e.adultsOnly && (await otherListings(db, source, placed.venueId, e.title, e.start)).length) {
+    if (placed && e.status === "scheduled" && !e.adultsOnly && (await otherListings(db, source, placed.venueId, e.title, e.start)).length) {
+      shadowed.push({ key: `${source}:${e.id}`, venue: placed.venueId, start: e.start });
       skip("listed_by_other");
       continue;
     }
@@ -176,8 +182,22 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
   const complete = capture.complete && capture.area === area.slug;
   // And the other's copy of an adults-only event, listed before this one, gives way to it in the same
   // transaction: it says nothing of age (SeatGeek never does), so a party with a minor would see it.
-  const adultsOnly = events.filter((e) => e.minAge !== undefined).map((e) => `${source}:${e.id}`);
+  const adultsOnly = events.filter((e) => e.minAge !== undefined && e.status !== "cancelled").map((e) => `${source}:${e.id}`);
   const afterWrite = async (tx: Queryable, written: readonly WrittenEvent[]) => {
+    // A provider has explicitly relisted its own cancelled ID. When another listing
+    // already represents it, retire the warning without reviving an age-less copy.
+    // A moved performance is not confirmation of the original time or location.
+    if (shadowed.length) {
+      await tx.query(
+        `update occurrences o set status = 'withdrawn', updated_at = now()
+           from unnest($1::text[], $2::uuid[], $3::timestamptz[]) as corrected(key, venue, starts)
+          where o.recurrence_key = corrected.key and o.status = 'cancelled' and o.venue_id = corrected.venue
+            and date_trunc('minute', o.start_at) = date_trunc('minute', corrected.starts)
+            and not exists (select 1 from facts f where f.subject_kind = 'occurrence' and f.subject_id = o.id
+              and f.source_id = $4 and f.superseded_at is null and f.fetched_at > $5)`,
+        [shadowed.map((s) => s.key), shadowed.map((s) => s.venue), shadowed.map((s) => s.start), source, capture.fetchedAt],
+      );
+    }
     if (!adultsOnly.length) return;
     const mine = await tx.query<{ venue_id: string; title: string; start_at: Date }>(
       `select venue_id, title, start_at from occurrences where id = any($1::uuid[]) and recurrence_key = any($2::text[])`,
