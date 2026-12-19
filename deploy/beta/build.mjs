@@ -23,7 +23,7 @@ async function pack(name,source,config){
 // Seed a best-effort snapshot so the first search need not wait for a scheduled run.
 await pack('seed',`export {update} from './feeds.mjs';`,'{}');
 const seed=[];
-if(process.env.NETLIFY==='true'){
+if(process.env.NETLIFY==='true' || process.env.OUTRN_CHECK_FEEDS==='true'){
   const {update}=await import('./bundles/seed.mjs');
   await Promise.race([update(async row=>seed.push(row)),new Promise(done=>setTimeout(done,45000).unref())]);
 }
@@ -65,4 +65,21 @@ assert.equal(areas.status,200);
 assert.equal((await areas.json()).defaultAreaId,'yonkers');
 const {default:refresh}=await import('./output/refresh.mjs');
 assert.equal(typeof refresh,'function');
-console.log('Beta bundle OK. Complete feed snapshots:',seed.map(f=>f.id));
+const health=await serve(new Request('https://example.org/v1/coverage'));
+assert.equal(health.status,200);
+const status=await health.json();
+console.log('Feed check',JSON.stringify({venues:status.venues,nextDay:status.eventsNext24h,feeds:seed.map(f=>[f.id,f.events.length])}));
+for (const eventsOnly of [false,true]){
+  const query=await serve(new Request('https://example.org/v1/recommendations',{
+    method:'POST',body:JSON.stringify({areaId:'yonkers',windowMinutes:180,eventsOnly})
+  }));
+  assert.equal(query.status,200);
+  const page=await query.json();
+  console.log('Yonkers current search',eventsOnly?'events':'general',JSON.stringify(page.items.map(i=>i.name)));
+  if (page.page.nextCursor) {
+    const more=await serve(new Request('https://example.org/v1/recommendations',{
+      method:'POST',body:JSON.stringify({cursor:page.page.nextCursor})
+    }));
+    assert.equal(more.status,200);
+  }
+}

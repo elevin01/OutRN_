@@ -25,7 +25,7 @@ export async function update(save, now=new Date()) {
   const until=new Date(+now+14*86400000);
   const jobs=sources.map(async feed=>{
     const data=await readCalendar(feed,{timeZone:timezone,from:now,until,robots:new Map()});
-    if(data.status!=='ok'||!data.complete) return;
+    if(data.status!=='ok'||!data.complete) { console.warn('Incomplete source',feed.id,data.status,data.pages); return; }
     const events=data.events.map(e=>program(feed,e,now,until)).filter(Boolean);
     await save({id:feed.id,source:'calendars',time:+now,events});
   });
@@ -35,5 +35,9 @@ export async function update(save, now=new Date()) {
     const {events}=nycParksEvents(capture.rows,{center:{lat:40.835,lon:-73.9},radiusM:35000,timezone},now);
     await save({id:'nyc-parks',source:'nyc_parks',time:+now,events});
   })());
-  return Promise.allSettled(jobs);
+  const results=await Promise.allSettled(jobs);
+  results.forEach((result,i)=>{
+    if(result.status==='rejected') console.warn('Read unavailable',sources[i]?.id??'nyc-parks',result.reason?.name);
+  });
+  return results;
 }
