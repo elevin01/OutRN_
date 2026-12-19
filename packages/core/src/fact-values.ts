@@ -53,6 +53,15 @@ const laneRates = z.object({
 }).strict();
 export type LaneRates = z.infer<typeof laneRates>;
 
+// One walk-in game per player including shoe rental, Sunday first.
+const gameRates = z.array(z.object({
+  cents: z.number().int().positive(),
+  change: z.object({
+    hour: z.number().int().min(1).max(23), cents: z.number().int().positive(),
+  }).strict().optional(),
+}).strict()).length(7);
+export type GameRates = z.infer<typeof gameRates>;
+
 // Published admission for a local, same-day entry window.
 const reducedAdmission = z.object({
   amount: z.number().positive(),
@@ -70,6 +79,7 @@ const price = z
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
     lane: laneRates.optional(),
+    gameRates: gameRates.optional(),
     /** Flat rental for a private room for one hour, with an exact two-way split in cents. */
     roomHour: z.number().positive().multipleOf(0.02).optional(),
     reducedAdmission: reducedAdmission.optional(),
@@ -88,6 +98,8 @@ const price = z
   .refine((p) => !p.reducedAdmission || (p.basis === "per_person" && p.currency === "USD" && !p.free && !p.unknown &&
     !p.forTwo && !p.lane && p.min !== undefined && p.reducedAdmission.amount < p.min &&
     (p.max === undefined || p.min === p.max)), "reduced admission needs a higher fixed per-person price")
+  .refine((p) => !p.gameRates || (p.unknown && !p.free && !p.lane && !p.roomHour && p.basis === "per_person" &&
+    p.currency === "USD" && p.min === undefined && p.max === undefined), "game rates need a start time before quoting per person")
   .refine((p) => !p.roomHour || (p.unknown && !p.free && !p.lane && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "room rates need a party size before quoting per person")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&

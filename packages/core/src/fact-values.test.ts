@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { validateFactValue } from "./fact-values.js";
 
 describe("fact value schemas", () => {
+  it("requires a full week of per-player game rates with no competing quote", () => {
+    const gameRates = Array(7).fill({ cents: 1798, change: { hour: 18, cents: 2298 } });
+    const price = { currency: "USD", basis: "per_person", unknown: true, gameRates };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { gameRates: gameRates.slice(1) }, { gameRates: Array(7).fill({ cents: 0 }) },
+      { gameRates: Array(7).fill({ cents: 1798, change: { hour: 24, cents: 2298 } }) },
+      { free: true }, { min: 10 }, { basis: "per_group" }, { roomHour: 50 },
+      { lane: { halfHourByDay: Array(7).fill(30), shoes: 5 } },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+
   it("keeps room rentals separate from fixed prices and bowling rates", () => {
     const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
     expect(validateFactValue("price", price)).toBeNull();

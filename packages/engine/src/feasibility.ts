@@ -1,5 +1,5 @@
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -572,7 +572,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; roomHour?: number; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
@@ -580,11 +580,20 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
     const amount = v.roomHour / players;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
-  if (!rates && !(v.lane && players) && !v.reducedAdmission) return;
+  if (!rates && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
   const lastClock = localClock(last, c.timezone);
+  if (v.gameRates) {
+    // After midnight the posted weekday may refer to the prior business day.
+    if (firstClock.date !== lastClock.date || firstClock.hour < 6 || (p.validUntil && last >= p.validUntil)) return;
+    const day = v.gameRates[firstClock.weekday]!;
+    const rate = (hour: number) => (day.change && hour >= day.change.hour ? day.change.cents : day.cents) / 100;
+    const firstRate = rate(firstClock.hour);
+    const lastRate = rate(lastClock.hour);
+    return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(firstRate, lastRate), max: Math.max(firstRate, lastRate) } };
+  }
   if (v.reducedAdmission) {
     // Only quote the discount when every feasible entry time qualifies.
     // Don't promise a cheaper visit that requires waiting for a later slot.
