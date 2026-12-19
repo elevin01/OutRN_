@@ -39,6 +39,27 @@ await page.route('**/*',async route=>{
     body:'document.body.appendChild(document.createElement("iframe")).title="Test overlay"'});
   return route.fulfill({path:file}).catch(()=>route.abort());
 });
+async function checkVisibleIcons() {
+  // A loaded face alone won't catch a missing character or a control using the body font.
+  for(const [role,name,family,glyph] of [
+    ['button','Save activity','feather','\uF124'], // bookmark
+    ['tab','Every kind of place','material-community','\u{F018C}'], // compass-outline
+  ]) {
+    const control=page.getByRole(role,{name,exact:true});
+    const icon=control.getByText(glyph,{exact:true});
+    await icon.waitFor({state:'visible'});
+    const count=await page.evaluate(async name=>(await document.fonts.load('20px "'+name+'"')).length,family);
+    assert.ok(count>0,'Missing icon font: '+family);
+    assert.ok(await icon.evaluate((el,family)=>{
+      const style=getComputedStyle(el);
+      const box=el.getBoundingClientRect();
+      const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+      return style.fontFamily.split(',')[0].replace(/["']/g,'').trim()===family &&
+        el.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
+        el.closest('[role="button"],[role="tab"]')?.contains(hit);
+    },family),'Expected a visible '+family+' glyph in '+name);
+  }
+}
 try {
   // Fix both clocks so overnight CI also exercises real daytime inventory.
   const midday=new Date('2026-12-19T16:35:00Z');
@@ -56,10 +77,7 @@ try {
   assert.ok(searches[0].items.length>0);
   await page.waitForTimeout(1400);
   assert.equal(await page.locator('iframe[title="Test overlay"]').count(),0);
-  for(const family of ['feather','material-community']) {
-    const count=await page.evaluate(async name=>(await document.fonts.load('20px "'+name+'"')).length,family);
-    assert.ok(count>0,'Missing icon font: '+family);
-  }
+  await checkVisibleIcons();
   console.log('Mobile WebKit after setup', (await page.locator('body').innerText()).slice(0,350));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.goto(origin+'/');
@@ -67,6 +85,7 @@ try {
   const body=await page.locator('body').innerText();
   console.log('Mobile WebKit after relaunch',body.slice(0,350));
   assert.ok(body.trim() && !body.includes('Surprise me') && !body.includes('Try again'));
+  await checkVisibleIcons();
   assert.deepEqual(errors,[]);
 } catch(e) {
   console.log((await page.locator('body').innerText()).slice(0,450));
