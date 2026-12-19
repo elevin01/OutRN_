@@ -750,6 +750,19 @@ describe("feasibility: travel, deadlines, budget, access", () => {
     expect(e.timing!.usefulMinutes).toBeLessThan(60);
   });
 
+  it("does not promise a ticket budget that only covers one pass type", () => {
+    const price = { min: 23.90, max: 29.90, currency: "USD", basis: "per_person" };
+    const climb = venue({ category: "activity", admission: "ticket", price });
+    const quote = (budget: number) => one(climb, ctx("2026-12-20 14:00", 180, { budget, company: "family" }));
+    expect(quote(20).excludedBy).toBe("OVER_BUDGET");
+    expect(quote(25).unresolved).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+    expect(quote(25).reasons).not.toContain("FITS_BUDGET");
+    expect(quote(30).reasons).toContain("FITS_BUDGET");
+    expect(quote(30).class).toBe("check_first");
+    const meal = venue({ category: "restaurant", admission: "walk_in", price });
+    expect(one(meal, ctx("2026-12-20 14:00", 180, { budget: 25 })).reasons).toContain("FITS_BUDGET");
+  });
+
   it("strict budget with unknown price cannot be Ready; known price over budget is excluded", () => {
     const unknown = one(venue({ category: "restaurant", hours: "Mo-Su 11:00-23:00" }), ctx("2026-10-03 15:00", 180, { budget: 25 }));
     expect(unknown.class).toBe("check_first");
