@@ -520,6 +520,13 @@ describe("feasibility: fixed-start occurrences", () => {
       const { items, all } = recommend(pool, x, POLICIES);
       expect(merit(all[0]!)).toBe(merit(all[1]!));
       expect(items.map((e) => e.candidate.name)).toEqual(["Z early set"]);
+      // A delayed departure moves the wait home. It must not erase it
+      // when the shortlist keeps only one performance per venue.
+      const walkIns = pool.map(c => ({ ...c, facts: { ...c.facts, admission: {
+        value: { requirement: "walk_in" }, confidence: 1, independentSources: 1,
+        evidenceClass: "published" as const, validUntil: null,
+      } } }));
+      expect(recommend(walkIns, x, POLICIES).items.map(e => e.candidate.name)).toEqual(["Z early set"]);
     }
   });
 });
