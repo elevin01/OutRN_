@@ -58,6 +58,26 @@ const scenarios = [
 ];
 
 describe.skipIf(!available)("December local plans with a round trip", () => {
+  it("fits an Emelin matinee from southern White Plains only with time to drive back and a ticket budget", async () => {
+    const at = async (minutes: number, maxCents: number) => {
+      const now = new Date("2026-12-20T12:45:00-05:00");
+      const request = RecommendationRequest.parse({
+        areaId: "white_plains", origin: { lat: 41.013, lon: -73.756 }, travelMode: "drive",
+        windowMinutes: minutes, backBy: new Date(+now + minutes * 60_000).toISOString(),
+        company: "family", youngestAge: 9, eventsOnly: true, taste: [{ interest: "theatre", weight: 1 }],
+        budget: { kind: "max", maxCents, currency: "USD" },
+      });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find(item => item.name === "Nutcracker Dream");
+    };
+    expect(await at(180, 6000)).toMatchObject({
+      status: "check_first", callToAction: "book", price: { kind: "paid", minCents: 3000 },
+      event: { startsAt: "2026-12-20T18:30:00.000Z", endsAt: "2026-12-20T20:00:00.000Z" },
+    });
+    expect(await at(180, 2900)).toBeUndefined();
+    expect(await at(135, 6000)).toBeUndefined();
+  });
+
   it("offers the registered Yonkers class only when the price, arrival and round trip fit", async () => {
     const yoga = async (time: string, minutes: number, maxCents: number) => {
       const now = new Date(`2026-12-20T${time}:00-05:00`);
