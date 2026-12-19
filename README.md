@@ -209,8 +209,24 @@ theirs first, each site on its own fetch interval. `pnpm real` starts it beside 
 `[refresh]`; `REFRESH=0` leaves it off). A job runs only while its source is switched on in
 `source_policies` and what it needs from the environment is set; one that can't run is said once and
 skipped. A failure is tried again in 30 minutes and stops nothing else. A restart picks up from the
-run log: a job that ran an hour ago is not run again. `--once` runs what is due and exits (for cron),
+per-job checkpoint in Postgres. Overlapping workers claim each job once and renew a ten-minute lease while running. `--once` runs what is due and exits (for cron),
 `--only nyc_parks,calendars` limits it, and `--list` shows the jobs.
+
+**Checking the worker**. Apply migrations with `pnpm db:migrate` against the database the API uses.
+Run `pnpm outrn refresh --status` for job times, missing keys, failures and area coverage.
+`pnpm outrn refresh --health` exits nonzero for a missing, failed, abandoned or overdue job.
+Disabled jobs appear separately. A successful run means the job finished, including any partial
+results, and cannot guarantee coverage. Check the per-area counts and source run logs.
+Automatic discovery includes venues with published hours but missing phone, price or menu
+information. Successful automatic site reads are due again within a day. Refusals, host quotas
+and robots rules still apply. The local guide expires on its stated dates.
+
+For the Compose database, run `docker compose run --rm app migrate` after building the new image.
+Once populated, start the independent worker with `docker compose up -d --build refresh`.
+Use `docker compose exec refresh node packages/cli/dist/main.js refresh --status` to inspect it.
+Alternatively run `pnpm outrn refresh --once` every five minutes from cron in the checkout
+with the API database configured. An always-on host is needed for continuous updates.
+The Compose database and the disposable local preview database are distinct.
 
 Recommendations are for right now, as they would be for someone there. The only database it
 touches is `outrn_real` on the local cluster, dropped and recreated each run; it takes no database

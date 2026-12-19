@@ -6,7 +6,7 @@ import pg from "pg";
 import { testDatabaseAvailable, reset } from "@outrn/db";
 import { FetchFailed } from "../../sources/src/fetch.js";
 import { refreshFilmPopularity } from "../src/films.js";
-import { calendarRefreshResult, nextDue, REFRESH_JOBS, RETRY_MINUTES, runRefresh, type RefreshJob } from "../src/refresh.js";
+import { calendarRefreshResult, nextDue, refreshHealth, venueCoverage, REFRESH_JOBS, RETRY_MINUTES, runRefresh, type RefreshJob } from "../src/refresh.js";
 import { ingestTicketedEvents } from "../src/ticketing.js";
 
 // Every request a live job would send: here, whatever the test says it answers.
@@ -118,6 +118,37 @@ describe.skipIf(!available)("the refresh loop", () => {
       jobs: [job("calendars", "calendars", async () => (ran.push("calendars"), "x"), { everyMinutes: 24 * 60 }), job("sites", "firstparty", async () => (ran.push("sites"), "x"), { everyMinutes: 180 })],
     });
     expect(ran).toEqual(["sites"]);
+  });
+
+  it("keeps independent checkpoints for the same source and retries across cron invocations", async () => {
+    let attempts = 0;
+    const jobs = [job("read_a", "nws", async () => {
+      if (++attempts === 1) throw new Error("not stored in job state");
+      return "read";
+    }), job("read_b", "nws", async () => "done")];
+    const run = (minutesLater: number) => runRefresh(db, { jobs, once: true, clock: () => new Date(+NOW + minutes(minutesLater)) });
+    expect((await run(0)).map((r) => r.outcome)).toEqual(["failed", "succeeded"]);
+    expect((await refreshHealth(db, jobs, NOW)).map((r) => r.state)).toEqual(["failed", "healthy"]);
+    expect(await run(5)).toEqual([]);
+    expect((await run(30)).map((r) => r.job)).toEqual(["read_a"]);
+    expect((await run(60)).map((r) => r.job)).toEqual(["read_b"]);
+    expect((await refreshHealth(db, jobs, new Date(+NOW + minutes(180)))).map((r) => r.state)).toEqual(["overdue", "overdue"]);
+    expect(await venueCoverage(db)).toBeInstanceOf(Array);
+  });
+
+  it("admits one worker per job and reclaims a crashed run after its lease expires", async () => {
+    let calls = 0;
+    const jobs = [job("shared", "nws", async () => { calls++; return "done"; })];
+    const run = () => runRefresh(db, { once: true, jobs, clock: () => NOW });
+    await Promise.all([run(), run(), run()]);
+    expect(calls).toBe(1);
+    await db.query("update refresh_state set next_due=$1, owner=gen_random_uuid(), lease_until=$2 where job='shared'", [NOW, new Date(+NOW + minutes(1))]);
+    expect(await run()).toEqual([]);
+    expect((await refreshHealth(db, jobs, NOW))[0]?.state).toBe("running");
+    await db.query("update refresh_state set lease_until=$1 where job='shared'", [NOW]);
+    expect((await refreshHealth(db, jobs, NOW))[0]?.state).toBe("abandoned");
+    await run();
+    expect(calls).toBe(2);
   });
 
   it("in a loop: a failed job is tried again after the retry, a done one waits for its cadence, and it stops when asked", async () => {

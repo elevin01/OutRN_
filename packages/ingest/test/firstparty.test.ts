@@ -122,6 +122,11 @@ describe.skipIf(!available)("venues' own websites", () => {
     const reason = async (name: string) => (await db.query<{ reason: string }>(`select reason from firstparty_sites where venue_id = $1`, [await venueId(name)])).rows[0]?.reason;
     expect(await reason("Delancey Playhouse")).toBe("auto: its own website lists its events");
     expect(await reason("Orchard Museum")).toBe("auto: its own website lists its events");
+    // The hourly detail pass is wider than the manual missing-hours sweep.
+    await discoverSites(db, { areaSlug: "les", includeDetails: true });
+    expect(await reason("Ludlow Kitchen")).toBe("auto: missing venue details");
+    expect(await siteOf("Broome Kitchen")).toBeUndefined();
+    await db.query("delete from firstparty_sites where reason = 'auto: missing venue details'");
     // The fixture's other sites (its made-up domains) aren't read in these tests.
     await db.query(`delete from firstparty_sites where url like '%.example%'`);
   });

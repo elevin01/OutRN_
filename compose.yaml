@@ -28,6 +28,30 @@ services:
       db:
         condition: service_healthy
 
+  # Independent of Expo and the web process. Start after migrating and loading the database.
+  refresh:
+    profiles: ["refresh"]
+    build:
+      context: .
+    command: ["refresh"]
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgres://outrn:outrn@db:5432/outrn
+      OUTRN_USER_AGENT: "${OUTRN_USER_AGENT:-outrn-container (contact: local@example.invalid)}"
+      TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY:-}
+      SEATGEEK_CLIENT_ID: ${SEATGEEK_CLIENT_ID:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "packages/cli/dist/main.js", "refresh", "--health"]
+      interval: 5m
+      timeout: 30s
+      start_period: 10m
+      retries: 2
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build:
       context: .
