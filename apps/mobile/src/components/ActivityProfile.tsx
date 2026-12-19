@@ -45,6 +45,7 @@ export function ActivityProfile({
   onSave,
   onMaps,
   onNext,
+  atEnd,
   status,
   scout,
   onStart,
@@ -71,6 +72,7 @@ export function ActivityProfile({
   onSave: () => void;
   onMaps: () => void;
   onNext?: () => void;
+  atEnd?: boolean;
   status?: string;
   scout?: ReactNode;
   onStart?: () => void;
@@ -335,9 +337,9 @@ export function ActivityProfile({
           />
           {onNext && (
             <Rail
-              name="arrow-right"
-              label="Next"
-              accessibilityLabel="Next activity"
+              name={atEnd ? "shuffle" : "arrow-right"}
+              label={atEnd ? "More" : "Next"}
+              accessibilityLabel={atEnd ? "Try something else" : "Next activity"}
               onPress={onNext}
             />
           )}
