@@ -14,6 +14,7 @@ export function LiveMaps({ listings }: { listings: Listing[] }) {
   return (
     <View style={styles.group}>
       <Copy style={styles.title}>Live venue listings</Copy>
+      <Copy style={styles.caption}>Loads from Apple or Google, which sees this device’s IP address and this place.</Copy>
       <View style={styles.row}>
         {listings.map((listing) => (
           <View style={styles.choice} key={listing.id}>
@@ -76,4 +77,5 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.surface },
   bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12 },
   notice: { padding: 16, color: colors.muted },
+  caption: { color: colors.muted, fontSize: 13 },
 });

@@ -10,6 +10,7 @@ export function LiveMaps({ listings }: { listings: Listing[] }) {
   return (
     <section className="detail-panel">
       <h2>Live venue listings</h2>
+      <p className="fact-detail">Loads from Apple or Google, which sees your IP address and this place.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         {listings.map((listing) => (
           <button type="button" key={listing.id} className="primary-button"

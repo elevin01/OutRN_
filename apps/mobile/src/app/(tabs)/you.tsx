@@ -81,6 +81,10 @@ export default function YouScreen() {
           An outing’s map loads from OpenStreetMap, which sees this device’s IP
           address and the map area around your start and the place.
         </Copy>
+        <Copy>
+          A live Apple Maps or Google Maps listing loads from that company when
+          you open one. It sees this device’s IP address and the place.
+        </Copy>
       </Panel>
       <Copy style={[s.muted, { fontSize: 13 }]}>
         Account sync and community reports are coming later. For now, check a
