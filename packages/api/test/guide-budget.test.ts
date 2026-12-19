@@ -130,6 +130,33 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(gallery, 20).text).toContain("$20");
   });
 
+  it("fits both Orchard Street stops on Wednesday evening and separates free entry from recording", () => {
+    const gallery = venue("autophoto_orchard");
+    const books = venue("sweet_pickle_books");
+    const policies = new Map<string, CategoryPolicy>([
+      ["gallery", { category: "gallery", minUsefulMinutes: 40, admissionBufferMinutes: 5,
+        kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: 30, activityType: "culture" }],
+      ["bookshop", { category: "bookshop", minUsefulMinutes: 30, admissionBufferMinutes: 5,
+        kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "browse" }],
+    ]);
+    function walk(c: Candidate, day: number, budget: number | "free" = 25, time = "20:00") {
+      const at = new Date(`2026-12-${day}T${time}:00-05:00`);
+      const ctx: RequestContext = { origin: { lat: 40.719, lon: -73.988 }, timezone, mode: "walk", company: "alone",
+        now: at, windowMinutes: 90, backBy: new Date(+at + 90 * 60_000), budget };
+      const e = evaluateAll([c], ctx, policies)[0]!;
+      return { e, item: e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx)) };
+    }
+    expect(walk(gallery, 30).item?.copy.sentence).toContain("up to two minutes");
+    expect(walk(gallery, 30, "free").item?.copy.sentence).toContain("album cover");
+    expect(walk(books, 30).item?.copy.sentence).toContain("pickles");
+    expect(walk(books, 26).e.reasons).not.toContain("OUTING_IDEA");
+    expect(walk(books, 27).item).toBeNull();
+    expect(walk(gallery, 28).item).toBeNull();
+    for (const c of [books, gallery]) {
+      for (const day of [24, 25, 31]) expect(walk(c, day, 25, "14:00").item).toBeNull();
+    }
+  });
+
   it("fits a free downtown Yonkers walk into confirmed daylight without claiming a sunset closing", () => {
     const park = venue("van_der_donck");
     const policy: CategoryPolicy = { category: "park", minUsefulMinutes: 45, admissionBufferMinutes: 5,
