@@ -13,6 +13,39 @@ const post = (body:unknown) => serve(new Request(origin+"recommendations?include
   {method:"POST",body:JSON.stringify(body)}));
 
 describe("unlisted phone pilot",()=>{
+  it("estimates the drive at the later departure hour and keeps earlier reachable rink sessions",async()=>{
+    const rink=async(time:string)=>{
+      const clock=()=>new Date("2026-12-19T"+time+"-05:00");
+      const run=handler(new Map(readPolicies()),async()=>[],clock);
+      const result=await run(new Request(origin+"recommendations",{method:"POST",
+        body:JSON.stringify({...plan,eventsOnly:true})}));
+      return RecommendationResponse.parse(await result.json()).items.find(i=>i.name.includes("synthetic rink"))!;
+    };
+    expect((await rink("13:30:00")).event!.startsAt).toBe("2026-12-19T19:00:00.000Z");
+    const later=await rink("15:50:00");
+    expect(later.event!.startsAt).toBe("2026-12-19T22:00:00.000Z");
+    expect(later.timing.leaveAt).toBe("2026-12-19T21:37:00.000Z");
+    expect((await rink("16:37:00")).id).toBe(later.id);
+  });
+  it("plans the noon White Plains gallery around the actual start", async()=>{
+    const find=async(time:string)=>{
+      const clock=()=>new Date("2026-12-19T"+time+"-05:00");
+      const run=handler(new Map(readPolicies()),async()=>[],clock);
+      const result=await run(new Request(origin+"recommendations",{method:"POST",
+        body:JSON.stringify({...plan,areaId:"white_plains",eventsOnly:true})}));
+      const page=RecommendationResponse.parse(await result.json());
+      return page.items.find(i=>i.name.includes("World Builders"))!;
+    };
+    const morning=await find("10:21:00");
+    expect(morning.event!.startsAt).toBe("2026-12-19T17:00:00.000Z");
+    expect(morning.timing.arriveAt).toBe(morning.event!.startsAt);
+    expect(Date.parse(morning.timing.leaveAt)).toBeGreaterThan(Date.parse("2026-12-19T16:20:00Z"));
+    expect(morning.plan.find(p=>p.kind==="leave")?.at).toBe(morning.timing.leaveAt);
+    expect(morning.copy.action).toBe("Leave later");
+    const midday=await find("12:05:00");
+    expect(midday.timing.leaveAt).toBe("2026-12-19T17:05:00.000Z");
+    expect(midday.copy.action).toBe("Go now");
+  });
   it("serves real guide activities, frozen pages and details with no calendar connection",async()=>{
     const a=AreasResponse.parse(await (await serve(new Request(origin+"areas"))).json());
     expect(a.defaultAreaId).toBe("yonkers");

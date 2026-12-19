@@ -23,7 +23,7 @@ describe("Now card highlight", () => {
     expect(cardHighlight(guide, zone, true)).toBeUndefined();
     const delayed = { ...guide, reasons: [...guide.reasons, reason("WAIT_FOR_OPENING", "opens at 11am")] };
     expect(cardHighlight(delayed, zone, true)).toBe("Opens at 11am");
-    expect(cardHighlight(show, zone, true, 0)).toBe("7:30 PM · Delancey Playhouse");
+    expect(cardHighlight(show, zone, true, 0)).toBe("Starts 7:30 PM · Delancey Playhouse");
   });
 
   it("shows the scheduled departure and opening ahead of the venue pitch without hiding booking or checks", () => {
@@ -116,7 +116,7 @@ describe("Now card highlight", () => {
 
   it("shows the venue and local start time without promising entry after the start", () => {
     const at = Date.parse(show.event!.startsAt);
-    expect(activityHighlight(show, zone, at - 1)).toBe("7:30 PM · Delancey Playhouse");
+    expect(activityHighlight(show, zone, at - 1)).toBe("Starts 7:30 PM · Delancey Playhouse");
     expect(activityHighlight(show, zone, at)).toBe("Started at 7:30 PM · Delancey Playhouse");
     expect(activityHighlight(show, "America/Los_Angeles", at + 1)).toBe("Started at 4:30 PM · Delancey Playhouse");
     expect(activityHighlight({ ...show, event: null }, zone, at)).toBe(show.placeName);

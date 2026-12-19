@@ -520,6 +520,13 @@ describe("feasibility: fixed-start occurrences", () => {
       const { items, all } = recommend(pool, x, POLICIES);
       expect(merit(all[0]!)).toBe(merit(all[1]!));
       expect(items.map((e) => e.candidate.name)).toEqual(["Z early set"]);
+      // A delayed departure moves the wait home. It must not erase it
+      // when the shortlist keeps only one performance per venue.
+      const walkIns = pool.map(c => ({ ...c, facts: { ...c.facts, admission: {
+        value: { requirement: "walk_in" }, confidence: 1, independentSources: 1,
+        evidenceClass: "published" as const, validUntil: null,
+      } } }));
+      expect(recommend(walkIns, x, POLICIES).items.map(e => e.candidate.name)).toEqual(["Z early set"]);
     }
   });
 });
@@ -2670,6 +2677,19 @@ describe("pop-ups: an event site is nothing but its events", () => {
     if (kinds) c.facts.event_kind = { value: { interests: kinds }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
     return c;
   };
+
+  it("keeps a later walk-in session but leads with a trip that can start now", () => {
+    const x = ctx("2026-10-03 19:30", 180);
+    const later = show("Evening art");
+    const early = one(later, x);
+    expect(early.timing!.arrival).toEqual(later.occurrence!.start);
+    expect(+early.timing!.departAt).toBe(+later.occurrence!.start - (early.timing!.travel.minutes + 5) * 60_000);
+    const cafe = venue({ id: "open", category: "cafe", hours: "24/7" });
+    const picks = recommend([later, cafe], x, POLICIES).items;
+    expect(picks.map(p=>p.candidate.id)).toEqual([cafe.id, later.id]);
+    const cutoff = { ...later, occurrence: { ...later.occurrence!, entryCutoff: new Date(+x.now + 12 * 60_000) } };
+    expect(one(cutoff, x).timing!.departAt).toEqual(x.now);
+  });
 
   it("lets you join a walk-in pop-up late, as you would a band on the lawn, but not a ticketed one", () => {
     const lawn = (admission: string) => {

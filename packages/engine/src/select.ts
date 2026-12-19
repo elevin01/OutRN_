@@ -613,6 +613,14 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
       return nearby?.length === 1 && nearby[0]!.entry.candidate.kind === "venue" ? ordered.indexOf(nearby[0]!.entry) : -1;
     });
   }
+  // Keep the chosen mix, but lead with a trip that can start now when a
+  // walk-in event would otherwise send the visitor out much later.
+  const lead = ordered[0];
+  if (lead?.candidate.kind === "occurrence" && lead.timing && lead.timing.departAt > ctx.now) {
+    const ready = ordered.slice(0, 3).findIndex(e =>
+      e.class === "ready" && standing(e) === "ready" && !!e.timing && +e.timing.departAt === +ctx.now);
+    if (ready > 0) ordered.unshift(...ordered.splice(ready, 1));
+  }
   return ordered;
 }
 
