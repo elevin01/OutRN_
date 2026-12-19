@@ -39,7 +39,8 @@
     "web": "pnpm --filter @outrn/contracts build && expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "export": "pnpm --filter @outrn/contracts build && expo export --clear && node scripts/check-demo-assets.mjs"
+    "export": "pnpm --filter @outrn/contracts build && expo export --clear && node scripts/check-demo-assets.mjs && node scripts/check-web.mjs",
+    "export:web": "pnpm --filter @outrn/contracts build && expo export --platform web --max-workers 1 && node scripts/check-demo-assets.mjs && node scripts/check-web.mjs"
   },
   "private": true
 }

@@ -60,7 +60,7 @@ services:
       <<: *client
       HOST: 0.0.0.0
       PORT: "4000"
-      OUTRN_WEB_ORIGINS: https://api.getoutrn.com
+      OUTRN_WEB_ORIGINS: https://app.getoutrn.com,https://api.getoutrn.com
       OUTRN_MAP_CARDS_ORIGIN: https://api.getoutrn.com
       OUTRN_GOOGLE_UI_KIT_BROWSER_KEY: ${OUTRN_GOOGLE_UI_KIT_BROWSER_KEY:-}
     healthcheck:
@@ -101,7 +101,9 @@ services:
 
   proxy:
     <<: *daemon
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: deploy/Web.Dockerfile
     depends_on:
       api:
         condition: service_healthy
@@ -109,7 +111,6 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - tls-data:/data
       - tls-config:/config
 

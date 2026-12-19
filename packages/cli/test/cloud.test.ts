@@ -14,6 +14,12 @@ function cloud(command: string, ready = "f", failure = "none") {
     const stub = `#!/bin/bash
 echo "$*" >> "$LOG"
 case "$*" in
+  *"app.getoutrn.com/manifest.webmanifest"*) echo '{"display":"standalone"}';;
+  *"app.getoutrn.com/"|*"app.getoutrn.com/saved") echo '/manifest.webmanifest /_expo/static/js/web/entry.js';;
+  *"api.getoutrn.com/v1/"*)
+    if [ "$FAIL" != cors ]; then echo 'Access-Control-Allow-Origin: https://app.getoutrn.com'; fi
+    echo 'Access-Control-Allow-Methods: GET,POST'
+    echo 'Access-Control-Allow-Headers: content-type';;
   *to_regclass*) echo "$READY";;
   *"select exists"*"slug='bronxville'"*) echo t;;
   *"select exists"*) echo f;;
@@ -35,6 +41,7 @@ describe("cloud backend lifecycle", () => {
     const { calls, code } = cloud("init");
     expect(code).toBe(0);
     expect(calls).toContain("-p outrn-cloud -f compose.cloud.yaml");
+    expect(calls).toMatch(/build app.*build proxy.*app migrate/s);
     expect(calls).toContain("deploy/import.mjs yonkers");
     expect(calls).not.toContain("deploy/import.mjs bronxville");
     expect(calls).toMatch(/areas launch les.*create table outrn_cloud.initialized.*--wait api.*up -d refresh catalog.*--force-recreate proxy/s);
@@ -57,6 +64,9 @@ describe("cloud backend lifecycle", () => {
     expect(code).toBe(1);
     expect(calls).toContain("refresh --catalog --health");
     expect(calls).toContain("https://api.getoutrn.com/v1/areas");
+    expect(calls).toContain("https://app.getoutrn.com/saved");
+    expect(calls).toContain("https://api.getoutrn.com/v1/recommendations");
+    expect(cloud("health", "t", "cors").code).not.toBe(0);
     expect(cloud("health").code).toBe(0);
     expect(cloud("backup").calls).toContain("pg_dump -Fc");
   });
