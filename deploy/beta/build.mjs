@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {mkdir} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
 import {readPolicies} from './policies.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
@@ -7,25 +7,28 @@ import assert from 'node:assert/strict';
 
 const cwd=fileURLToPath(new URL('.',import.meta.url));
 const dir=resolve(cwd,'output');
-await mkdir(dir,{recursive:true});
+const bundles=resolve(cwd,'bundles');
+await Promise.all([dir,bundles].map(d=>mkdir(d,{recursive:true})));
 const policies=readPolicies();
 const banner="import { createRequire as makeRequire } from 'node:module'; const require = makeRequire(import.meta.url);";
 async function pack(name,source,config){
   await build({
     stdin:{contents:source,resolveDir:cwd,loader:'js'}, bundle:true,format:'esm',platform:'node',
     target:'node22',conditions:['outrn-src'],external:['pg-native'],banner:{js:banner},
-    footer:{js:'export const config = '+config+';'},outfile:resolve(dir,name+'.mjs'),
+    outfile:resolve(bundles,name+'.mjs'),
   });
+  if(name!=='seed') await writeFile(resolve(dir,name+'.mjs'),
+    "import run from '../bundles/"+name+".mjs';\nexport default run;\nexport const config = "+config+";\n");
 }
 // Seed a best-effort snapshot so the first search need not wait for a scheduled run.
 await pack('seed',`export {update} from './feeds.mjs';`,'{}');
 const seed=[];
 if(process.env.NETLIFY==='true'){
-  const {update}=await import('./output/seed.mjs');
+  const {update}=await import('./bundles/seed.mjs');
   await Promise.race([update(async row=>seed.push(row)),new Promise(done=>setTimeout(done,45000).unref())]);
 }
 const {unlink}=await import('node:fs/promises');
-await unlink(resolve(dir,'seed.mjs'));
+await unlink(resolve(bundles,'seed.mjs'));
 const common=`import {getStore} from '@netlify/blobs';
 const store=()=>getStore("outrn-public-events");`;
 await pack('nearby',common+`
