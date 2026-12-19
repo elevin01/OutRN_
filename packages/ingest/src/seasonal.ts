@@ -9,7 +9,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
   if (area === "yonkers") {
     const start = fromLocal("2027-01-01", 630, ZONE);
     const end = fromLocal("2027-01-01", 780, ZONE);
-    return now >= end ? [] : [{
+    const hike: EventInput[] = now >= end ? [] : [{
       id: "saw-mill-first-day:2027-01-01", title: "Follow the buried Saw Mill River on a New Year’s Day hike",
       place: { name: "Philipse Manor Hall, 29 Warburton Ave", lat: 40.93556, lon: -73.89972 },
       start: start.toISOString(), end: end.toISOString(), kinds: ["outdoors"], outdoors: true,
@@ -17,6 +17,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
       evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
     }];
+    return [...hike, ...crossCounty(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -119,4 +120,31 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
 export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
   return [...seasonalEvents(now, area), ...localShows(now, area)]
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
+}
+
+
+/** Published hours are a sequence of 50-minute starts, not a continuous late-entry window. */
+function crossCounty(now: Date): EventInput[] {
+  const rows: EventInput[] = [];
+  for (const [days, first, close] of [
+    [["2026-12-19", "2026-12-26", "2027-01-02"], 13, 19],
+    [["2026-12-20", "2026-12-27", "2027-01-03"], 13, 18],
+    [["2026-12-21"], 14, 18],
+    [["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"], 12, 16],
+    [["2027-01-01"], 15, 19],
+  ] as const) for (const day of days) for (let hour = first; hour < close; hour++) {
+    const start = fromLocal(day, hour * 60, ZONE);
+    const end = new Date(+start + 50 * 60_000);
+    if (now >= end) continue;
+    rows.push({
+      id: "cross-rink:" + day + ":" + hour, start: start.toISOString(), end: end.toISOString(),
+      title: "Skate on Cross County’s pop-up synthetic rink",
+      place: { name: "Cross County Center, Center Court", lat: 40.92689, lon: -73.85303 },
+      url: "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
+      kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, admission: "walk_in",
+      tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
+      evidence: "Venue lists 50-minute sessions starting on the hour by the tree. No reservations. Weather cancellations possible.",
+    });
+  }
+  return rows;
 }
