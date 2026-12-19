@@ -38,10 +38,11 @@ await pack('nearby',common+`
   let cached;
   async function feeds(){
     if(cached && Date.now()<cached.until) return cached.rows;
+    const timeout=new Promise(done=>setTimeout(()=>done(null),3500).unref());
     const rows=(await Promise.all(ids.map(async id=>{
       const initial=seed.find(x=>x.id===id);
       try{
-        const value=await store().get(id,{type:'json'});
+        const value=await Promise.race([store().get(id,{type:'json'}),timeout]);
         if(value && (!initial || value.time>=initial.time)) return value;
       }catch { /* The build snapshot has the same 12-hour expiry. */ }
       return initial;
@@ -56,7 +57,17 @@ await pack('refresh',common+`
   export default async () => {
     process.env.OUTRN_USER_AGENT ??= "OutRN/0.1 (+https://getoutrn.com)";
     const saved=[];
-    await update(async row=>{await store().setJSON(row.id,row);saved.push(row.id)});
+    // Persist each complete feed immediately. Do not let a slow host exceed
+    // the scheduled function's 30-second ceiling or overwrite a later run.
+    const deadline=Date.now()+24000;
+    await Promise.race([
+      update(async row=>{
+        if(Date.now()>=deadline) return;
+        await store().setJSON(row.id,row);
+        saved.push(row.id);
+      }),
+      new Promise(done=>setTimeout(done,25000).unref()),
+    ]);
     console.log("Refreshed public feeds",saved);
     if(!saved.length) throw new Error("No complete calendar reads");
   };`, '{ schedule: "8 */4 * * *" }');

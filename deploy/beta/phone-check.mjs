@@ -4,6 +4,7 @@ import {webkit,devices} from 'playwright';
 import {resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
 import handle from './output/nearby.mjs';
+import {mock} from 'node:test';
 
 const origin='https://phone.example.invalid';
 const dist=resolve('apps/mobile/dist');
@@ -27,6 +28,10 @@ await page.route('**/*',async route=>{
   return route.fulfill({path:file}).catch(()=>route.abort());
 });
 try {
+  // Fix both clocks so overnight CI also exercises real daytime inventory.
+  const midday=new Date('2026-12-19T16:35:00Z');
+  mock.timers.enable({apis:['Date'],now:+midday});
+  await page.clock.setFixedTime(midday);
   page.setDefaultTimeout(18000);
   await page.goto(origin+'/');
   const tap=label=>page.getByText(label,{exact:true}).first().tap();
@@ -36,7 +41,7 @@ try {
   const answer=page.waitForResponse(r=>r.url().startsWith(origin+'/v1/recommendations'));
   await tap('Yonkers');
   assert.equal((await answer).status(),200);
-  assert.ok(Array.isArray(searches[0].items));
+  assert.ok(searches[0].items.length>0);
   await page.waitForTimeout(1400);
   console.log('Mobile WebKit after setup', (await page.locator('body').innerText()).slice(0,350));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -49,4 +54,4 @@ try {
 } catch(e) {
   console.log((await page.locator('body').innerText()).slice(0,450));
   throw e;
-} finally { await browser.close(); }
+} finally { mock.timers.reset(); await browser.close(); }
