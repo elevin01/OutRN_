@@ -63,6 +63,9 @@ services:
       # Set to require a bearer token on /ops/v1/*. Unset: ops routes are disabled (401). They are
       # open without a token only under NODE_ENV=development (`pnpm dev`), never in this container.
       OUTRN_OPS_TOKEN: ${OUTRN_OPS_TOKEN:-}
+      OUTRN_MAP_CARDS_ORIGIN: ${OUTRN_MAP_CARDS_ORIGIN:-}
+      OUTRN_APPLE_MAPKIT_JS_TOKEN: ${OUTRN_APPLE_MAPKIT_JS_TOKEN:-}
+      OUTRN_GOOGLE_UI_KIT_BROWSER_KEY: ${OUTRN_GOOGLE_UI_KIT_BROWSER_KEY:-}
       OUTRN_WEB_ORIGINS: http://localhost:3000
     ports:
       - "4000:4000"

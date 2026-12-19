@@ -555,3 +555,20 @@ that decision is open in the plan and must be made before production.
 See [mobile setup and scope](apps/mobile/README.md). Start with `pnpm api:mock` and
 `pnpm mobile:dev`; use `pnpm mobile:web` for a browser preview. All changes require a new branch
 and a pull request.
+
+### Optional live venue listings
+
+Set `OUTRN_MAP_CARDS_ORIGIN` to the public HTTPS origin that serves this API.
+Configure either a domain-restricted Apple MapKit JS token (`OUTRN_APPLE_MAPKIT_JS_TOKEN`)
+or a website-restricted Google Maps JavaScript API browser key with Places UI Kit enabled
+(`OUTRN_GOOGLE_UI_KIT_BROWSER_KEY`), or both. Both values are public in the corresponding
+HTML page. Never supply signing material or server keys. Review provider terms, disclosures,
+billing and hard quotas before enabling either browser integration. Restart the API.
+Blank credentials disable that provider. No mobile keys or refresh worker variables are needed.
+
+Open a venue in Expo or the web app and select a listing under **Live venue listings**.
+Only that provider receives the destination query and coordinates through its SDK.
+Compare the address for possible matches. The SDK displays available details with its own
+attribution. Nothing from these views is copied into the database, used to rank venues,
+or used to clear a warning. The regular source policy for Google Places ingestion stays off.
+Verify a known venue, a chain with several branches, no match, and a denied key on device.

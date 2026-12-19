@@ -4,6 +4,7 @@ process.env["TZ"] = "UTC";
 
 import { serve } from "@hono/node-server";
 import { getDb } from "@outrn/db";
+import { mapProviders } from "../http/live-maps.js";
 import { createApp, openOpsAllowed } from "../http/app.js";
 
 /** The real API: Postgres-backed. `pnpm api:dev` (watch) or `pnpm api:start`. */
@@ -14,6 +15,7 @@ const opsToken = process.env["OUTRN_OPS_TOKEN"] || undefined;
 const allowOpenOps = openOpsAllowed(process.env["NODE_ENV"]);
 const app = createApp({
   db: getDb,
+  providers: mapProviders(process.env),
   opsToken,
   allowOpenOps,
   corsOrigins: (process.env["OUTRN_WEB_ORIGINS"] ?? "http://localhost:3000,http://127.0.0.1:3000").split(",").map((s) => s.trim()).filter(Boolean),

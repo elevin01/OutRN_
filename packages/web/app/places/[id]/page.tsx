@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { PlaceDetails, TravelMode } from "@outrn/contracts";
 import { ApiProblem } from "../../../components/ApiProblem";
 import { CategoryIcon } from "../../../components/CategoryIcon";
+import { LiveMaps } from "../../../components/LiveMaps";
 import { PlacePhotos } from "../../../components/PlacePhotos";
 import { fallbackFor, photosFor } from "../../../lib/categories";
 import { api, ApiRequestError } from "../../../lib/api";
@@ -47,6 +48,7 @@ export default async function PlacePage({ params, searchParams }: { params: Prom
         </div>
         <a className="primary-button detail-map" href={maps} target="_blank" rel="noreferrer">Start directions <span>↗</span></a>
       </div>
+      {!!item.liveMaps?.length && <LiveMaps key={item.id} listings={item.liveMaps} />}
       <div className="detail-grid">
         <article className="detail-panel">
           <p className="eyebrow">What we know</p>
