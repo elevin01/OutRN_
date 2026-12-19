@@ -164,6 +164,7 @@ export const FACT_VALUE_SCHEMAS = {
     leadMinutes: z.number().int().min(1).max(120).optional(),
     familyOnly: z.literal(true).optional(),
     requiresGroup: z.literal(true).optional(),
+    requires21PlusGuest: z.literal(true).optional(),
     adultsFromHour: z.number().int().min(12).max(23).optional(),
   }).strict(),
   outing_tip: z.object({

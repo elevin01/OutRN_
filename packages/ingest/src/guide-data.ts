@@ -23,23 +23,28 @@ export const GUIDE: GuideVenue[] = [
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",
     url: "https://gutterbarbowl.com/lower-east-side",
     sources: ["https://gutterbarbowl.com/gutter-faq", "https://gutterbarbowl.com/les-party-info"],
-    hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00",
-    through: "2026-12-23", admission: "walk_in", adultsFromHour: 19,
+    // Dec 18. No holiday schedule. Exclude late Christmas service too. Facts expire before New Year's Eve.
+    hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
+    through: "2026-12-30", admission: "walk_in", adultsFromHour: 19, requires21PlusGuest: true,
     minimum: 30,
     price: { unknown: true, lane: { halfHourByDay: [42, 42, 42, 42, 50, 50, 50], shoes: 8 } },
-    date: "Split a half-hour lane and rent shoes for two. Check the wait at the desk. Bring physical ID. 21+ from 7pm.",
-    solo: "Ask the wait for a half-hour lane with shoe rental. Bring physical ID. 21+ from 7pm.",
-    tip: "Walk in for a lane, up to six. $42 Sun–Wed or $50 Thu–Sat per half hour, plus $8 shoes each. Physical ID. 21+ from 7pm.",
+    date: "Split a half-hour lane and rent shoes. Check the wait. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
+    solo: "Ask the wait for a half-hour lane with shoe rental. Solo bowlers must be 21+. Bring physical ID.",
+    tip: "Half-hour lane $42 Sun–Wed, $50 Thu–Sat. Shoes $8 each. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
   },
   {
     key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "billiards",
     lat: 40.7188557, lon: -73.9883675, pin: "LES capture, OpenStreetMap node 11918630622",
     url: "https://www.sourmousenyc.com/play", sources: ["https://www.sourmousenyc.com/contact"],
-    hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00",
-    through: "2026-12-23", admission: "walk_in", adultsFromHour: 20,
-    solo: "Practice a solo rack. Call 973-951-4145 about minimums. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. 21+ after 8pm.",
-    date: "Try one-on-one pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for other rates. 21+ after 8pm.",
-    tip: "Try a race to three at pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for rates. 21+ after 8pm.",
+    // Dec 18. The games page gives the stricter 8 pm cutoff. The footer only mentions Thu–Sat.
+    hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
+    through: "2026-12-30", admission: "walk_in", adultsFromHour: 20,
+    solo: "Practice a solo rack. Call 973-951-4145 about minimums. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. 21+ after 8pm.",
+    date: "Try one-on-one pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 for other rates. 21+ after 8pm.",
+    friends: "Rotate partners at pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 about waits. 21+ after 8pm.",
+    tip: "Try a race to three at pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 for rates. 21+ after 8pm.",
   },
   {
     key: "monster_mini_golf_yonkers",

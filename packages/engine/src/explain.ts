@@ -240,7 +240,13 @@ export function caveatNotes(e: Evaluation): Note[] {
   const age = ageLimitOf(e.candidate)?.minAge ?? 0;
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
+  const entry = e.candidate.facts.entry_rules;
+  const needsAdult = entry?.evidenceClass === "published" && (entry.value as { requires21PlusGuest?: true }).requires21PlusGuest;
+  const cutoff = e.timing?.ageCutoff;
   const own: Partial<Record<ReasonCode, string>> = {
+    ...(needsAdult ? { ADMISSION_UNCONFIRMED: cutoff
+      ? `one 21+ guest required, everyone must be 21+ from ${fmtTime(cutoff, e.candidate.timezone)}`
+      : "check that your group includes a 21+ guest and confirm entry" } : {}),
     ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
@@ -359,8 +365,9 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const byClose = t.closesAt !== null && f.getTime() === t.closesAt.getTime();
   // With a back-by time, the deadline already leaves room for the (estimated) trip back.
   const byDeadline = f.getTime() === t.deadline.getTime();
-  const forTripBack = !byClose && byDeadline && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
-  const why = byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const byAge = !byClose && t.ageCutoff?.getTime() === f.getTime();
+  const forTripBack = !byAge && !byClose && byDeadline && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
+  const why = byAge ? ", when 21+ hours begin" : byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });
