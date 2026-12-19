@@ -10,7 +10,7 @@ const published = (value: unknown): FactView => ({
   value, evidenceClass: "published", confidence: 0.9, validUntil: null, independentSources: 1,
 });
 const policies = new Map<string, CategoryPolicy>([
-  ["museum", 80], ["restaurant", 60], ["activity", 60], ["live_music", 0],
+  ["museum", 80], ["restaurant", 60], ["activity", 60], ["live_music", 0], ["event_site", 0],
 ].map(([category, min]) => [category as string, {
   category: category as string, minUsefulMinutes: min as number, admissionBufferMinutes: 5,
   kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "culture",
@@ -42,6 +42,17 @@ describe("the useful duration of a published short event", () => {
       visit: { style: "event", typicalMinutes: duration, minMinutes: duration, isEstimate: false },
     } });
     expect(recommend([c], context, policies).items.map((item) => item.candidate.id)).toEqual([c.id]);
+  });
+
+  it("requires on-time arrival at a fixed walk-in skating session", () => {
+    const c = session("event_site", 50);
+    c.name = c.occurrence!.title = "Skate on Cross County’s pop-up synthetic rink";
+    c.occurrence!.lateEntry = false;
+    expect(evaluate(c).class).toBe("ready");
+    expect(evaluate(c, { now: at(18, 35) }).excludedBy).toBe("EVENT_STARTED");
+    // Walk-in fairs without a fixed entry policy retain their existing behavior.
+    c.occurrence!.lateEntry = null;
+    expect(evaluate(c, { now: at(18, 35) }).class).toBe("ready");
   });
 
   it("retains the normal minimum for a longer event and the estimates for an unpublished end", () => {

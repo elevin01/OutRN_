@@ -5,6 +5,7 @@ const now = new Date("2026-12-19T04:00Z");
 it("uses only complete skating sessions and skips Christmas", () => {
   const rows = guideEvents(now, "yonkers").filter(e => e.id.startsWith("cross-rink:"));
   expect(rows).toHaveLength(69);
+  expect(rows.every(r => r.lateEntry === false)).toBe(true);
   expect(rows[0]?.start).toBe("2026-12-19T18:00:00.000Z");
   expect(rows.at(-1)?.end).toBe("2027-01-03T22:50:00.000Z");
   expect(rows.some(r => r.id.includes("12-25"))).toBe(false);

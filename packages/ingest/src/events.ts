@@ -49,6 +49,8 @@ const EventInput = z
     start: z.string().datetime({ offset: true }),
     end: z.string().datetime({ offset: true }).nullable().optional(),
     status: z.enum(["scheduled", "cancelled", "sold_out"]).optional(),
+    /** Fixed-entry session: walk-in admission does not permit arriving after its start. */
+    lateEntry: z.literal(false).optional(),
     /** The event's own page: https, a public host. */
     url: z.string().max(2000).optional(),
     /** What it is, as interest ids (live_music, festivals…). */
@@ -274,12 +276,12 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         venues.add(venueId!);
         const occ = await tx.query<{ id: string }>(
-          `insert into occurrences (venue_id, title, start_at, end_at, status, recurrence_key)
-           values ($1, $2, $3, $4, $5, $6)
+          `insert into occurrences (venue_id, title, start_at, end_at, status, recurrence_key, late_entry)
+           values ($1, $2, $3, $4, $5, $6, $7)
            on conflict (recurrence_key) where recurrence_key is not null
-           do update set venue_id = excluded.venue_id, title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at, status = excluded.status
+           do update set venue_id = excluded.venue_id, title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at, status = excluded.status, late_entry = excluded.late_entry
            returning id`,
-          [venueId, e.title, c.start, c.end, e.status ?? "scheduled", `${source}:${e.id}`],
+          [venueId, e.title, c.start, c.end, e.status ?? "scheduled", `${source}:${e.id}`, e.lateEntry ?? null],
         );
         const occurrenceId = occ.rows[0]!.id;
         occurrences.push(occurrenceId);
