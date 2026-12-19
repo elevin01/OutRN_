@@ -193,6 +193,16 @@ describe("time-limited venue guide", () => {
 });
 
 describe("restaurant details near Bronxville", () => {
+  it("separates late bar service from food at Loreley", () => {
+    const v = GUIDE.find((row) => row.key === "loreley_beer_garden")!;
+    const at = fromLocal("2026-12-19", 60, zone);
+    const facts = guideFacts(v, v.key, "test", at);
+    const open = (key: string) =>
+      evaluateHours(facts.find((f) => f.attribute === key)!.value as { osm: string }, at, zone, v).openNow;
+    expect(open("opening_hours")).toBe(true);
+    expect(open("kitchen_hours")).toBe(false);
+  });
+
   it("rules out dinner at the three closed venues at 11:25 pm Friday and stops Whitebird at the kitchen cutoff", () => {
     const at = (minutes: number) => fromLocal("2026-12-18", minutes, zone);
     for (const key of ["east_harbor_yonkers", "rosies_bistro", "tuckd_away", "whitebird_tavern"]) {

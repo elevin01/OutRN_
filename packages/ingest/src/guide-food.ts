@@ -144,6 +144,22 @@ export const FOOD_GUIDE: GuideVenue[] = [
     tip: "Look for the lantern at Bronxville station’s north entrance. Walk-ins only for tapas and cocktails. Last call 11:15pm.",
   },
   {
+    key: "loreley_beer_garden", area: "les", name: "Loreley Beer Garden", category: "restaurant",
+    lat: 40.7213361, lon: -73.9928125, pin: "LES capture, OpenStreetMap node 4745476137",
+    address: "7 Rivington Street, New York, NY 10002", phone: "+1 212-253-7077",
+    url: "https://www.loreleynyc.com/", sources: ["https://www.loreleynyc.com/menu",
+      "https://www.loreleynyc.com/events", "https://www.openstreetmap.org/node/4745476137"],
+    menu: { url: "https://www.loreleynyc.com/menu", items: [
+      { name: "Oktoberfest pretzel", cents: 1600 }, { name: "Beyond Burger", cents: 2200 }, { name: "Lobster roll", cents: 3900 },
+    ] },
+    hours: "Mo-Tu 12:00-24:00; We 12:00-01:00; Th 12:00-02:00; Fr-Sa 12:00-04:00; Su 12:00-24:00; 2026 Dec 24-25 unknown; 2026 Dec 26 00:00-04:00 unknown",
+    // The lounge FAQ lists the kitchen cutoff, separately from the 4 am bar close.
+    // Sunday has no published cutoff. Leave Sunday kitchen hours unknown.
+    kitchenHours: "Mo-Th 12:00-22:00; Fr-Sa 12:00-24:00; Su unknown; 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "reservation_available",
+    tip: "The lounge requires photo ID and is 21+. For dinner, call about last orders before relying on the late bar hours.",
+  },
+  {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
     lat: 40.7223431, lon: -73.987353, pin: "LES capture, OpenStreetMap node 1915398676",
     url: "https://katzsdelicatessen.com/store-menu",

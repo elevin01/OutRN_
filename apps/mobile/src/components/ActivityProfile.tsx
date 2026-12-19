@@ -276,7 +276,7 @@ export function ActivityProfile({
           )}
           {item && (
             <View style={styles.facts}>
-              {item.timing.closesAt && (
+              {item.timing.closesAt && status !== "Closed" && status !== "Closed now" && (
                 <Copy style={styles.fact}>
                   Closes {clock(item.timing.closesAt, timezone)}
                 </Copy>

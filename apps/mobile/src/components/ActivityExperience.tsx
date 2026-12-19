@@ -432,6 +432,12 @@ export function ActivityExperience({
             </Pressable>
           </View>
           {!!place?.address && <Copy style={styles.strong}>{place.address}</Copy>}
+          {!closed && place?.hoursNow.summary && (
+            <Copy style={styles.strong}>
+              {place.facts.find((f) => f.attribute === "opening_hours")?.provenance.evidence === "estimate" ? "Estimated · " : ""}
+              {place.hoursNow.summary}
+            </Copy>
+          )}
           {(storageError || tasteError) && (
             <Copy accessibilityRole="alert">{storageError ?? tasteError}</Copy>
           )}
