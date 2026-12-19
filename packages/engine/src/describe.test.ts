@@ -164,3 +164,12 @@ describe("detail page facts", () => {
   });
 });
 
+
+it("shows menu prices and entry rules without exposing the raw suggestion data", () => {
+  const rows = describeFacts({
+    menu_preview: rec({ value: { items: [{ name: "Dumplings", cents: 675 }] } }),
+    entry_rules: rec({ value: { requiresGroup: true, adultsFromHour: 19 } }),
+    outing_tip: rec({ value: { text: "Ask the chef.", budget: { perPerson: 30 } } }),
+  }, { tz: TZ, point: P, now: NOW });
+  expect(rows.map((r) => r.value)).toEqual(["Not listed", "Dumplings · $6.75", "Group required · 21+ from 7pm"]);
+});

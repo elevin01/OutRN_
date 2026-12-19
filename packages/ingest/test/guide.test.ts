@@ -93,6 +93,23 @@ describe.skipIf(!available)("local guide replay", () => {
       clock: () => new Date("2026-09-30T12:00:00Z"),
     });
     await ingestGuide(db, areaSlug, now);
+    // These are the map listings seen in Expo. A new guide-only copy would leave
+    // the old, hours-unknown card in the deck, even after the kitchen closed.
+    const restaurants = await db.query(
+      `select s.external_id, v.canonical_name, v.facts_doc->'menu_preview'->'value'->'items' as menu,
+        v.facts_doc->'opening_hours'->'value'->>'osm' as hours
+       from source_entities s join entity_links l on l.source_entity_id=s.id and l.superseded_by is null
+       join venues v on v.id=l.venue_id where s.source_id='osm' and s.external_id=any($1::text[])
+       order by s.external_id`,
+      [["node/6393154641", "node/7938969567", "node/8600254142", "node/12222666168"]],
+    );
+    expect(restaurants.rows.map((r) => r.canonical_name)).toEqual([
+      "Rosie's Bistro Italiano", "East Harbor Seafood Restaurant", "Whitebird Tavern", "Tuck'd Away Bar and Grill",
+    ]);
+    for (const row of restaurants.rows) {
+      expect(row.menu.length).toBeGreaterThan(0);
+      expect(row.hours).toContain(row.external_id === "node/6393154641" ? "22:30" : "23:");
+    }
     const closures = async () => (await db.query<{
       source_record: string; subject_id: string; source_updated_at: Date; ingestion_run_id: string;
     }>(`select source_record, subject_id, source_updated_at, ingestion_run_id from facts

@@ -78,13 +78,14 @@ export function outingStatus(
   if (unavailable(place)) return "Closed";
   // Status gates Go Now. Never use a free-text departure step as that status.
   const admission = actionLabel({ status: item.status, callToAction: item.callToAction });
+  const later = Date.parse(item.timing.leaveAt) > Date.parse(response.asOf) ||
+    item.reasons.some((r) => r.code === "WAIT_FOR_OPENING");
+  // A fresh closure also matters on a Check first card. Keep future plans and events separate.
+  if (item.kind === "venue" && !response.request.atIsExplicit && !later && place?.hoursNow.state === "closed")
+    return "Closed now";
   if (admission !== "Go now") return admission;
   if (response.request.atIsExplicit) return "Planned";
-  if (
-    Date.parse(item.timing.leaveAt) > Date.parse(response.asOf) ||
-    item.reasons.some((r) => r.code === "WAIT_FOR_OPENING")
-  )
-    return "Leave later";
+  if (later) return "Leave later";
   if (!place) return undefined;
   if (place.hoursNow.state === "closed") return "Closed now";
   return "Ready now";

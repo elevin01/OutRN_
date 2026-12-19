@@ -191,3 +191,20 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(pub, "test", "run", at(31, 0))).toEqual([]);
   });
 });
+
+describe("restaurant details near Bronxville", () => {
+  it("rules out dinner at the three closed venues at 11:25 pm Friday and stops Whitebird at the kitchen cutoff", () => {
+    const at = (minutes: number) => fromLocal("2026-12-18", minutes, zone);
+    for (const key of ["east_harbor_yonkers", "rosies_bistro", "tuckd_away", "whitebird_tavern"]) {
+      const v = GUIDE.find((row) => row.key === key)!;
+      const facts = guideFacts(v, key, "test", at(1200));
+      const hours = facts.find((f) => f.attribute === "opening_hours")!.value as { osm: string };
+      expect(evaluateHours(hours, at(1200), zone, v).openNow, key).toBe(true);
+      expect(evaluateHours(hours, at(1405), zone, v).openNow, key).toBe(key === "whitebird_tavern");
+      expect(evaluateHours(hours, at(1415), zone, v).openNow, key).toBe(false);
+      expect(facts.find((f) => f.attribute === "menu_preview")?.value).toMatchObject({ items: v.menu!.items });
+      expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: v.menu!.url });
+      expect(facts.some((f) => f.attribute === "price")).toBe(false);
+    }
+  });
+});

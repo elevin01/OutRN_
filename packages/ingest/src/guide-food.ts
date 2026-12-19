@@ -2,6 +2,68 @@ import type { GuideVenue } from "./guide.js";
 
 export const FOOD_GUIDE: GuideVenue[] = [
   {
+    key: "whitebird_tavern", area: "bronxville", name: "Whitebird Tavern", category: "restaurant",
+    lat: 40.9413763, lon: -73.8373709, pin: "Bronxville capture, OpenStreetMap node 7938969567",
+    address: "32 Palmer Avenue, Bronxville, NY 10708", phone: "+1 914-346-5242",
+    renamedFrom: { node: "node/7938969567", name: "Henry's Bar-Grill", phone: "+1 914-346-5242" },
+    url: "https://www.whitebirdtavern.com/", sources: ["https://www.henrysbronxville.com/", "https://www.openstreetmap.org/node/7938969567"],
+    menu: { url: "https://www.whitebirdtavern.com/menus", items: [
+      { name: "Shishito peppers", cents: 1200 }, { name: "Crudo trio", cents: 2800 },
+    ] },
+    // Kitchen hours only. Do not extend a meal into the unspecified later bar service.
+    hours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
+    kitchenHours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "unknown",
+    tip: "Ask about the crudo trio with tuna, yellowtail and salmon. Happy hour runs from 3 to 5 pm, Monday through Saturday.",
+  },
+  {
+    key: "east_harbor_yonkers", area: "bronxville", name: "East Harbor Seafood Restaurant", category: "restaurant",
+    lat: 40.9524076, lon: -73.8435761, pin: "Bronxville capture, OpenStreetMap node 6393154641",
+    address: "1560 Central Park Ave, Yonkers, NY 10710", phone: "+1 914-961-0100",
+    url: "https://www.eastharboryonkersny.com/", sources: ["https://www.openstreetmap.org/node/6393154641"],
+    cuisines: ["chinese", "sushi"],
+    menu: { url: "https://order.eastharboryonkersny.com/order/chinese-menu/menu", items: [
+      { name: "Pork dumplings (6)", cents: 675 }, { name: "Small chicken lo mein", cents: 850 },
+      { name: "Sesame chicken (D10)", cents: 1295 },
+    ] },
+    hours: "Mo-Th 11:00-22:00; Fr-Sa 11:00-22:30; Su 11:00-21:30; 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 8.50 },
+    tip: "Try the small chicken lo mein for $8.50 before tax. Ask about the separate sushi menu if you want to share.",
+  },
+  {
+    key: "tuckd_away", area: "bronxville", name: "Tuck'd Away Bar and Grill", category: "restaurant",
+    lat: 40.9513263, lon: -73.8289924, pin: "Bronxville capture, OpenStreetMap node 8600254142",
+    address: "90 Yonkers Avenue, Tuckahoe, NY 10707", phone: "+1 914-222-9162",
+    url: "https://tuckedaway90.com/", sources: ["https://tuckedaway90.com/contact/",
+      "https://find-open.com/tuckahoe/tuckd-away-bar-grill-4377706",
+      "https://www.tripadvisor.co.uk/Restaurant_Review-g48742-d7787410-Reviews-Tuck_d_Away-Tuckahoe_New_York.html"],
+    cuisines: ["american", "wings"],
+    menu: { url: "https://tuckedaway90.com/dinner/", items: [
+      { name: "Jumbo wings (6)", cents: 1000 }, { name: "Fried pickles", cents: 1100 },
+      { name: "Pretzel bites", cents: 1000 },
+    ] },
+    // Listed venue hours. No separate kitchen cutoff published.
+    hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-23:00; 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "reservation_available",
+    tipBudget: { perPerson: 10 },
+    tip: "Try six Scarpariello wings ($10 before tax). Call about last orders if going late. Sunday brunch runs until 3 pm.",
+  },
+  {
+    key: "rosies_bistro", area: "bronxville", name: "Rosie's Bistro Italiano", category: "restaurant",
+    lat: 40.9413035, lon: -73.8379037, pin: "Bronxville capture, OpenStreetMap node 12222666168",
+    address: "10 Palmer Avenue, Bronxville, NY 10708", phone: "+1 914-793-2000",
+    url: "https://www.rosiesbronxville.com/", sources: ["https://www.opentable.com/r/rosies-bistro-italiano"],
+    cuisines: ["italian"],
+    menu: { url: "https://www.rosiesbronxville.com/s/Rosies-Dinner-menu-WEB-wtcy.pdf", items: [
+      { name: "Baked clams", cents: 1595 }, { name: "Mela salad", cents: 1495 }, { name: "Short rib ravioli", cents: 2395 },
+    ] },
+    // The restaurant lists noon opening. The closing times come from the dinner listing.
+    hours: "Mo-Th 12:00-22:00; Fr-Sa 12:00-23:00; Su 12:00-21:00; 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "unknown",
+    tip: "Dinner starts at 3 pm Monday through Saturday and noon on Sunday. Ask about the short rib ravioli and last seating.",
+  },
+  {
     key: "lost_borough_yonkers", area: "yonkers", name: "Lost Borough Ice Cream", category: "dessert",
     lat: 40.93572, lon: -73.900784, pin: "Restaurant.voyage and Atly storefront pins at One Larkin Plaza",
     address: "One Larkin Plaza, Yonkers, NY 10701",
@@ -85,6 +147,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
     lat: 40.7223431, lon: -73.987353, pin: "LES capture, OpenStreetMap node 1915398676",
     url: "https://katzsdelicatessen.com/store-menu",
+    menu: { url: "https://katzsdelicatessen.com/store-menu", items: [
+      { name: "Beef frankfurter", cents: 595 }, { name: "Potato knish", cents: 795 }, { name: "Matzo ball soup", cents: 1095 },
+    ] },
     sources: ["https://katzsdelicatessen.com/location", "https://katzsdelicatessen.com/address",
       "https://www.iknowaguy.nyc/post/i-ll-have-what-she-s-having-a-guide-to-eating-at-katz-s-deli",
       "https://www.openstreetmap.org/node/1915398676"],

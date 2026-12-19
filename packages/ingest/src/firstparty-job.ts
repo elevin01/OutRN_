@@ -276,7 +276,9 @@ export function factsFromExtraction(x: FirstPartyExtraction, venueId: string, au
       subjectId: venueId,
       attribute: f.attribute as Attribute,
       value: f.value,
-      evidenceClass: "published",
+      // A dollar-sign tier is an estimate. A separate menu sample is never a budget input.
+      evidenceClass: f.attribute === "price" && (f.value as { tier?: number } | null)?.tier ? "estimate" : "published",
+      ...(f.attribute === "menu_preview" && { validUntil: new Date(+x.fetchedAt + 7 * 86_400_000) }),
       sourceId: siteSource(auto),
       evidence: `${x.url} :: ${f.evidence}`,
       fetchedAt: x.fetchedAt,
@@ -367,6 +369,13 @@ async function writeExtraction(db: Db, runId: string, venueId: string, x: FirstP
   await withTx(db, async (tx) => {
     const w = await writeFacts(tx, factsFromExtraction(x, venueId, auto).map((f) => ({ ...f, ingestionRunId: runId })));
     s.facts += w.inserted;
+    if (!x.facts.some((f) => f.attribute === "menu_preview")) {
+      await tx.query(
+        `update facts set superseded_at = now() where subject_kind = 'venue' and subject_id = $1 and source_id = $2
+         and attribute = 'menu_preview' and superseded_at is null and fetched_at <= $3`,
+        [venueId, siteSource(auto), x.fetchedAt],
+      );
+    }
     // Hours its own site no longer states (moved, or taken down) stop counting as published; not when
     // the page that states them could not be read this time (it failed, or its host asked us to wait).
     if (!hoursUnread && !x.facts.some((f) => f.attribute === "opening_hours")) {

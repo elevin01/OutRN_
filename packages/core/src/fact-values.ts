@@ -140,6 +140,12 @@ export const FACT_VALUE_SCHEMAS = {
   business_status: z.object({ status: z.enum(["operating", "closed_permanently", "closed_temporarily"]) }).strict(),
   scheduled_closure: z.object({ at: z.string().datetime() }).strict(),
   takeout: oneOf(["yes", "no", "only"]),
+  menu_preview: z.object({
+    items: z.array(z.object({
+      name: z.string().trim().min(1).max(65).regex(/^[^<>\x00-\x1f]+$/),
+      cents: z.number().int().positive().max(100_000),
+    }).strict()).min(1).max(3),
+  }).strict(),
   links: z
     .object({ instagram: httpsUrl.optional(), facebook: httpsUrl.optional(), menu: httpsUrl.optional() })
     .strict()

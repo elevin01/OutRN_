@@ -231,3 +231,26 @@ describe("a venue's own events: where its site lists them, and what each says", 
     for (const [v, want] of cases) expect(typicalMinAge(v), String(v)).toBe(want);
   });
 });
+
+describe("food details on a venue's own site", () => {
+  const item = (name: string, price: string, currency = "USD") =>
+    ({ name, offers: { price, priceCurrency: currency } });
+  const food = { "@type": "Restaurant", servesCuisine: ["Chinese", "Sushi", "Chinese"], priceRange: "$20–$40",
+    hasMenu: { url: "/dinner", hasMenuSection: { hasMenuItem: [
+      item("Dumplings", "6.75"), item("Tea", "2"), item("Tea", "3"), item("Fish", "12", "CAD"),
+      item("Soup", "from $2"), item("Rice", "0"), item("<br>", "9"),
+      { name: "Sold", offers: { priceCurrency: "USD", price: 10, availability: "https://schema.org/SoldOut" } },
+    ] } } };
+  const read = (...nodes: unknown[]) => extractFromJsonLd(nodes, "https://venue.example.com/", new Date()).facts;
+  it("reads an explicit range, safe direct menu link, cuisines and only unambiguous listed USD prices", () => {
+    const facts = read(food);
+    expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ min: 20, max: 40 });
+    expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: "https://venue.example.com/dinner" });
+    expect(facts.find((f) => f.attribute === "cuisine")?.value).toEqual({ values: ["chinese", "sushi"] });
+    expect(facts.find((f) => f.attribute === "menu_preview")?.value).toEqual({ items: [{ name: "Dumplings", cents: 675 }] });
+  });
+  it("does not attach a second restaurant's menu or a link to an unrelated website", () => {
+    expect(read(food, food).some((f) => f.attribute === "menu_preview")).toBe(false);
+    expect(read({ ...food, hasMenu: "https://other.example.org/shop" }).some((f) => f.attribute === "links")).toBe(false);
+  });
+});

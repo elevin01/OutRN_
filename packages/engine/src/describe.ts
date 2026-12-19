@@ -48,6 +48,7 @@ const LABEL: Record<string, string> = {
   internet_access: "Internet",
   business_status: "Status",
   scheduled_closure: "Closing",
+  entry_rules: "Entry requirements",
   admission: "Admission",
   admission_status: "Admission status",
   price: "Price",
@@ -59,6 +60,7 @@ const LABEL: Record<string, string> = {
   takeout: "Takeout",
   subtype: "Kind",
   cuisine: "Cuisine",
+  menu_preview: "Sample menu prices",
   age_limit: "Age limit",
   parking: "Parking",
   indoor_outdoor: "Setting",
@@ -68,12 +70,13 @@ const LABEL: Record<string, string> = {
 };
 const KID_FACILITY_LIMITED: Readonly<Record<string, string>> = { changing_table: "somewhere to change a diaper, not a changing table", kids_area: "limited kids' area" };
 const NET_LABEL: Readonly<Record<string, string>> = { wlan: "Wi-Fi", yes: "Yes", wired: "Wired", terminal: "Computers to use", no: "None" };
-const ORDER = ["destination", "opening_hours", "kitchen_hours", "business_status", "scheduled_closure", "subtype", "cuisine", "age_limit", "admission", "admission_status", "takeout", "happy_hours", "outdoor_seating", "diets", "internet_access", "price", "last_entry_offset", "min_useful_minutes", "wheelchair", "restroom", "kid_facilities", "parking", "indoor_outdoor", "open_state", "queue", "crowd_level"];
+const ORDER = ["destination", "opening_hours", "kitchen_hours", "business_status", "scheduled_closure", "subtype", "cuisine", "menu_preview", "age_limit", "admission", "admission_status", "takeout", "happy_hours", "outdoor_seating", "diets", "internet_access", "price", "last_entry_offset", "min_useful_minutes", "wheelchair", "restroom", "kid_facilities", "parking", "indoor_outdoor", "open_state", "queue", "crowd_level"];
 /** Shown elsewhere on the page (title, category, contact panel). */
-const HIDDEN = new Set(["name", "address", "category", "website", "phone", "links"]);
+const HIDDEN = new Set(["name", "address", "category", "website", "phone", "links", "outing_tip"]);
 
 const SOURCE_LABEL: Record<string, string> = {
   founder: "OutRN",
+  local_guide: "OutRN local guide",
   firstparty: "venue website",
   firstparty_found: "venue website",
   venue_events: "venue website",
@@ -201,6 +204,19 @@ export function formatFactValue(attribute: string, value: unknown, isEstimate = 
       const net = ownValue(NET_LABEL, String(v["value"] ?? ""));
       if (net) return net;
       break;
+    }
+    case "entry_rules": {
+      return [
+        v.familyOnly && "Families only", v.requiresGroup && "Group required",
+        v.requires21PlusGuest && "Bring a guest aged 21+",
+        typeof v.ageFloor === "number" && ("Ages " + v.ageFloor + "+"),
+        typeof v.adultsFromHour === "number" && ("21+ from " + hm(v.adultsFromHour * 60)),
+        typeof v.leadMinutes === "number" && ("Allow " + v.leadMinutes + " min before entry"),
+      ].filter(Boolean).join(" · ") || "Check with the venue";
+    }
+    case "menu_preview": {
+      const items = v["items"] as { name: string; cents: number }[];
+      return items.map(({ name, cents }) => name + " · $" + (cents / 100).toFixed(2)).join("\n");
     }
     case "cuisine": {
       // "Italian, pizza": the mapper's words, in their order.
