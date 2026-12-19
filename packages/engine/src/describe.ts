@@ -1,4 +1,4 @@
-import { DESTINATION_LABEL, DIETS, dietLabel, isDestinationKind, isFreshConfirmation, KID_FACILITIES, localClock, ownValue, type Diet, type KidFacility, type LatLon } from "@outrn/core";
+import { DESTINATION_LABEL, DIETS, dietLabel, isDestinationKind, isFreshConfirmation, KID_FACILITIES, localClock, ownValue, type Diet, type KidFacility, type LatLon, type AgeOrHeight } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import { fmtTime, fmtUntil } from "./format.js";
 
@@ -206,7 +206,9 @@ export function formatFactValue(attribute: string, value: unknown, isEstimate = 
       break;
     }
     case "entry_rules": {
+      const alternative = v.ageOrHeight as AgeOrHeight | undefined;
       return [
+        alternative && `Ages ${alternative.years}+ or at least ${alternative.inches} inches tall`,
         v.familyOnly && "Families only", v.requiresGroup && "Group required",
         v.requires21PlusGuest && "Bring a guest aged 21+",
         typeof v.ageFloor === "number" && ("Ages " + v.ageFloor + "+"),

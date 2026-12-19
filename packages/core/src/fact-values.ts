@@ -119,6 +119,13 @@ const hours = z.union([
   z.object({ weekly: z.array(weeklyInterval).min(1).max(100) }).strict(),
 ]);
 
+/** Meeting either threshold is sufficient. Height isn't collected in a search. */
+export const ageOrHeight = z.object({
+  years: z.number().int().min(1).max(25),
+  inches: z.number().int().min(1).max(96),
+}).strict();
+export type AgeOrHeight = z.infer<typeof ageOrHeight>;
+
 export const FACT_VALUE_SCHEMAS = {
   name: text,
   address: text,
@@ -176,6 +183,7 @@ export const FACT_VALUE_SCHEMAS = {
   event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4), selfPaced: z.literal(true).optional() }).strict(),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
   entry_rules: z.object({
+    ageOrHeight: ageOrHeight.optional(),
     // After the schedule expires these are conservative exclusions only, never proof of admission.
     reviewAfter: z.string().datetime().optional(),
     ageFloor: z.number().int().min(1).max(25).optional(),

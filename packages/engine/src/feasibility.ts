@@ -1,5 +1,5 @@
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type AgeOrHeight } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -251,7 +251,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
-  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; ageFloor?: number; ageOrHeight?: AgeOrHeight; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
   // A child's age alone doesn't imply a family party. For a restricted event require both
@@ -260,6 +260,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
+  // A younger child can still qualify by height. Never turn this into a hard minimum age.
+  if (entry?.ageOrHeight && (youngest === "minor" || (youngest !== undefined && youngest < entry.ageOrHeight.years))) {
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   // Knowing the youngest age rules out a solo visit, but cannot establish who else is coming.
   if (entry?.requires21PlusGuest && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
     if (ctx.company === "alone") return out("AGE_RESTRICTED");
