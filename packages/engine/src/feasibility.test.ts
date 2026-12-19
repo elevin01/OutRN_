@@ -366,7 +366,10 @@ describe("feasibility: opening hours", () => {
   });
 
   it("stale hours (low confidence) → Check first with HOURS_UNVERIFIED", () => {
-    const e = one(venue({ category: "cafe", hours: "Mo-Su 07:00-20:00", hoursConf: 0.31 }), ctx("2026-10-03 15:00", 120));
+    const visit = (hoursConf: number) => one(venue({ category: "cafe", hours: "Mo-Su 07:00-23:00", hoursConf }), ctx("2026-10-03 15:00", 120));
+    const e = visit(0.31);
+    expect(e.reasons).not.toContain("OPEN_LATE");
+    expect(visit(0.4).reasons).toContain("OPEN_LATE");
     expect(e.class).toBe("check_first");
     expect(e.unresolved).toContain("HOURS_UNVERIFIED");
   });
