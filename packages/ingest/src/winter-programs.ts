@@ -68,6 +68,8 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
         evidence: "Museum program page and https://www.hrm.org/events/planetarium-laser-show-festival-2026-2027/",
       });
     for (const day of ["2026-12-24", "2026-12-26"]) {
+      // Dec 19 check. Holiday Magic alternates with the longer Nutcracker program.
+      for (const start of [690, 840]) laser(day, start, "holiday-magic", "Holiday Magic", 30);
       for (const start of [750, 930]) laser(day, start, "nutcracker-fantasy", "Nutcracker Fantasy", 36);
     }
     for (const day of ["2026-12-27", "2027-01-02"]) {

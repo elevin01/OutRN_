@@ -18,6 +18,6 @@ it("distinguishes doors from sets, recorded from live, and unknown from free", (
   expect(winterPrograms(new Date(doors.start)).some(e => e.id === doors.id)).toBe(false);
   expect(shows.find(e => e.id.startsWith("winter:conte"))!.price).toBeUndefined();
   const laser = shows.filter(e => e.url?.includes("planetarium-laser-"));
-  expect(laser).toHaveLength(29);
+  expect(laser).toHaveLength(33);
   expect(laser.every(e => !e.kinds?.includes("live_music"))).toBe(true);
 });
