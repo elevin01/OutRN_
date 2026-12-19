@@ -209,6 +209,33 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(venue("katzs_delicatessen"), 5.94).e.reasons).not.toContain("OUTING_IDEA");
     expect(visit(venue("katzs_delicatessen"), 5.95).text).toContain("frankfurter");
   });
+
+  it("offers a downtown Yonkers pub lead without promising a set, admission or price", () => {
+    const pub = venue("francey_bradys");
+    const policy: CategoryPolicy = { category: "bar", minUsefulMinutes: 45, admissionBufferMinutes: 5,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "drink" };
+    function walk(day: number, company: RequestContext["company"], budget: number | "free" = 25, time = "19:15") {
+      const at = new Date(`2026-12-${day}T${time}:00-05:00`);
+      const ctx: RequestContext = { origin: { lat: 40.935, lon: -73.902 }, timezone, mode: "walk",
+        company, budget, now: at, windowMinutes: 180, backBy: new Date(+at + 180 * 60_000) };
+      return { ctx, e: evaluateAll([pub], ctx, new Map([[pub.category, policy]]))[0]! };
+    }
+    const { e, ctx } = walk(26, "date");
+    const item = RecommendationItem.parse(toItem(e, ctx));
+    expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+    expect(e.unresolved).toEqual(expect.arrayContaining(["ADMISSION_UNKNOWN", "PRICE_UNKNOWN"]));
+    expect(item.copy.sentence).toContain("Share a table at 72 Main");
+    for (const visit of [walk(26, "date", 25, "11:55"), walk(30, "friends", 25, "00:10")]) {
+      expect(toItem(visit.e, visit.ctx).copy.sentence).toContain("whether Wed karaoke or Thu–Sat DJs overlap your visit");
+    }
+    expect(item.copy.sentence).toContain("914-226-8644");
+    expect(item.plan.some(step => step.kind === "event_starts")).toBe(false);
+    for (const day of [18, 19, 23, 30]) expect(walk(day, "friends").e.reasons).toContain("OUTING_IDEA");
+    for (const day of [24, 25]) expect(walk(day, "friends").e.class).toBe("ineligible");
+    expect(walk(27, "alone").e.reasons).not.toContain("OUTING_IDEA");
+    expect(walk(26, "family").e.reasons).not.toContain("OUTING_IDEA");
+    expect(walk(26, "date", "free").e.excludedBy).toBe("NOT_FREE");
+  });
 });
 
 describe("ICP Thursday admission", () => {
