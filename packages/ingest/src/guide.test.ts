@@ -35,6 +35,23 @@ describe("time-limited venue guide", () => {
     }
   });
 
+  it("keeps the Yonkers sidewalk mural separate from the riverside park's access rules", () => {
+    const at = (hour: number) => fromLocal("2026-12-20", hour * 60, zone);
+    const art = GUIDE.find((v) => v.key === "yonkers_past_present")!;
+    const park = GUIDE.find((v) => v.key === "esplanade_yonkers")!;
+    expect(art).toMatchObject({ subtype: "public_art", hours: null, family: expect.stringContaining("sidewalk") });
+    expect(park).toMatchObject({ category: "park", family: expect.stringContaining("sculptures") });
+    for (const v of [art, park]) {
+      const facts = guideFacts(v, v.key, "test", at(10));
+      expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+      expect(facts.find((f) => f.attribute === "outing_tip")?.value).toMatchObject({ family: v.family, solo: v.solo });
+    }
+    const hours = { osm: park.hours! };
+    expect(evaluateHours(hours, at(7), zone, park).openNow).toBe(false);
+    expect(evaluateHours(hours, at(10), zone, park).openNow).toBe(true);
+    expect(evaluateHours(hours, at(18), zone, park).openNow).not.toBe(true);
+  });
+
   it("keeps a directory on the card without treating it as the bar's website", () => {
     const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
     expect(ownSiteUrl(venue.url)).toBeNull();

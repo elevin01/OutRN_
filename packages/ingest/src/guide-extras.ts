@@ -2,6 +2,31 @@ import type { GuideVenue } from "./guide.js";
 
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
+    key: "yonkers_past_present", area: "yonkers", name: "Yonkers Past & Present mural",
+    category: "viewpoint", subtype: "public_art",
+    lat: 40.9347, lon: -73.8999, pin: "35 Main St at Warburton Ave, Yonkers. RentHop address coordinates",
+    url: "https://www.yonkersny.gov/m/newsflash/Home/Detail/2069",
+    sources: ["https://www.renthop.com/building/35-main-street-yonkers-ny-10701"],
+    // Exterior art seen from the sidewalk. No access to the building or evening lighting assumed.
+    hours: null, through: "2027-01-10", admission: "walk_in", price: { free: true },
+    solo: "At 35 Main St, find DMX in Richard Haas’s mural. Look for the painted Philipse Manor Hall near the real one.",
+    family: "From the sidewalk at 35 Main St, take turns spotting City Hall, a garden and a rapper on the painted wall.",
+    tip: "Find DMX and Untermyer Gardens on the wall at 35 Main St. Each pick a Yonkers landmark you’d add.",
+  },
+  {
+    key: "esplanade_yonkers", area: "yonkers", name: "Esplanade Park", category: "park",
+    lat: 40.9345677, lon: -73.9035339, pin: "100 Main St, Yonkers. Scenic Hudson directions",
+    url: "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/esplanade-park/",
+    sources: ["https://ecode360.com/15090302", "https://www.travellens.co/free-things-to-do-in-yonkers-ny/",
+      "https://www.hudsonriver.com/hhrt/find-your-path/city-of-yonkers-waterfront-esplanade-park/"],
+    // Public riverside walk only. Lighting is unverified under Yonkers §100-17.
+    hours: "Mo-Su 08:00-sunset; sunset-22:00 unknown", through: "2027-01-10", admission: "walk_in",
+    price: { free: true }, suggestedMinimum: 15, typical: 25,
+    solo: "Walk the 1,000-foot path from 100 Main St. Frame the Municipal Pier against the Palisades across the Hudson.",
+    family: "Start at 100 Main St. Hunt for sculptures along the river and copy their shapes with your arms.",
+    tip: "Meet by the pier at 100 Main St. Walk the Hudson promenade and pick a sculpture to photograph against the cliffs.",
+  },
+  {
     key: "van_der_donck", area: "yonkers", name: "Van der Donck Park", category: "park",
     lat: 40.9353765, lon: -73.901247, pin: "USGS Larkin Plaza, feature 2063148",
     url: "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/van-der-donck-park-at-larkin-plaza/",
