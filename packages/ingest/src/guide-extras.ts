@@ -176,7 +176,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     hours: "Tu-Su 13:00-18:00",
     through: "2026-12-23",
     admission: "reservation_available",
-    tip: "Paint a mug or plate and pick it up a week later. Reserve on weekends and count everyone at the table.",
+    tip: "Paint a mug. Pieces average $36.50 + tax, pickup in a week. Reserve for everyone on weekends and school breaks.",
     minimum: 60,
   },
   {
