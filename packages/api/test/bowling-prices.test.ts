@@ -14,11 +14,11 @@ const policies = new Map<string, CategoryPolicy>([["bar", {
 }]]);
 
 function visit(at: string, company: RequestContext["company"], budget: number | "free",
-  { conflict, venue = gutter, taste }: { conflict?: boolean; venue?: typeof gutter; taste?: RequestContext["taste"] } = {}) {
+  { conflict, venue = gutter, taste, youngestAge }: { conflict?: boolean; youngestAge?: number; venue?: typeof gutter; taste?: RequestContext["taste"] } = {}) {
   const now = new Date("2026-12-" + at + ":00-05:00");
   const ctx: RequestContext = {
     origin: { lat: 40.7185, lon: -73.988 }, now, timezone, mode: "walk", company, budget, taste,
-    windowMinutes: 90, backBy: new Date(+now + 90 * 60_000),
+    ...(youngestAge !== undefined && { youngestAge }), windowMinutes: 90, backBy: new Date(+now + 90 * 60_000),
   };
   const facts: Candidate["facts"] = {};
   for (const f of guideFacts(venue, venue.key, "replay", now)) {
@@ -51,12 +51,12 @@ describe("a half-hour LES lane with rental shoes", () => {
       expect(e.reasons).not.toContain("FITS_BUDGET");
     }
     for (const result of [visit("18T19:00", "friends", 20), visit("19T14:00", "family", 20),
-      visit("19T15:00", undefined, 20), visit("18T19:00", "date", 20, { conflict: true }), visit("23T23:10", "alone", 60)]) {
+      visit("19T15:00", undefined, 20), visit("18T19:00", "date", 20, { conflict: true }), visit("30T23:10", "alone", 60)]) {
       expect(result.item?.price).toMatchObject({ minCents: null, maxCents: null });
       expect(result.e.unresolved).toContain("PRICE_UNKNOWN");
     }
     expect(visit("18T19:00", "friends", "free").e.excludedBy).toBe("NOT_FREE");
-    expect(guideFacts(gutter, gutter.key, "replay", new Date("2026-12-24T05:00:00Z"))).toEqual([]);
+    expect(guideFacts(gutter, gutter.key, "replay", new Date("2026-12-31T05:00:00Z"))).toEqual([]);
   });
 
   it("rejects incomplete weekly rates and a competing fixed amount", () => {
@@ -94,10 +94,65 @@ describe("a walk-in pool table on Delancey", () => {
   });
 });
 
+describe("late games near Essex Street", () => {
+  const pool = GUIDE.find(v => v.key === "sour_mouse")!;
+
+  it("requires a 21+ guest even for daytime bowling, but keeps family visits possible", () => {
+    const at = "26T14:00";
+    expect(visit(at, "alone", 60, { youngestAge: 20 }).e.excludedBy).toBe("AGE_RESTRICTED");
+    expect(visit(at, "alone", 60, { youngestAge: 21 }).item?.status).toBe("ready");
+    for (const company of ["date", "family", "friends"] as const) {
+      const { item } = visit(at, company, 60, { youngestAge: 20 });
+      expect(item?.status).toBe("check_first");
+      expect(item?.copy.sentence).toContain("21+ guest");
+    }
+    // Bar tips are suppressed when children are present. The required warning must survive.
+    const family = visit(at, "family", 60, { youngestAge: 8 }).item!;
+    expect(family.status).toBe("check_first");
+    expect(family.caveats).toContainEqual(expect.objectContaining({
+      required: true, code: "ADMISSION_UNCONFIRMED", text: expect.stringContaining("21+ guest"),
+    }));
+    const before = visit("26T18:00", "family", 60, { youngestAge: 8 }).item!;
+    expect(before.timing.closesAt).toBeNull();
+    expect(before.reasons.some(r => r.code === "OPEN_LATE")).toBe(false);
+    expect(before.caveats.some(r => r.text.includes("21+ from 7pm"))).toBe(true);
+    expect(before.plan.find(s => s.kind === "wrap_up")).toMatchObject({
+      at: "2026-12-27T00:00:00.000Z", text: "Wrap up by 7pm, when 21+ hours begin", isEstimate: false,
+    });
+    expect(visit("26T19:00", "date", 60, { youngestAge: 20 }).e.excludedBy).toBe("AGE_RESTRICTED");
+  });
+
+  it("checks the Wednesday lane split and keeps an hourly pool rate separate from a guaranteed spend", () => {
+    expect(visit("30T22:00", "date", 28.99).e.excludedBy).toBe("OVER_BUDGET");
+    expect(visit("30T22:00", "date", 29).item?.price).toMatchObject({ per: "person", minCents: 2900, maxCents: 2900 });
+    const friends = visit("30T22:00", "friends", 20, { venue: pool });
+    expect(friends.item?.copy.sentence).toContain("Rotate partners");
+    expect(friends.e.unresolved).toContain("PRICE_UNKNOWN");
+    for (const venue of [gutter, pool]) {
+      expect(visit("30T22:00", "family", 50, { venue }).e.excludedBy).toBe("AGE_RESTRICTED");
+      expect(visit("30T22:00", "friends", "free", { venue }).e.excludedBy).toBe("NOT_FREE");
+    }
+  });
+
+  it("does not inherit overnight access from Christmas or advertise a midnight close", () => {
+    for (const venue of [gutter, pool]) {
+      for (const at of ["24T00:05", "24T22:00", "25T22:00", "26T01:00"]) {
+        expect(visit(at, "friends", 30, { venue }).item).toBeNull();
+      }
+      const eve = visit("23T23:00", "friends", 30, { venue }).item!;
+      expect(eve.timing.finishBy).toBe("2026-12-24T05:00:00.000Z");
+      expect(eve.timing.closesAt).toBeNull();
+      expect(visit("26T22:00", "friends", 30, { venue }).item).not.toBeNull();
+      expect(visit("27T01:00", "friends", 30, { venue }).item).not.toBeNull();
+    }
+    expect(visit("27T01:00", "friends", 30, { venue: pool }).item?.copy.sentence).toContain("$35 Fri–Sat 9pm–close");
+  });
+});
+
 describe("the last night covered by a guide", () => {
   it("requires the full minimum visit before expiry, including travel and check-in", () => {
     for (const venue of [gutter, GUIDE.find((v) => v.key === "sour_mouse")!]) {
-      for (const start of ["23T23:40", "23T23:58"]) {
+      for (const start of ["30T23:40", "30T23:58"]) {
         const { e, item } = visit(start, "friends", 20, { venue });
         expect(e.excludedBy).toBe("GUIDE_EXPIRED");
         expect(item).toBeNull();
@@ -106,14 +161,14 @@ describe("the last night covered by a guide", () => {
   });
 
   it("keeps a shorter usable visit without inventing a midnight closure or quoting tomorrow's hours", () => {
-    const { e, item } = visit("23T23:10", "alone", 60);
-    expect(item!.timing.finishBy).toBe("2026-12-24T05:00:00.000Z");
+    const { e, item } = visit("30T23:10", "alone", 60);
+    expect(item!.timing.finishBy).toBe("2026-12-31T05:00:00.000Z");
     expect(item!.timing.closesAt).toBeNull();
-    expect(e.timing!.arrivalExpiresAt).toEqual(new Date("2026-12-24T04:30:00.001Z"));
+    expect(e.timing!.arrivalExpiresAt).toEqual(new Date("2026-12-31T04:30:00.001Z"));
     expect(e.unresolved).toContain("PRICE_UNKNOWN");
     expect(e.reasons).not.toContain("OPEN_LATE");
     expect(e.reasons).not.toContain("CLOSES_SOON");
     expect(item!.plan.find((s) => s.kind === "wrap_up")?.text).not.toMatch(/closes|back in time/);
-    expect(visit("22T23:10", "alone", 60).item!.timing.closesAt).not.toBeNull();
+    expect(visit("29T23:10", "alone", 60).item!.timing.closesAt).not.toBeNull();
   });
 });

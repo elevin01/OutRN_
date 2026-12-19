@@ -232,7 +232,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
-  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
   // A child's age alone doesn't imply a family party. For a restricted event require both
@@ -241,6 +241,11 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
+  // Knowing the youngest age rules out a solo visit, but cannot establish who else is coming.
+  if (entry?.requires21PlusGuest && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
+    if (ctx.company === "alone") return out("AGE_RESTRICTED");
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   const pending = !!entry?.reviewAfter && Date.parse(entry.reviewAfter) <= +ctx.now;
   if (pending && entry?.ageFloor && youngest !== undefined && (!limit || limit.isEstimate)) {
     if (youngest === "minor" ? entry.ageFloor >= 18 : youngest < entry.ageFloor) return out("AGE_RESTRICTED");
@@ -255,7 +260,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     } else if (youngest === "minor") {
       unresolved.push("AGE_LIMIT_UNCERTAIN"); // e.g. 16+ with children whose ages we do not know
     }
-  } else if (!limit && minorInParty(ctx) && (c.category === "bar" || c.category === "nightclub")) {
+  } else if (!limit && !entry?.requires21PlusGuest && minorInParty(ctx) && (c.category === "bar" || c.category === "nightclub")) {
     // A bar that serves food has no age limit we know of, but children may not be welcome, least of all late.
     unresolved.push("KIDS_UNCERTAIN");
   }
@@ -310,13 +315,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   }
   // Nothing counts after a scheduled closure: it bounds every visit like the user's own deadline
   // (arrivals, waits, useful time, events). Timing still reports the user's deadline.
+  let ageCutoff: Date | undefined;
   if (entry?.adultsFromHour && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
     // The stricter hours last through the overnight service. A daytime visit
     // can still fit if it wraps up before the change at the door.
     const at = localClock(arrival, c.timezone);
     if (at.hour < 6 || at.hour >= entry.adultsFromHour) return out("AGE_RESTRICTED");
-    const door = fromLocal(at.date, entry.adultsFromHour * 60, c.timezone);
-    if (door < deadline) deadline = door;
+    ageCutoff = fromLocal(at.date, entry.adultsFromHour * 60, c.timezone);
+    if (ageCutoff < deadline) deadline = ageCutoff;
   }
   const userDeadline = deadline;
   if (closureAt && closureAt < deadline) deadline = closureAt;
@@ -547,14 +553,17 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (duskBinds) closesAt = viewing!.dusk;
   // A long confirmed opening can support "open late" without an exact closing time.
   // Neither a doubtful schedule nor a window extending past its evidence can establish that.
-  if (!viewing && closesAt && hoursConfidence >= MIN_HOURS_CONFIDENCE && !ev.approximate && !unresolved.includes("HOURS_DOUBTFUL") &&
+  if (!ageCutoff && !viewing && closesAt && hoursConfidence >= MIN_HOURS_CONFIDENCE && !ev.approximate && !unresolved.includes("HOURS_DOUBTFUL") &&
       (!hours?.validUntil || hours.validUntil >= closesAt) && (!closureAt || closureAt >= closesAt) &&
       closesAt >= addMinutes(userDeadline, 60) && closesLate(closesAt, arrival, ctx.timezone)) reasons.push("OPEN_LATE");
   // Keep the planning deadline and confidence check without claiming a posted close.
   const hadClosingTime = closesAt !== null;
   if (ev.closeUnconfirmed && !closureFirst && !duskBinds) closesAt = null;
+  // Keep the actual close for feasibility, but do not advertise later adults-only hours to this party.
+  if (ageCutoff && closesAt && closesAt > ageCutoff) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+  if (ageCutoff) timing.ageCutoff = ageCutoff;
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
 
@@ -706,7 +715,7 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
     cta = "book";
     // Available tickets cannot confirm that an adult is accompanying the child.
     const checkParty = c.kind === "occurrence" && rules?.value.familyOnly && !rules.isEstimate;
-    if (admStatus?.value.status !== "confirmed" || checkParty) unresolved.push("ADMISSION_UNCONFIRMED");
+    if ((admStatus?.value.status !== "confirmed" || checkParty) && !unresolved.includes("ADMISSION_UNCONFIRMED")) unresolved.push("ADMISSION_UNCONFIRMED");
   } else if (req === "tour_only") {
     cta = "check";
     unresolved.push("TOUR_ONLY");

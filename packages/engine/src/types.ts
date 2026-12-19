@@ -260,6 +260,8 @@ export interface TimingBase {
    * Plans and copy say so; it is never shown as a confirmed closing time.
    */
   closesAtIsEstimate: boolean;
+  /** Time this party must leave when the venue changes to 21+ service. */
+  ageCutoff?: Date;
   deadline: Date;
   returnTravel: TravelEstimate | null;
   /**
