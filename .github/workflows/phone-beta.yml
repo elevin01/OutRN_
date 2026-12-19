@@ -25,3 +25,8 @@ jobs:
           OUTRN_CHECK_FEEDS: 'true'
           OUTRN_USER_AGENT: 'OutRN/0.1 (+https://getoutrn.com)'
       - run: pnpm test packages/api/test/phone-beta.test.ts
+      - name: Exercise the production export in mobile WebKit
+        run: |
+          npm install --no-save --prefix deploy/beta --no-audit --no-fund playwright@1.58.2
+          deploy/beta/node_modules/.bin/playwright install --with-deps webkit
+          node deploy/beta/phone-check.mjs
