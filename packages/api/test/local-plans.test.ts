@@ -42,6 +42,8 @@ afterAll(async () => {
 
 const bronxville = { areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 } };
 const scenarios = [
+  { areaId: "yonkers", origin: { lat: 40.935, lon: -73.902 }, start: "20T10:00", windowMinutes: 120, travelMode: "walk",
+    company: "family", youngestAge: 8, budget: { kind: "free" } },
   { areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, start: "18T19:30", windowMinutes: 150, company: "date" },
   { areaId: "yonkers", origin: { lat: 40.936, lon: -73.878 }, start: "18T19:30", windowMinutes: 180, company: "friends" },
   { ...bronxville, start: "19T13:00", windowMinutes: 180 },
@@ -371,7 +373,7 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     it(label, async () => {
       const now = new Date(`2026-12-${start}:00-05:00`);
       const backBy = new Date(now.getTime() + input.windowMinutes * 60_000).toISOString();
-      const request = RecommendationRequest.parse({ ...input, backBy, travelMode: input.areaId === "les" ? "walk" : "drive" });
+      const request = RecommendationRequest.parse({ ...input, backBy, travelMode: input.travelMode ?? (input.areaId === "les" ? "walk" : "drive") });
       const { items } = RecommendationResponse.parse(await search(db, request, { clock: () => now }));
       console.log(label, items.map((item) => {
         const reason = item.reasons.find((r) => ["OUTING_IDEA", "DESTINATION"].includes(r.code)) ?? item.reasons[0];
