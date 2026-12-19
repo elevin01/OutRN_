@@ -171,6 +171,41 @@ describe.skipIf(!available)("ticketed events", () => {
     expect((await occurrence("seatgeek:sg-4"))!.status).toBe("scheduled");
   });
 
+  const read = (source: TicketingCapture["source"], events: TicketedEvent[], fetchedAt = NOW.toISOString()) =>
+    ingestTicketedEvents(db, { source, areaSlug: "les", now: NOW, fromFile: capture(source, events, { complete: false, fetchedAt }) });
+
+  it("keeps a cancellation even when the other feed lists that show and a later set", async () => {
+    const show = event({ id: "early", title: "Twin Guitars" });
+    const later = { ...show, id: "late", start: "2026-10-03T23:15:00.000Z" };
+    await read("seatgeek", [show, later]);
+    const result = await read("ticketmaster", [show, { ...show, status: "cancelled" }]);
+    expect(result.written).toBe(1);
+    expect(await occurrence("ticketmaster:early")).toMatchObject({ status: "cancelled" });
+    // Even a cancellation marked 21+ must not withdraw the other feed's nearby sets.
+    await read("ticketmaster", [{ ...show, status: "cancelled", adultsOnly: true }]);
+    expect(await occurrence("seatgeek:early")).toMatchObject({ status: "scheduled" });
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "scheduled" });
+    await read("seatgeek", [later]);
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "scheduled" });
+  });
+
+  it("lets a later set through and retires only a corrected ID without reopening a 21+ show to minors", async () => {
+    const show = event({ id: "trio", title: "Uptown Trio" });
+    const other = event({ id: "second", title: "Second Stage", status: "cancelled" });
+    await read("seatgeek", [{ ...show, status: "cancelled" }, other]);
+    const later = { ...show, id: "encore", start: "2026-10-03T23:15:00.000Z" };
+    const result = await read("ticketmaster", [{ ...show, adultsOnly: true }, later]);
+    expect(result.written).toBe(2);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [show], new Date(+NOW - 60_000).toISOString());
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [show]);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "withdrawn" });
+    expect(await occurrence("seatgeek:second")).toMatchObject({ status: "cancelled" });
+    expect(await occurrence("ticketmaster:trio")).toMatchObject({ status: "scheduled" });
+    expect(await occurrence("ticketmaster:encore")).toMatchObject({ status: "scheduled" });
+  });
+
   it("a live read with a record it could not read is not the area's whole listing: it withdraws nothing", async () => {
     const KEYS = { TICKETMASTER_API_KEY: "k", SEATGEEK_CLIENT_ID: "k" };
     const tmOk = { id: "tm-live", name: "Hamlet", dates: { start: { dateTime: "2026-10-04T23:00:00Z" } }, _embedded: { venues: [{ name: "Delancey Playhouse", location: { latitude: "40.71405", longitude: "-73.97738" } }] } };
