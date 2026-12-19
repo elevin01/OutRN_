@@ -1,0 +1,119 @@
+# Standalone stack for a single VM. Use scripts/cloud.sh to migrate before serving.
+name: outrn-cloud
+
+x-daemon: &daemon
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-client: &client
+  DATABASE_URL: postgres://outrn:${OUTRN_DB_PASSWORD:?Generate a random hex password}@db:5432/outrn
+  NODE_ENV: production
+
+x-worker: &worker
+  <<: *daemon
+  image: outrn-backend:local
+  pull_policy: never
+  init: true
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    <<: *daemon
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: outrn
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OUTRN_DB_ADMIN_PASSWORD:?Generate a separate admin password}
+      OUTRN_DB_PASSWORD: ${OUTRN_DB_PASSWORD:?Generate a random hex password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/role.sql:/docker-entrypoint-initdb.d/90-outrn.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "outrn"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  app:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: outrn-backend:local
+    environment:
+      <<: *client
+      OUTRN_USER_AGENT: ${OUTRN_USER_AGENT:?Provide a contact URL for data sources}
+      OVERPASS_URL: ${OVERPASS_URL:-}
+    volumes:
+      - ./fixtures/live:/app/fixtures/live:ro
+
+  api:
+    <<: *worker
+    entrypoint: ["node", "packages/api/dist/bin/server.js"]
+    environment:
+      <<: *client
+      HOST: 0.0.0.0
+      PORT: "4000"
+      OUTRN_WEB_ORIGINS: https://api.getoutrn.com
+      OUTRN_MAP_CARDS_ORIGIN: https://api.getoutrn.com
+      OUTRN_GOOGLE_UI_KIT_BROWSER_KEY: ${OUTRN_GOOGLE_UI_KIT_BROWSER_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/v1/areas').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  refresh:
+    <<: *worker
+    command: ["refresh"]
+    environment:
+      <<: *client
+      OUTRN_USER_AGENT: ${OUTRN_USER_AGENT:?Provide a contact URL for data sources}
+      TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY:-}
+      SEATGEEK_CLIENT_ID: ${SEATGEEK_CLIENT_ID:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "packages/cli/dist/main.js", "refresh", "--health"]
+      interval: 5m
+      timeout: 30s
+      start_period: 10m
+      retries: 2
+
+  catalog:
+    <<: *worker
+    command: ["refresh", "--catalog"]
+    environment:
+      <<: *client
+      OUTRN_USER_AGENT: ${OUTRN_USER_AGENT:?Provide a contact URL for data sources}
+      OVERPASS_URL: ${OVERPASS_URL:-}
+    healthcheck:
+      test: ["CMD", "node", "packages/cli/dist/main.js", "refresh", "--catalog", "--health"]
+      interval: 5m
+      timeout: 30s
+      start_period: 30m
+      retries: 2
+
+  proxy:
+    <<: *daemon
+    image: caddy:2-alpine
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls-data:/data
+      - tls-config:/config
+
+volumes:
+  postgres-data:
+  tls-data:
+  tls-config:

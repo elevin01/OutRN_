@@ -1,0 +1,12 @@
+api.getoutrn.com {
+    @public path /healthz /v1/*
+    handle @public {
+        request_body {
+            max_size 256KB
+        }
+        reverse_proxy api:4000
+    }
+    handle {
+        respond 404
+    }
+}
