@@ -1,0 +1,113 @@
+import { fromLocal } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const zone = "America/New_York";
+
+/** Published sessions, Dec 18 review. Never extrapolate a recurring date or assume ticket stock. */
+export function winterPrograms(now: Date, area?: string): EventInput[] {
+  const rows: EventInput[] = [];
+  function add(key: string, day: string, start: number, minutes: number | null,
+    listing: Omit<EventInput, "start" | "end" | "id">) {
+    const at = fromLocal(day, start, zone);
+    const end = minutes === null ? null : fromLocal(day, start + minutes, zone);
+    if ((end ?? at) <= now) return;
+    rows.push({ ...listing, id: "winter:" + key + ":" + day + ":" + start,
+      start: at.toISOString(), end: end?.toISOString() ?? null });
+  }
+  if (!area || area === "yonkers") {
+    add("toy-drive", "2026-12-19", 1080, null, {
+      title: "Rock for a Reason benefit show · doors at 6",
+      place: { name: "Simple Motive Brewing Co.", lat: 40.945384, lon: -73.882089 },
+      atBar: true, kinds: ["live_music"], price: { free: true },
+      tip: "Bring a toy to 222 Lake Ave, Suite 1B. Ask about age rules and set time. Only doors are confirmed.",
+      url: "https://simplemotivebrew.com/events",
+      evidence: "Brewery calendar lists free entry and 6 pm doors. Building pin at 222 Lake Avenue. No end time posted.",
+    });
+    add("conte", "2026-12-22", 1140, 120, {
+      place: { name: "Uncle Lefty’s", lat: 40.996193, lon: -73.882310 }, atBar: true,
+      title: "Hear the Chris Conte Holiday Trio in Hastings",
+      kinds: ["live_music"], url: "https://www.uncleleftys.com/event/live-music-chris-conte-holiday-trio-food-drive/",
+      tip: "Holiday jazz and a food drive at 583 Warburton Ave. Call 914-231-5802 about cover, seating and door rules.",
+      evidence: "The venue lists the trio on Dec 22 from 7 to 9 pm. No cover price stated.",
+    });
+    for (const [day, slot, length, slug, title, kind] of [
+      ["2026-12-19", 1290, 90, "the-conversation", "Hear The Conversation in Riverdale", "live_music"],
+      ["2026-12-21", 1200, 60, "childs-christmas-in-wales", "See A Child’s Christmas in Wales", "theatre"],
+      ["2026-12-27", 1200, 120, "david-newman-3", "Catch David Newman in Riverdale", "live_music"],
+      ["2026-12-31", 1200, null, "johnny-sevens-nye-extravaganza", "Ring in the new year with Johnny Seven", "live_music"],
+      ["2027-01-30", 1200, 120, "on-dope-1", "Hear On Dope at An Beal Bocht", "live_music"],
+    ] as const) add(slug, day, slot, length, {
+      place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 },
+      atBar: true, kinds: [kind], title,
+      url: "https://www.anbealbochtcafe.com/events-programs/" + slug,
+      tip: "Call 718-884-7127 about seats, cover and entry rules. The café is at 445 W 238th St.",
+      evidence: "Individual performance page on the café calendar. No assumptions about weekly repeats.",
+    });
+    const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    add("sound", "2027-01-08", 1020, 180, {
+      place: museum, title: "Hear Daniel Lauter play under Maya Lin’s sculpture",
+      kinds: ["live_music", "art"], price: { free: true },
+      url: "https://www.hrm.org/events/free-first-fridays-aquatic-sound-journey/",
+      tip: "Bring a sketchbook for the sound journey and bilingual workshop. Check arrival instructions first.",
+      evidence: "Museum calendar lists the free evening program from 5 to 8 pm.",
+    });
+    add("pigment", "2027-01-10", 780, 180, {
+      place: museum, title: "Mix paint from plants and minerals with Patricia Miranda",
+      kinds: ["art"], admission: "ticket", price: { min: 15, currency: "USD" },
+      url: "https://www.hrm.org/events/origins-of-color-painting-with-nature/",
+      tip: "Head to the Greene Education Center. Materials come with museum entry. Check remaining spaces first.",
+      evidence: "Museum lists a 1–4 pm workshop. Adult admission at https://www.hrm.org/plan-your-visit/",
+    });
+    // Each row is a distinct show. Recorded music must not match a live band request.
+    const laser = (day: string, start: number, slug: string, artist: string, minutes: number) =>
+      add(slug, day, start, minutes, {
+        place: museum, title: "Watch a planetarium laser show set to " + artist,
+        kinds: ["museums", "art"], admission: "ticket", price: { min: 25, currency: "USD" },
+        url: "https://www.hrm.org/events/planetarium-laser-show-" + slug + "/",
+        tip: "Book the right time. Includes museum entry. Members and ages 3–18 pay $16. Read the laser sensitivity notice.",
+        evidence: "Museum program page and https://www.hrm.org/events/planetarium-laser-show-festival-2026-2027/",
+      });
+    for (const day of ["2026-12-24", "2026-12-26"]) {
+      for (const start of [750, 930]) laser(day, start, "nutcracker-fantasy", "Nutcracker Fantasy", 36);
+    }
+    for (const day of ["2026-12-27", "2027-01-02"]) {
+      laser(day, 690, "laser-beyonce", "Beyoncé", 55);
+      laser(day, 750, "laser-the-weeknd", "The Weeknd", 53);
+      laser(day, 930, "laser-bruno-mars", "Bruno Mars", 49);
+      laser(day, 1020, "laser-bad-bunny", "Bad Bunny", 56);
+    }
+    for (const day of ["2026-12-28", "2027-01-03"]) {
+      laser(day, 690, "laser-abba", "ABBA", 54);
+      laser(day, 750, "laser-queen", "Queen", 53);
+      laser(day, 930, "laser-bowie", "David Bowie", 54);
+      laser(day, 1020, "laser-prince", "Prince", 55);
+    }
+    laser("2026-12-29", 690, "laser-taylor-swift", "Taylor Swift", 55);
+    laser("2026-12-29", 750, "laser-billie-eilish", "Billie Eilish", 56);
+    laser("2026-12-29", 930, "laser-bieber", "Justin Bieber", 32);
+    laser("2026-12-30", 690, "sgt-peppers-laser-light-show", "Sgt. Pepper’s", 50);
+    laser("2026-12-30", 750, "laser-rolling-stones", "The Rolling Stones", 58);
+    laser("2026-12-30", 930, "laser-elton-john", "Elton John", 55);
+    laser("2026-12-31", 690, "laser-doors-hendrix", "The Doors and Jimi Hendrix", 55);
+    laser("2026-12-31", 750, "laser-gorillaz", "Gorillaz", 54);
+    laser("2026-12-31", 930, "lazirvana-nirvana", "Nirvana", 54);
+  }
+  if (!area || area === "white_plains") {
+    const place = { name: "Emelin Theatre", lat: 40.9492597, lon: -73.7340167 };
+    for (const day of ["2027-01-22", "2027-01-23"]) add("chorus", day, 1170, 90, {
+      place, title: "Hear Mamaroneck Community Chorus with a live band", kinds: ["live_music"],
+      price: { min: 35, currency: "USD" }, admission: "ticket",
+      url: "https://emelin.org/event/mamaroneck-community-chorus-5/",
+      tip: "Check seats for the right night. The performance is being filmed.",
+      evidence: "Emelin calendar, both nights 7:30–9 pm. Building at 153 Library Lane, OSM way 783373050.",
+    });
+    add("green-river", "2027-01-30", 1200, 120, {
+      place, title: "Hear Green River play Creedence Clearwater Revival", kinds: ["live_music"],
+      price: { min: 41, max: 53, currency: "USD" }, admission: "ticket",
+      url: "https://emelin.org/event/green-river/",
+      tip: "Check seats and ticket fees for the tribute set at 153 Library Lane.",
+      evidence: "Venue calendar lists the band from 8 to 10 pm.",
+    });
+  }
+  return rows;
+}

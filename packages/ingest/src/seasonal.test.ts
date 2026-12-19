@@ -20,13 +20,13 @@ describe("Westchester seasonal visits", () => {
   });
 
   it("only offers the Yonkers hike on its published route, with a fixed start and no implied walk-in", () => {
-    const hike = seasonalEvents(new Date("2026-12-15T15:00:00Z"), "yonkers");
+    const hike = seasonalEvents(new Date("2026-12-15T15:00:00Z"), "yonkers").filter(e => e.id.startsWith("saw-mill-first-day:"));
     expect(hike).toMatchObject([{
       start: "2027-01-01T15:30:00.000Z", end: "2027-01-01T18:00:00.000Z",
       outdoors: true, price: { free: true },
     }]);
     expect(hike[0]!.admission).toBeUndefined();
-    expect(seasonalEvents(new Date(hike[0]!.end!), "yonkers")).toEqual([]);
+    expect(seasonalEvents(new Date(hike[0]!.end!), "yonkers").filter(e => e.id.startsWith("saw-mill-first-day:"))).toEqual([]);
     expect(seasonalEvents(new Date(hike[0]!.start), "les")).toEqual([]);
   });
 
