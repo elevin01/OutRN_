@@ -11,13 +11,16 @@ const timezone = "America/New_York";
 const policies = new Map<string, CategoryPolicy>([["bar", {
   category: "bar", minUsefulMinutes: 45, admissionBufferMinutes: 5, kitchenCloseOffsetMinutes: null,
   lastEntryDefaultMinutes: null, activityType: "drink",
+}], ["bowling", {
+  category: "bowling", minUsefulMinutes: 60, admissionBufferMinutes: 10, kitchenCloseOffsetMinutes: null,
+  lastEntryDefaultMinutes: null, activityType: "entertainment",
 }]]);
 
 function visit(at: string, company: RequestContext["company"], budget: number | "free",
   { conflict, venue = gutter, taste, youngestAge }: { conflict?: boolean; youngestAge?: number; venue?: typeof gutter; taste?: RequestContext["taste"] } = {}) {
   const now = new Date("2026-12-" + at + ":00-05:00");
   const ctx: RequestContext = {
-    origin: { lat: 40.7185, lon: -73.988 }, now, timezone, mode: "walk", company, budget, taste,
+    origin: venue.category === "bowling" ? { lat: 41.038, lon: -73.7838 } : { lat: 40.7185, lon: -73.988 }, now, timezone, mode: "walk", company, budget, taste,
     ...(youngestAge !== undefined && { youngestAge }), windowMinutes: 90, backBy: new Date(+now + 90 * 60_000),
   };
   const facts: Candidate["facts"] = {};
@@ -170,5 +173,36 @@ describe("the last night covered by a guide", () => {
     expect(e.reasons).not.toContain("CLOSES_SOON");
     expect(item!.plan.find((s) => s.kind === "wrap_up")?.text).not.toMatch(/closes|back in time/);
     expect(visit("29T23:10", "alone", 60).item!.timing.closesAt).not.toBeNull();
+  });
+});
+
+describe("one walk-in game with rental shoes at Bowlero White Plains", () => {
+  const venue = GUIDE.find((v) => v.key === "bowlero_white_plains")!;
+  const bowl = (at: string, budget: number, conflict = false) => visit(at, "friends", budget, { venue, conflict });
+
+  it("allows holiday matinees and keeps Christmas morning and New Year’s Eve out", () => {
+    for (const day of [21, 22, 23, 24, 28, 29, 30]) {
+      expect(bowl(day + "T11:30", 17.98).item?.price).toMatchObject({ minCents: 1798, maxCents: 1798, per: "person" });
+    }
+    expect(bowl("25T11:00", 25).item).toBeNull();
+    expect(bowl("26T00:10", 25).item).toBeNull();
+    expect(bowl("25T14:00", 18).item?.price.minCents).toBe(1798);
+    expect(guideFacts(venue, venue.key, "replay", new Date("2026-12-31T05:00:00Z"))).toEqual([]);
+  });
+
+  it("uses feasible start times, including the Sunday price drop, without promising the cheaper tier", () => {
+    expect(bowl("26T12:30", 20).item?.price.minCents).toBe(1998);
+    const saturday = bowl("26T15:40", 20);
+    expect(saturday.item?.price).toMatchObject({ minCents: 1998, maxCents: 2298 });
+    expect(saturday.e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(bowl("26T15:55", 20).e.excludedBy).toBe("OVER_BUDGET");
+    expect(bowl("26T18:30", 22.98).item?.price.minCents).toBe(2298);
+    expect(bowl("25T18:05", 20).e.excludedBy).toBe("OVER_BUDGET");
+    expect(bowl("27T18:05", 18).item?.price.minCents).toBe(1798);
+    const crossing = bowl("27T17:40", 18);
+    expect(crossing.item?.price).toMatchObject({ minCents: 1798, maxCents: 1998 });
+    expect(crossing.e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(crossing.e.reasons).not.toContain("FITS_BUDGET");
+    expect(bowl("26T18:30", 20, true).e.unresolved).toContain("PRICE_UNKNOWN");
   });
 });

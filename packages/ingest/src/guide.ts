@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type LaneRates, type ReducedAdmission } from "@outrn/core";
+import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -37,7 +37,7 @@ export interface GuideVenue {
   subtype?: string;
   wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
-  price?: { free: true } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
+  price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   } };
   minimum?: number;

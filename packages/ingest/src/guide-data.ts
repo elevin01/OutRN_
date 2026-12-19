@@ -76,11 +76,20 @@ export const GUIDE: GuideVenue[] = [
     lon: -73.7838,
     pin: "Bowlero directions destination, 47 Tarrytown Rd",
     url: "https://www.bowlero.com/location/bowlero-white-plains",
-    hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00",
-    through: "2026-12-22", // Rolling week checked Dec 16.
-    admission: "reservation_available",
-    solo: "Try to pick up three spares in a row. Check the lane wait before you leave.",
-    tip: "Play three frames, then let the loser pick an arcade rematch. Six per lane. Call 914-948-2677 to check the wait.",
+    sources: ["https://www.bowlero.com/location/bowlero-white-plains/pricing"],
+    // Special hours checked Dec 18. Stop before the New Year's Eve packages.
+    hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00; " +
+      "2026 Dec 21-24 11:00-24:00; 2026 Dec 25 14:00-24:00; 2026 Dec 26 11:00-01:00, 2026 Dec 27-30 11:00-24:00",
+    through: "2026-12-30", admission: "reservation_available",
+    // $10.99, $12.99 or $15.99 plus $6.99 shoes. Walk-in rates only, not unlimited specials.
+    price: { unknown: true, gameRates: [
+      { cents: 1998, change: { hour: 18, cents: 1798 } },
+      { cents: 1798 }, { cents: 1798 }, { cents: 1798 }, { cents: 1798 },
+      { cents: 1798, change: { hour: 18, cents: 2298 } },
+      { cents: 1998, change: { hour: 16, cents: 2298 } },
+    ] },
+    solo: "Try for three spares in a row. One walk-in game with shoes. Call 914-948-2677 to check the wait and rate.",
+    tip: "Play one walk-in game with shoes. Best last frame wins. Call 914-948-2677 to check the wait and rate.",
   },
   {
     key: "hudson_river_museum",
