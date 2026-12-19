@@ -49,6 +49,9 @@ describe("unlisted phone pilot",()=>{
     expect(row.atBar).toBe(true);
     expect(program(host,{...gig,title:"Live Music with Rae",categories:[]},at,new Date(+at+86400000)).kinds).toContain("live_music");
     expect(program(host,{...gig,title:"Online: Music workshop"},at,new Date(+at+86400000))).toBeNull();
+    expect(program(host,{...gig,title:"Concert film screening"},at,new Date(+at+86400000))).toBeNull();
+    expect(program(host,{...gig,title:"Drop-in pottery workshop",categories:[]},at,new Date(+at+86400000)).kinds).toEqual(["art"]);
+    expect(program(host,{...gig,title:"Open mic night",categories:[]},at,new Date(+at+86400000))).toBeNull();
     const source={time:+at,source:"calendars",events:[{...row,status:"cancelled"}]};
     expect(combine([row],[source],at)).toHaveLength(0);
     expect(combine([], [{...source,time:+at-lifetime,events:[row]}],at)).toHaveLength(0);
