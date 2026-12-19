@@ -11,3 +11,10 @@ node_modules
 fixtures/live
 .DS_Store
 
+**/node_modules
+**/.env
+**/.env.*
+**/.expo
+**/.next
+**/.pgdata
+**/.pnpm-store
