@@ -27,11 +27,26 @@ for (const size of [180, 192, 512]) {
 const scripts = Array.from(html.matchAll(/<script[^>]+src="([^"]+)"/g), (match) => match[1]);
 assert.ok(scripts.length, "Missing Expo entry point");
 for (const src of scripts) assert.ok(read(src).length);
+const folder = "_expo/static/js/web";
+const chunks = readdirSync(join(dist, folder)).filter(file => file.endsWith(".js"))
+  .map(file => read(join(folder, file)).toString());
+// A local filesystem can serve hidden package folders that static hosts omit.
+// Check the URLs the browser will actually fetch, including lazy chunks.
+const fonts = new Set();
+for (const chunk of chunks) {
+  for (const [, url] of chunk.matchAll(/["'](\/assets\/[^"'\s]+)["']/g)) {
+    assert.ok(!url.split("/").some(part => part.startsWith(".")), "Hidden asset URL: " + url);
+    const font = url.match(/\/(Feather|MaterialCommunityIcons)\.[a-f0-9]+\.ttf$/);
+    if (font) {
+      assert.equal(read(url).readUInt32BE(0), 0x00010000, "Invalid icon font: " + url);
+      fonts.add(font[1]);
+    }
+  }
+}
+assert.deepEqual(fonts, new Set(["Feather", "MaterialCommunityIcons"]));
 const api = process.env.EXPO_PUBLIC_API_URL;
 if (api) {
-  const folder = "_expo/static/js/web";
-  assert.ok(readdirSync(join(dist, folder)).some((file) =>
-    file.endsWith(".js") && read(join(folder, file)).includes(api)),
+  assert.ok(chunks.some(chunk => chunk.includes(api)),
   "Export does not point to the configured API");
 }
 console.log("Verified Home Screen manifest, icons, Expo scripts and web configuration.");

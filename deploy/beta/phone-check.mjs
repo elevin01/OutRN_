@@ -49,6 +49,10 @@ try {
   assert.equal((await answer).status(),200);
   assert.ok(searches[0].items.length>0);
   await page.waitForTimeout(1400);
+  for(const family of ['feather','material-community']) {
+    const count=await page.evaluate(async name=>(await document.fonts.load('20px "'+name+'"')).length,family);
+    assert.ok(count>0,'Missing icon font: '+family);
+  }
   console.log('Mobile WebKit after setup', (await page.locator('body').innerText()).slice(0,350));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.goto(origin+'/');
