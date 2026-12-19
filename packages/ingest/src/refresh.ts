@@ -1,4 +1,5 @@
-import { getSourcePolicy, isServedArea, listAreas, type Db } from "@outrn/db";
+import { randomUUID } from "node:crypto";
+import { getSourcePolicy, SERVED_LAUNCH_STATES, isServedArea, listAreas, type Db } from "@outrn/db";
 import { ingestCalendars, type CalendarsIngestSummary } from "./calendars.js";
 import { refreshFilmPopularity, TMDB_KEY } from "./films.js";
 import { discoverSites, runFirstParty } from "./firstparty-job.js";
@@ -34,6 +35,17 @@ export interface RefreshJob {
 
 export { RETRY_MINUTES };
 
+async function acrossAreas(db: Db, run: (slug: string) => Promise<string>) {
+  const parts: string[] = [];
+  let failed = false;
+  for (const slug of await servedSlugs(db)) {
+    try { parts.push(slug + " " + await run(slug)); }
+    catch (e) { failed = true; parts.push(slug + ": " + (e as Error).message); }
+  }
+  if (failed) throw new Error(parts.join(" · "));
+  return parts.join(" · ") || "no served areas";
+}
+
 const servedSlugs = async (db: Db): Promise<string[]> => (await listAreas(db)).filter(isServedArea).map((a) => a.slug);
 
 /** An empty but readable calendar is good news. A complete outage must use the retry cadence.
@@ -64,7 +76,7 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
     title: "the National Weather Service's hourly forecast for each served area",
     sourceId: "nws",
     everyMinutes: 60,
-    run: async (db, log) => `${(await refreshWeather(db, { log })).length} areas`,
+    run: (db, log) => acrossAreas(db, async (areaSlug) => `${(await refreshWeather(db, { areaSlug, log }))[0]?.hours ?? 0} hours`),
   },
   {
     id: "nyc_parks",
@@ -72,12 +84,10 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
     sourceId: "nyc_parks",
     everyMinutes: 12 * 60,
     run: async (db, log) => {
-      const parts: string[] = [];
-      for (const slug of await servedSlugs(db)) {
+      return acrossAreas(db, async (slug) => {
         const s = await ingestNycParksEvents(db, { areaSlug: slug, log });
-        parts.push(`${slug} ${s.written} events, ${s.withdrawn} withdrawn`);
-      }
-      return parts.join(" · ") || "no served areas";
+        return `${s.written} events, ${s.withdrawn} withdrawn`;
+      });
     },
   },
   {
@@ -96,10 +106,10 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
     everyMinutes: 60,
     run: async (db, log) => {
       let registered = 0;
-      for (const slug of await servedSlugs(db)) registered += (await discoverSites(db, { areaSlug: slug })).registered;
+      for (const slug of await servedSlugs(db)) registered += (await discoverSites(db, { areaSlug: slug, includeDetails: true })).registered;
       const s = await runFirstParty(db, { limit: 300, log });
       if (s.outcome === "failed") throw new Error(`${s.failed} venue reads failed, none succeeded`);
-      return `${registered} new sites · ${s.sites} due · ${s.ok} read · ${s.occurrences} events · ${s.hours} with hours`;
+      return `${registered} new sites · ${s.sites} due · ${s.ok + s.noJsonLd} read · ${s.occurrences} events · ${s.hours} with hours · ${s.failed} failed · ${s.blocked + s.robots} blocked · ${s.deferred} deferred`;
     },
   },
   ...(["ticketmaster", "seatgeek"] as const).map(
@@ -110,12 +120,10 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
       everyMinutes: 6 * 60,
       needs: [TICKETING_KEYS[source]],
       run: async (db, log, env) => {
-        const parts: string[] = [];
-        for (const slug of await servedSlugs(db)) {
+        return acrossAreas(db, async (slug) => {
           const s = await ingestTicketedEvents(db, { source, areaSlug: slug, log, env });
-          parts.push(`${slug} ${s.written} events, ${s.withdrawn} withdrawn`);
-        }
-        return parts.join(" · ") || "no served areas";
+          return `${s.written} events, ${s.withdrawn} withdrawn`;
+        });
       },
     }),
   ),
@@ -159,7 +167,7 @@ export const REFRESH_JOBS: readonly RefreshJob[] = [
 export interface JobState {
   /** The last time it succeeded (from the run log, so a restart picks up where it was). */
   lastSuccess: Date | null;
-  /** The last time it failed in this process. */
+  /** The most recent failed attempt, including an earlier process. */
   lastFailure: Date | null;
 }
 
@@ -188,7 +196,7 @@ export async function blockedBecause(db: Db, job: RefreshJob, env: Readonly<Reco
 async function lastSuccesses(db: Db, sourceIds: readonly string[]): Promise<Map<string, Date>> {
   const r = await db.query<{ source_id: string; at: Date }>(
     `select source_id, max(coalesce(finished_at, started_at)) as at from ingestion_runs
-      where source_id = any($1::text[]) and status in ('succeeded', 'partial') and kind <> 'replay' group by source_id`,
+      where source_id = any($1::text[]) and status = 'succeeded' and kind <> 'replay' group by source_id`,
     [[...sourceIds]],
   );
   return new Map(r.rows.map((x) => [x.source_id, new Date(x.at)]));
@@ -216,8 +224,14 @@ export interface RefreshRun {
 
 const defaultSleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+    const t = setTimeout(done, ms);
+    function done() {
+      clearTimeout(t);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    }
+    if (signal?.aborted) done();
+    else signal?.addEventListener("abort", done, { once: true });
   });
 
 /** Runs the due jobs, once or until the signal aborts. Returns the latest runs (a skip once per reason). */
@@ -227,9 +241,13 @@ export async function runRefresh(db: Db, opts: RefreshOptions = {}): Promise<Ref
   const clock = opts.clock ?? (() => new Date());
   const sleep = opts.sleep ?? defaultSleep;
   const log = opts.log ?? (() => undefined);
-  const state = new Map<string, JobState>();
+  // Only bootstrap unambiguous legacy jobs. The completed read of a single
+  // area, or a sibling using the same source, cannot finish a whole job.
+  const multi = new Set(["weather", "nyc_parks", "ticketmaster", "seatgeek", "ai_events", "ai_recheck", "guide", "venue_sites"]);
   const known = await lastSuccesses(db, jobs.map((j) => j.sourceId));
-  for (const j of jobs) state.set(j.id, { lastSuccess: known.get(j.sourceId) ?? null, lastFailure: null });
+  const tracked = new Set((await db.query<{ job: string }>("select job from refresh_state")).rows.map((row) => row.job));
+  const legacy = new Map(jobs.map((j) => [j.id, !tracked.has(j.id) && !multi.has(j.id) && jobs.filter((x) => x.sourceId === j.sourceId).length === 1
+    ? known.get(j.sourceId) ?? null : null]));
   // Said once per reason, not on every check.
   const said = new Map<string, string>();
   // The latest runs only: a loop that runs for weeks keeps no history of its own (ingestion_runs does).
@@ -242,9 +260,16 @@ export async function runRefresh(db: Db, opts: RefreshOptions = {}): Promise<Ref
   for (;;) {
     for (const job of jobs) {
       if (opts.signal?.aborted) return runs;
-      const s = state.get(job.id)!;
-      if (nextDue(job, s) > clock()) continue;
-      const blocked = await blockedBecause(db, job, env);
+      const lastSuccess = legacy.get(job.id) ?? null;
+      if (lastSuccess && nextDue(job, { lastSuccess, lastFailure: null }) > clock()) continue;
+      let blocked: string | null;
+      try { blocked = await blockedBecause(db, job, env); }
+      catch (error) {
+        const detail = (error as Error).message;
+        log(job.id + ": source check failed, " + detail);
+        record({ job: job.id, outcome: "failed", detail });
+        continue;
+      }
       if (blocked) {
         if (said.get(job.id) !== blocked) {
           log(`${job.id}: skipped, ${blocked}`);
@@ -254,20 +279,89 @@ export async function runRefresh(db: Db, opts: RefreshOptions = {}): Promise<Ref
         continue;
       }
       said.delete(job.id);
+      const token = randomUUID();
+      const started = clock();
+      // One atomic claim, even through a transaction pooler. Never hold a
+      // transaction open during HTTP requests or sleep.
+      const claim = await db.query(
+        `insert into refresh_state(job, started_at, next_due, owner, lease_until)
+         values ($1, $2, $2, $3, $2::timestamptz + interval '10 minutes')
+         on conflict (job) do update set started_at=excluded.started_at, owner=excluded.owner,
+           lease_until=excluded.lease_until
+         where refresh_state.next_due <= excluded.started_at
+           and (refresh_state.lease_until is null or refresh_state.lease_until <= excluded.started_at)`,
+        [job.id, started, token],
+      );
+      if (!claim.rowCount) continue;
+      legacy.delete(job.id);
+      const heartbeat = setInterval(() => {
+        void db.query("update refresh_state set lease_until=$3::timestamptz + interval '10 minutes' where job=$1 and owner=$2",
+          [job.id, token, clock()]).catch(() => log(job.id + ": could not renew refresh lease"));
+      }, 60_000);
       const t0 = Date.now();
+      let ok = false;
       try {
         const detail = await job.run(db, (line) => log(`${job.id}: ${line}`), env);
-        s.lastSuccess = clock();
+        ok = true;
         log(`${job.id}: ${detail} (${Math.round((Date.now() - t0) / 1000)} s)`);
         record({ job: job.id, outcome: "succeeded", detail });
       } catch (e) {
-        s.lastFailure = clock();
         const detail = (e as Error).message;
         log(`${job.id}: failed, ${detail}; trying again in ${Math.min(RETRY_MINUTES, job.everyMinutes)} min`);
         record({ job: job.id, outcome: "failed", detail });
+      } finally {
+        clearInterval(heartbeat);
+        const end = clock();
+        const due = nextDue(job, { lastSuccess: ok ? end : null, lastFailure: ok ? null : end });
+        const saved = await db.query(
+          `update refresh_state set last_success=case when $3 then $4 else last_success end,
+            last_failure=case when $3 then last_failure else $4 end,
+            next_due=$5, owner=null, lease_until=null where job=$1 and owner=$2`,
+          [job.id, token, ok, end, due],
+        );
+        if (!saved.rowCount) throw new Error(job.id + ": refresh lease lost");
       }
     }
     if (opts.once || opts.signal?.aborted) return runs;
     await sleep(opts.checkEveryMs ?? 60_000, opts.signal);
   }
+}
+
+/** Safe to log. Never stores configuration values, URLs, provider responses or errors. */
+export async function refreshHealth(db: Db, jobs = REFRESH_JOBS, now = new Date(), env: Readonly<Record<string, string | undefined>> = process.env) {
+  const { rows } = await db.query<{ job: string; last_success: Date | null; last_failure: Date | null; next_due: Date; lease_until: Date | null }>(
+    "select job,last_success,last_failure,next_due,lease_until from refresh_state",
+  );
+  return Promise.all(jobs.map(async (job) => {
+    const blocked = await blockedBecause(db, job, env);
+    const row = rows.find((r) => r.job === job.id);
+    const state = blocked ? "disabled" : !row ? "never" : row.lease_until
+      ? row.lease_until > now ? "running" : "abandoned"
+      : row.last_failure && (!row.last_success || row.last_failure > row.last_success) ? "failed"
+      : +now > +row.next_due + 10 * 60_000 ? "overdue" : "healthy";
+    return { job: job.id, state, blocked, lastSuccess: row?.last_success ?? null, lastFailure: row?.last_failure ?? null, nextDue: row?.next_due ?? null };
+  }));
+}
+
+/** Count distinct current facts per service area. Missing and conflicting information are separate. */
+export async function venueCoverage(db: Db) {
+  return (await db.query(
+    `with listed as (
+       select a.slug, v.id,
+         bool_or(f.attribute='opening_hours' and f.evidence_class='published' and not f.conflict) as hours,
+         bool_or(f.attribute='website') as website, bool_or(f.attribute='phone') as phone,
+         bool_or(f.attribute='price' and not coalesce((f.value->>'unknown')::boolean,false)) as price,
+         bool_or(f.attribute='menu_preview') as menu, bool_or(f.conflict) as conflict
+       from service_areas a join venues v on v.area_id=a.id and v.publish_state='eligible'
+       left join current_facts f on f.subject_kind='venue' and f.subject_id=v.id
+         and (f.valid_until is null or f.valid_until>now())
+       where a.launch_state=any($1::text[]) group by a.slug, v.id
+     ) select slug, count(*)::int as venues, count(*) filter(where hours)::int as published_hours,
+       count(*) filter(where website)::int as websites, count(*) filter(where phone)::int as phones,
+       count(*) filter(where price)::int as prices, count(*) filter(where menu)::int as menus,
+       count(*) filter(where conflict)::int as conflicts,
+       count(*) filter(where exists (select 1 from firstparty_sites s where s.venue_id=listed.id and s.enabled
+          and (s.last_fetched_at is null or s.last_fetched_at+make_interval(hours=>s.fetch_interval_h)<=now())))::int as sites_due
+     from listed group by slug order by slug`, [SERVED_LAUNCH_STATES],
+  )).rows;
 }

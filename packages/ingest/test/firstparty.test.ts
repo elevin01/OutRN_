@@ -122,6 +122,11 @@ describe.skipIf(!available)("venues' own websites", () => {
     const reason = async (name: string) => (await db.query<{ reason: string }>(`select reason from firstparty_sites where venue_id = $1`, [await venueId(name)])).rows[0]?.reason;
     expect(await reason("Delancey Playhouse")).toBe("auto: its own website lists its events");
     expect(await reason("Orchard Museum")).toBe("auto: its own website lists its events");
+    // The hourly detail pass is wider than the manual missing-hours sweep.
+    await discoverSites(db, { areaSlug: "les", includeDetails: true });
+    expect(await reason("Ludlow Kitchen")).toBe("auto: missing venue details");
+    expect(await siteOf("Broome Kitchen")).toBeUndefined();
+    await db.query("delete from firstparty_sites where reason = 'auto: missing venue details'");
     // The fixture's other sites (its made-up domains) aren't read in these tests.
     await db.query(`delete from firstparty_sites where url like '%.example%'`);
   });
@@ -189,7 +194,7 @@ describe.skipIf(!available)("venues' own websites", () => {
   });
 
   it("asks robots.txt before every hop: a redirect to a disallowed path, or to a www. host whose robots.txt refuses, is never requested (PR #57 review)", async () => {
-    await db.query(`update firstparty_sites set last_fetched_at = null, fetch_interval_h = 168`);
+    await db.query(`update firstparty_sites set last_fetched_at = null, fetch_interval_h = 168, reason = 'test: redirect transport'`);
     await db.query(`delete from firstparty_hosts`);
     await db.query(`update firstparty_sites set url = 'https://essexbar.com/start' where venue_id = $1`, [await venueId("Essex Bar")]);
     await db.query(`update firstparty_sites set url = 'https://attorneycoffee.com/' where venue_id = $1`, [await venueId("Attorney Coffee")]);
@@ -358,6 +363,7 @@ describe.skipIf(!available)("a site found, not checked", () => {
     const id = await venueId("Essex Bar");
     const site = "https://www.essex-members-club.example/";
     await writeFacts(db, [{ subjectKind: "venue", subjectId: id, attribute: "admission", value: { requirement: "members_only" }, evidenceClass: "published", sourceId: "osm", evidence: "access=private", fetchedAt: NOW, confidence: 0.7 }]);
+    await setWebsite("Essex Bar", site);
     await registerSite(db, id, site, "auto: its own website; no source publishes its hours", true);
     await setFounderFact(db, { venueId: id, attribute: "opening_hours", value: { osm: "Mo-Su 09:00-12:00" }, evidence: "called 10/17: 9 to noon only", verifiedAt: new Date("2026-10-17T15:00:00Z") });
     const ld = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Restaurant", name: "Essex Members Club", acceptsReservations: false })}</script>`;
