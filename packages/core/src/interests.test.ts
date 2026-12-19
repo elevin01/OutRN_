@@ -64,6 +64,14 @@ describe("interests", () => {
     expect(interestsOf({ category: "museum", title: "The Tenement Follies" })).toEqual({ museums: 1, art: 0.5 });
   });
 
+  it("distinguishes an invitation to dance from a dance performance", () => {
+    expect(interestsOfTitle("Dance to Balkan jazz")).toEqual({ live_music: 1 });
+    expect(interestsOfTitle("Decorate a cupcake and dance to the kids’ confetti countdown").theatre).toBeUndefined();
+    expect(interestsOfTitle("Watch 30 dance companies perform short pieces").theatre).toBe(1);
+    expect(interestsOfTitle("Dance Tonight").theatre).toBe(1);
+    expect(interestsOfTitle("Dance to the orchestra after the ballet").theatre).toBe(1);
+  });
+
   it("match whole words only", () => {
     for (const title of ["Rockwood Sessions", "Detour", "Smart Talkers", "Affairs of State", "Bandwidth"]) {
       const got = interestsOfTitle(title);
