@@ -92,6 +92,27 @@ December 20. Recheck each source before extending its dates in `packages/ingest/
 Replaying a capture cannot renew it. The dated listings in `seasonal.ts` stop on their
 published dates. No external API key or network request is needed to replay them.
 
+### Persistent Expo preview on a Mac
+
+With Docker Desktop open, use `pnpm preview:up` from the repository root. Free port 4000
+first if an older preview is running. This starts the API on your local network. Use a
+trusted network. The app uses `EXPO_PUBLIC_API_URL=http://<Mac LAN IP>:4000` and
+`EXPO_PUBLIC_DEMO_MODE=false` in `apps/mobile/.env`. Start Expo with `pnpm mobile:dev`.
+
+The separate Compose project `outrn-preview` imports the bundled captures once. Yonkers
+starts with partial coverage. Later starts keep the database and refresh history, migrate
+the schema and apply local guide changes. The existing `pnpm real` workflow is unchanged.
+This preview has its own volume and does not copy changes from another database.
+
+Use `pnpm preview:status` to see container health, disabled feeds, last successes, next runs,
+and area coverage. Allow time for the first refresh. Set a valid `OUTRN_USER_AGENT` with contact
+information in the root `.env` for catalog reads. Scheduled OSM also requires a dedicated
+`OVERPASS_URL`. Re-run `pnpm preview:up` after changing configuration. A catalog with no
+enabled jobs reports unhealthy. Live provider views need the separate HTTPS setup below.
+
+`pnpm preview:stop` stops the services and preserves the volume. The workers require an
+awake Mac with Docker running. They pick up overdue jobs when the preview resumes.
+
 ### Try it on real places
 
 ```bash

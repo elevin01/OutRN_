@@ -1,0 +1,14 @@
+# Use through scripts/preview.sh. The project and database volume are separate from ordinary Compose.
+services:
+  db:
+    platform: linux/amd64
+    restart: unless-stopped
+  app:
+    environment:
+      OUTRN_PREVIEW_SEED: local-only
+    volumes:
+      - ./fixtures/live:/app/fixtures/live:ro
+  api:
+    restart: unless-stopped
+    environment:
+      OUTRN_WEB_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081,http://127.0.0.1:8081
