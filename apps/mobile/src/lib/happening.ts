@@ -43,3 +43,33 @@ export function happeningSoon(
     null
   );
 }
+
+/** A nudge can point into the middle of page one. Open it first, then offer
+ * the remaining events in server order, including those ahead of the nudge. */
+export function eventCards(
+  pages: readonly RecommendationResponse[],
+  firstId?: string,
+) {
+  const items = pages.flatMap((page) => page.items);
+  const first = items.findIndex((item) => item.id === firstId);
+  if (first > 0) items.unshift(...items.splice(first, 1));
+  return items;
+}
+
+/** Follow the event snapshot only. A whole later page can have been dismissed
+ * since it was ranked. Never send its cursor to the main Now search. */
+export async function nextEventPage(
+  current: RecommendationResponse,
+  dismissed: ReadonlySet<string>,
+  load: (cursor: string) => Promise<RecommendationResponse>,
+): Promise<RecommendationResponse | null> {
+  let page = current;
+  while (page.page.nextCursor) {
+    const next = await load(page.page.nextCursor);
+    if (next.requestId !== current.requestId || next.page.offset <= page.page.offset)
+      throw new Error("The event list changed. Start a new search.");
+    if (next.items.some((item) => !dismissed.has(item.id))) return next;
+    page = next;
+  }
+  return null;
+}

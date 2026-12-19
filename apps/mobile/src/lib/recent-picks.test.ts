@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
 import { scenarios } from "@outrn/contracts/fixtures";
-import { allPicksSeen, createRecentPicks, deckSelection, twoHourAlternative, walkingAlternative } from "./recent-picks";
+import { longerWindow, skipForSearch, allPicksSeen, createRecentPicks, deckSelection, twoHourAlternative, walkingAlternative } from "./recent-picks";
 
 const plan = { areaId: "bronxville", windowMinutes: 120 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -216,5 +216,38 @@ describe("two-hour alternatives on Now", () => {
       expect(twoHourAlternative({ ...query, ...change }, result)).toBeUndefined();
       expect(twoHourAlternative(query, { ...result, request: { ...request, ...change } })).toBeUndefined();
     }
+  });
+});
+
+describe("another direction after the last pick", () => {
+  const { request } = scenarios.find((s) => s.id === "bronxville")!.pages[0]!;
+  const current = { ...request, ...plan, atIsExplicit: false, backBy: null };
+  const windows = [{ minutes: 240, label: "4 hours" }, { minutes: 180, label: "3 hours" }];
+
+  it("keeps constraints and skips events for this search only", () => {
+    const query = { ...plan, features: ["wheelchair"], budget: { kind: "free" as const }, dismissedIds: [id(1)] };
+    const recent = createRecentPicks();
+    const body = recent.prepare(query).request;
+    const next = skipForSearch(body, [id(1), "opaque", id(2)]);
+    expect(next).toEqual({ ...query, dismissedIds: [id(1), id(2)] });
+    expect(recent.prepare(query).request).toEqual(query);
+    expect(query.dismissedIds).toEqual([id(1)]);
+    expect(skipForSearch({ cursor: "next" }, [id(2)])).toEqual({ cursor: "next" });
+  });
+
+  it("prioritizes actual dismissals within the API limit", () => {
+    const full = { ...plan, dismissedIds: Array.from({ length: 200 }, (_, n) => id(n)) };
+    expect(skipForSearch(full, [id(250)])).toEqual(full);
+  });
+
+  it("offers only the next supported window, preserving the rest of the plan", () => {
+    const query = { ...plan, company: "family", youngestAge: 7, budget: { kind: "free" as const } };
+    expect(longerWindow(query, current, windows)).toEqual({
+      label: "Try 3 hours", request: { ...query, windowMinutes: 180 },
+    });
+    expect(longerWindow(query, current, [])).toBeUndefined();
+    expect(longerWindow({ ...query, at: request.at }, current, windows)).toBeUndefined();
+    expect(longerWindow(query, { ...current, backBy: request.at }, windows)).toBeUndefined();
+    expect(longerWindow(query, { ...current, areaId: "another" }, windows)).toBeUndefined();
   });
 });
