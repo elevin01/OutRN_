@@ -178,4 +178,16 @@ describe("time-limited venue guide", () => {
     );
     expect(guideFacts(museum, "test", "run", at(31, 0))).toEqual([]);
   });
+
+  it("does not carry the Main Street pub’s overnight hours across unconfirmed holidays", () => {
+    const pub = GUIDE.find((v) => v.key === "francey_bradys")!;
+    const at = (day: number, hour: number) => fromLocal(`2026-12-${day}`, hour * 60, zone);
+    const hours = (day: number, hour: number) => evaluateHours({ osm: pub.hours }, at(day, hour), zone, pub);
+    expect(hours(23, 23)).toMatchObject({ openNow: true, closeUnconfirmed: true, interval: { close: at(24, 0) } });
+    expect(hours(26, 3).openNow).toBeNull();
+    expect(hours(26, 10).openNow).toBe(false);
+    expect(hours(26, 11)).toMatchObject({ openNow: true, approximate: false, interval: { close: at(27, 4) } });
+    expect(hours(27, 4).openNow).toBe(false);
+    expect(guideFacts(pub, "test", "run", at(31, 0))).toEqual([]);
+  });
 });

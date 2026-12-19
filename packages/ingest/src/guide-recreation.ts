@@ -33,10 +33,13 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     url: "https://www.franceybradys.com/events/",
     sources: ["https://www.franceybradys.com/location/francey-bradys/",
       "https://www.franceybradys.com/event/wednesday-karaoke/", "https://www.franceybradys.com/event/thursday-dj/",
+      "https://www.franceybradys.com/event/friday-dj/", "https://www.franceybradys.com/event/saturday-dj/",
       "https://www.northamericanassociation.com/yonkers/biz/francey-bradys-72-main-st/"],
-    // The venue posts weekdays but no set times. Don't create a dated show.
-    hours: "Mo-Su 11:00-04:00", through: "2026-12-23", admission: "unknown", tipDays: [3, 4],
-    tip: "Wednesday karaoke or a Thursday DJ on Main Street. Call 914-226-8644 to check the start time, cover and age rules.",
+    // Dec 18 check. No dated sets or holiday hours, including the overnight stretch after Christmas.
+    hours: "Mo-Su 11:00-04:00, 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown, 2026 Dec 31 unknown",
+    through: "2026-12-30", admission: "unknown", tipDays: [3, 4, 5, 6],
+    tip: "Try the pub at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
+    date: "Share a table at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
   },
   {
     key: "gotham_archery_manhattan", area: "les", name: "Gotham Archery Manhattan", category: "activity", subtype: "archery",
