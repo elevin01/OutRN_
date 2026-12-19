@@ -28,6 +28,7 @@ import type {
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
 import { departureExpiresAt, outingStatus, outingTip, unavailable } from "../lib/outing";
+import { readableHours, venueActions } from "../lib/venue-info";
 import { usePlanClock } from "../state/plan-clock";
 import { ideasForCard } from "../lib/scout";
 import {
@@ -316,15 +317,13 @@ export function ActivityExperience({
   const facts = place?.facts.filter((f) => !item || f.attribute !== "price") ?? [];
   // Keep source and conflict notices for the venue rate behind a visit.
   const sources = item?.kind === "venue" ? place?.facts ?? [] : facts;
-  const missing = [
-    ...(!/park|garden|waterfront|viewpoint/.test(category?.id || "") &&
-    !facts.some((f) => /wait|queue/.test(f.attribute))
-      ? [{ label: "Wait time", value: "Not reported", icon: "clock" as const }]
-      : []),
-    ...(!facts.some((f) => /crowd|occupancy/.test(f.attribute))
-      ? [{ label: "Crowd", value: "Not reported", icon: "users" as const }]
-      : []),
-  ];
+  const actions = venueActions(place, item);
+  const price = item?.price ?? place?.price;
+  const reported = facts.some((f) => f.provenance.evidence === "reported");
+  const menu = facts.find((f) => f.attribute === "menu_preview");
+  const visibleFacts = facts.filter((f) => f !== menu && f.attribute !== "outing_tip" &&
+    !(f.attribute === "business_status" && place?.status === "operating" &&
+      !f.provenance.conflict && !f.provenance.dueForRecheck));
   return (
     <View style={styles.root} onLayout={layout}>
       {focused && <StatusBar style={scrolled ? "dark" : "light"} />}
@@ -432,6 +431,13 @@ export function ActivityExperience({
               <Copy style={styles.label}>Sources</Copy>
             </Pressable>
           </View>
+          {!!place?.address && <Copy style={styles.strong}>{place.address}</Copy>}
+          {!closed && place?.hoursNow.summary && (
+            <Copy style={styles.strong}>
+              {place.facts.find((f) => f.attribute === "opening_hours")?.provenance.evidence === "estimate" ? "Estimated · " : ""}
+              {place.hoursNow.summary}
+            </Copy>
+          )}
           {(storageError || tasteError) && (
             <Copy accessibilityRole="alert">{storageError ?? tasteError}</Copy>
           )}
@@ -468,7 +474,7 @@ export function ActivityExperience({
           )}
           {item && (
             <>
-              {status && <Copy style={styles.admission}>{status}</Copy>}
+              {status && !closed && <Copy style={styles.admission}>{status}</Copy>}
               <RequiredNotes item={item} />
               {!!tip && <Copy>{tip}</Copy>}
               {/* What to expect at the arrival, in the API's words: the crowd, a wait, the weather. */}
@@ -502,45 +508,53 @@ export function ActivityExperience({
             <Loading label="Getting the details…" />
           ) : (
             <>
+              {menu && (
+                <View style={styles.menu}>
+                  <Fact fact={menu} />
+                  <Copy style={styles.caption}>Listed per item. Prices and availability can change.</Copy>
+                </View>
+              )}
               <View style={styles.grid}>
-                {facts.map((fact, i) => (
+                {visibleFacts.map((fact, i) => (
                   <View
                     key={`${fact.attribute}-${i}`}
-                    style={[styles.fact, fontScale > 1.15 && styles.wideFact]}
+                    style={[styles.fact, (fontScale > 1.15 || fact.attribute.endsWith("_hours") ||
+                      fact.value.length > 48) && styles.wideFact]}
                   >
                     <Fact fact={fact} />
                   </View>
                 ))}
-                {!facts.some((f) => f.attribute === "price") && (
+                {price && price.kind !== "unknown" && !facts.some((f) => f.attribute === "price") && (
                   <View
                     style={[styles.fact, fontScale > 1.15 && styles.wideFact]}
                   >
                     <FactValue
                       icon="tag"
                       label="Price"
-                      value={priceLabel(item?.price ?? place.price)}
+                      value={priceLabel(price)}
                     />
                   </View>
                 )}
-                {missing.map((f) => (
-                  <View
-                    key={f.label}
-                    style={[styles.fact, fontScale > 1.15 && styles.wideFact]}
-                  >
-                    <FactValue {...f} detail="No current report" />
-                  </View>
-                ))}
               </View>
               {place.ageLimit && (
                 <Copy style={styles.admission}>{ageLabel(place.ageLimit)}</Copy>
               )}
-              <Copy style={styles.caption}>
-                Visitor reports describe that visit. Conditions can change.
-              </Copy>
+              {reported && (
+                <Copy style={styles.caption}>Visitor reports describe that visit. Conditions can change.</Copy>
+              )}
             </>
           )}
+          {actions.length > 0 && (
+            <View style={styles.actions}>
+              {actions.map((action) => (
+                <View key={action.url} style={styles.action}>
+                  <ExternalButton {...action} />
+                </View>
+              ))}
+            </View>
+          )}
         </View>
-        <Community demo={demo} />
+        {demo && <Community demo={demo} />}
         <View style={styles.section}>
           <Copy accessibilityRole="header" style={styles.heading}>
             Getting there
@@ -587,17 +601,8 @@ export function ActivityExperience({
                 Estimated travel time. Check the route before leaving.
               </Copy>
             )}
-          {place?.address && <Copy>{place.address}</Copy>}
-          {mode === "drive" && (
+          {mode === "drive" && (plan?.parking || plan?.parkingMinutes != null) && (
             <View style={styles.grid}>
-              <View style={styles.fact}>
-                <FactValue
-                  icon="navigation"
-                  label="Traffic"
-                  value="Not available"
-                  detail="Check current conditions in Maps"
-                />
-              </View>
               <View style={styles.fact}>
                 <FactValue
                   icon="map-pin"
@@ -657,23 +662,6 @@ export function ActivityExperience({
               Book with the venue before leaving. OutRN hasn’t reserved
               anything.
             </Copy>
-          )}
-          {(item?.actions.websiteUrl || place?.contact.websiteUrl) && (
-            <ExternalButton
-              url={(item?.actions.websiteUrl || place?.contact.websiteUrl)!}
-              label={
-                item?.callToAction === "book"
-                  ? "Check booking on website"
-                  : "Venue website"
-              }
-            />
-          )}
-          {place?.contact.phone && (
-            <ExternalButton
-              url={place.contact.phone}
-              label="Call the venue"
-              phone
-            />
           )}
           {item && !closed && !cannotDepart ? (
             <Button
@@ -895,10 +883,12 @@ function Fact({ fact }: { fact: PlaceFact }) {
             : "info"
       }
       label={fact.label}
-      value={fact.value}
+      value={fact.attribute.endsWith("_hours")
+        ? fact.provenance.evidence === "missing" ? "Hours unavailable · check before leaving" : readableHours(fact.value)
+        : fact.value}
       detail={[
         prefix,
-        fact.detail,
+        fact.provenance.evidence !== "missing" && fact.detail,
         fact.provenance.freshness,
         fact.provenance.conflict ? "Sources disagree" : null,
         fact.provenance.dueForRecheck ? "Due for a recheck" : null,
@@ -970,6 +960,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: colors.sage,
   },
+  menu: { padding: 16, borderRadius: 18, gap: 8, backgroundColor: colors.sage },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  action: { flexGrow: 1, flexBasis: 148 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
   fact: { flexBasis: "44%", flexGrow: 1, gap: 5 },
   wideFact: { flexBasis: "100%" },

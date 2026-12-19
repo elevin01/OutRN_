@@ -21,6 +21,12 @@ export interface GuideVenue {
   address?: string;
   url: string;
   sources?: string[];
+  phone?: string;
+  /** Same operator at a renamed storefront. Only use the legacy name for a matching map record. */
+  renamedFrom?: { node: string; name: string; phone: string };
+  kitchenHours?: string;
+  cuisines?: string[];
+  menu?: { url: string; items: { name: string; cents: number }[] };
   /** Sidewalk art has a daylight viewing window but no posted opening hours. */
   hours: string | null;
   /** Inclusive local last day for the published schedule. A replay cannot extend this. */
@@ -76,7 +82,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     facts.push({
       subjectKind: "venue", subjectId: venueId, sourceRecord: v.key, sourceId: SOURCE,
       attribute, value, evidenceClass: estimate ? "estimate" : "published",
-      evidence: [v.url, ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
+      evidence: [v.url, ...(v.menu ? [v.menu.url] : []), ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
       lineageGroup: own ? "firstparty:" + new URL(own).hostname : SOURCE, ingestionRunId: runId,
       validUntil: attribute === "entry_rules" ? null : until, confidence: estimate ? 0.6 : 0.8,
     });
@@ -85,6 +91,13 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("category", { value: v.category });
   if (v.address) add("address", { value: v.address });
   add("website", { value: v.url });
+  if (v.phone) add("phone", { value: v.phone });
+  if (v.kitchenHours) add("kitchen_hours", { osm: v.kitchenHours });
+  if (v.cuisines) add("cuisine", { values: v.cuisines });
+  if (v.menu) {
+    add("menu_preview", { items: v.menu.items });
+    add("links", { menu: v.menu.url });
+  }
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
@@ -176,9 +189,23 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
            returning id`,
           [SOURCE, v.key, JSON.stringify(raw), contentHash(raw), v.lon, v.lat, runId, readAt],
         );
+        let matchName = v.name;
+        if (v.renamedFrom) {
+          const legacy = await tx.query(
+            `select 1 from source_entities s join entity_links l on l.source_entity_id=s.id
+             join venues v on v.id=l.venue_id
+             where s.source_id='osm' and s.external_id=$1 and s.deleted_at is null
+               and l.superseded_by is null and l.decision <> 'rejected' and v.publish_state='eligible'
+               and v.canonical_name=$2 and s.raw->'tags'->>'name'=$2
+               and s.raw->'tags'->>'contact:phone'=$3
+               and ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($4,$5),4326)::geography, 15)`,
+            [v.renamedFrom.node, v.renamedFrom.name, v.renamedFrom.phone, v.lon, v.lat],
+          );
+          if (legacy.rows.length === 1) matchName = v.renamedFrom.name;
+        }
         const resolved = await resolveOne(tx, {
           sourceEntityId: entity.rows[0]!.id, areaId: area.id, timezone: area.timezone,
-          record: { name: v.name, category: v.category, point, website, phone: null, housenumber: null, street: null, brand: null, xids: {} },
+          record: { name: matchName, category: v.category, point, website, phone: v.phone ?? null, housenumber: null, street: null, brand: null, xids: {} },
         });
         const id = resolved.venueId;
         const facts = guideFacts(v, id, runId, now);

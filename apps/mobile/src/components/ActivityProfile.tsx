@@ -252,7 +252,7 @@ export function ActivityProfile({
             />
             <Copy testID="activity-summary" style={styles.kind}>
               {category}
-              {price ? ` · ${priceLabel(price)}` : ""}
+              {price && price.kind !== "unknown" ? ` · ${priceLabel(price)}` : ""}
             </Copy>
             {status && (
               <View style={styles.status}>
@@ -276,7 +276,7 @@ export function ActivityProfile({
           )}
           {item && (
             <View style={styles.facts}>
-              {item.timing.closesAt && (
+              {item.timing.closesAt && status !== "Closed" && status !== "Closed now" && (
                 <Copy style={styles.fact}>
                   Closes {clock(item.timing.closesAt, timezone)}
                 </Copy>
@@ -369,7 +369,7 @@ export function ActivityProfile({
         onPress={onDetails}
         style={styles.peek}
       >
-        <Copy style={styles.peekText}>The details, and what people say</Copy>
+        <Copy style={styles.peekText}>Hours, details and directions</Copy>
         <Icon name="arrow-down" size={17} color="#D7E2D3" />
       </Pressable>
     </View>

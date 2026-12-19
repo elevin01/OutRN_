@@ -1,4 +1,4 @@
-import { fromLocal, isPublicWebHost, ownValue, type Interest, type WeeklyIntervals } from "@outrn/core";
+import { cuisineSlugs, isMenuUrlFor, fromLocal, isPublicWebHost, ownValue, type Interest, type WeeklyIntervals } from "@outrn/core";
 import { guardedFetch, type RequestGate } from "./fetch.js";
 import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./sitehours.js";
 
@@ -15,7 +15,7 @@ import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./siteho
 export type ExtractionStatus = "stated" | "not_stated" | "ambiguous";
 
 export interface ExtractedFact {
-  attribute: "opening_hours" | "price" | "phone" | "name" | "admission" | "business_status";
+  attribute: "cuisine" | "menu_preview" | "links" | "opening_hours" | "price" | "phone" | "name" | "admission" | "business_status";
   value: unknown;
   evidence: string;
   status: ExtractionStatus;
@@ -257,9 +257,59 @@ export function schemaDate(v: unknown, timeZone: string): { at: Date; allDay: bo
   return at && !Number.isNaN(at.getTime()) ? { at, allDay: false } : null;
 }
 
+const FOOD_TYPES = new Set(["Restaurant", "CafeOrCoffeeShop", "BarOrPub", "Bakery", "IceCreamShop", "FoodEstablishment"]);
+const listOf = (v: unknown): unknown[] => Array.isArray(v) ? v : v == null ? [] : [v];
+function record(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
+}
+
+/** Use only a single establishment's own embedded menu. Never treat a dish as the cost of a visit. */
+function foodFacts(node: Record<string, unknown>, site: string): ExtractedFact[] {
+  const facts: ExtractedFact[] = [];
+  const values = cuisineSlugs(listOf(node.servesCuisine).filter((v) => typeof v === "string").join(";"));
+  if (values.length) facts.push({ attribute: "cuisine", value: { values }, evidence: "servesCuisine " + values.join(", "), status: "stated" });
+  const menus = listOf(node.hasMenu ?? node.menu);
+  const items = new Map<string, { name: string; cents: number }>();
+  const ambiguous = new Set<string>();
+  for (const entry of menus.slice(0, 8)) {
+    const menu = record(entry);
+    const href = typeof entry === "string" ? entry : menu.url;
+    if (typeof href === "string" && /^(?:https:\/\/|\/[^/])/i.test(href) && !facts.some((f) => f.attribute === "links")) {
+      try {
+        const target = new URL(href, site).href;
+        if (target.length <= 500 && isMenuUrlFor(target, site))
+          facts.push({ attribute: "links", value: { menu: target }, evidence: "Menu " + target, status: "stated" });
+      } catch { /* An invalid URL says nothing about the dishes. */ }
+    }
+    for (const section of [menu, ...listOf(menu.hasMenuSection).slice(0, 24).map(record)]) {
+      for (const item of listOf(section.hasMenuItem).slice(0, 80)) {
+        const dish = record(item);
+        const name = typeof dish.name === "string" ? dish.name.replace(/\s+/g, " ").trim() : "";
+        const offers = listOf(dish.offers);
+        const offer = record(offers[0]);
+        if (!name || name.length > 65 || /[<>\x00-\x1f]/.test(name) || offers.length !== 1 ||
+          offer.priceCurrency !== "USD" || (offer.availability && !/^(?:https?:\/\/schema\.org\/)?InStock$/.test(String(offer.availability))) ||
+          offer.validFrom || offer.validThrough || offer.priceValidUntil || offer.eligibleQuantity ||
+          (typeof offer.price !== "string" && typeof offer.price !== "number") ||
+          !/^\d{1,4}(?:\.\d{1,2})?$/.test(String(offer.price))) continue;
+        const cents = Math.round(Number(offer.price) * 100);
+        if (cents <= 0 || cents > 100_000) continue;
+        const key = name.toLowerCase();
+        if (items.has(key) && items.get(key)!.cents !== cents) ambiguous.add(key);
+        items.set(key, { name, cents });
+      }
+    }
+  }
+  const sample = [...items].filter(([key]) => !ambiguous.has(key)).slice(0, 3).map(([, dish]) => dish);
+  if (sample.length) facts.push({ attribute: "menu_preview", value: { items: sample }, evidence: "hasMenuItem USD cents " + JSON.stringify(sample), status: "stated" });
+  return facts;
+}
+
 export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Date, timeZone = "America/New_York"): FirstPartyExtraction {
   const nodes = flattenGraph(blocks);
   const facts: ExtractedFact[] = [];
+  const restaurants = nodes.filter((n) => typesOf(n).some((t) => FOOD_TYPES.has(t)));
+  if (restaurants.length === 1) facts.push(...foodFacts(restaurants[0]!, url));
   const events: ExtractedEvent[] = [];
   const types = new Set<string>();
   for (const n of nodes) {
@@ -277,14 +327,18 @@ export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Dat
         if (/\d/.test(s) && s.length <= 1000) facts.push({ attribute: "opening_hours", value: { osm: osmHoursFromSchema(s) }, evidence: `"openingHours": ${JSON.stringify(s)}`, status: "stated", method: "jsonld" });
       }
       if (typeof n["priceRange"] === "string") {
-        const tier = (n["priceRange"].match(/\$/g) ?? []).length;
+        const raw = n["priceRange"].trim();
+        const tier = /^[$]{1,4}$/.test(raw) ? raw.length : 0;
         const bands: Record<number, [number, number]> = { 1: [0, 15], 2: [15, 35], 3: [35, 70], 4: [70, 150] };
         const band = bands[tier];
+        const range = /^\$(\d{1,4}(?:\.\d{1,2})?)\s*[-–]\s*\$?(\d{1,4}(?:\.\d{1,2})?)$/.exec(raw);
+        const explicit = range && Number(range[1]) > 0 && Number(range[2]) >= Number(range[1]);
         facts.push({
           attribute: "price",
-          value: band ? { min: band[0], max: band[1], currency: "USD", basis: "per_person", tier } : { currency: "USD", basis: "per_person", unknown: true },
+          value: explicit ? { min: Number(range[1]), max: Number(range[2]), currency: "USD", basis: "per_person" }
+            : band ? { min: band[0], max: band[1], currency: "USD", basis: "per_person", tier } : { currency: "USD", basis: "per_person", unknown: true },
           evidence: `"priceRange": ${JSON.stringify(n["priceRange"])}`,
-          status: band ? "stated" : "ambiguous",
+          status: explicit || band ? "stated" : "ambiguous",
         });
       }
       if (n["acceptsReservations"] !== undefined) {

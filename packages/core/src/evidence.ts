@@ -36,6 +36,7 @@ export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
  *  - kid_facilities     : { highchair?: "yes"|"no", changing_table?, kids_area?: "yes"|"limited"|"no" }; at least
  *                         one. "limited" is OSM's: somewhere to change a diaper that isn't a table; a limited kids' area
  *  - takeout            : { value: "yes"|"no"|"only" }  food to go (OSM takeaway); "only" has no seats
+ *  - menu_preview       : { items: { name, cents }[] }  sample USD dishes, never a visit price
  *  - links              : { instagram?, facebook?, menu? }  the venue's own pages, as https URLs
  *  - subtype            : { value: string }  the kind within a broad category ("casino", "miniature_golf", "zoo")
  *  - cuisine            : { values: string[] }  what a place serves, as OSM cuisine slugs ("italian", "pizza")
@@ -76,6 +77,7 @@ export const ATTRIBUTES = [
   "kid_facilities",
   "takeout",
   "links",
+  "menu_preview",
   "subtype",
   "cuisine",
   "age_limit",
