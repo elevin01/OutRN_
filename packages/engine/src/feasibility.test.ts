@@ -266,6 +266,22 @@ describe("feasibility: opening hours", () => {
     }
   });
 
+  it("plans around an uncertain first hour without saying the doors just opened", () => {
+    const hours = "Sa 09:00-17:00, Sa 09:00-10:00 unknown";
+    const request = ctx("2026-12-26 09:15", 180);
+    for (const c of [venue({ hours }), venue({ category: "viewpoint", subtype: "public_art", hours }),
+      venue({ category: "restaurant", hours: "Sa 09:30-17:00", kitchen: hours })]) {
+      const result = one(c, request);
+      expect(result.timing?.arrival).toEqual(fromLocal("2026-12-26", 600, TZ));
+      const wait = reasonNotes(result, TZ).find(r => r.code === "WAIT_FOR_OPENING");
+      expect(wait?.text).toBe("confirmed hours from 10am");
+      expect(wait?.params).not.toHaveProperty("opensAt");
+      expect(planSteps(result, request).find(s => s.kind === "arrive")?.text).toContain("Arrive around");
+    }
+    const laterService = one(venue({ category: "restaurant", hours, kitchen: "Sa 11:00-17:00" }), request);
+    expect(reasonNotes(laterService, TZ).find(r => r.code === "WAIT_FOR_OPENING")?.text).toBe("confirmed hours from 11am");
+  });
+
   it("closed at arrival, opens later inside the window → WAIT_FOR_OPENING, still eligible", () => {
     const e = one(venue({ category: "bar", hours: "Mo-Su 17:00-02:00" }), ctx("2026-10-03 16:30", 180));
     expect(e.class).toBe("ready");
@@ -2160,6 +2176,7 @@ describe("what a place offers at the hour: happy hour, tables outside", () => {
 
   it("starting soon after the arrival counts too; ending within 20 minutes, or long after, does not", () => {
     expect(sentence(happy("soon", "Mo-Fr 18:00-20:00"), friday())).toContain("happy hour from 6pm");
+    expect(sentence(happy("uncertain", "Fr 17:00-20:00, Fr 17:00-18:00 unknown"), friday())).not.toContain("happy hour");
     expect(one(happy("ending", "Mo-Fr 16:00-17:45"), friday()).reasons).not.toContain("HAPPY_HOUR");
     expect(one(happy("later", "Mo-Fr 19:00-21:00"), friday()).reasons).not.toContain("HAPPY_HOUR");
     expect(one(happy("weekend", "Sa-Su 17:00-19:00"), friday()).reasons).not.toContain("HAPPY_HOUR");

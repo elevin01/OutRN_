@@ -37,6 +37,17 @@ describe("opening hours evaluation", () => {
     });
   });
 
+  it("marks a start at the end of an unknown period but preserves a real gap", () => {
+    for (const hour of [8, 9]) {
+      const when = at("2026-12-26", hour);
+      const adjacent = evaluateHours({ osm: "Sa 09:00-17:00, Sa 09:00-10:00 unknown" }, when, TZ);
+      expect(adjacent).toMatchObject({ openUnconfirmed: true, interval: { open: at("2026-12-26", 10) } });
+      const gap = evaluateHours({ osm: "Sa 11:00-17:00, Sa 09:00-10:00 unknown" }, when, TZ);
+      expect(gap.openUnconfirmed).toBeFalsy();
+      expect(gap.interval?.open).toEqual(at("2026-12-26", 11));
+    }
+  });
+
   it("also skips unknown sun-relative openings without losing the next day", () => {
     const osm = "Mo-Su sunrise-sunset; 2026 Dec 24 unknown";
     const next = evaluateHours({ osm }, at("2026-12-24", 12), TZ);

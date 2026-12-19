@@ -27,6 +27,8 @@ export interface HoursEvaluation {
   interval: OpenInterval | null;
   /** The confirmed interval ends at unknown hours or the lookahead limit, not a known close. */
   closeUnconfirmed?: boolean;
+  /** The next usable interval follows unknown hours with no confirmed closure in between. */
+  openUnconfirmed?: boolean;
   /** True when the venue is open 24/7 (no closing constraint). */
   always: boolean;
   parseError: string | null;
@@ -242,7 +244,9 @@ export function evaluateHours(value: HoursValue, at: Date, timeZone: string, geo
     const closeUnconfirmed = next && wide.some(([from, to, unknown]) =>
       unknown ? +from === +next[1] : +next[1] === hi && +from < hi && hi < +to,
     );
-    return { openNow, interval, always: false, parseError: null, approximate, ...(closeUnconfirmed && { closeUnconfirmed }) };
+    const openUnconfirmed = next && next[0] > shifted && wide.some(([, to, unknown]) => unknown && +to === +next[0]);
+    return { openNow, interval, always: false, parseError: null, approximate,
+      ...(openUnconfirmed && { openUnconfirmed }), ...(closeUnconfirmed && { closeUnconfirmed }) };
   }
   // weekly intervals
   const clock = localClock(at, timeZone);

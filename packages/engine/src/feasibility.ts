@@ -146,7 +146,7 @@ export interface FeasibilityOutcome {
  * "closed" when the kitchen is shut then and does not reopen; null when no published, parseable
  * kitchen schedule applies (the category's kitchen offset stands in).
  */
-export function kitchenAt(c: Candidate, at: Date): { opensAt: Date | null; lastOrder: Date } | "closed" | null {
+export function kitchenAt(c: Candidate, at: Date): { opensAt: Date | null; openUnconfirmed?: boolean; lastOrder: Date } | "closed" | null {
   if (c.category !== "restaurant") return null;
   const k = fact(c, "kitchen_hours");
   if (!k || k.isEstimate || !isHoursValue(k.value)) return null;
@@ -156,7 +156,7 @@ export function kitchenAt(c: Candidate, at: Date): { opensAt: Date | null; lastO
   const lastOrder = addMinutes(ev.interval.close, -ORDER_MINUTES);
   const opensAt = ev.openNow ? null : ev.interval.open;
   if (lastOrder < (opensAt ?? at)) return "closed";
-  return { opensAt, lastOrder };
+  return { opensAt, openUnconfirmed: !!ev.openUnconfirmed, lastOrder };
 }
 
 /** Exclusions a visit at another time or of another length could avoid. */
@@ -399,6 +399,13 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 
+  // Wait for confirmed hours even if service may have started earlier.
+  let openUnconfirmed = false;
+  const noteOpening = (uncertain = false) => {
+    openUnconfirmed ||= uncertain;
+    if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
+  };
+
   // Flexible visit: hours
   // Published kitchen hours decide when a meal can start: wait for the kitchen, order before it closes.
   const kitchenGate = (): { latestArrival: Date | null } | ExclusionCode => {
@@ -408,7 +415,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (k.opensAt && k.opensAt > arrival) {
       if (k.opensAt > addMinutes(deadline, -minimumAt(k.opensAt))) return "KITCHEN_CLOSED";
       arrival = k.opensAt;
-      reasons.push("WAIT_FOR_OPENING");
+      noteOpening(k.openUnconfirmed);
     }
     return arrival > k.lastOrder ? "KITCHEN_CLOSED" : { latestArrival: k.lastOrder };
   };
@@ -445,7 +452,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
     if (arrival > addMinutes(deadline, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
-    const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, 0);
   }
   if (viewing) {
@@ -467,7 +474,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const minUsefulMinutes = minimumAt(arrival);
     const useful = minutesBetween(arrival, deadline);
     if (arrival > addMinutes(deadline, -minUsefulMinutes)) return out("NOT_ENOUGH_TIME");
-    return finish(c, ctx, reasons, unresolved, { travel, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot }, 0);
+    return finish(c, ctx, reasons, unresolved, { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival: kitchen.latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: kitchen.latestArrival ? "last_order" : null, latestFinish: deadline, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt: null, closesAtIsEstimate: false, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot }, 0);
   }
   if (ev.approximate) unresolved.push("HOURS_APPROXIMATE");
   // An all-day map tag alone is weak evidence of overnight access. Keep a
@@ -494,7 +501,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
             service.opensAt > addMinutes(deadline, -minimumAt(service.opensAt))) return out("CLOSED_ON_ARRIVAL");
       }
       arrival = earliestStart;
-      if (!reasons.includes("WAIT_FOR_OPENING")) reasons.push("WAIT_FOR_OPENING");
+      noteOpening(ev.openUnconfirmed);
     }
     // A close that looks mistyped (a gallery to 6am) is no close: the visit is bounded by the window
     // alone, Check first with the doubt named. The opening, and every other day, stand as listed.
@@ -547,7 +554,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const hadClosingTime = closesAt !== null;
   if (ev.closeUnconfirmed && !closureFirst && !duskBinds) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
-  const timing: TimingBase = { travel, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+  const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
 

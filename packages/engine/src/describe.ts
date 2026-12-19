@@ -280,6 +280,7 @@ export function hoursToday(value: unknown, now: Date, tz: string, point: LatLon)
   if (ev.openNow === null) return null;
   if (ev.always) return "Open 24/7";
   if (ev.openNow && ev.interval) return ev.closeUnconfirmed ? "Open now" : `Open now until ${fmtUntil(ev.interval.close, now, tz)}`;
+  if (ev.openUnconfirmed) return "Closed now";
   if (ev.interval) {
     const opens = localClock(ev.interval.open, tz);
     const today = localClock(now, tz);
@@ -292,7 +293,7 @@ export function hoursToday(value: unknown, now: Date, tz: string, point: LatLon)
 export function happyHourToday(value: unknown, now: Date, tz: string, point: LatLon): string | null {
   if (!isHoursValue(value)) return null;
   const ev = evaluateHours(value, now, tz, point);
-  if (ev.parseError || ev.always || !ev.interval) return null;
+  if (ev.parseError || ev.always || !ev.interval || ev.openUnconfirmed) return null;
   if (ev.openNow) return ev.closeUnconfirmed ? "On now" : `On now until ${fmtUntil(ev.interval.close, now, tz)}`;
   return localClock(ev.interval.open, tz).date === localClock(now, tz).date ? `Today from ${fmtTime(ev.interval.open, tz)}` : null;
 }
