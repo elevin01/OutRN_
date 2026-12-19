@@ -30,6 +30,41 @@ function visit(c: Candidate, budget: RequestContext["budget"], company: RequestC
 }
 
 describe("guide ideas under a per-person cap", () => {
+  it("offers pool and crêpes to White Plains friends without assuming a table or late orders", () => {
+    const pool = venue("hard_luck_white_plains");
+    const crepes = venue("t_swirl_white_plains");
+    const policies = new Map<string, CategoryPolicy>([
+      ["bar", { category: "bar", minUsefulMinutes: 45, admissionBufferMinutes: 5,
+        kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "drink" }],
+      ["dessert", { category: "dessert", minUsefulMinutes: 25, admissionBufferMinutes: 5,
+        kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" }],
+    ]);
+    function outing(c: Candidate, day: number, time = "19:30") {
+      const at = new Date(`2026-12-${day}T${time}:00-05:00`);
+      const ctx: RequestContext = { origin: { lat: 41.034, lon: -73.764 }, timezone, mode: "drive", company: "friends",
+        now: at, windowMinutes: 180, backBy: new Date(+at + 180 * 60_000), budget: 30 };
+      const e = evaluateAll([c], ctx, policies)[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    const game = outing(pool, 30);
+    expect(game?.status).toBe("check_first");
+    expect(game?.copy.sentence).toContain("914-607-2200");
+    expect(outing(crepes, 30)?.copy.sentence).toContain("Compare Lychee");
+    // 15 minutes to arrive, then 25 minutes to eat. The last 15 minutes of store hours are unconfirmed.
+    expect(outing(crepes, 30, "21:05")).not.toBeNull();
+    expect(outing(crepes, 30, "21:06")).toBeNull();
+    expect(outing(crepes, 30, "21:30")).toBeNull();
+    expect(outing(crepes, 26, "21:50")).not.toBeNull();
+    expect(outing(crepes, 26, "21:51")).toBeNull();
+    expect(outing(crepes, 26, "22:15")).toBeNull();
+    expect(outing(pool, 26, "00:15")).toBeNull();
+    expect(outing(pool, 27, "00:15")).not.toBeNull();
+    for (const day of [24, 25, 31]) {
+      expect(outing(pool, day)).toBeNull();
+      expect(outing(crepes, day)).toBeNull();
+    }
+  });
+
   it("drops an unaffordable order and its time and ranking benefits, without excluding the restaurant", () => {
     const c = venue("ramen_ishida_ludlow");
     const low = visit(c, 4.99);
@@ -51,6 +86,8 @@ describe("guide ideas under a per-person cap", () => {
     ["fan_szechuan", 10, "spring rolls", "dan dan"],
     ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
     ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
+    ["t_swirl_white_plains", 12.49, "Mini Banana Chocolate", "Lychee"],
+    ["t_swirl_white_plains", 12.50, "Lychee Romantic", "Matcha"],
     ["dumpling_plus_noodle", 10, "pork soup dumplings", "roast duck"],
     ["dumpling_plus_noodle", 8, "mushroom", "pork soup dumplings"],
     ["gelateria_sorella", 6, "gingersnap", "Fronnoli"],

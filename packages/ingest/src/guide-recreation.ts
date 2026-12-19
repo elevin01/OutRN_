@@ -72,8 +72,11 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     lat: 41.029735, lon: -73.763529, pin: "197 E Post Rd, White Plains. Yelp pSp6AEBy6XU2r2VhrhW9tw",
     url: "https://www.hardluckpool.com/pool-tables",
     sources: ["https://www.hardluckpool.com/"],
-    hours: "Mo-Th 15:00-01:00, Fr-Sa 12:00-02:00, Su 12:00-01:00",
-    through: "2026-12-23", admission: "unknown",
+    // Dec 18. Neither holiday hours nor real-time table availability are posted.
+    hours: "Mo-Th 15:00-01:00, Fr-Sa 12:00-02:00, Su 12:00-01:00" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-02:00 unknown, 2026 Dec 31 unknown",
+    through: "2026-12-30", admission: "unknown",
+    friends: "Take turns calling shots on a nine-foot table. Call 914-607-2200 for rates, age rules and the wait.",
     tip: "Play best of three on one of twelve nine-foot pool tables. Call 914-607-2200 to check rates, age rules and the wait.",
     solo: "Try to clear a nine-foot table in 15 shots. Call 914-607-2200 to check rates, age rules and the wait.",
   },
