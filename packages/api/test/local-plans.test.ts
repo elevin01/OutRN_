@@ -180,6 +180,17 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     }
   });
 
+  it("does not publish an exact opening after disputed early shopping hours at PLAY", async () => {
+    const { rows } = await db.query<{ id: string }>(`
+      select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
+       where se.source_id = 'local_guide' and se.external_id = 'play_at_the_westchester' and el.superseded_by is null`);
+    expect(rows).toHaveLength(1);
+    const detail = (hour: string) => placeDetails(db, rows[0]!.id, { clock: () => new Date(`2026-12-19T${hour}:15:00-05:00`) });
+    expect((await detail("08")).hoursNow).toMatchObject({ state: "closed", opensAt: null, summary: "Closed now" });
+    expect((await detail("09")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
+    expect((await detail("10")).hoursNow.state).toBe("open");
+  });
+
   it("adds the free market walk and Dia stop to their existing LES map records", async () => {
     const { rows } = await db.query<{ id: string; guide: string; osm: string }>(`
       select gl.venue_id as id, g.external_id as guide, o.external_id as osm

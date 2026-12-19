@@ -8,6 +8,15 @@ const NOW = fromLocal("2026-09-26", 21 * 60 + 37, TZ); // Sat 9:37 pm
 const rec = (over: Partial<FactRecord> & { value: unknown }): FactRecord => ({ confidence: 0.6, evidenceClass: "published", sources: ["osm"], asOf: new Date("2024-07-14T12:00:00Z"), fetchedAt: new Date("2026-09-27T01:00:00Z"), ...over });
 
 describe("detail page facts", () => {
+  it("does not turn the end of unknown hours into an opening time", () => {
+    const hours = { osm: "Sa 09:00-17:00, Sa 09:00-10:00 unknown" };
+    const at = (hour: number) => fromLocal("2026-12-26", hour * 60, TZ);
+    expect(hoursToday(hours, at(8), TZ, P)).toBe("Closed now");
+    expect(hoursToday(hours, at(9), TZ, P)).toBeNull();
+    expect(happyHourToday(hours, at(9), TZ, P)).toBeNull();
+    expect(hoursToday(hours, at(10), TZ, P)).toBe("Open now until 5pm");
+  });
+
   it("keeps the end of confirmed hours distinct from a posted close", () => {
     const hours = { osm: "Mo-Su 08:00-sunset; sunset-22:00 unknown" };
     expect(hoursToday(hours, fromLocal("2026-12-30", 720, TZ), TZ, P)).toBe("Open now");

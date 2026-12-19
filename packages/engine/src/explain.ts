@@ -201,7 +201,8 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   const art = dawnToDusk && isStreetArt(e.candidate);
   if (has("WAIT_FOR_OPENING")) {
     const opensAt = checkInFor(e)?.at ?? t.arrival;
-    if (dawnToDusk) add("WAIT_FOR_OPENING", art ? `view from about ${fmtTime(t.arrival, tz)}` : `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
+    if (t.openUnconfirmed) add("WAIT_FOR_OPENING", `confirmed hours from ${fmtTime(opensAt, tz)}`);
+    else if (dawnToDusk) add("WAIT_FOR_OPENING", art ? `view from about ${fmtTime(t.arrival, tz)}` : `opens around sunrise (~${fmtTime(t.arrival, tz)})`, { opensAt: iso(t.arrival), isEstimate: true });
     else add("WAIT_FOR_OPENING", `opens at ${fmtTime(opensAt, tz)}`, { opensAt: iso(opensAt) });
   }
   // The minimum may fit comfortably even when the suggested visit or the line won't.
@@ -328,7 +329,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const steps: PlanStep[] = [{ kind: "leave", at: t.departAt, isEstimate: false, text: `Leave at ${at(t.departAt)}` }];
   // A drive with public parking nearby: the car is parked the walk before arriving.
   if (t.parking && t.travel.mode === "drive") steps.push({ kind: "park", at: addMinutes(t.departAt, t.travel.minutes - t.parking.walkMinutes), isEstimate: true, text: parkStepText(t.parking) });
-  const opensThen = e.reasons.includes("WAIT_FOR_OPENING");
+  const opensThen = !t.openUnconfirmed && e.reasons.includes("WAIT_FOR_OPENING");
   // A park's sunrise opening is inferred, so arriving then is an estimate too.
   const atSunrise = opensThen && e.reasons.includes("DAWN_TO_DUSK");
   const o = e.candidate.kind === "occurrence" ? e.candidate.occurrence : undefined;
