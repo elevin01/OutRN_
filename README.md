@@ -611,7 +611,8 @@ billing and hard quotas before enabling either browser integration. Restart the 
 Blank credentials disable that provider. No mobile keys or refresh worker variables are needed.
 
 Open a venue in Expo or the web app and select a listing under **Live venue listings**.
-Only that provider receives the destination query and coordinates through its SDK.
+Only that provider receives the destination query and coordinates through its SDK, along with the
+viewer's IP address; the app and web page say so beside the listings and on the You screen.
 Compare the address for possible matches. The SDK displays available details with its own
 attribution. Nothing from these views is copied into the database, used to rank venues,
 or used to clear a warning. The regular source policy for Google Places ingestion stays off.
