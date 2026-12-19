@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–16, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–18, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -19,18 +19,21 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
-    // LES capture, OpenStreetMap node 6991451741. Only dated listings from the Dec 16 calendar.
+    // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16 and 18.
     const place = { name: "11th St. Bar", lat: 40.7280803, lon: -73.9812286 };
     const url = "https://11thstbar.com/new-york-east-village-11th-st-bar-events";
-    for (const [day, start, end, title, tip] of [
-      [16, 1230, 1380, "Hear the Phil Kadet Quartet play A Charlie Brown Christmas", "Bobby Butler and Brian Senders join Kadet."],
-      [17, 1260, 1380, "Catch the Hugh Pool Band playing Delta blues and rock", "Listen for Pool’s steel resonator guitar."],
-      [20, 1080, 1260, "Sing Christmas carols with P.J. O’Connor’s band", "Join the neighborhood singalong at 6pm."],
-      [21, 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
-      [22, 1230, 1380, "Catch Chris Campion’s originals and covers", "Stay for the stories between songs."],
-      [23, 1230, 1380, "Hear the Mark McKay Band play roots rock", "McKay plays with a rotating lineup."],
+    for (const [date, start, end, title, tip] of [
+      ["2026-12-16", 1230, 1380, "Hear the Phil Kadet Quartet play A Charlie Brown Christmas", "Bobby Butler and Brian Senders join Kadet."],
+      ["2026-12-17", 1260, 1380, "Catch the Hugh Pool Band playing Delta blues and rock", "Listen for Pool’s steel resonator guitar."],
+      ["2026-12-20", 1080, 1260, "Sing Christmas carols with P.J. O’Connor’s band", "Join the neighborhood singalong at 6pm."],
+      ["2026-12-21", 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
+      ["2026-12-22", 1230, 1380, "Catch Chris Campion’s originals and covers", "Stay for the stories between songs."],
+      ["2026-12-23", 1230, 1380, "Hear the Mark McKay Band play roots rock", "McKay plays with a rotating lineup."],
+      ["2026-12-30", 1230, 1380, "Hear James Maddock play folk and Americana", "Catch the former Wood member in a small room."],
+      ["2027-01-06", 1230, 1380, "Catch Greg Humphreys & Friends in the East Village", "The Dillon Fence frontman joins local musicians."],
+      ["2027-01-07", 1230, 1380, "Hear Jay Sanford play songs spanning decades", "Look for “Sanford:” on the Thursday calendar."],
     ] as const) {
-      gig("11th-st", "2026-12-" + day, start, end, {
+      gig("11th-st", date, start, end, {
         place, url, title,
         tip: tip + " Call 212-982-3929 to check the cover, age rules and seating.",
         evidence: "11th St. Bar lists the start and finish at 510 E 11th St. No cover price or age policy listed for this show. https://11thstbar.com/",
