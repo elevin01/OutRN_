@@ -4,9 +4,18 @@ This target serves the existing Expo web app and a same-origin subset of the v1 
 
 ### What the app uses
 
-The recommendation engine and v1 schemas are shared with the database service. Only sourced guide entries and event calendars enter this pilot. A build attempts initial reads. A scheduled function attempts updates every four hours and retains only public event records. A failed source ages out at 12 hours. Venue hours have independent review deadlines. Check /v1/coverage for actual read times, active venues and dated events. Confirm feed support with live data before relying on a calendar. A successful empty calendar replaces older listings. No event booking or ticket quantity is inferred.
+The recommendation engine and v1 schemas are shared with the database service. Only sourced guide entries and event calendars enter this pilot. Only a Netlify production build attempts initial reads. Previews and CI use the dated guide. A scheduled function attempts updates every four hours and retains only public event records. A failed source ages out at 12 hours. Venue hours have independent review deadlines. Check /v1/coverage for actual read times, active venues and dated events. Confirm feed support with live data before relying on a calendar. A successful empty calendar replaces older listings. No event booking or ticket quantity is inferred.
 
 The function receives rounded location and taste weights for each search. Search state travels in POST bodies. No user records, search history or saved places go to blob storage. Detail pages give source schedules and links. No full OSM catalog, external map enrichment, live weather, aerial photography, or user reports in this deployment. Representative imagery stays labeled. For the full database service see ../README.md.
+
+### Beta source controls
+
+The beta uses the reviewed library and nature center feeds from CALENDAR_FEEDS and NYC Parks. See migrations 0025, 0027 and 0031. It has no access to a separate database's live switches. Apply any exclusion to the beta too. Set these environment variables for builds and functions, and redeploy.
+
+- OUTRN_DISABLED_SOURCES accepts a comma-separated list of source IDs (calendars, nyc_parks, local_guide), individual calendar IDs, or * for all sources.
+- OUTRN_EXCLUDED_VENUES accepts full venue names, separated by vertical bars or newlines. Include each event host alias as well.
+
+Each deploy owns its own public snapshots. Use trusted manual releases and leave automatic fork builds disabled.
 
 ### Acceptance checks
 

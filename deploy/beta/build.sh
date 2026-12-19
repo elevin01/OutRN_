@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export EXPO_PUBLIC_API_URL="${DEPLOY_PRIME_URL:-${URL:?Missing Netlify site URL}}"
+origin="${URL:?Missing Netlify site URL}"
+if [[ "${CONTEXT:-production}" != production ]]; then origin="${DEPLOY_PRIME_URL:-$origin}"; fi
+export EXPO_PUBLIC_API_URL="${origin/#http:/https:}"
 export EXPO_PUBLIC_DEMO_MODE=false
 export EXPO_NO_TELEMETRY=1
 export TZ=UTC

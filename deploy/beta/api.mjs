@@ -56,7 +56,8 @@ export function search(body, now, feeds, policies, includeIndex) {
   const cursor=o=>Buffer.from(JSON.stringify({request:plan.request,runId,time,offset:o,fingerprint:stamp})).toString('base64url');
   const tags=feeds.filter(f=>f && +now-f.time>=0 && +now-f.time<lifetime);
   const attributions=[...credits];
-  if(tags.some(t=>t.source==='nyc_parks')) attributions.push('NYC Parks via NYC Open Data');
+  if(tags.some(t=>t.source==='nyc_parks')) attributions.push('Events: NYC Parks (NYC Open Data)');
+  if(tags.some(t=>t.source==='calendars')) attributions.push("Events: each library’s, town’s or park’s own calendar (linked on the event)");
   if(!tags.length) attributions.push('Venue guide only · live feeds unavailable');
   const result=pageOf({runId,request:plan.request,resolved,items,area:{id:area.slug,name:area.name,timezone},
     generatedAt,asOf:ctx.now,expiresAt:new Date(time+ttl),attributions,

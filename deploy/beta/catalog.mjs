@@ -1,3 +1,4 @@
+import {allowed, excluded} from './controls.mjs';
 import {createHash} from 'node:crypto';
 import {websiteUrl, haversineMetres, matchKey, isInterest} from '../../packages/core/src/index.ts';
 import {GUIDE} from '../../packages/ingest/src/guide-data.ts';
@@ -32,7 +33,9 @@ function values(rows) {
 }
 const defaults = {timezone, boost:0, excluded:false, hasLandmarkId:false};
 export function venues(now) {
+  if(!allowed('local_guide')) return [];
   return GUIDE.flatMap(v=>{
+    if(excluded(v.name)) return [];
     const id=stableId('guide/'+v.key);
     const facts=guideFacts(v,id,'guide',now);
     return facts.length ? [{...defaults, kind:'venue', id, venueId:id, name:v.name, category:v.category,
@@ -51,10 +54,10 @@ function sameShow(a,b) {
     (Math.min(x.length,y.length)>=8 && (x.includes(y)||y.includes(x)));
 }
 export function combine(guide, feeds, now) {
-  const shows = guide.map(e=>({...e, source:'local_guide'}));
-  const available = feeds.filter(f=>f && f.time<=+now && +now-f.time < lifetime);
+  const shows = (allowed('local_guide') ? guide : []).filter(e=>e.place?.name && !excluded(e.place.name)).map(e=>({...e, source:'local_guide'}));
+  const available = feeds.filter(f=>f && allowed(f.source,f.id) && f.time<=+now && +now-f.time < lifetime);
   for (const f of available) for (const e of f.events) {
-    if (!e.place?.name || !e.url || !websiteUrl(e.url) || !e.url.startsWith('https://')) continue;
+    if (!e.place?.name || excluded(e.place.name) || !e.url || !websiteUrl(e.url) || !e.url.startsWith('https://')) continue;
     const i=shows.findIndex(a=>(a.source===f.source && a.id===e.id) || sameShow(a,e));
     // Keep cancellations as tombstones until all sources have been compared.
     if (i<0) shows.push({...e,source:f.source});
