@@ -165,11 +165,12 @@ describe("guide ideas under a per-person cap", () => {
     const visit = walk(30, "12:00");
     expect(visit).toMatchObject({ status: "ready", price: { kind: "free" } });
     expect(visit?.copy.sentence).toContain("Palisades");
-    expect(walk(26, "09:00")?.timing.arriveAt).toBe("2026-12-26T15:00:00.000Z");
+    expect(walk(26, "09:00")).toBeNull();
+    expect(walk(26, "09:15")?.timing.arriveAt).toBe("2026-12-26T15:00:00.000Z");
     expect(walk(26, "10:00", "family")?.copy.sentence).toContain("With kids");
     expect(walk(30, "18:30", "date")?.copy.sentence).toContain("first page");
     for (const day of [24, 31]) {
-      expect(walk(day, "09:00")?.timing.arriveAt).toBe(`2026-12-${day}T15:00:00.000Z`);
+      expect(walk(day, "09:15")?.timing.arriveAt).toBe(`2026-12-${day}T15:00:00.000Z`);
       expect(walk(day, "16:00")?.timing.closesAt).toBe(`2026-12-${day}T22:00:00.000Z`);
       expect(walk(day, "16:45")).toBeNull();
     }
