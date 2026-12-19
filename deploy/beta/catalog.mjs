@@ -55,7 +55,7 @@ export function combine(guide, feeds, now) {
   const available = feeds.filter(f=>f && f.time<=+now && +now-f.time < lifetime);
   for (const f of available) for (const e of f.events) {
     if (!e.place?.name || !e.url || !websiteUrl(e.url) || !e.url.startsWith('https://')) continue;
-    const i=shows.findIndex(a=>sameShow(a,e));
+    const i=shows.findIndex(a=>(a.source===f.source && a.id===e.id) || sameShow(a,e));
     // Keep cancellations as tombstones until all sources have been compared.
     if (i<0) shows.push({...e,source:f.source});
     else if (e.status==='cancelled'||e.status==='sold_out') shows[i]={...shows[i],status:e.status};

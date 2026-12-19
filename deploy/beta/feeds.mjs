@@ -14,7 +14,13 @@ export const sources=[
 ];
 export const ids=['nyc-parks',...sources.map(f=>f.id)];
 export function program(feed, event, now, until) {
-  const row=calendarEventInput(feed,event,now,until);
+  // A calendar may label the entry only as "Events". Preserve an explicit
+  // program kind in its title without treating every listing in a bar as music.
+  const categories=event.categories.slice();
+  if (/\b(live music|jazz (?:trio|quartet|night)|open mic night|concert|jam session)\b/i.test(event.title) &&
+      !/\b(?:screening|film|recording|livestream|tribute movie)\b/i.test(event.title))
+    categories.push('Live music');
+  const row=calendarEventInput(feed,{...event,categories},now,until);
   if('skip' in row || !row.url || namesAnotherPlace(event.location,feed.venue.aliases)) return null;
   if(!row.status && (!row.kinds?.length || /\b(closed|cancelled|postponed|rescheduled)\b/i.test(row.title))) return null;
   return {...row,place:{name:feed.name,...feed.venue.at},...(feed.id==='leftys'?{atBar:true}:{})};

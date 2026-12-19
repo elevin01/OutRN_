@@ -54,6 +54,7 @@ await pack('nearby',common+`
 await pack('refresh',common+`
   import {update} from './feeds.mjs';
   export default async () => {
+    process.env.OUTRN_USER_AGENT ??= "OutRN/0.1 (+https://getoutrn.com)";
     const saved=[];
     await update(async row=>{await store().setJSON(row.id,row);saved.push(row.id)});
     console.log("Refreshed public feeds",saved);
@@ -69,13 +70,23 @@ const health=await serve(new Request('https://example.org/v1/coverage'));
 assert.equal(health.status,200);
 const status=await health.json();
 console.log('Feed check',JSON.stringify({venues:status.venues,nextDay:status.eventsNext24h,feeds:seed.map(f=>[f.id,f.events.length])}));
-for (const eventsOnly of [false,true]){
+// Exercise the actual packaged endpoint at several local hours. A late-night
+// build must not treat the overnight lull as representative of the whole day.
+const now=Date.now();
+const hour=Number(new Intl.DateTimeFormat('en-US',{hourCycle:'h23',hour:'numeric',timeZone:'America/New_York'}).format(now));
+const cases=[{}, {eventsOnly:true}];
+for (const target of [11,17,20]){
+  const delta=(24+target-hour)%24;
+  const at=new Date(Math.floor((now+delta*3600000)/3600000)*3600000+30*60000).toISOString();
+  cases.push({at,company:'friends'},{at,eventsOnly:true},{at,categories:['activity']},{at,categories:['live_music']});
+}
+for (const params of cases){
   const query=await serve(new Request('https://example.org/v1/recommendations',{
-    method:'POST',body:JSON.stringify({areaId:'yonkers',windowMinutes:180,eventsOnly})
+    method:'POST',body:JSON.stringify({areaId:'yonkers',windowMinutes:180,...params})
   }));
   assert.equal(query.status,200);
   const page=await query.json();
-  console.log('Yonkers current search',eventsOnly?'events':'general',JSON.stringify(page.items.map(i=>i.name)));
+  console.log('Yonkers check',JSON.stringify(params),JSON.stringify(page.items.map(i=>[i.name,i.status])));
   if (page.page.nextCursor) {
     const more=await serve(new Request('https://example.org/v1/recommendations',{
       method:'POST',body:JSON.stringify({cursor:page.page.nextCursor})
