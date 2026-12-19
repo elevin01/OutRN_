@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { validateFactValue } from "./fact-values.js";
 
 describe("fact value schemas", () => {
+  it("keeps room rentals separate from fixed prices and bowling rates", () => {
+    const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { free: true }, { unknown: false }, { roomHour: 0 }, { roomHour: 75.01 }, { min: 5 }, { max: 75 },
+      { basis: "per_group" }, { currency: "EUR" }, { lane: { halfHourByDay: Array(7).fill(30), shoes: 5 } },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+
   it("only accepts a lower published admission within a single local day", () => {
     const window = { weekday: 4, startMin: 1020, endMin: 1200 };
     const price = { currency: "USD", basis: "per_person", min: 18, reducedAdmission: { amount: 5, window } };

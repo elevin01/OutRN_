@@ -74,12 +74,14 @@ export const WESTCHESTER: GuideVenue[] = [
     category: "activity", subtype: "golf_simulator",
     lat: 41.03824, lon: -73.80695, pin: "93 Knollwood Road, White Plains",
     url: "https://www.golfcave.com/locations/white-plains",
-    sources: ["https://www.golfcave.com/blog/trackman-games",
+    sources: ["https://www.golfcave.com/driving-range-and-golf-course-play", "https://www.golfcave.com/blog/trackman-games",
       "https://maps.roadtrippers.com/us/white-plains-ny/sports/golfcave-white-plains-ny--0"],
     // Guest hours only. The nonmember fee is hourly for the private room.
     hours: "Mo-Su 09:00-21:15", through: "2026-12-23", admission: "reservation", minimum: 60, typical: 60,
-    tip: "Book a private golf simulator for Capture the Flag. $75/hr for guests. Free parking. Confirm clubs before leaving.",
-    solo: "Book an hour to play Closest to the Pin on a private simulator. $75 for guests. Free parking. Confirm clubs first.",
+    price: { unknown: true, roomHour: 75 },
+    tip: "Book an hour of Capture the Flag on a private simulator. Guests pay by the room. Confirm rates and clubs.",
+    date: "Book an hour for two. Steal each other’s flags on the virtual range in Capture the Flag. Confirm the slot and clubs.",
+    solo: "Book an hour to play Closest to the Pin on a private simulator. Free parking. Confirm the slot and clubs.",
   },
   {
     key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",
