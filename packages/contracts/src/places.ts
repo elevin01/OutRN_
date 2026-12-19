@@ -73,6 +73,8 @@ export const PlaceDetails = z.object({
   }),
   /** The nearest public parking within a short walk, or null when none is known. */
   parkingNearby: NearbyParking.nullable(),
+  /** Opt-in live listing views. The provider's content stays in its own display. */
+  liveMaps: z.array(z.object({ id: z.string(), label: z.string(), url: z.url({ protocol: /^https$/ }) })).optional(),
   actions: z.object({
     directionsUrls: z.object({ walk: z.url(), transit: z.url(), drive: z.url() }),
     /** The place's own pages (Instagram, Facebook, menu), when OSM lists them. */
