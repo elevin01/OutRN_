@@ -1,3 +1,4 @@
+import { addEastVillageShows } from "./east-village-shows.js";
 import { winterPrograms } from "./winter-programs.js";
 import { neighborhoodGigs } from "./neighborhood-gigs.js";
 import { fromLocal } from "@outrn/core";
@@ -348,6 +349,8 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    addEastVillageShows(show);
+
     // LES capture, OpenStreetMap node 6223203434. Early bird pricing ended Dec 2.
     show("30-30-30", "2026-12-30", 19 * 60, null, {
       place: { name: "Dixon Place", lat: 40.7205838, lon: -73.992773 },
