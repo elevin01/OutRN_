@@ -1,0 +1,191 @@
+import type { GuideVenue } from "./guide.js";
+
+// Checked Dec 19, 2026. Main Street is the manual starting point. For parks,
+// route to the visitor entrance or parking area rather than the parcel center.
+// Unknown holiday hours must not inherit a normal weekday's opening.
+const holiday = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown";
+const winter = { area: "smithtown", reviewed: "2026-12-19", through: "2027-01-17", admission: "walk_in" } as const;
+const free = { free: true } as const;
+
+export const SMITHTOWN: GuideVenue[] = [
+  {
+    ...winter, key: "sweetbriar_smithtown", name: "Sweetbriar Nature Center", category: "park", subtype: "nature_center",
+    address: "62 Eckernkamp Dr, Smithtown, NY 11787", lat: 40.866955, lon: -73.206264, pin: "Nature center on Eckernkamp Drive",
+    url: "https://www.sweetbriarnc.org/projects", phone: "631-979-6344",
+    destination: { kind: "nature", note: "wildlife and trails along the Nissequogue River" },
+    hours: "Mo-Su 09:00-16:30" + holiday, price: free, suggestedMinimum: 25,
+    tip: "Take the lower trail toward the Nissequogue River. The grounds are free. Check for special events and leave dogs at home.",
+    family: "Look for the outdoor animal enclosures before heading down to the river. Check for event closures. No dogs.",
+    friends: "Follow the river trail and see who can spot a hawk first. Check for special events before you set out. No dogs.",
+  },
+  {
+    ...winter, key: "caleb_smith", name: "Caleb Smith State Park Preserve", category: "park",
+    address: "581 W Jericho Turnpike, Smithtown, NY 11787", lat: 40.851901, lon: -73.224949, pin: "NYS Parks entrance",
+    url: "https://parks.ny.gov/visit/state-parks/caleb-smith-state-park-preserve",
+    hours: "Tu-Su 09:00-16:00" + holiday, price: free, suggestedMinimum: 30, typical: 85,
+    tip: "Start at Willow Pond and look for waterfowl along the trail. No pets. Leave time to get back before the gate closes.",
+    date: "Walk out to Willow Pond together. Bring binoculars to spot ducks on the water. No pets.",
+  },
+  {
+    ...winter, key: "avalon_st_james", name: "Avalon Nature Preserve", category: "park",
+    address: "Shep Jones Ln, St. James, NY 11780", lat: 40.911807, lon: -73.152198, pin: "Shep Jones Lane visitor parking",
+    url: "https://avalonnaturepreserve.org/questions-answers/", price: free,
+    hours: "Tu-Su 07:00-17:00" + holiday, suggestedMinimum: 45, typical: 100,
+    tip: "Walk the Forest Sanctuary trails into the meadows. Use marked lots on Shep Jones Lane only. No restrooms.",
+  },
+  {
+    ...winter, key: "sunken_meadow", name: "Sunken Meadow State Park", category: "park",
+    address: "Route 25A & Sunken Meadow Pkwy, Kings Park, NY 11754", lat: 40.897291, lon: -73.263574, pin: "NYS Parks main entrance",
+    url: "https://parks.ny.gov/visit/state-parks/sunken-meadow-state-park-governor-alfred-e-smith",
+    hours: "Mo-Su sunrise-sunset", price: free, suggestedMinimum: 35, typical: 85,
+    tip: "Walk the three-quarter-mile boardwalk above Long Island Sound. Add a stretch of the Greenbelt Trail before sunset.",
+    date: "Bring a thermos and take the boardwalk along the Sound. Turn around at the far end and head back before sunset.",
+  },
+  {
+    ...winter, key: "smithtown_library_main", name: "The Smithtown Library", category: "library",
+    address: "1 North Country Rd, Smithtown, NY 11787", lat: 40.85674, lon: -73.18653, pin: "Smithtown Building",
+    url: "https://www.smithlib.org/about/hours-locations", phone: "631-360-2480", price: free,
+    hours: "Mo-Fr 09:30-21:00; Sa 09:30-17:00; Su 13:00-17:00; 2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
+    suggestedMinimum: 20, typical: 40,
+    tip: "Pick up a graphic novel and try the first chapter in a quiet corner of the Smithtown branch.",
+    friends: "Each find a book you think the other person would actually read. Swap and try the first five pages.",
+  },
+  {
+    ...winter, key: "sweetwaters_west_main", name: "Sweetwaters Coffee & Tea", category: "cafe",
+    address: "200 W Main St, Smithtown, NY 11787", lat: 40.85574, lon: -73.20253, pin: "West Main café",
+    url: "https://www.sweetwaterscafe.com/ny-smithtown-west-main/", phone: "631-360-0276",
+    hours: "Mo-Fr 06:00-19:00; Sa 07:00-19:00; Su 08:00-18:00" + holiday,
+    suggestedMinimum: 15, typical: 30,
+    tip: "Try the French Vietnamese Au Lait. The coffee has chicory in it and the sweetness comes from condensed milk.",
+  },
+  {
+    ...winter, key: "alpine_smithtown", name: "Alpine Pastry Shoppe", category: "dessert",
+    address: "59 Route 111, Smithtown, NY 11787", lat: 40.8538797, lon: -73.1861298, pin: "Route 111 bakery",
+    url: "https://www.alpinepastryshoppe.com/", hours: "Mo-Th 07:00-20:30; Fr-Sa 07:00-21:00; Su 06:00-20:00" + holiday,
+    suggestedMinimum: 15, typical: 20,
+    tip: "Head to the pastry case for a rainbow cannoli. If they’re out, ask for a small box of rainbow cookies.",
+  },
+  {
+    ...winter, key: "pizzeria_smithtown", name: "The Pizzeria of Smithtown", category: "restaurant", subtype: "counter_service",
+    address: "88 E Main St, Smithtown, NY 11787", lat: 40.8555618, lon: -73.190205, pin: "East Main Street slice counter",
+    url: "https://www.thepizzeriany.com/smithtown", phone: "631-771-1022", cuisines: ["pizza"],
+    sources: ["https://order.toasttab.com/online/the-pizzeria-smithtown-new-location-88-east-main-street/item-regular-slice_1ce6d55e-1dfc-4876-b42e-337808ce2e02"],
+    hours: "Su-Th 11:00-21:00; Fr-Sa 11:00-22:00" + holiday, suggestedMinimum: 20, typical: 25,
+    tip: "Grab a regular New York slice at the counter for $3.67 before tax. Ask what just came out of the oven.",
+    friends: "Pick out two different slices at the counter and split them. A regular slice is $3.67 before tax.",
+    tipBudget: { perPerson: 3.67 },
+  },
+  {
+    ...winter, key: "dolce_bella_smithtown", name: "Dolce Bella", category: "dessert",
+    address: "85 E Main St, Smithtown, NY 11787", lat: 40.8560498, lon: -73.1910683, pin: "East Main Street bakery",
+    url: "https://dolcebellany.com/pages/contact",
+    hours: "Mo-Th 12:00-21:00; Fr 12:00-22:00; Sa 10:00-22:00; Su 10:00-21:00; 2026 Dec 24 08:00-21:00; 2026 Dec 25 08:00-16:00, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
+    suggestedMinimum: 15, typical: 25,
+    tip: "Compare a classic mini cannoli with pistachio or rainbow cookie. Ask which fillings are in the case today.",
+    date: "Each choose one mini cannoli for the other person. Try the pistachio filling if it’s in the case.",
+  },
+  {
+    ...winter, key: "crazy_crepe_smithtown", name: "Crazy Crêpe Café", category: "cafe",
+    address: "71 E Main St, Smithtown, NY 11787", lat: 40.8557805, lon: -73.1920016, pin: "Smithtown café on East Main",
+    url: "https://crazycrepecafe.com/locations/", sources: ["https://crazycrepesmithtown-107932.square.site/"], phone: "631-656-8866",
+    hours: "Mo-Fr 09:00-23:00; Sa-Su 08:00-23:00" + holiday, suggestedMinimum: 25, typical: 35,
+    tip: "Try a Buffalo chicken crêpe for a savory stop on Main Street, or split a sweet one after dinner.",
+    friends: "Order a savory crêpe and a sweet one, then switch plates halfway through.",
+  },
+  {
+    ...winter, key: "lim_stony_brook", name: "Long Island Museum", category: "museum",
+    address: "1200 Route 25A, Stony Brook, NY 11790", lat: 40.912029, lon: -73.141666, pin: "West campus visitor center",
+    url: "https://longislandmuseum.org/hours-admission-fees/", suggestedMinimum: 65, typical: 125,
+    hours: "Th 11:30-19:00; Fr-Su 12:00-17:00; 2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
+    tip: "Start at the west-side visitor center. Explore the carriage collection and art galleries. Adults $15, free Thursdays after 5.",
+    date: "Find the carriage you’d take on a road trip, then compare picks. Adults $15, free Thursdays after 5.",
+  },
+  {
+    ...winter, key: "vanderbilt_centerport", name: "Vanderbilt Museum", category: "museum",
+    address: "180 Little Neck Rd, Centerport, NY 11721", lat: 40.904744, lon: -73.368936, pin: "Eagle’s Nest museum entrance",
+    url: "https://www.vanderbiltmuseum.org/welcome-to-the-vanderbilt/", price: { min: 15 },
+    destination: { kind: "estate", note: "a waterfront mansion with a marine museum" },
+    hours: "Fr 12:00-16:00; Sa-Su 11:00-16:00" + holiday, lastEntryOffset: 30, suggestedMinimum: 75,
+    tip: "See the Hall of Fishes, then walk the waterfront estate. Mansion tours and planetarium shows cost extra.",
+  },
+  {
+    ...winter, key: "bayard_cutting", name: "Bayard Cutting Arboretum", category: "park",
+    address: "440 Montauk Hwy, Great River, NY 11739", lat: 40.739401, lon: -73.162992, pin: "State park entrance on Montauk Highway",
+    url: "https://bayardcuttingarboretum.com/visit/hours/", price: free, suggestedMinimum: 60,
+    destination: { kind: "garden", note: "conifers and riverside paths around a historic manor" },
+    hours: "Tu-Su 09:00-16:00; 2026 Dec 24 unknown; 2026 Dec 25 off; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    tip: "Follow the Connetquot River path and loop back past the conifers near the manor. Leave pets at home.",
+  },
+  {
+    ...winter, key: "plaster_funcraft_commack", name: "Plaster FunCraft", category: "activity", subtype: "plaster_painting",
+    address: "6333 Jericho Turnpike, Commack, NY 11725", lat: 40.843353, lon: -73.295561, pin: "Commack studio on Jericho Turnpike",
+    url: "https://www.plasterfuncraft.com/contact-us.html", sources: ["https://www.plasterfuncraft.com/crafts.html"], phone: "631-493-0620",
+    hours: "Mo,Fr-Su 12:00-17:00; Tu 12:00-15:00" + holiday, suggestedMinimum: 50, typical: 80,
+    tip: "Pick a plaster figure, paint it and take it home today. Call for table space and the price of your piece.",
+    friends: "Paint the same plaster figure in different colors and compare at the end. Call first for table space and prices.",
+  },
+  {
+    ...winter, key: "lucky_strike_commack", name: "Lucky Strike Commack", category: "bowling", admission: "reservation_available",
+    address: "2183 Jericho Turnpike, Commack, NY 11725", lat: 40.84319, lon: -73.28616, pin: "Commack bowling center",
+    url: "https://www.luckystrikeent.com/location/lucky-strike-commack", sources: ["https://www.luckystrikeent.com/location/lucky-strike-commack/pricing"],
+    hours: "Mo,We-Th 16:00-23:00, Tu 11:00-23:00, Fr 14:00-01:00, Sa 11:00-01:00, Su 11:00-23:00; " +
+      "2026 Dec 21-22 11:00-23:00; 2026 Dec 23 11:00-24:00; 2026 Dec 24 11:00-20:00; 2026 Dec 25 14:00-24:00; " +
+      "2026 Dec 26 11:00-01:00, 2026 Dec 27-30 11:00-24:00; 2026 Dec 31 11:00-01:00, 2027 Jan 01 11:00-01:00",
+    through: "2027-01-01", suggestedMinimum: 40, typical: 85,
+    price: { unknown: true, gameRates: [
+      { cents: 1498, change: { hour: 18, cents: 1298 } },
+      { cents: 1298 }, { cents: 1298 }, { cents: 1298 }, { cents: 1298 },
+      { cents: 1298, change: { hour: 18, cents: 1798 } },
+      { cents: 1498, change: { hour: 16, cents: 1798 } },
+    ] },
+    tip: "Try one walk-in game with rental shoes. Check the lane wait and holiday rates first. There’s an arcade on site.",
+  },
+  {
+    ...winter, key: "urban_air_lake_grove", name: "Urban Air Lake Grove", category: "activity", subtype: "trampoline_park",
+    address: "3147 Middle Country Rd, Lake Grove, NY 11755", lat: 40.863586, lon: -73.122329, pin: "Lake Grove park",
+    url: "https://www.urbanair.com/new-york-lake-grove/", admission: "ticket",
+    hours: "Mo-Th 16:00-20:00; Fr 16:00-21:00; Sa 10:00-21:00; Su 10:00-20:00; " +
+      "2026 Dec 21-22 13:00-20:00; 2026 Dec 23 10:00-20:00; 2026 Dec 24 10:00-16:00; 2026 Dec 25 off; " +
+      "2026 Dec 26-30 10:00-21:00; 2026 Dec 31 10:00-16:00",
+    through: "2026-12-31", price: { min: 44.99, max: 49.98 }, suggestedMinimum: 85, typical: 180,
+    tip: "Start on the ropes course, then try Sky Rider. Check height limits, waivers and space. Required park socks cost $4.99.",
+  },
+  {
+    ...winter, key: "golf_lounge_lake_grove", name: "Golf Lounge 18", category: "activity", subtype: "golf_simulator",
+    address: "619 Smith Haven Mall, Lake Grove, NY 11755", lat: 40.8643874, lon: -73.1332695, pin: "Smith Haven Mall simulator lounge",
+    url: "https://golflounge18.com/book/lake-grove-reservations/", sources: ["https://golflounge18.com/faq/"], phone: "631-366-8156",
+    hours: "Mo-Th 09:00-22:00; Fr-Sa 08:00-23:00; Su 08:00-22:00" + holiday,
+    admission: "reservation", suggestedMinimum: 60, typical: 90,
+    tip: "Book a Trackman bay for closest-to-the-pin or nine holes. $40–70 per bay per hour. Call to check openings.",
+  },
+  {
+    ...winter, key: "pickle_n_par_smithtown", name: "Pickle N Par Club Smithtown", category: "activity", subtype: "pickleball",
+    address: "62 Lake Ave S, Nesconset, NY 11767", lat: 40.85753, lon: -73.15449, pin: "Lake Avenue South club",
+    url: "https://picklenpar.com/locations-pricing/smithtown/", admission: "reservation", requiresGroup: true,
+    hours: "Mo-Fr 08:00-22:00; Sa-Su 07:00-20:00" + holiday, suggestedMinimum: 60, typical: 90,
+    tip: "Bring a partner for singles or three friends for doubles. Check guest fees, sign the waiver and reserve a court.",
+  },
+  {
+    ...winter, key: "mr_cheapo_commack", name: "Mr Cheapo CDs & Records", category: "market", subtype: "record_store",
+    address: "2020 Jericho Turnpike, Unit 46, Commack, NY 11725", lat: 40.8445, lon: -73.2707, pin: "Mayfair Shopping Center",
+    url: "https://www.mrcheapocds.com/Contact", price: free,
+    hours: "Mo-Sa 11:00-19:00; Su 11:00-18:00" + holiday, suggestedMinimum: 20, typical: 45,
+    tip: "Go digging through the used LPs and old console games. Browsing is free.",
+    friends: "Pick a record for each other based on the sleeve alone, then compare picks. No purchase needed.",
+  },
+  {
+    ...winter, key: "barnes_noble_lake_grove", name: "Barnes & Noble Lake Grove", category: "bookshop",
+    address: "600 Smith Haven Mall, Lake Grove, NY 11755", lat: 40.864751, lon: -73.130343, pin: "Smith Haven Mall",
+    url: "https://stores.barnesandnoble.com/store/2325", price: free,
+    hours: "Mo-Sa 10:00-21:00; Su 11:00-19:00" + holiday, suggestedMinimum: 20, typical: 50,
+    tip: "Browse the graphic novels and board games. Find a new game you could explain to a friend in under a minute.",
+  },
+  {
+    ...winter, key: "foleys_smithtown", name: "Foleys Smithtown", category: "bar", subtype: "billiards",
+    address: "550 Smithtown Bypass, Smithtown, NY 11787", lat: 40.832172, lon: -73.195746, pin: "Smithtown Bypass plaza",
+    url: "https://foleyssmithtown.com/about", hours: "Mo-Th 14:00-04:00, Fr-Su 12:00-04:00" + holiday +
+      ", 2026 Dec 26 00:00-04:00 unknown, 2027 Jan 02 00:00-04:00 unknown",
+    suggestedMinimum: 30, typical: 65,
+    tip: "Try the Diamond pool tables or switch to darts if a league is playing. Check table prices and door rules first.",
+  },
+];

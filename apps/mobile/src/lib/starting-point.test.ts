@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationRequest } from "@outrn/contracts";
 import { areas } from "@outrn/contracts/fixtures";
-import { startingPointQuery } from "./starting-point";
+import { sharedAreaQuery, startingPointQuery } from "./starting-point";
 
 const plan: RecommendationRequest = {
   areaId: "les",
@@ -12,6 +12,34 @@ const plan: RecommendationRequest = {
   youngestAge: 12,
   features: ["wheelchair"],
 };
+
+describe("shared area links", () => {
+  const offered = {
+    ...areas,
+    areas: [{ ...areas.areas[0]!, id: "smithtown", defaultTravelMode: "drive" as const }],
+  };
+  it("opens the advertised center and ignores user-supplied coordinates, time and mode", () => {
+    const shared = sharedAreaQuery(offered, {
+      pathname: "/",
+      search: "?area=smithtown&origin=40,-73&travelMode=walk&windowMinutes=1",
+    });
+    expect(RecommendationRequest.parse(shared)).toEqual({
+      areaId: "smithtown",
+      travelMode: "drive",
+      windowMinutes: areas.filters.defaultWindowMinutes,
+    });
+    const changed = startingPointQuery(areas, { ...shared!, windowMinutes: 600 }, "les");
+    expect(changed).toMatchObject({ areaId: "les", windowMinutes: 600 });
+  });
+
+  it("leaves normal launch alone on native, other routes and ambiguous or unknown areas", () => {
+    expect(sharedAreaQuery(offered)).toBeUndefined();
+    expect(sharedAreaQuery(offered, { pathname: "/saved", search: "?area=smithtown" })).toBeUndefined();
+    for (const search of ["", "?area=", "?area=removed", "?area=smithtown&area=les"]) {
+      expect(sharedAreaQuery(offered, { pathname: "/", search })).toBeUndefined();
+    }
+  });
+});
 
 describe("changing the starting point", () => {
   it("returns from an area center to the nearest device area without resetting the plan", () => {
