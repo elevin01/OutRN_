@@ -16,6 +16,25 @@ export const SHORT_GUIDE: GuideVenue[] = [
     tip: "Find Meredith Hanson’s mural in India’s Corner. Then pick an art book from the front display for each other.",
   },
   {
+    key: "yonkers_riverfront_library", area: "yonkers", name: "Riverfront Library", category: "library",
+    lat: 40.93621, lon: -73.90127, pin: "One Larkin Center, OpenStreetMap way 557410442",
+    address: "One Larkin Center, Yonkers, NY 10701",
+    url: "https://www.ypl.org/riverfront-library",
+    sources: [
+      "https://www.ypl.org/node/39149", "https://www.ypl.org/policies/privacy-policy",
+      "https://www.ypl.org/policies/policy-use-childrens-departments", "https://mapcarta.com/W557410442",
+      "https://www.ypl.org/locations", "https://www.ypl.org/branch/riverfront-library",
+    ],
+    // Dec 18. On-site reading only. No borrowing, reserved room or gallery access required.
+    // Branch listings differ on Thursday and Saturday mornings. Retain only the shared hours.
+    hours: "Mo-Th 09:00-20:00; Fr 10:00-17:00; Sa 09:00-17:00, Sa 09:00-10:00 unknown; Su 12:00-17:00; " +
+      "2026 Dec 24 09:00-17:00; 2026 Dec 25 off; 2026 Dec 31 09:00-17:00, Th 09:00-10:00 unknown; 2027 Jan 01 off",
+    through: "2026-12-31", admission: "walk_in", price: { free: true }, suggestedMinimum: 30, typical: 40,
+    solo: "Look out toward the Palisades at One Larkin Center. Read a first chapter and write your own last line. No card needed.",
+    family: "With kids, visit the second-floor Children’s Room together. Pick a picture book and guess the story from the cover.",
+    tip: "Pick a book for each other at One Larkin Center. Read the first page, then swap by the Hudson River windows.",
+  },
+  {
     key: "bronxville_library", area: "bronxville", name: "Bronxville Public Library", category: "library",
     lat: 40.9358914, lon: -73.8306626, pin: "Bronxville capture, OpenStreetMap way 469494034",
     url: "https://bronxvillelibrary.org/about/art-collection/",
