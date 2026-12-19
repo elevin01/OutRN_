@@ -252,4 +252,20 @@ export const FOOD_GUIDE: GuideVenue[] = [
     }] },
     tip: "Ask for chicken over rice ($11.99 on Uber Eats before tax). Call 914-410-4014 to check the grill and counter price.",
   },
+  {
+    key: "chocolate_house_yonkers", area: "yonkers", name: "Chocolate House Yonkers", category: "dessert",
+    lat: 40.953369, lon: -73.8577572, pin: "328 Tuckahoe Rd, Yonkers. Corner directions, Google ChIJ8YpxRgDtwokR7hhTmoEvNCE",
+    address: "328 Tuckahoe Rd, Yonkers, NY 10710", phone: "+1 914-202-9558",
+    url: "https://chocolatehouseus.com/",
+    sources: ["https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
+      "https://www.google.com/maps/search/?api=1&query=40.953369,-73.8577572&query_place_id=ChIJ8YpxRgDtwokR7hhTmoEvNCE"],
+    // Dec 19. Yonkers branch hours only. No posted last order or in-store prices.
+    // Friday service normally spills into Saturday. Don't assume that on Christmas night.
+    hours: "Mo-Th 13:00-24:00, Fr-Sa 13:00-01:00, Su 12:00-24:00" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-01:00 unknown",
+    through: "2026-12-30", admission: "unknown",
+    family: "Split a strawberry banana Nutella crêpe. Vote on which fruit goes best. Call 914-202-9558 for price and last orders.",
+    date: "Share a Dubai crêpe with kunafa and pistachio butter. Call 914-202-9558 for price and last orders.",
+    tip: "Try the Pistachio Lovers crêpe with banana and white chocolate. Call 914-202-9558 for price and last orders.",
+  },
 ];
