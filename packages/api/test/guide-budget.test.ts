@@ -151,6 +151,32 @@ describe("guide ideas under a per-person cap", () => {
     for (const time of ["06:00", "16:30", "18:00"]) expect(walk(time)).toBeNull();
   });
 
+  it("fits a free Riverfront reading break around the library’s holiday closures", () => {
+    const library = venue("yonkers_riverfront_library");
+    const policy: CategoryPolicy = { category: "library", minUsefulMinutes: 45, admissionBufferMinutes: 5,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "culture" };
+    function walk(day: number, time: string, company: RequestContext["company"] = "alone") {
+      const at = new Date(`2026-12-${day}T${time}:00-05:00`);
+      const ctx: RequestContext = { origin: { lat: 40.935, lon: -73.902 }, timezone, mode: "walk", company,
+        now: at, windowMinutes: 90, backBy: new Date(+at + 90 * 60_000), budget: "free" };
+      const e = evaluateAll([library], ctx, new Map([[library.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    const visit = walk(30, "12:00");
+    expect(visit).toMatchObject({ status: "ready", price: { kind: "free" } });
+    expect(visit?.copy.sentence).toContain("Palisades");
+    expect(walk(26, "09:00")?.timing.arriveAt).toBe("2026-12-26T15:00:00.000Z");
+    expect(walk(26, "10:00", "family")?.copy.sentence).toContain("With kids");
+    expect(walk(30, "18:30", "date")?.copy.sentence).toContain("first page");
+    for (const day of [24, 31]) {
+      expect(walk(day, "09:00")?.timing.arriveAt).toBe(`2026-12-${day}T15:00:00.000Z`);
+      expect(walk(day, "16:00")?.timing.closesAt).toBe(`2026-12-${day}T22:00:00.000Z`);
+      expect(walk(day, "16:45")).toBeNull();
+    }
+    expect(walk(25, "12:00")).toBeNull();
+    expect(walk(27, "10:00")).toBeNull();
+  });
+
   it("fits a family walk into PLAY’s own hours even when the mall is open longer", () => {
     const play = venue("play_at_the_westchester");
     const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
