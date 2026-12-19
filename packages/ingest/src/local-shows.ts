@@ -119,6 +119,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // Hastings-on-Hudson falls within the Yonkers driving area. Pin at 583 Warburton Ave:
+    // https://maps.roadtrippers.com/us/hastings-on-hudson-ny/food-drink/uncle-lefty-s
+    show("leo-belsky", "2026-12-29", 19 * 60, 21 * 60, {
+      place: { name: "Uncle Lefty’s", lat: 40.996193, lon: -73.882310 }, atBar: true,
+      title: "Catch Leo Belsky + Friends in Hastings-on-Hudson",
+      kinds: ["live_music"], price: { free: true },
+      url: "https://www.uncleleftys.com/event/live-music-leo-belsky-friends/",
+      tip: "Listen for Belsky’s mix of blues, rock and jazz. Call 914-231-5802 to check seating and age rules before heading out.",
+      evidence: "Uncle Lefty’s lists free live music from 7 to 9 pm on Dec 29, 2026. https://www.uncleleftys.com/events/2026-12-29/",
+    });
+
     // Riverdale is within the Yonkers capture. A fixed start makes no promise
     // of late admission, a free seat or a slot on the running order.
     for (const [date, slug] of [
