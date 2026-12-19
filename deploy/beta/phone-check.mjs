@@ -10,9 +10,9 @@ import {mock} from 'node:test';
 const origin='https://phone.example.invalid';
 const dist=resolve('apps/mobile/dist');
 // Exercise the exported app under the same script restrictions as the phone link.
-const config=await readFile('netlify.toml','utf8');
-const csp=config.match(/^\s*Content-Security-Policy\s*=\s*"([^"]+)"/m)?.[1];
-assert.match(csp ?? '',/(?:^|;)\s*script-src 'self'\s*(?:;|$)/);
+const config=await readFile(resolve(dist,'_headers'),'utf8');
+const csp=config.match(/^\s*Content-Security-Policy:\s*(.+)$/m)?.[1];
+assert.ok(csp?.includes('script-src '+origin+'/_expo/static/js/'));
 const browser=await webkit.launch();
 const page=await browser.newPage({...devices['iPhone 15'],timezoneId:'America/New_York'});
 const errors=[];
@@ -30,8 +30,14 @@ await page.route('**/*',async route=>{
   }
   const file=resolve(dist,r.isNavigationRequest()?'index.html':decodeURIComponent(u.pathname.slice(1)));
   if(!file.startsWith(dist+sep)) return route.abort();
-  const headers=r.isNavigationRequest() ? {'Content-Security-Policy':csp} : {};
-  return route.fulfill({path:file,headers}).catch(()=>route.abort());
+  if(r.isNavigationRequest()) {
+    const html=await readFile(file,'utf8');
+    const overlay='<script src="/hosting-overlay.js"></script>';
+    return route.fulfill({contentType:'text/html',headers:{'Content-Security-Policy':csp},body:html+overlay});
+  }
+  if(u.pathname==='/hosting-overlay.js') return route.fulfill({contentType:'application/javascript',
+    body:'document.body.appendChild(document.createElement("iframe")).title="Test overlay"'});
+  return route.fulfill({path:file}).catch(()=>route.abort());
 });
 try {
   // Fix both clocks so overnight CI also exercises real daytime inventory.
@@ -49,6 +55,7 @@ try {
   assert.equal((await answer).status(),200);
   assert.ok(searches[0].items.length>0);
   await page.waitForTimeout(1400);
+  assert.equal(await page.locator('iframe[title="Test overlay"]').count(),0);
   for(const family of ['feather','material-community']) {
     const count=await page.evaluate(async name=>(await document.fonts.load('20px "'+name+'"')).length,family);
     assert.ok(count>0,'Missing icon font: '+family);
