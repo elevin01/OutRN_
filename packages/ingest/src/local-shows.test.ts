@@ -46,6 +46,20 @@ describe("dated local programs", () => {
     expect(gigs[0]!.minAge).toBeUndefined();
   });
 
+  it("keeps the two New Rochelle jazz brunches timed and avoids promising free meals or tables", () => {
+    const brunches = guideEvents(now, "bronxville").filter((e) => e.id.startsWith("show:alvin-jazz:"));
+    expect(brunches.map((e) => e.title)).toEqual([expect.stringContaining("Charles Carrington"), expect.stringContaining("Lawrence Lamkin")]);
+    expect(brunches).toMatchObject(["20", "27"].map((day) => ({
+      start: `2026-12-${day}T17:30:00.000Z`, end: `2026-12-${day}T20:30:00.000Z`,
+      place: { name: "Alvin & Friends" }, kinds: ["live_music"], lateEntry: false,
+    })));
+    for (const e of brunches) {
+      expect(e.price).toBeUndefined();
+      expect(e.admission).toBeUndefined();
+      expect(e.tip).toContain("914-654-6549");
+    }
+  });
+
   it("uses the actual capture radius for each local calendar", () => {
     const centers = [
       { area: "white_plains", lat: 41.034, lon: -73.764, radius_m: 3000, travel_mode: "drive" },

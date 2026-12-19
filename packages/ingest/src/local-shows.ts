@@ -211,6 +211,19 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 14 Memorial Hwy, https://maps.roadtrippers.com/us/new-rochelle-ny/food-drink/alvin-friends-new-rochelle
+    // A suggested reservation does not establish an entry requirement or a free meal.
+    for (const [day, artist] of [["20", "Charles Carrington"], ["27", "Lawrence Lamkin"]] as const) {
+      show("alvin-jazz", `2026-12-${day}`, 750, 930, {
+        place: { name: "Alvin & Friends", lat: 40.908796, lon: -73.782676 },
+        title: `Hear ${artist} at a New Rochelle jazz brunch`,
+        kinds: ["live_music"], lateEntry: false,
+        url: "https://www.alvinandfriendsrestaurant.com/events.html",
+        tip: "No music cover. Budget for brunch. Call 914-654-6549 to reserve a table and check minimums and age rules.",
+        evidence: "Checked Dec 19. Dec 20 and 27 jazz brunches run 12:30–3:30 pm. Reservations strongly suggested. https://www.alvinandfriendsrestaurant.com/12alvin.png",
+      });
+    }
+
     // 897 S Columbus Ave, Mount Vernon. Pin from https://www.topozone.com/new-york/westchester-ny/park/saint-pauls-church-national-historic-site/
     const stPauls = { name: "Saint Paul’s Church National Historic Site", lat: 40.8928351, lon: -73.8257728 };
     const schedule = "https://www.nps.gov/sapa/sapaprogsched.htm";
