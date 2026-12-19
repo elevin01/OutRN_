@@ -41,7 +41,7 @@ const [H_OPEN, H_CLOSE, BREAK] = ["\u0001", "\u0002", "\u0003"];
  * The page's visible lines, and for each whether it is a heading (h1–h6), and whether a section
  * (section, article, header, footer, a table…) ended just before it: what the lines are about.
  */
-export function visibleText(html: string): { lines: string[]; heading: boolean[]; breakBefore: boolean[] } {
+export function visibleText(html: string, onLink?: (href: string) => void): { lines: string[]; heading: boolean[]; breakBefore: boolean[] } {
   let out = "";
   let i = 0;
   const lower = html.toLowerCase();
@@ -68,6 +68,11 @@ export function visibleText(html: string): { lines: string[]; heading: boolean[]
       i = end === -1 ? html.length : (lower.indexOf(">", end) + 1 || html.length);
       out += "\n";
       continue;
+    }
+    if (onLink && !closing && name === "a" && gt - lt <= 600) {
+      const tag = html.slice(lt, gt + 1);
+      const href = /\shref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(tag)?.[1];
+      if (href && !/\s(?:hidden\b|aria-hidden\s*=\s*["']?true\b)/i.test(tag)) onLink(decodeEntities(href).trim());
     }
     if (HEADING.test(name)) out += closing ? `${H_CLOSE}\n` : `\n${H_OPEN}`;
     else if (closing && SECTION_TAGS.has(name)) out += `\n${BREAK}\n`;

@@ -254,3 +254,26 @@ describe("food details on a venue's own site", () => {
     expect(read({ ...food, hasMenu: "https://other.example.org/shop" }).some((f) => f.attribute === "links")).toBe(false);
   });
 });
+
+describe("contact details on a venue’s own page", () => {
+  const contact = '<a href="tel:(914) 555-0123">Call</a><a href="/menus/">Food</a>';
+  const business = { "@type": "Restaurant", openingHours: "Mo-Fr 12:00-21:00",
+    address: { streetAddress: "12 Main St", addressLocality: "Yonkers", addressRegion: "NY", postalCode: "10701" } };
+  const ld = (data: unknown) => '<script type="application/ld+json">' + JSON.stringify(data) + '</script>';
+  const details = (html: string, text = true) => extractPage(html, "https://venue.example.org/", new Date(), { text })
+    .facts.filter((f) => ["links", "phone", "address"].includes(f.attribute)).map((f) => f.value);
+  it("finds direct links even when the venue already states its hours", () => {
+    expect(details(contact + ld(business))).toEqual([{ value: "+19145550123" }, { menu: "https://venue.example.org/menus/" }, { value: "12 Main St, Yonkers, NY 10701" }]);
+    expect(details(contact + contact)).toHaveLength(2);
+    expect(details(ld({ ...business, telephone: "914-555-0000" }) + contact)[0]).toEqual({ value: "914-555-0000" });
+  });
+  it("avoids shared footers, branches, event addresses, hidden markup and unrelated URLs", () => {
+    expect(details(contact + ld(business), false)).toEqual([]);
+    expect(details(contact + ld([business, business]))).toEqual([]);
+    expect(details(contact + ld({ "@type": "Event", location: business }))).toEqual([]);
+    expect(details(contact + '<a href="tel:2125559999">Other location</a>')).toEqual([]);
+    expect(details('<!--' + contact + '--><script>' + contact + '</script><a href="https://other.example.com/menu">Menu</a>')).toEqual([]);
+    expect(details('<a href="/menu" aria-hidden="true">menu</a><a hidden href="tel:9145550123">Call</a>')).toEqual([]);
+    expect(details('<a href="/menu?next=/redirect">menu</a><a href="tel:*729145550123">Call</a>')).toEqual([]);
+  });
+});
