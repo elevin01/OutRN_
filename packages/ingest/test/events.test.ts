@@ -76,6 +76,20 @@ describe.skipIf(!available)("events from a file", () => {
     expect((await occurrence("founder:fireworks-2026-10-03"))[0]!.status).toBe("cancelled");
   });
 
+  it("persists a fixed start independently of walk-in admission and clears it when removed", async () => {
+    const event = fireworks({ id: "fixed-entry", lateEntry: false });
+    const ingest = (row: Record<string, unknown>) => ingestEvents(db, { source: "founder", events: [row] }, { areaSlug: "les", now: NOW });
+    expect((await ingest(event)).rejected).toEqual([]);
+    const entry = async () => (await db.query("select late_entry from occurrences where recurrence_key = 'founder:fixed-entry'")).rows[0].late_entry;
+    expect(await entry()).toBe(false);
+    const [occ] = await occurrence("founder:fixed-entry");
+    expect((await fact("occurrence", occ!.id, "admission"))?.value).toEqual({ requirement: "walk_in" });
+    await ingest({ ...event, lateEntry: undefined });
+    expect(await entry()).toBeNull();
+    await ingest(event);
+    expect(await entry()).toBe(false);
+  });
+
   it("holds a market's events at one site, and never inside the place next door", async () => {
     const market = (id: string, start: string) => ({ id, title: "Grand Street Flea", start, end: start.replace("T10", "T16"), place: { name: "Grand St Flea", lat: 40.7166, lon: -73.9875 }, evidence: "flyer" });
     const s = await ingestEvents(db, { source: "founder", events: [market("flea-1", "2026-10-04T10:00:00-04:00"), market("flea-2", "2026-10-11T10:00:00-04:00")] }, { areaSlug: "les", now: NOW });
