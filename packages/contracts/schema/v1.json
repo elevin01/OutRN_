@@ -2838,6 +2838,30 @@
               }
             ]
           },
+          "liveMaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
           "actions": {
             "type": "object",
             "properties": {

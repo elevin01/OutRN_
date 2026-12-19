@@ -1,5 +1,6 @@
+import { catalogConfigIssue } from "./catalog.js";
 import { randomUUID } from "node:crypto";
-import { getSourcePolicy, SERVED_LAUNCH_STATES, isServedArea, listAreas, type Db } from "@outrn/db";
+import { getArea, getSourcePolicy, SERVED_LAUNCH_STATES, isServedArea, listAreas, type Db } from "@outrn/db";
 import { ingestCalendars, type CalendarsIngestSummary } from "./calendars.js";
 import { refreshFilmPopularity, TMDB_KEY } from "./films.js";
 import { discoverSites, runFirstParty } from "./firstparty-job.js";
@@ -27,6 +28,8 @@ export interface RefreshJob {
   /** The source whose policy must be on, and whose last successful run says when it last ran. */
   sourceId: string;
   everyMinutes: number;
+  /** Area-specific catalog imports must never inherit a different area’s checkpoint. */
+  areaSlug?: string;
   /** Environment variables it can't run without (an API key). */
   needs?: readonly string[];
   /** Runs the job with the environment the loop checked its needs in; returns a one-line summary. */
@@ -186,6 +189,15 @@ export function nextDue(job: Pick<RefreshJob, "everyMinutes">, state: JobState):
 export async function blockedBecause(db: Db, job: RefreshJob, env: Readonly<Record<string, string | undefined>>): Promise<string | null> {
   const missing = (job.needs ?? []).filter((k) => !env[k]?.trim());
   if (missing.length) return `needs ${missing.join(", ")} in the environment`;
+  if (job.areaSlug) {
+    const issue = catalogConfigIssue(job.sourceId, env);
+    if (issue) return issue;
+    if (!isServedArea(await getArea(db, job.areaSlug))) return "area no longer served";
+    if (job.sourceId === "curated") {
+      const overture = await getSourcePolicy(db, "overture");
+      if (!overture.enabled || overture.kill_switch) return "source overture is switched off";
+    }
+  }
   const p = await getSourcePolicy(db, job.sourceId);
   if (p.kill_switch) return `source ${job.sourceId}: kill switch is on`;
   if (!p.enabled) return `source ${job.sourceId} is switched off in source_policies`;
@@ -246,7 +258,7 @@ export async function runRefresh(db: Db, opts: RefreshOptions = {}): Promise<Ref
   const multi = new Set(["weather", "nyc_parks", "ticketmaster", "seatgeek", "ai_events", "ai_recheck", "guide", "venue_sites"]);
   const known = await lastSuccesses(db, jobs.map((j) => j.sourceId));
   const tracked = new Set((await db.query<{ job: string }>("select job from refresh_state")).rows.map((row) => row.job));
-  const legacy = new Map(jobs.map((j) => [j.id, !tracked.has(j.id) && !multi.has(j.id) && jobs.filter((x) => x.sourceId === j.sourceId).length === 1
+  const legacy = new Map(jobs.map((j) => [j.id, !j.areaSlug && !tracked.has(j.id) && !multi.has(j.id) && jobs.filter((x) => x.sourceId === j.sourceId).length === 1
     ? known.get(j.sourceId) ?? null : null]));
   // Said once per reason, not on every check.
   const said = new Map<string, string>();

@@ -9,11 +9,13 @@ import type { z } from "zod/v4";
 import { ApiProblem, fromZod, isUnavailable } from "../errors.js";
 import { areas } from "../service/areas.js";
 import { evaluate, recentRuns, storedRun } from "../service/ops.js";
+import { liveMapPage, mapProviders, MAP_PATH, withLiveMaps } from "./live-maps.js";
 import { placeDetails } from "../service/places.js";
 import { recommendations } from "../service/recommendations.js";
 
 export interface AppOptions {
   db: () => Queryable;
+  providers?: ReturnType<typeof mapProviders>;
   clock?: () => Date;
   /** Bearer token for /ops/v1/*. */
   opsToken?: string | undefined;
@@ -105,7 +107,17 @@ export function createApp(opts: AppOptions): Hono {
     }));
   });
 
-  app.get(ROUTES.place.path, async (c) => send(c, ROUTES.place.response, await placeDetails(opts.db(), c.req.param("id"), service)));
+  const providers = opts.providers ?? [];
+  app.get(ROUTES.place.path, async (c) => send(c, ROUTES.place.response, withLiveMaps(await placeDetails(opts.db(), c.req.param("id"), service), providers)));
+  app.get(MAP_PATH, async (c) => {
+    const provider = providers.find((p) => p.id === c.req.param("provider"));
+    if (!provider) throw new ApiProblem("NOT_FOUND", "No such listing provider.");
+    const place = await placeDetails(opts.db(), c.req.param("id"), service);
+    c.header("Cache-Control", "private, no-store");
+    c.header("Referrer-Policy", "strict-origin");
+    c.header("Permissions-Policy", "geolocation=(), camera=(), microphone=()");
+    return c.html(liveMapPage(place, provider));
+  });
 
   app.use("/ops/*", async (c, next) => {
     if (opts.opsToken) {

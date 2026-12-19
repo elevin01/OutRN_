@@ -220,5 +220,8 @@ export OUTRN_WEB_ORIGINS="${OUTRN_WEB_ORIGINS:-http://localhost:3000,http://127.
 # The refresh loop runs beside the API, in its process group: ctrl-c stops both.
 if [ -n "$served" ] && [ "${REFRESH:-1}" != "0" ]; then
   pnpm -s outrn refresh 2>&1 | sed -u 's/^/[refresh] /' &
+  if [ "${CATALOG_REFRESH:-0}" = "1" ]; then
+    pnpm -s outrn refresh --catalog 2>&1 | sed -u 's/^/[catalog] /' &
+  fi
 fi
 HOST="$HOST" PORT="$PORT" exec pnpm --silent --filter @outrn/api start

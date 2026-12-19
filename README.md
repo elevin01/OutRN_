@@ -228,6 +228,29 @@ Alternatively run `pnpm outrn refresh --once` every five minutes from cron in th
 with the API database configured. An always-on host is needed for continuous updates.
 The Compose database and the disposable local preview database are distinct.
 
+### Refreshing the underlying catalog
+
+The ordinary refresh loop can update a website without updating the underlying map entry.
+Run the catalog worker alongside it on the same persistent database. It uses the existing
+source policies and live importers. Configure a real contact in `OUTRN_USER_AGENT`.
+For unattended OSM imports set `OVERPASS_URL` to a dedicated endpoint. The public
+overpass-api.de default is disabled for scheduled reads. Without one, the remaining feeds
+still run. Check disabled feeds in status, even on a healthy worker.
+
+- After migration and initial loading, run `docker compose up -d --build refresh catalog`
+  or schedule `pnpm outrn refresh --catalog --once` every five minutes alongside ordinary refresh.
+- Use `pnpm outrn refresh --catalog --status` or `docker compose exec catalog node packages/cli/dist/main.js refresh --catalog --status`.
+  Check both worker health checks. Restart the catalog worker after adding service areas.
+- Each served area gets separate checkpoints for daily OSM, weekly Overture and Wikimedia
+  photos, and destination imports every two weeks. To limit a run, use for example
+  `pnpm outrn refresh --catalog --only photos:bronxville --once`. Large Overture reads
+  can transfer hundreds of MB per area. A fresh preview would repeat these downloads.
+- Scheduled OSM reads reject undated or empty snapshots and drops over 30% from at least
+  20 previously held records. Investigate a rejected snapshot before manually importing it.
+  HTTP success with an Overpass error remark also fails before any withdrawals.
+- For a disposable Expo preview only, `CATALOG_REFRESH=1` opts into catalog reads on
+  `pnpm real`. That command recreates the preview database and its checkpoints on each launch.
+
 Recommendations are for right now, as they would be for someone there. The only database it
 touches is `outrn_real` on the local cluster, dropped and recreated each run; it takes no database
 URL. A capture named after something that isn't an area is skipped. A capture of a real area that
@@ -555,3 +578,20 @@ that decision is open in the plan and must be made before production.
 See [mobile setup and scope](apps/mobile/README.md). Start with `pnpm api:mock` and
 `pnpm mobile:dev`; use `pnpm mobile:web` for a browser preview. All changes require a new branch
 and a pull request.
+
+### Optional live venue listings
+
+Set `OUTRN_MAP_CARDS_ORIGIN` to the public HTTPS origin that serves this API.
+Configure either a domain-restricted Apple MapKit JS token (`OUTRN_APPLE_MAPKIT_JS_TOKEN`)
+or a website-restricted Google Maps JavaScript API browser key with Places UI Kit enabled
+(`OUTRN_GOOGLE_UI_KIT_BROWSER_KEY`), or both. Both values are public in the corresponding
+HTML page. Never supply signing material or server keys. Review provider terms, disclosures,
+billing and hard quotas before enabling either browser integration. Restart the API.
+Blank credentials disable that provider. No mobile keys or refresh worker variables are needed.
+
+Open a venue in Expo or the web app and select a listing under **Live venue listings**.
+Only that provider receives the destination query and coordinates through its SDK.
+Compare the address for possible matches. The SDK displays available details with its own
+attribution. Nothing from these views is copied into the database, used to rank venues,
+or used to clear a warning. The regular source policy for Google Places ingestion stays off.
+Verify a known venue, a chain with several branches, no match, and a denied key on device.

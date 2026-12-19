@@ -44,6 +44,7 @@ import { useApp } from "../state/app";
 import { activeGroup, groupsFor } from "../lib/categories";
 import { photosFor } from "../lib/photos";
 import { representativePhotos } from "../lib/representative";
+import { LiveMaps } from "./LiveMaps";
 import { ActivityProfile } from "./ActivityProfile";
 import { ScoutButton } from "./ScoutButton";
 import { CategoryStrip } from "./CategoryStrip";
@@ -438,6 +439,7 @@ export function ActivityExperience({
               {place.hoursNow.summary}
             </Copy>
           )}
+          {!!place?.liveMaps?.length && <LiveMaps key={placeId} listings={place.liveMaps} />}
           {(storageError || tasteError) && (
             <Copy accessibilityRole="alert">{storageError ?? tasteError}</Copy>
           )}

@@ -15,6 +15,7 @@ import { syncParking } from "./parking.js";
  */
 
 export interface IngestOptions {
+  scheduled?: boolean;
   areaSlug: string;
   /** Replay a saved Overpass response instead of fetching. */
   fromFile?: string;
@@ -65,6 +66,14 @@ export function ingestExtentFor(area: Pick<ServiceAreaRow, "radius_m" | "travel_
   return { catchmentM, reachM, radiusM: Math.ceil((catchmentM + reachM) / 100) * 100 };
 }
 
+/** A timer must never withdraw a whole area after a truncated or undated response.
+ * A large drop needs an operator to check the snapshot and run a manual import. */
+export function checkScheduledSnapshot(previous: number, incoming: number, timestamp: Date | null): void {
+  if (!timestamp || !incoming || (previous >= 20 && incoming < previous * 0.7)) {
+    throw new Error("Missing data time, empty or unusually small OSM snapshot (" + incoming + " vs " + previous + "). Keeping prior data.");
+  }
+}
+
 export async function ingestOsmArea(db: Db, opts: IngestOptions): Promise<IngestSummary> {
   const log = opts.log ?? (() => undefined);
   const area = await getArea(db, opts.areaSlug);
@@ -92,6 +101,10 @@ export async function ingestOsmArea(db: Db, opts: IngestOptions): Promise<Ingest
     // Watch the size on wide drive areas: the Overpass fetch refuses a response over 25 MB.
     log(`fetched ${elements.length} elements, ${(result.bytes / 1_048_576).toFixed(1)} MB (${dropped} dropped: no name and not parking, or no geometry; ${read.length - elements.length} with their point far outside the area)`);
 
+    if (opts.scheduled) {
+      const previous = await db.query<{ n: number }>("select count(*)::int as n from osm_area_records where area_id=$1 and outside_of_m is null", [area.id]);
+      checkScheduledSnapshot(previous.rows[0]?.n ?? 0, elements.length, baseTimestamp);
+    }
     // The farthest the area keeps a record: its own reach (or a wider override), and the slack past it.
     const reachM = Math.max(derived.radiusM, radiusM, extent.radiusM);
     const holder = { areaId: area.id, keepM: extent.radiusM + outsideSlackM(extent.radiusM), areaReach: { ...center, radiusM: reachM + outsideSlackM(reachM) } };

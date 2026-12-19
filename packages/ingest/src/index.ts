@@ -14,6 +14,7 @@ export * from "./nyc-parks.js";
 export * from "./calendars.js";
 export * from "./site-events.js";
 export * from "./refresh.js";
+export * from "./catalog.js";
 export * from "./ticketing.js";
 export * from "./films.js";
 export * from "./claude.js";
