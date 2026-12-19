@@ -45,6 +45,7 @@ const ElementSchema = z.object({
 export const OverpassResponseSchema = z.object({
   version: z.number().optional(),
   generator: z.string().optional(),
+  remark: z.string().optional(),
   osm3s: z.object({ timestamp_osm_base: z.string().optional(), copyright: z.string().optional() }).optional(),
   elements: z.array(ElementSchema),
 });
@@ -156,6 +157,8 @@ export async function fetchArea(center: LatLon, radiusM: number, opts: { minInte
       retries: 2,
     });
     const parsed = OverpassResponseSchema.parse(JSON.parse(res.text));
+    // Overpass may return HTTP 200 and a partial set of elements after a timeout.
+    if (parsed.remark?.trim()) throw new Error("Overpass reported an incomplete response");
     const days = osmDataAgeDays(parsed, res.fetchedAt);
     if (days === null || days <= maxAgeDays) {
       return { response: parsed, fetchedAt: res.fetchedAt, bytes: res.bytes, url: res.url, query, extent: { lat: center.lat, lon: center.lon, radiusM } };
