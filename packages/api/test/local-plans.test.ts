@@ -56,6 +56,41 @@ const scenarios = [
 ];
 
 describe.skipIf(!available)("December local plans with a round trip", () => {
+  it("offers the registered Yonkers class only when the price, arrival and round trip fit", async () => {
+    const yoga = async (time: string, minutes: number, maxCents: number) => {
+      const now = new Date(`2026-12-20T${time}:00-05:00`);
+      const request = RecommendationRequest.parse({
+        areaId: "yonkers", origin: { lat: 40.935, lon: -73.902 }, travelMode: "walk", company: "alone",
+        windowMinutes: minutes, backBy: new Date(+now + minutes * 60_000).toISOString(),
+        eventsOnly: true, taste: [{ interest: "sports", weight: 1 }], budget: { kind: "max", maxCents, currency: "USD" },
+      });
+      const { items } = await search(db, request, { clock: () => now });
+      return items.find((item) => item.name.includes("Hatha yoga"));
+    };
+    expect(await yoga("10:00", 120, 1800)).toMatchObject({
+      status: "check_first", callToAction: "book", price: { kind: "paid", minCents: 1800, per: "person" },
+      event: { startsAt: "2026-12-20T15:30:00.000Z", endsAt: "2026-12-20T16:45:00.000Z" },
+    });
+    expect(await yoga("10:00", 120, 1799)).toBeUndefined();
+    expect(await yoga("10:00", 105, 1800)).toBeUndefined(); // still at the museum when due home
+    expect(await yoga("10:27", 120, 1800)).toBeUndefined();
+  });
+
+  it("keeps the free Saturday karaoke age-gated, with no invented finish or ticket stock", async () => {
+    const karaoke = async (youngestAge: number) => {
+      const request = RecommendationRequest.parse({
+        areaId: "les", origin: { lat: 40.719, lon: -73.988 }, travelMode: "walk", windowMinutes: 180,
+        company: "friends", youngestAge, eventsOnly: true, budget: { kind: "free" },
+      });
+      const { items } = await search(db, request, { clock: () => new Date("2026-12-19T18:30:00-05:00") });
+      return items.find((item) => item.name.includes("holiday karaoke"));
+    };
+    expect(await karaoke(21)).toMatchObject({
+      status: "check_first", price: { kind: "free" }, event: { startsAt: "2026-12-20T00:00:00.000Z", endsAt: null },
+    });
+    expect(await karaoke(20)).toBeUndefined();
+  });
+
   it("keeps a family-only event separate from the attraction's expired schedule and cheaper day price", async () => {
     const page = async (options: Record<string, unknown>) => {
       const request = RecommendationRequest.parse({

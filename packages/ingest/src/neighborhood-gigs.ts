@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–18, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–19, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -19,13 +19,15 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
-    // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16 and 18.
+    // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16, 18 and 19.
     const place = { name: "11th St. Bar", lat: 40.7280803, lon: -73.9812286 };
     const url = "https://11thstbar.com/new-york-east-village-11th-st-bar-events";
     for (const [date, start, end, title, tip] of [
       ["2026-12-16", 1230, 1380, "Hear the Phil Kadet Quartet play A Charlie Brown Christmas", "Bobby Butler and Brian Senders join Kadet."],
       ["2026-12-17", 1260, 1380, "Catch the Hugh Pool Band playing Delta blues and rock", "Listen for Pool’s steel resonator guitar."],
       ["2026-12-20", 1080, 1260, "Sing Christmas carols with P.J. O’Connor’s band", "Join the neighborhood singalong at 6pm."],
+      // The Dec 20 listing says 10 pm–2 am. The finish is on Monday.
+      ["2026-12-20", 1320, 1560, "Hear Tony DeMarco’s traditional Irish session", "Guest players join in as the night goes on."],
       ["2026-12-21", 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
       ["2026-12-22", 1230, 1380, "Catch Chris Campion’s originals and covers", "Stay for the stories between songs."],
       ["2026-12-23", 1230, 1380, "Hear the Mark McKay Band play roots rock", "McKay plays with a rotating lineup."],
