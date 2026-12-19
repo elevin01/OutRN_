@@ -2751,6 +2751,22 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(recommend([c], family, POLICIES).items).toHaveLength(1);
   });
 
+  it("keeps a likely age-restricted event beside its listed host, so the family sees the warning", () => {
+    const id = "Trivia night at Brew Hall";
+    const ev: Candidate = { ...venue({ kind: "occurrence", category: "event_site", hours: null, admission: "ticket",
+      occurrence: { id, title: id, start: fromLocal("2026-10-03", 19 * 60, TZ),
+        end: fromLocal("2026-10-03", 21 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } }), venueName: "Brew Hall" };
+    ev.facts.age_limit = { value: { minAge: 21 }, confidence: 0.5, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const family = ctx("2026-10-03 18:25", 150, { company: "family", youngestAge: 10 });
+    const host = venue({ name: "Brew Hall", category: "restaurant", hours: "Mo-Su 11:00-23:00" });
+    const shown = orderForDisplay(evaluateAll([ev, host], family, POLICIES), family);
+    expect(shown.map((e) => e.candidate.id)).toEqual([host.id, ev.id]);
+    expect(shown[1]!.unresolved).toContain("AGE_LIMIT_LIKELY");
+    // A different place nearby is no twin: the event still waits for a full first page.
+    const cafe = venue({ category: "cafe" });
+    expect(orderForDisplay(evaluateAll([ev, cafe], family, POLICIES), family).map((e) => e.candidate.id)).toEqual([cafe.id]);
+  });
+
   it("takes a drink event with no age stated as probably 21+ wherever it is held", () => {
     const held = (category: Category, title: string, kinds?: string[], minAge?: number) => {
       const c = venue({ kind: "occurrence", id: `${category}-${title}`, category, hours: null, admission: "walk_in", occurrence: { id: `o-${category}-${title}`, title, start: fromLocal("2026-10-03", 19 * 60 + 30, TZ), end: fromLocal("2026-10-03", 21 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
