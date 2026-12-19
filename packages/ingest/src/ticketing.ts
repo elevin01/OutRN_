@@ -157,7 +157,7 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
   // A cancellation is evidence for the loader's exact show match, never a reason to
   // suppress another set within the looser 30-minute duplicate window. Pages may overlap.
   const cancelled = new Set(capture.events.filter((e) => e.status === "cancelled").map((e) => e.id));
-  const shadowed: string[] = [];
+  const shadowed: { key: string; venue: string; start: string }[] = [];
   for (const e of capture.events) {
     if (e.status === "scheduled" && cancelled.has(e.id)) continue;
     const at = { lat: e.venue.lat, lon: e.venue.lon };
@@ -170,7 +170,7 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
     // Never one the API says is for adults: the other's listing (SeatGeek says nothing of age) must
     // not stand in for the one that carries the limit.
     if (placed && e.status === "scheduled" && !e.adultsOnly && (await otherListings(db, source, placed.venueId, e.title, e.start)).length) {
-      shadowed.push(`${source}:${e.id}`);
+      shadowed.push({ key: `${source}:${e.id}`, venue: placed.venueId, start: e.start });
       skip("listed_by_other");
       continue;
     }
@@ -186,13 +186,16 @@ export async function ingestTicketedEvents(db: Db, opts: TicketingIngestOptions)
   const afterWrite = async (tx: Queryable, written: readonly WrittenEvent[]) => {
     // A provider has explicitly relisted its own cancelled ID. When another listing
     // already represents it, retire the warning without reviving an age-less copy.
+    // A moved performance is not confirmation of the original time or location.
     if (shadowed.length) {
       await tx.query(
         `update occurrences o set status = 'withdrawn', updated_at = now()
-          where o.recurrence_key = any($1::text[]) and o.status = 'cancelled'
+           from unnest($1::text[], $2::uuid[], $3::timestamptz[]) as corrected(key, venue, starts)
+          where o.recurrence_key = corrected.key and o.status = 'cancelled' and o.venue_id = corrected.venue
+            and date_trunc('minute', o.start_at) = date_trunc('minute', corrected.starts)
             and not exists (select 1 from facts f where f.subject_kind = 'occurrence' and f.subject_id = o.id
-              and f.source_id = $2 and f.superseded_at is null and f.fetched_at > $3)`,
-        [shadowed, source, capture.fetchedAt],
+              and f.source_id = $4 and f.superseded_at is null and f.fetched_at > $5)`,
+        [shadowed.map((s) => s.key), shadowed.map((s) => s.venue), shadowed.map((s) => s.start), source, capture.fetchedAt],
       );
     }
     if (!adultsOnly.length) return;

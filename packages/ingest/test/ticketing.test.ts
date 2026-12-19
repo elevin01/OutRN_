@@ -197,6 +197,8 @@ describe.skipIf(!available)("ticketed events", () => {
     const result = await read("ticketmaster", [{ ...show, adultsOnly: true }, later]);
     expect(result.written).toBe(2);
     expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [{ ...show, start: later.start }]);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
     await read("seatgeek", [show], new Date(+NOW - 60_000).toISOString());
     expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
     await read("seatgeek", [show]);
