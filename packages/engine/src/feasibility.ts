@@ -310,12 +310,24 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   // A drive that parks in a known lot counts the walk from it.
   const parkingMinutes = ctx.mode === "drive" ? parkingMinutesFor(lot, ctx.parkingBufferMinutes ?? DEFAULT_PARKING_BUFFER_MINUTES) : null;
   const parking = parkingMinutes === null ? {} : { parkingBufferMinutes: parkingMinutes };
-  const travel = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal: hour, ...parking });
-  // A destination may be farther when there is time for it (see maxTravelFor).
-  if (travel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
   const departAt = ctx.now;
   const lead = pending ? 0 : entry?.leadMinutes ?? 0;
   const buffer = Math.max(policy.admissionBufferMinutes, lead);
+  let travel = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal: hour, ...parking });
+  const session = c.kind === "occurrence" ? c.occurrence : undefined;
+  const delayed = session && (!session.entryCutoff || session.entryCutoff >= session.start) &&
+    fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in" &&
+    +session.start - +departAt >= (travel.minutes + buffer + 20) * 60_000;
+  if (delayed && ctx.mode === "drive") {
+    // A deferred trip may enter rush hour. Avoid shortening the allowance
+    // if moving departure earlier would cross back into a faster hour.
+    const later = addMinutes(session.start, -(travel.minutes + buffer));
+    const hourLocal = localClock(later, ctx.timezone).hour;
+    const projected = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal, ...parking });
+    if (projected.minutes > travel.minutes) travel = projected;
+  }
+  // A destination may be farther when there is time for it (see maxTravelFor).
+  if (travel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
   let arrival = addMinutes(departAt, travel.minutes + buffer);
   // Waiting outside for an opening (the venue's or its kitchen's) is not a plan: when the visit starts
   // later than the trip would arrive, leave later so the trip arrives then. The time before is the user's.
@@ -423,10 +435,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // Don't send people to an unopened walk-in session. Arrival already
     // includes parking and admission. Keep the trip duration and hard
     // deadlines intact, including an earlier published entry cutoff.
-    if (fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in" &&
-        cutoff >= o.start && minutesBetween(arrival, o.start) >= 20) {
-      arrival = o.start;
-    }
+    if (delayed && arrival < o.start) arrival = o.start;
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
