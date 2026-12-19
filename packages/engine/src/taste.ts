@@ -1,22 +1,16 @@
-import { interestsOf, isInterest, type Interest, type InterestStrengths } from "@outrn/core";
+import type { Interest } from "@outrn/core";
+import { candidateInterests, MOOD_INTERESTS } from "./mood.js";
 import { minorInParty } from "./feasibility.js";
-import type { Candidate, Mood, RequestContext } from "./types.js";
+import type { Candidate, RequestContext } from "./types.js";
+export { candidateInterests, MOOD_INTERESTS } from "./mood.js";
 
 /**
  * Taste: what this person likes doing, and what this search is in the mood for. The person's
  * profile (kept on their device, sent with each search) weighs interests from -1 (skip) to 1
  * (love); a mood adds what it is in the mood for at MOOD_WEIGHT, without undoing a skip. A place or
  * event matches by its interests (core/interests.ts): the like it meets best, less the skip it meets
- * worst. Ranking only, never a gate.
+ * worst. These weights only order candidates that already qualify for the requested mood.
  */
-
-/** What each mood is in the mood for. */
-export const MOOD_INTERESTS: Readonly<Record<Mood, readonly Interest[]>> = {
-  relaxed: ["cafes", "outdoors", "books", "markets"],
-  active: ["outdoors", "games", "sports"],
-  food: ["food", "cafes", "markets"],
-  culture: ["art", "museums", "theatre", "film", "live_music", "comedy"],
-};
 
 export const TASTE = {
   /** How much a mood likes what it is in the mood for. */
@@ -63,21 +57,6 @@ export function tasteWeights(ctx: Pick<RequestContext, "taste" | "mood" | "compa
     else if (w.weight >= 0 && w.weight < TASTE.moodWeight) out.set(interest, { weight: TASTE.moodWeight, own: w.own });
   }
   return out.size ? out : null;
-}
-
-/**
- * What an option is, by interest. An event's own kinds (event_kind: how its source classifies it,
- * "MusicEvent" is live music) count in full alongside what its title says and half its place.
- */
-export function candidateInterests(c: Candidate): InterestStrengths {
-  const subtype = (c.facts.subtype?.value as { value?: unknown } | undefined)?.value;
-  const kinds = c.kind === "occurrence" ? (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests : undefined;
-  return interestsOf({
-    category: c.category,
-    subtype: typeof subtype === "string" ? subtype : null,
-    title: c.kind === "occurrence" ? (c.occurrence?.title ?? c.name) : null,
-    kinds: Array.isArray(kinds) ? kinds.filter((k): k is Interest => typeof k === "string" && isInterest(k)) : [],
-  });
 }
 
 export interface TasteMatch {

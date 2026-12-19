@@ -104,8 +104,8 @@ the person's taste, with places as the fallback and the "grab a bite after" stop
       applied (a skip still is), and a place that is adult for them (a bar, a nightclub, a known or
       estimated 18+ limit) is never lifted, claimed as their taste, or kept on the first page.
     - The card says why: "matches your taste for live music".
-  - **A mood is a like for one search** (culture: art, museums, theatre, movies, live music, comedy,
-    at 0.6). Before, it moved a place about as much as a few minutes' walk; it never overrides a skip.
+  - **A mood narrows the search** before saved tastes rank the matches. Active needs evidence
+    of physical participation. A generic outdoor or games category alone is insufficient.
   - **Events are pushed harder:** an event's appeal boost is 0.25 (was 0.15), plus 0.05 when it
     starts within 90 minutes. Events and places compete on one list (the founder's choice: mixed by
     score, not a separate lane).

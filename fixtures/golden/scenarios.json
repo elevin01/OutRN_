@@ -1870,7 +1870,7 @@
   {
    "id": "les-fri-culture-mood",
    "title": "LES, Friday 7pm, 3 hours, in the mood for culture",
-   "eligible": 2018,
+   "eligible": 294,
    "top": [
     {
      "rank": 1,
@@ -1885,63 +1885,74 @@
     },
     {
      "rank": 2,
-     "name": "Katz's Delicatessen",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 3,
-     "name": "The Grand Delancey",
+     "name": "Old Man Hustle Comedy Bar",
      "category": "bar",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 4,
-     "name": "Soft Swerve",
-     "category": "dessert",
-     "status": "ready",
-     "reasons": [
-      "SHORT_TRAVEL",
-      "ENOUGH_TIME",
-      "OPEN_LATE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 5,
-     "name": "Lombardi's Pizza",
-     "category": "restaurant",
-     "status": "ready",
-     "reasons": [
-      "ENOUGH_TIME",
-      "OPEN_LATE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 6,
-     "name": "Sweet Pickle Books",
-     "category": "bookshop",
-     "status": "ready",
+     "status": "check_first",
      "reasons": [
       "SHORT_TRAVEL",
       "ENOUGH_TIME"
      ],
-     "caveats": []
+     "caveats": [
+      "HOURS_UNVERIFIED"
+     ]
+    },
+    {
+     "rank": 3,
+     "name": "Close Up",
+     "category": "live_music",
+     "status": "check_first",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": [
+      "PROGRAMME_UNLISTED",
+      "HOURS_UNKNOWN",
+      "ADMISSION_UNCONFIRMED"
+     ]
+    },
+    {
+     "rank": 4,
+     "name": "Angel Orensanz Foundation",
+     "category": "arts_centre",
+     "status": "check_first",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "LANDMARK"
+     ],
+     "caveats": [
+      "HOURS_UNKNOWN",
+      "ADMISSION_UNKNOWN"
+     ]
+    },
+    {
+     "rank": 5,
+     "name": "Mitchell Algus Gallery",
+     "category": "gallery",
+     "status": "check_first",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME",
+      "FREE"
+     ],
+     "caveats": [
+      "HOURS_UNKNOWN"
+     ]
+    },
+    {
+     "rank": 6,
+     "name": "International Center of Photography",
+     "category": "museum",
+     "status": "check_first",
+     "reasons": [
+      "SHORT_TRAVEL",
+      "ENOUGH_TIME"
+     ],
+     "caveats": [
+      "HOURS_UNKNOWN",
+      "ADMISSION_UNKNOWN"
+     ]
     }
    ],
    "relaxations": []
@@ -2834,7 +2845,7 @@
   {
    "id": "white_plains-sat-morning-active",
    "title": "White Plains, Saturday 9:30am, 3 hours, in the mood for something active",
-   "eligible": 228,
+   "eligible": 8,
    "top": [
     {
      "rank": 1,
@@ -2852,33 +2863,6 @@
     },
     {
      "rank": 2,
-     "name": "Rockefeller State Park Preserve",
-     "category": "park",
-     "status": "ready",
-     "reasons": [
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE",
-      "LANDMARK"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 3,
-     "name": "Kensico Dam Plaza",
-     "category": "park",
-     "status": "ready",
-     "reasons": [
-      "DESTINATION",
-      "ENOUGH_TIME",
-      "DAWN_TO_DUSK",
-      "FREE"
-     ],
-     "caveats": []
-    },
-    {
-     "rank": 4,
      "name": "Cranberry Lake Preserve",
      "category": "park",
      "status": "ready",
@@ -2891,7 +2875,7 @@
      "caveats": []
     },
     {
-     "rank": 5,
+     "rank": 3,
      "name": "Sprain Ridge Park",
      "category": "park",
      "status": "ready",
@@ -2903,8 +2887,33 @@
      "caveats": []
     },
     {
-     "rank": 6,
+     "rank": 4,
      "name": "Greenburgh Nature Center",
+     "category": "park",
+     "status": "ready",
+     "reasons": [
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "DAWN_TO_DUSK",
+      "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 5,
+     "name": "Marshlands Conservancy",
+     "category": "park",
+     "status": "ready",
+     "reasons": [
+      "DESTINATION",
+      "ENOUGH_TIME",
+      "FREE"
+     ],
+     "caveats": []
+    },
+    {
+     "rank": 6,
+     "name": "Graham Hills Park",
      "category": "park",
      "status": "ready",
      "reasons": [
