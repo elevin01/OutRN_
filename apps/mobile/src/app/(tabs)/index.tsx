@@ -202,6 +202,9 @@ function ActivityDeck({
       }
     : undefined;
   const noEvents = !!includePlaces && !result.items.length && !more;
+  const emptyMood = !result.items.length && !more && query?.mood
+    ? areas?.filters.moods.find((option) => option.id === query.mood)?.label
+    : undefined;
   const walk = walkingAlternative(query, result);
   const longer = twoHourAlternative(query, result);
   const extraTime = finished && !walk && !includePlaces && query && areas
@@ -263,7 +266,9 @@ function ActivityDeck({
                 ? "Nothing fits by car"
                 : longer
                   ? "No free options fit in an hour"
-                  : "Let’s try a little differently."}
+                  : emptyMood
+                    ? `Nothing fits your ${emptyMood} mood right now`
+                    : "Let’s try a little differently."}
       </Heading>
       <Copy>
         {noEvents
@@ -289,7 +294,16 @@ function ActivityDeck({
       {!items.length && more && (
         <Button label="See more options" onPress={() => page(more, false)} />
       )}
-      {!result.items.length && !seenPage && !more && (
+      {emptyMood && query ? (
+        <Button
+          label="Clear mood"
+          onPress={() => {
+            dismissArrival();
+            void search({ ...query, mood: undefined });
+          }}
+          secondary={!!alternative || noEvents}
+        />
+      ) : !result.items.length && !seenPage && !more && (
         <Button
           label="Find fresh options"
           onPress={refresh}

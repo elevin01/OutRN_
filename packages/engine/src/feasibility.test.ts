@@ -2414,8 +2414,9 @@ describe("taste: what this person likes leads", () => {
     expect(mood.candidate.id).toBe("mural");
     expect(mood.reasons).not.toContain("TASTE_MATCH");
     const skip = search("13:00", like([["outdoors", -1]]));
-    expect(skip.items.map((e) => e.candidate.id)).not.toContain("mural");
-    expect(skip.ordered.map((e) => e.candidate.id)).toContain("mural");
+    // A saved dislike lowers the score but cannot replace the only culture match with food.
+    expect(skip.items.map((e) => e.candidate.id)).toEqual(["mural"]);
+    expect(skip.items[0]!.scores.taste).toBeLessThan(0.5);
     expect(search("16:30", like([["art", 1]])).ordered.map((e) => e.candidate.id)).not.toContain("mural");
   });
 
@@ -3332,43 +3333,29 @@ describe("variety and refresh on Now", () => {
     const search = (c: Candidate, over: Partial<RequestContext> = {}, offset = 0, rest = parksAndArt()) =>
       recommend([...rest, c], afternoon({ budget: 10, mood: "food", ...over }), POLICIES, { offset });
 
-    it("keeps a priced order in view without promising what the visit costs or losing the displaced card", () => {
+    it("keeps the affordable order and its price warning without filling the page with parks or art", () => {
       const c = lunch();
-      const before = search(c, { seenIds: [c.id] });
       const page = search(c).items;
-      expect(ids(page)).toEqual([...ids(before.items).slice(0, 2), c.id]);
-      expect(page[2]).toMatchObject({ class: "check_first", unresolved: ["PRICE_UNKNOWN"], price: { unknown: true } });
-      expect(page[2]!.reasons).not.toContain("FITS_BUDGET");
-      expect(reasonNotes(page[2]!, TZ).find((n) => n.code === "OUTING_IDEA")?.text).toContain("$6 rolls");
-      expect(ids(search(c, {}, 3).items)).toEqual(ids(before.items).slice(2));
-      expect(ids(search(c, { budget: 15 }).items)).toContain(c.id);
-      expect(ids(search(c, { seenIds: [c.id] }).items)).not.toContain(c.id);
+      expect(ids(page)).toEqual(["Lunch"]);
+      expect(page[0]).toMatchObject({ class: "check_first", unresolved: ["PRICE_UNKNOWN"], price: { unknown: true } });
+      expect(page[0]!.reasons).not.toContain("FITS_BUDGET");
+      const idea = (budget: number) => reasonNotes(search(c, { budget }).items[0]!, TZ).find((n) => n.code === "OUTING_IDEA")?.text;
+      expect(idea(10)).toContain("$6 rolls");
+      expect(idea(15)).toContain("$14 noodles");
+      expect(idea(5)).toBeUndefined();
+      expect(search(c, {}, 3).items).toEqual([]);
+      expect(search(c, { mood: "culture" }).ordered.map(e => e.candidate.id)).not.toContain(c.id);
+      expect(search(c, { categories: ["park"] }).items).toEqual([]);
     });
 
-    it("requires a checkable idea below the cap with no waiting or other doubts", () => {
-      const noSite = lunch();
-      noSite.facts.website!.value = { value: "not a link" };
-      const noQuote = lunch();
-      noQuote.facts.outing_tip!.value = { text: "Ask about the soup." };
-      for (const c of [noSite, noQuote, lunch(null), lunch("Mo-Su 15:00-22:00")]) {
-        expect(ids(search(c).items)).not.toContain(c.id);
-      }
-      for (const field of ["website", "opening_hours", "admission", "outing_tip"] as const) {
-        const c = lunch();
-        c.facts[field]!.conflict = true;
-        expect(ids(search(c).items)).not.toContain(c.id);
-      }
-      for (const over of [
-        { budget: "free" }, { budget: 5 }, { budget: 6 }, { mood: "culture" }, { taste: new Map([["food", -1]]) },
-        { categories: ["park", "gallery", "museum", "restaurant"] },
-      ] satisfies Partial<RequestContext>[]) expect(ids(search(lunch(), over).items)).not.toContain("Lunch");
-    });
-
-    it("leaves a page with a meal or personal favorites alone", () => {
+    it("ranks a known affordable meal ahead of a quote that needs checking even with unrelated favorites", () => {
       const ready = venue({ id: "Cafe", category: "cafe", price: { min: 5, max: 8, currency: "USD" } });
-      expect(ids(search(lunch(), {}, 0, [...parksAndArt(), ready]).items)).toContain("Cafe");
-      expect(ids(search(lunch(), {}, 0, [...parksAndArt(), ready]).items)).not.toContain("Lunch");
-      expect(ids(search(lunch(), { taste: new Map([["art", 1], ["museums", 1], ["outdoors", 1]]) }).items)).not.toContain("Lunch");
+      const taste: RequestContext["taste"] = new Map([["art", 1], ["museums", 1], ["outdoors", 1]]);
+      expect(ids(search(lunch(), { taste }, 0, [...parksAndArt(), ready]).items)).toEqual(["Cafe", "Lunch"]);
+      expect(ids(search(lunch(), { taste }, 0, [...parksAndArt(), ready, ...meals().map(c => {
+        c.facts.price = ready.facts.price!;
+        return c;
+      })]).items)).not.toContain("Lunch");
     });
   });
 
@@ -3575,16 +3562,27 @@ describe("variety and refresh on Now", () => {
     expect(ids(options({ mood: "food" }))).not.toContain("Sport");
   });
 
-  it("makes room for a matching class among repeated parks without overriding personal preferences", () => {
+  it("keeps only participatory options for Active, including a booking caveat when necessary", () => {
     const parks = ["River", "Lake", "Hill"].map((id) => venue({ id, category: "park" }));
     const sport = workshop("Sport", "archery", "reservation");
     const options = (over: Partial<RequestContext>) =>
-      recommend([...parks, sport], afternoon({ mood: "active", ...over }), POLICIES).items;
-    expect(options({}).find((e) => e.candidate.id === "Sport")).toMatchObject({ class: "check_first", cta: "book" });
-    expect(options({})[0]!.candidate.category).toBe("park");
-    expect(ids(options({ taste: new Map([["outdoors", 1]]) }))).not.toContain("Sport");
-    expect(ids(options({ taste: new Map([["sports", -1]]) }))).not.toContain("Sport");
-    expect(ids(options({ seenIds: ["Sport"] }))).not.toContain("Sport");
+      recommend([...parks, ...meals(), sport], afternoon({ mood: "active", ...over }), POLICIES);
+    expect(options({}).items[0]).toMatchObject({ candidate: { id: "Sport" }, class: "check_first", cta: "book" });
+    expect(ids(options({ taste: new Map([["outdoors", 1], ["food", 1], ["sports", -1]]) }).ordered)).toEqual(["Sport"]);
+    expect(ids(options({ seenIds: ["Sport"] }).items)).toEqual(["Sport"]);
+    const dismissed = options({ dismissedIds: ["Sport"] });
+    expect(dismissed.items).toEqual([]);
+    expect(dismissed.relaxations).toEqual([]);
+  });
+
+  it("respects saved favorites within a mood and restores the full pool when cleared", () => {
+    const places = [venue({ id: "Novel", category: "bookshop" }), venue({ id: "Latte", category: "cafe" }), ...meals()];
+    const search = (over: Partial<RequestContext>) => recommend(places, afternoon(over), POLICIES);
+    const taste: RequestContext["taste"] = new Map([["food", 1], ["books", 1], ["cafes", -1]]);
+    expect(ids(search({ mood: "relaxed", taste }).ordered)).toEqual(["Novel", "Latte"]);
+    expect(ids(search({ mood: "relaxed", taste: new Map([["books", -1], ["cafes", 1]]) }).ordered)).toEqual(["Latte", "Novel"]);
+    expect(ids(search({ mood: "food", taste }).ordered)).not.toContain("Novel");
+    expect(search({ taste }).ordered).toHaveLength(places.length);
   });
 
   it("shows a usable booking window without suggesting an exact-fit slot exists", () => {
@@ -3619,9 +3617,9 @@ describe("variety and refresh on Now", () => {
   it("gives Culture a nearby gallery with a site and a clear caveat when the other choices are meals", () => {
     const art = venue({ id: "Gallery", category: "gallery", hours: null });
     const inMood = () => recommend([...meals(), art], afternoon({ mood: "culture" }), POLICIES).items;
-    expect(ids(inMood())).not.toContain("Gallery");
+    expect(ids(inMood())).toEqual(["Gallery"]);
     withSite(art);
-    expect(inMood()[2]).toMatchObject({ candidate: { id: "Gallery" }, class: "check_first", unresolved: ["HOURS_UNKNOWN"] });
+    expect(inMood()[0]).toMatchObject({ candidate: { id: "Gallery" }, class: "check_first", unresolved: ["HOURS_UNKNOWN"] });
   });
 
   it("recognizes a pizza shop under a broad Italian tag without changing cuisine filters", () => {

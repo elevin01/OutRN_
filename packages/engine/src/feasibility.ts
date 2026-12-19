@@ -1,3 +1,4 @@
+import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
 import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
@@ -218,6 +219,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   if (c.excluded) return out("EXCLUDED_BY_OVERRIDE");
   if (ctx.dismissedIds?.includes(c.id)) return out("DISMISSED");
+  if (ctx.mood && !matchesMood(c, ctx.mood)) return out("OTHER_MOOD");
   if (ctx.categories?.length && !matchesCategory(c, ctx.categories)) return out("NOT_REQUESTED");
   if (ctx.cuisines?.length) {
     // A cuisine search is a search for food: nothing else was asked for, and a place whose cuisine
