@@ -274,6 +274,10 @@ describe("contact details on a venue’s own page", () => {
     expect(details(contact + '<a href="tel:2125559999">Other location</a>')).toEqual([]);
     expect(details('<!--' + contact + '--><script>' + contact + '</script><a href="https://other.example.com/menu">Menu</a>')).toEqual([]);
     expect(details('<a href="/menu" aria-hidden="true">menu</a><a hidden href="tel:9145550123">Call</a>')).toEqual([]);
+    for (const hidden of ['hidden', 'aria-hidden="true"', 'style="display: none"', 'style="visibility:hidden"']) {
+      expect(details('<div ' + hidden + '><div>' + contact + '</div></div>')).toEqual([]);
+      expect(details('<div ' + hidden + '><div>' + contact + '</div></div>' + contact)).toHaveLength(2);
+    }
     expect(details('<a href="/menu?next=/redirect">menu</a><a href="tel:*729145550123">Call</a>')).toEqual([]);
   });
 });
