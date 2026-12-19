@@ -83,6 +83,25 @@ describe.skipIf(!available)("loadCandidates", () => {
     ]);
   });
 
+  it("carries a sell-out between a guide pin and a hall without changing stored listings", async () => {
+    const origin = { lat: 40.954, lon: -73.897 };
+    const site = await venue("Hudson Hall", "event_site", origin.lat, origin.lon);
+    const hall = await venue("The Hudson Hall", "live_music", origin.lat + 0.0001, origin.lon);
+    const now = new Date("2026-12-20T15:50:00Z");
+    await db.query(
+      `insert into occurrences (venue_id, title, start_at, status) values
+        ($1, 'String Quartet (Sold Out)', '2026-12-20T16:30:30Z', 'sold_out'),
+        ($2, 'String Quartet', '2026-12-20T16:30:00Z', 'scheduled'),
+        ($2, 'String Quartet', '2026-12-20T17:30:00Z', 'scheduled')`, [site, hall]);
+    const loaded = await loadCandidates(db, origin, "walk", now, new Date("2026-12-20T18:30:00Z"));
+    const shows = loaded.filter(c => c.venueId === hall && c.occurrence).map(c => c.occurrence!);
+    expect(shows.map(s => [s.start.toISOString(), s.status]).sort()).toEqual([
+      ["2026-12-20T16:30:00.000Z", "sold_out"], ["2026-12-20T17:30:00.000Z", "scheduled"],
+    ]);
+    expect((await db.query("select status from occurrences where venue_id=$1", [hall])).rows)
+      .toEqual([{ status: "scheduled" }, { status: "scheduled" }]);
+  });
+
   it("represents a programme venue by its occurrences in the window, and keeps the bare venue row only when nothing is on", async () => {
     const origin = { lat: 40.941, lon: -73.835 };
     const cinemaWithShow = await venue("Show Cinema", "cinema", 40.9412, -73.8352);
