@@ -158,7 +158,7 @@ describe("dated local programs", () => {
 
   it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
-    expect(sets).toHaveLength(7);
+    expect(sets).toHaveLength(10);
     expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
     for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
     expect(sets.filter((e) => e.price)).toMatchObject([{
@@ -168,6 +168,20 @@ describe("dated local programs", () => {
     expect(sets.filter((e) => e.title.includes("Quintet"))).toMatchObject([{
       start: "2026-12-22T01:00:00.000Z", end: "2026-12-22T04:00:00.000Z",
     }]);
+  });
+
+  it("keeps the three year-end songwriter sets on their published New York evenings without assuming admission", () => {
+    const sets = guideEvents(new Date("2026-12-30T05:00:00Z"), "les").filter((e) => e.id.startsWith("gig:11th-st:"));
+    expect(sets).toMatchObject([
+      { title: expect.stringContaining("James Maddock"), start: "2026-12-31T01:30:00.000Z", end: "2026-12-31T04:00:00.000Z" },
+      { title: expect.stringContaining("Greg Humphreys"), start: "2027-01-07T01:30:00.000Z", end: "2027-01-07T04:00:00.000Z" },
+      { title: expect.stringContaining("Jay Sanford"), start: "2027-01-08T01:30:00.000Z", end: "2027-01-08T04:00:00.000Z" },
+    ]);
+    for (const set of sets) {
+      expect(set.kinds).toEqual(["live_music"]);
+      expect(set.admission).toBeUndefined();
+      expect(set.price).toBeUndefined();
+    }
   });
 
   it("uses current general admission for the two-hour Dixon Place dance showcase", () => {
