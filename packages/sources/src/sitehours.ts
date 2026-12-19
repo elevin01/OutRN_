@@ -45,6 +45,7 @@ export function visibleText(html: string, onLink?: (href: string) => void): { li
   let out = "";
   let i = 0;
   const lower = html.toLowerCase();
+  // Bound malformed nesting so a closing tag never scans an unbounded stack.
   const linkAncestors: { name: string; hidden: boolean }[] = [];
   while (i < html.length) {
     const lt = html.indexOf("<", i);
@@ -72,18 +73,19 @@ export function visibleText(html: string, onLink?: (href: string) => void): { li
     }
     // Contact links inside hidden templates/containers are not published details.
     if (onLink && closing) {
-      const at = linkAncestors.map((a) => a.name).lastIndexOf(name);
-      if (at >= 0) linkAncestors.splice(at);
+      let at = linkAncestors.length - 1;
+      while (at >= 0 && linkAncestors[at]?.name !== name) at--;
+      if (at >= 0) linkAncestors.length = at;
     }
     const tag = html.slice(lt, gt + 1);
     const hiddenLink = !!linkAncestors.at(-1)?.hidden ||
       /\s(?:hidden\b|aria-hidden\s*=\s*["']?true\b)/i.test(tag) ||
       /\sstyle\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(tag);
     if (onLink && !closing && name && !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(name)) {
-      linkAncestors.push({ name, hidden: hiddenLink });
+      if (linkAncestors.length < 128) linkAncestors.push({ name, hidden: hiddenLink });
+      else onLink = undefined;
     }
     if (onLink && !closing && name === "a" && !hiddenLink && gt - lt <= 600) {
-      const tag = html.slice(lt, gt + 1);
       const href = /\shref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(tag)?.[1];
       if (href && !/\s(?:hidden\b|aria-hidden\s*=\s*["']?true\b)/i.test(tag)) onLink(decodeEntities(href).trim());
     }
