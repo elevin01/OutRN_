@@ -1,11 +1,11 @@
 # OutRN single-VM pilot
 
-The stack serves the Expo API at `https://api.getoutrn.com`. The landing site stays on its existing host. The API, PostGIS, catalog and hourly refresh processes share one VM. A host outage affects all four. This setup does not provision resources or sign up for services.
+The stack serves the installable Expo web app at `https://app.getoutrn.com` and its API at `https://api.getoutrn.com`. The landing site stays on its existing host. The API, PostGIS, catalog and hourly refresh processes share one VM. A host outage affects all four. This setup does not provision resources or sign up for services.
 
 ## Before starting
 
 - Verify trial or prepaid funds, expiration and a shutdown date. Keep Google in Free Trial mode. On DigitalOcean, plan to export data and destroy the VM before funds expire. Powering it off or setting a billing alert leaves it billable. Check for separately billed storage, IPs and backups.
-- Use a clean checkout on a Linux x86-64 VM with Docker Engine, Compose v2, Bash, curl and OpenSSL. Restrict administrative access. Allow TCP 80 and 443 to Caddy. Keep database and application ports private. Point only the API subdomain to this host, including checking for stale AAAA records. Caddy obtains the certificate. The API is public, including areas in the test state.
+- Use a clean checkout on a Linux x86-64 VM with Docker Engine, Compose v2, Bash, curl and OpenSSL. Restrict administrative access. Allow TCP 80 and 443 to Caddy. Keep database and application ports private. Point the `app` and `api` subdomains to this host. Check for stale AAAA records. Leave the apex and www records alone. Caddy obtains the certificate. The API is public, including areas in the test state.
 - Create a new, private `.env.cloud` once in the repository root. Save it securely off the VM. The two passwords initialize an empty volume. Changing the file alone cannot rotate them. Run commands in a clean shell since exported variables override the file.
 
 ```bash
@@ -42,7 +42,13 @@ curl -fsS -H 'Content-Type: application/json' -d '{"areaId":"yonkers","windowMin
 
 Review both job lists, disabled sources, per-area coverage, sample venue details and the next successful run before switching the client. Health reports failures with a nonzero exit. Hook this command into a monitor for alerts. Container restarts alone cannot fix missing credentials or upstream failures. No additional cron invocation of the refresh jobs is needed.
 
-Set `EXPO_PUBLIC_API_URL=https://api.getoutrn.com` and `EXPO_PUBLIC_DEMO_MODE=false` for the Expo client after verification. Restart Expo or rebuild the client. A development session still needs Metro. Use an installed build for testing with the Mac off.
+## iPhone access
+
+The proxy image includes the Expo web export built against the HTTPS API with demo mode off. It needs an internet connection and runs independently of Metro. Run `bash scripts/check-cloud-web.sh` after both DNS records resolve to verify the app shell, saved route, manifest, icon and browser API access.
+
+On iPhone, open `https://app.getoutrn.com` in Safari. Tap Share, choose Add to Home Screen, enable Open as Web App if displayed, then tap Add. Start setup from that icon. Preferences and saves are local to the installation. Existing Expo Go saves do not transfer.
+
+With the Mac off, check manual selection of Yonkers, location permission and denial, a real venue, saving and reopening, and the directions link. Verify location and reopening on the physical device before inviting testers. Browser and native features may differ. Keep the existing Expo development setup for native testing.
 
 ## Optional Google listing
 

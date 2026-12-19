@@ -18,7 +18,9 @@ cloud_health() {
 case "${1:-}" in
   init|up)
     cloud_compose config --quiet
+    # Build sequentially to keep peak memory down on a small VM.
     cloud_compose build app
+    cloud_compose build proxy
     cloud_compose up -d --wait db
     cloud_cli migrate
     ready="$(cloud_query "select to_regclass('outrn_cloud.initialized') is not null")"
@@ -60,7 +62,7 @@ case "${1:-}" in
     cloud_health refresh "--$1" || result=1
     cloud_health catalog --catalog "--$1" || result=1
     if [ "$1" = health ]; then
-      curl -fsS --max-time 15 https://api.getoutrn.com/v1/areas >/dev/null || result=1
+      bash scripts/check-cloud-web.sh || result=1
     fi
     exit "$result"
     ;;

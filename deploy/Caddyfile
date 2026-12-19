@@ -10,3 +10,24 @@ api.getoutrn.com {
         respond 404
     }
 }
+
+app.getoutrn.com {
+    root * /srv/outrn
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+        Cache-Control "no-cache"
+    }
+
+    # A missing chunk must return a 404, never the router's HTML shell.
+    @assets path /_expo/* /assets/* /*.png /manifest.webmanifest
+    handle @assets {
+        file_server
+    }
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}
