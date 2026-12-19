@@ -106,13 +106,16 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.legolanddiscoverycenter.com/westchester/plan-your-day/information/faqs/",
       "https://www.legolanddiscoverycenter.com/westchester/tickets-passes/",
       "https://ridgehill.com/retail/legoland/",
+      "https://www.legolanddiscoverycenter.com/westchester/whats-inside/events/holiday/",
     ],
-    hours: "Mo-Fr 11:00-17:00; Sa-Su 10:00-19:00",
-    through: "2026-12-20",
+    // December calendar checked Dec 19. Dec 31 has its own Noon Year’s Eve program and rate.
+    hours: "Mo-Fr 11:00-17:00; Sa-Su 10:00-19:00; 2026 Dec 24 10:00-19:00; 2026 Dec 25 off; 2026 Dec 26-30 10:00-19:00",
+    through: "2026-12-30",
+    lastEntryOffset: 90,
     admission: "ticket",
     familyOnly: true,
-    tip: "Build and race a LEGO car, then catch a 4D movie. Adults need a child. Last entry is 90 minutes before close.",
-    // Dec 16 ticket page: the same-day rate, not the advance starting price.
+    tip: "Build a LEGO gingerbread house at the included Holiday Workshop. Adults need a child. Last entry 90 min before close.",
+    // Dec 19 ticket page lists the regular same-day rate separately from advance tickets.
     price: { min: 27.99 },
     minimum: 120,
   },

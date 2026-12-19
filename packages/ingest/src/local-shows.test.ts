@@ -158,7 +158,7 @@ describe("dated local programs", () => {
 
   it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
-    expect(sets).toHaveLength(11);
+    expect(sets).toHaveLength(14);
     expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
     for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
     expect(sets.filter((e) => e.price)).toMatchObject([{
@@ -208,12 +208,15 @@ describe("dated local programs", () => {
     }
   });
 
-  it("keeps the three year-end songwriter sets on their published New York evenings without assuming admission", () => {
+  it("keeps the December and January sets on their published New York evenings without assuming admission", () => {
     const sets = guideEvents(new Date("2026-12-30T05:00:00Z"), "les").filter((e) => e.id.startsWith("gig:11th-st:"));
     expect(sets).toMatchObject([
       { title: expect.stringContaining("James Maddock"), start: "2026-12-31T01:30:00.000Z", end: "2026-12-31T04:00:00.000Z" },
       { title: expect.stringContaining("Greg Humphreys"), start: "2027-01-07T01:30:00.000Z", end: "2027-01-07T04:00:00.000Z" },
       { title: expect.stringContaining("Jay Sanford"), start: "2027-01-08T01:30:00.000Z", end: "2027-01-08T04:00:00.000Z" },
+      { title: expect.stringContaining("Bakersfield Breakers"), start: "2027-01-13T01:30:00.000Z", end: "2027-01-13T04:00:00.000Z" },
+      { title: expect.stringContaining("Brothers Yee"), start: "2027-01-14T01:00:00.000Z", end: "2027-01-14T04:00:00.000Z" },
+      { title: expect.stringContaining("Muller and Kolker"), start: "2027-01-15T01:00:00.000Z", end: "2027-01-15T04:00:00.000Z" },
     ]);
     for (const set of sets) {
       expect(set.kinds).toEqual(["live_music"]);

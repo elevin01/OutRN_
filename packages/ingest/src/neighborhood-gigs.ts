@@ -34,6 +34,9 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       ["2026-12-30", 1230, 1380, "Hear James Maddock play folk and Americana", "Catch the former Wood member in a small room."],
       ["2027-01-06", 1230, 1380, "Catch Greg Humphreys & Friends in the East Village", "The Dillon Fence frontman joins local musicians."],
       ["2027-01-07", 1230, 1380, "Hear Jay Sanford play songs spanning decades", "Look for “Sanford:” on the Thursday calendar."],
+      ["2027-01-12", 1230, 1380, "Hear the Bakersfield Breakers play instrumental surf rock", "Listen for vintage guitar covers alongside the trio’s originals."],
+      ["2027-01-13", 1200, 1380, "Catch The Brothers Yee with P.J. O’Connor and Billy Ryan", "The band changes up the songs for its monthly residency."],
+      ["2027-01-14", 1200, 1380, "Catch Muller and Kolker on a double bill", "Hear Mike Muller’s five-piece band and songwriter Kolker."],
     ] as const) {
       gig("11th-st", date, start, end, {
         place, url, title,
