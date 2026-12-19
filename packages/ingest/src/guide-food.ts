@@ -22,12 +22,18 @@ export const FOOD_GUIDE: GuideVenue[] = [
     url: "https://t-swirlcrepe.com/order/",
     sources: ["https://toast.app/r/tswirlcrepe-whiteplains/order",
       "https://www.northamericanassociation.com/white-plains/biz/t-swirl-crepe-151-mamaroneck-ave/"],
-    hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45",
-    through: "2026-12-23", admission: "walk_in",
+    // Dec 18. Store hours run 15 minutes past the ordering page. Don't promise counter service in that gap.
+    hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45, Su-Th 21:45-22:00 unknown, Fr-Sa 22:30-22:45 unknown" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
+    through: "2026-12-30", admission: "walk_in",
     tipBudget: { perPerson: 13.50, alternatives: [{
+      perPerson: 12.50, text: "At 151 Mamaroneck, try Lychee Romantic with raspberries, rose custard and pistachio. $12.50 before tax.",
+    }, {
       perPerson: 9.50, text: "Try the Mini Banana Chocolate crêpe with chocolate truffles and granola at 151 Mamaroneck. $9.50 before tax.",
     }] },
-    tip: "At 151 Mamaroneck, try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). The pair runs $26 before tax.",
+    tip: "At 151 Mamaroneck, try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). Prices before tax.",
+    date: "Split a Lychee Romantic and a Matcha Azuki Bean at 151 Mamaroneck. The pair runs $26 before tax.",
+    friends: "Compare Lychee Romantic ($12.50) with Matcha Azuki Bean ($13.50) at 151 Mamaroneck. Prices before tax.",
   },
   {
     key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
