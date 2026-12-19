@@ -11,10 +11,12 @@ export const TasteWeight = z.strictObject({
 });
 export type TasteWeight = z.infer<typeof TasteWeight>;
 
+export const MAX_WINDOW_MINUTES = 10 * 60;
+
 export const RecommendationRequest = z.strictObject({
   areaId: z.string().min(1),
   /** Free time from `at`, in minutes. */
-  windowMinutes: z.int().min(30).max(480),
+  windowMinutes: z.int().min(30).max(MAX_WINDOW_MINUTES),
   /** Omit for the area's default. */
   travelMode: TravelMode.optional(),
   /** Omit for any budget. */

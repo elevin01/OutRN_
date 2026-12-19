@@ -1,3 +1,4 @@
+import { smithtownPrograms } from "./smithtown-programs.js";
 import { localShows } from "./local-shows.js";
 import { fromLocal, localClock } from "@outrn/core";
 import type { EventInput } from "./events.js";
@@ -6,6 +7,7 @@ const ZONE = "America/New_York";
 
 /** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
 export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
+  if (area === "smithtown") return smithtownPrograms(now);
   if (area === "yonkers") {
     const start = fromLocal("2027-01-01", 630, ZONE);
     const end = fromLocal("2027-01-01", 780, ZONE);

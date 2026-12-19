@@ -1,5 +1,6 @@
 import type { GuideVenue } from "./guide.js";
 
+import { SMITHTOWN } from "./guide-smithtown.js";
 import { WESTCHESTER } from "./guide-westchester.js";
 import { ESSEX } from "./guide-essex.js";
 import { CRAFT_GUIDE } from "./guide-crafts.js";
@@ -18,6 +19,7 @@ export const GUIDE: GuideVenue[] = [
   ...QUICK_GUIDE,
   ...ESSEX,
   ...WESTCHESTER,
+  ...SMITHTOWN,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",
     lat: 40.718006, lon: -73.988579, pin: "LES capture, Overture 0b8add65-2f26-4465-8287-7533c8a36e42",

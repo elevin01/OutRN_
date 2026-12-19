@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {AreasResponse, RecommendationRequest, RecommendationResponse, RecommendationsBody} from '../../packages/contracts/src/index.ts';
-import {haversineMetres, maxReachMetres, DEFAULT_MAX_TRAVEL_MINUTES, localClock} from '../../packages/core/src/index.ts';
+import {haversineMetres, maxReachMetres, destinationMaxTravel, localClock} from '../../packages/core/src/index.ts';
 import {recommend} from '../../packages/engine/src/recommend.ts';
 import {FILTERS, LIMITS, PAGE_SIZE, SNAPSHOT_TTL_MINUTES} from '../../packages/api/src/config.ts';
 import {ApiProblem, fromZod, invalid, isUuid} from '../../packages/api/src/errors.ts';
@@ -43,7 +43,8 @@ export function search(body, now, feeds, policies, includeIndex) {
     const h=localClock(ctx.now,timezone).hour;
     ctx.parkingBufferMinutes=area.slug==='bronxville' ? (h>=18||h<6 ? 5 : 8) : 10;
   }
-  const radius=maxReachMetres(ctx.mode,DEFAULT_MAX_TRAVEL_MINUTES[ctx.mode],
+  // Match the engine’s longer reach for destination outings. Ordinary stops still use its local cap.
+  const radius=maxReachMetres(ctx.mode,destinationMaxTravel(ctx.mode,ctx.windowMinutes),
     ctx.mode==='drive'?{parkingBufferForHour:()=>ctx.parkingBufferMinutes}:{})*1.05;
   const end=+ctx.now+ctx.windowMinutes*60000;
   const candidates=catalogue(ctx.now,now,feeds).filter(c=>haversineMetres(c.point,ctx.origin)<=radius &&

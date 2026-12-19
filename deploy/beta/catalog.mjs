@@ -13,6 +13,7 @@ export const areas = [
   ['yonkers','Yonkers',40.936,-73.878,4500,'drive'],
   ['bronxville','Bronxville',40.941,-73.835,2500,'drive'],
   ['white_plains','White Plains',41.034,-73.764,3000,'drive'],
+  ['smithtown','Smithtown',40.8555,-73.1945,10500,'drive'],
   ['les','Lower East Side',40.7185,-73.988,1500,'walk']
 ].map(([slug,name,lat,lon,radius_m,travel_mode]) =>
   ({slug,name,lat,lon,radius_m,travel_mode,timezone,id:slug,launch_state:'test'}));

@@ -460,7 +460,7 @@
               "windowMinutes": {
                 "type": "integer",
                 "minimum": 30,
-                "maximum": 480
+                "maximum": 600
               },
               "travelMode": {
                 "type": "string",
@@ -2970,7 +2970,7 @@
           "windowMinutes": {
             "type": "integer",
             "minimum": 30,
-            "maximum": 480
+            "maximum": 600
           },
           "travelMode": {
             "type": "string",
@@ -3775,7 +3775,7 @@
               "windowMinutes": {
                 "type": "integer",
                 "minimum": 30,
-                "maximum": 480
+                "maximum": 600
               },
               "travelMode": {
                 "type": "string",

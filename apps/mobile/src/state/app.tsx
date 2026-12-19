@@ -26,6 +26,7 @@ import {
   type Taste,
 } from "../lib/onboarding";
 import { deviceOrigin } from "../lib/device-location";
+import { sharedAreaQuery } from "../lib/starting-point";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
 import { happeningRequest } from "../lib/happening";
@@ -50,6 +51,7 @@ function useAppState() {
   const preferences = usePreferences();
   const [areas, setAreas] = useState<AreasResponse>();
   const areasRef = useRef<AreasResponse | undefined>(undefined);
+  const sharedArea = useRef<string | undefined>(undefined);
   const [initialized, setInitialized] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(true);
   const [setupNotice, setSetupNotice] = useState<string>();
@@ -171,10 +173,16 @@ function useAppState() {
       const setup = preferences.current.current.setup;
       // Only setup, area selection and applying filters explicitly commit a plan.
       // Trying a walking alternative and refreshing it keep the saved driving preference.
-      if (nextQuery && setup.completed && offered) {
+      // Tweaking a shared plan's filters must not replace the person's usual starting point.
+      const saveStart = sharedArea.current
+        ? plan.areaId !== sharedArea.current || !!plan.origin
+        : setup.completed;
+      if (nextQuery && saveStart && offered) {
+        sharedArea.current = undefined;
         void preferences.update({
           setup: {
             ...setup,
+            completed: true,
             areaId: plan.areaId,
             travelMode:
               plan.travelMode ||
@@ -222,6 +230,16 @@ function useAppState() {
         setAreas(data);
         areasRef.current = data;
         setError(undefined);
+        const shared = sharedAreaQuery(
+          data,
+          typeof document === "undefined" ? undefined : document.location,
+        );
+        if (shared) {
+          sharedArea.current = shared.areaId;
+          setNeedsSetup(false);
+          void search(shared);
+          return;
+        }
         const setup = preferences.current.current.setup;
         if (!setup.completed || !data.areas.length) {
           setBusy(false);
