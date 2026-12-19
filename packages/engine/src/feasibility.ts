@@ -420,7 +420,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    const timing: TimingBase = { travel, departAt, departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+    // Don't send people to an unopened walk-in session. Arrival already
+    // includes parking and admission. Keep the trip duration and hard
+    // deadlines intact, including an earlier published entry cutoff.
+    if (fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in" &&
+        cutoff >= o.start && minutesBetween(arrival, o.start) >= 20) {
+      arrival = o.start;
+    }
+    const timing: TimingBase = { travel, departAt: leaveFor(arrival), departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
 

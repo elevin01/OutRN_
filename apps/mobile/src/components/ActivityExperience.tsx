@@ -225,7 +225,10 @@ export function ActivityExperience({
   const planNow = response && (demoMode || response.request.atIsExplicit)
     ? Date.parse(response.asOf)
     : now;
-  const plan = planDetails(item, mode, expired || closed, planNow);
+  // An older event response can still say to leave now for a much later start.
+  const deferredEvent = status === "Leave later" && item?.kind === "event";
+  const premature = deferredEvent && Date.parse(item.timing.leaveAt) <= planNow;
+  const plan = planDetails(item, mode, expired || closed || premature, planNow);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
@@ -269,7 +272,7 @@ export function ActivityExperience({
     return () => controller.abort();
   }, [placeId, attempt, expired]);
   const start = () => {
-    if (!item || !response || !place || closed || !status) return;
+    if (!item || !response || !place || closed || !status || deferredEvent) return;
     if (!demoMode && Date.now() >= deadline) {
       refreshClock();
       return;
@@ -648,7 +651,7 @@ export function ActivityExperience({
             </>
           ) : (
             <Copy style={styles.sub}>
-              {item && !closed
+              {item && !closed && !premature
                 ? "Change the travel mode in Plans & preferences to update your timing."
                 : "Refresh your options for current timing."}
             </Copy>
@@ -665,7 +668,7 @@ export function ActivityExperience({
               anything.
             </Copy>
           )}
-          {item && !closed && !cannotDepart ? (
+          {deferredEvent ? null : item && !closed && !cannotDepart ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"

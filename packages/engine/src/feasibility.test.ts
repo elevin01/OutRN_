@@ -2671,6 +2671,19 @@ describe("pop-ups: an event site is nothing but its events", () => {
     return c;
   };
 
+  it("keeps a later walk-in session but leads with a trip that can start now", () => {
+    const x = ctx("2026-10-03 19:30", 180);
+    const later = show("Evening art");
+    const early = one(later, x);
+    expect(early.timing!.arrival).toEqual(later.occurrence!.start);
+    expect(+early.timing!.departAt).toBe(+later.occurrence!.start - (early.timing!.travel.minutes + 5) * 60_000);
+    const cafe = venue({ id: "open", category: "cafe", hours: "24/7" });
+    const picks = recommend([later, cafe], x, POLICIES).items;
+    expect(picks.map(p=>p.candidate.id)).toEqual([cafe.id, later.id]);
+    const cutoff = { ...later, occurrence: { ...later.occurrence!, entryCutoff: new Date(+x.now + 12 * 60_000) } };
+    expect(one(cutoff, x).timing!.departAt).toEqual(x.now);
+  });
+
   it("lets you join a walk-in pop-up late, as you would a band on the lawn, but not a ticketed one", () => {
     const lawn = (admission: string) => {
       const c = venue({ kind: "occurrence", id: `jazz-${admission}`, category: "event_site", hours: null, admission, occurrence: { id: `jazz-${admission}`, title: "Jazz on the Lawn", start: fromLocal("2026-10-10", 18 * 60, TZ), end: fromLocal("2026-10-10", 20 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
