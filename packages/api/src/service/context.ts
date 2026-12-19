@@ -41,6 +41,22 @@ export async function resolveRequest(q: Queryable, request: RecommendationReques
   const area = await findArea(q, request.areaId);
   if (!area) throw invalid("areaId", `unknown area "${request.areaId}"`);
   if (!isServedArea(area) && !overrides.includeUnlaunched) throw invalid("areaId", `"${request.areaId}" is not open yet`);
+  const plan = resolveAreaRequest(area, request, now, overrides);
+  const { ctx } = plan;
+  const { now: at, mode } = ctx;
+  // The area's stored forecast (outrn weather refresh), when it is current and covers the start.
+  const weather = await loadWeather(q, area.id, at, request.windowMinutes, now);
+  if (weather) ctx.weather = weather;
+  if (mode === "drive") {
+    const parking = await loadParkingBuffer(q, area.slug, at, area.timezone);
+    if (parking !== undefined) ctx.parkingBufferMinutes = parking;
+  }
+
+  return plan;
+}
+
+/** Shared request validation and personalization for an already enabled service area. */
+export function resolveAreaRequest(area: ServiceAreaRow, request: RecommendationRequest, now: Date, overrides: InternalOverrides = {}): ResolvedContext {
   // The table's own keys only: `in` also finds "constructor", "toString", "__proto__"…
   if (request.mood !== undefined && !Object.hasOwn(MOODS, request.mood)) throw invalid("mood", `unknown mood "${request.mood}"`);
   if (request.company !== undefined && !Object.hasOwn(COMPANIES, request.company)) throw invalid("company", `unknown company "${request.company}"`);
@@ -113,16 +129,8 @@ export async function resolveRequest(q: Queryable, request: RecommendationReques
   if (taste.length) ctx.taste = new Map(taste.map((t) => [t.interest as Interest, t.weight]));
   // Enables the sunset window for viewpoints, waterfronts and parks.
   ctx.sunset = sunsetOn(origin, at, area.timezone);
-  // The area's stored forecast (outrn weather refresh), when it is current and covers the start.
-  const weather = await loadWeather(q, area.id, at, request.windowMinutes, now);
-  if (weather) ctx.weather = weather;
   if (overrides.maxTravelMinutes) ctx.maxTravelMinutes = overrides.maxTravelMinutes;
   if (overrides.requireWheelchair) ctx.requireWheelchair = true;
-  if (mode === "drive") {
-    const parking = await loadParkingBuffer(q, area.slug, at, area.timezone);
-    if (parking !== undefined) ctx.parkingBufferMinutes = parking;
-  }
-
   const resolved: ResolvedRequest = {
     areaId: area.slug,
     windowMinutes: request.windowMinutes,
