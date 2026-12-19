@@ -4,7 +4,7 @@ import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./siteho
 
 /**
  * First-party extraction from a venue's own page. Rung 1: schema.org JSON-LD. Rung 2, for opening
- * hours only: microdata, then hours written out in the page's text, read strictly (see sitehours).
+ * hours: microdata and explicit schedules. The same scan finds contact and menu links.
  * No LLM. Every extracted fact carries what it was read from as evidence so a reviewer can check
  * it. Raw HTML is never retained.
  *
@@ -15,7 +15,7 @@ import { hoursFromText, hoursLinks, microdataHours, visibleText } from "./siteho
 export type ExtractionStatus = "stated" | "not_stated" | "ambiguous";
 
 export interface ExtractedFact {
-  attribute: "cuisine" | "menu_preview" | "links" | "opening_hours" | "price" | "phone" | "name" | "admission" | "business_status";
+  attribute: "address" | "cuisine" | "menu_preview" | "links" | "opening_hours" | "price" | "phone" | "name" | "admission" | "business_status";
   value: unknown;
   evidence: string;
   status: ExtractionStatus;
@@ -385,6 +385,43 @@ export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Dat
   return { url, fetchedAt, facts, events, blocks: blocks.length, types: [...types] };
 }
 
+/** Only one establishment on its own site. Never use an event's nested location,
+ * a mailing address for a parent organization, or a shared host's footer. */
+function pageContacts(html: string, x: FirstPartyExtraction, blocks: unknown[]) {
+  const phones = new Set<string>();
+  const menus = new Set<string>();
+  const here = URL.canParse(x.url) ? new URL(x.url) : null;
+  const visible = visibleText(html, (href) => {
+    if (/^tel:(?:\+?1[. -]?)?[0-9 ().-]{10,22}$/i.test(href)) {
+      const digits = href.slice(4).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+      if (/^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) phones.add("+1" + digits);
+    }
+    if (!here || !/menus?(?:[/.?#-]|$)/i.test(href)) return;
+    const menu = sameSiteUrl(href, here);
+    if (menu && !menu.search && menu.href.length <= 500 && /\/(?:food[-_])?menus?(?:\.(?:html?|pdf))?\/?$/i.test(menu.pathname)
+      && isMenuUrlFor(menu.href, x.url)) menus.add(menu.href);
+  });
+  const businesses = flattenGraph(blocks).filter((n) => typesOf(n).some((t) => BUSINESS_TYPES.has(t)));
+  if (businesses.length > 1 || phones.size > 1 || x.types.some((t) => t.endsWith("Event"))) return visible;
+  const phone = [...phones][0];
+  if (phone && !x.facts.some((f) => f.attribute === "phone"))
+    x.facts.push({ attribute: "phone", value: { value: phone }, evidence: "tel:" + phone, status: "stated", method: "text" });
+  const menu = [...menus][0];
+  if (menu && menus.size === 1 && !x.facts.some((f) => f.attribute === "links"))
+    x.facts.push({ attribute: "links", value: { menu }, evidence: "Menu link " + menu, status: "stated", method: "text" });
+  const business = businesses[0];
+  if (!business || typesOf(business).includes("Organization")) return visible;
+  const address = record(business.address);
+  const { streetAddress: street, addressLocality: city, addressRegion: state, postalCode: zip } = address;
+  if (typeof street === "string" && /^\d[\w .,#'’/-]{2,100}$/.test(street) &&
+      typeof city === "string" && /^[\p{L} .’'-]{2,60}$/u.test(city) &&
+      typeof state === "string" && /^(NY|NJ|CT)$/i.test(state) && typeof zip === "string" && /^\d{5}(-\d{4})?$/.test(zip)) {
+    const value = [street.trim(), city.trim(), state.toUpperCase() + " " + zip].join(", ");
+    x.facts.push({ attribute: "address", value: { value }, evidence: "PostalAddress " + value, status: "stated", method: "jsonld" });
+  }
+  return visible;
+}
+
 /**
  * Everything a venue's page states: its JSON-LD; and, when that gives no hours, the hours in its
  * microdata or written in its text; and, when the page states none at all, where on the site it
@@ -392,7 +429,9 @@ export function extractFromJsonLd(blocks: unknown[], url: string, fetchedAt: Dat
  */
 export function extractPage(html: string, url: string, fetchedAt: Date, opts: { text?: boolean } = {}): FirstPartyExtraction {
   const feed = eventsFeedOf(html, url);
-  const x: FirstPartyExtraction = { ...extractFromJsonLd(extractJsonLdBlocks(html), url, fetchedAt), ...(feed ? { eventsFeed: feed } : {}) };
+  const blocks = extractJsonLdBlocks(html);
+  const x: FirstPartyExtraction = { ...extractFromJsonLd(blocks, url, fetchedAt), ...(feed ? { eventsFeed: feed } : {}) };
+  const visible = opts.text === false ? null : pageContacts(html, x, blocks);
   if (x.facts.some((f) => f.attribute === "opening_hours")) return x;
   const micro = microdataHours(html);
   if (micro.length) {
@@ -401,7 +440,6 @@ export function extractPage(html: string, url: string, fetchedAt: Date, opts: { 
     return x;
   }
   // A page's own words for its hours only where they are its venue's (not a town's site, or a chain's).
-  const visible = opts.text === false ? null : visibleText(html);
   const text = visible ? hoursFromText(visible.lines, visible) : null;
   if (text) {
     x.facts.push({ attribute: "opening_hours", value: { weekly: text.weekly }, evidence: `page text: ${JSON.stringify(text.evidence)}`, status: "stated", method: "text" });

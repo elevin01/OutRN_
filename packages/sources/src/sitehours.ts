@@ -41,10 +41,12 @@ const [H_OPEN, H_CLOSE, BREAK] = ["\u0001", "\u0002", "\u0003"];
  * The page's visible lines, and for each whether it is a heading (h1–h6), and whether a section
  * (section, article, header, footer, a table…) ended just before it: what the lines are about.
  */
-export function visibleText(html: string): { lines: string[]; heading: boolean[]; breakBefore: boolean[] } {
+export function visibleText(html: string, onLink?: (href: string) => void): { lines: string[]; heading: boolean[]; breakBefore: boolean[] } {
   let out = "";
   let i = 0;
   const lower = html.toLowerCase();
+  // Bound malformed nesting so a closing tag never scans an unbounded stack.
+  const linkAncestors: { name: string; hidden: boolean }[] = [];
   while (i < html.length) {
     const lt = html.indexOf("<", i);
     if (lt === -1) {
@@ -68,6 +70,24 @@ export function visibleText(html: string): { lines: string[]; heading: boolean[]
       i = end === -1 ? html.length : (lower.indexOf(">", end) + 1 || html.length);
       out += "\n";
       continue;
+    }
+    // Contact links inside hidden templates/containers are not published details.
+    if (onLink && closing) {
+      let at = linkAncestors.length - 1;
+      while (at >= 0 && linkAncestors[at]?.name !== name) at--;
+      if (at >= 0) linkAncestors.length = at;
+    }
+    const tag = html.slice(lt, gt + 1);
+    const hiddenLink = !!linkAncestors.at(-1)?.hidden ||
+      /\s(?:hidden\b|aria-hidden\s*=\s*["']?true\b)/i.test(tag) ||
+      /\sstyle\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(tag);
+    if (onLink && !closing && name && !/^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(name)) {
+      if (linkAncestors.length < 128) linkAncestors.push({ name, hidden: hiddenLink });
+      else onLink = undefined;
+    }
+    if (onLink && !closing && name === "a" && !hiddenLink && gt - lt <= 600) {
+      const href = /\shref\s*=\s*["']([^"'<>]{1,500})["']/i.exec(tag)?.[1];
+      if (href && !/\s(?:hidden\b|aria-hidden\s*=\s*["']?true\b)/i.test(tag)) onLink(decodeEntities(href).trim());
     }
     if (HEADING.test(name)) out += closing ? `${H_CLOSE}\n` : `\n${H_OPEN}`;
     else if (closing && SECTION_TAGS.has(name)) out += `\n${BREAK}\n`;

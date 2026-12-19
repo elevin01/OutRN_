@@ -283,6 +283,8 @@ export function factsFromExtraction(x: FirstPartyExtraction, venueId: string, au
       // A dollar-sign tier is an estimate. A separate menu sample is never a budget input.
       evidenceClass: f.attribute === "price" && (f.value as { tier?: number } | null)?.tier ? "estimate" : "published",
       ...(f.attribute === "menu_preview" && { validUntil: new Date(+x.fetchedAt + 7 * 86_400_000) }),
+      ...((f.attribute === "address" || (f.method === "text" && (f.attribute === "phone" || f.attribute === "links")))
+        && { validUntil: new Date(+x.fetchedAt + 30 * 86_400_000) }),
       sourceId: siteSource(auto),
       evidence: `${x.url} :: ${f.evidence}`,
       fetchedAt: x.fetchedAt,
