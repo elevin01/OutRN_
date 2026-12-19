@@ -556,9 +556,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; roomHour?: number; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
+  if (v.roomHour && players) {
+    if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
+    const amount = v.roomHour / players;
+    return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
+  }
   if (!rates && !(v.lane && players) && !v.reducedAdmission) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;

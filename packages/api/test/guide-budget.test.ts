@@ -282,3 +282,44 @@ describe("ICP Thursday admission", () => {
     expect(visitAt("2027-01-07T17:20", 5, c).e.reasons).not.toContain("FITS_BUDGET");
   });
 });
+
+describe("a one-hour private simulator booking in White Plains", () => {
+  const at = new Date("2026-12-19T19:05:00-05:00");
+  const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
+    kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
+  function play(company: RequestContext["company"], budget: RequestContext["budget"], c = venue("white_plains_golfcave")) {
+    const ctx: RequestContext = { origin: { lat: 41.034, lon: -73.764 }, timezone, now: at, mode: "drive",
+      company, budget, windowMinutes: 150, backBy: new Date(+at + 150 * 60_000) };
+    const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
+    return { e, item: e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx)) };
+  }
+
+  it("checks the full room rate solo or half each for two, without promising a reservation", () => {
+    for (const [company, cost] of [["alone", 75], ["date", 37.50]] as const) {
+      expect(play(company, 25).e.excludedBy).toBe("OVER_BUDGET");
+      expect(play(company, cost - 0.01).e.excludedBy).toBe("OVER_BUDGET");
+      const { item, e } = play(company, cost);
+      expect(item?.price).toMatchObject({ per: "person", minCents: cost * 100, maxCents: cost * 100 });
+      expect(item?.status).toBe("check_first");
+      if (company === "date") expect(item?.copy.sentence.match(/\$75 for two/g)).toHaveLength(1);
+      expect(e.unresolved).toContain("ADMISSION_UNCONFIRMED");
+    }
+    expect(play("date", "free").e.excludedBy).toBe("NOT_FREE");
+  });
+
+  it("does not guess the group size or use a disputed, short-lived or wrong-duration rate", () => {
+    const conflict = venue("white_plains_golfcave");
+    conflict.facts.price!.conflict = true;
+    const expires = venue("white_plains_golfcave");
+    expires.facts.price!.validUntil = new Date(+at + 90 * 60_000);
+    const longer = venue("white_plains_golfcave");
+    longer.facts.min_useful_minutes!.value = { minutes: 75 };
+    for (const { e, item } of [play("friends", 25), play("family", 25), play(undefined, 25),
+      play("date", 40, conflict), play("date", 40, expires), play("date", 40, longer)]) {
+      expect(item?.price).toMatchObject({ minCents: null, maxCents: null });
+      expect(item?.copy.sentence).not.toContain("$75");
+      expect(e.unresolved).toContain("PRICE_UNKNOWN");
+      expect(e.reasons).not.toContain("FITS_BUDGET");
+    }
+  });
+});
