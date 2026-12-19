@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -28,7 +29,7 @@ import { deviceOrigin } from "../lib/device-location";
 import { LocationProblem } from "../lib/location-request";
 import { learn as learnFrom, type Signal } from "../lib/taste";
 import { happeningRequest } from "../lib/happening";
-import { allPicksSeen, createRecentPicks, feedbackId } from "../lib/recent-picks";
+import { allPicksSeen, createRecentPicks, feedbackId, skipForSearch } from "../lib/recent-picks";
 import { useSavedLibrary } from "./saved-library";
 import type { SavedMatch } from "../lib/saved-now";
 export type { SavedPlace } from "../lib/saved-library";
@@ -68,6 +69,16 @@ function useAppState() {
   const dismissed = useRef<string[]>([]);
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
   const [recent] = useState(createRecentPicks);
+  // Keep actual views across cursor pages for an explicit "show other picks".
+  // A normal refresh still uses the existing soft, short-lived recent history.
+  const viewed = useRef(new Set<string>());
+  const recordPick = useCallback((id: string) => {
+    viewed.current.add(id);
+    recent.record(id);
+  }, [recent]);
+  function searchBeyond(plan: RecommendationRequest, events: readonly string[] = []) {
+    return search(plan, undefined, [...events, ...viewed.current]);
+  }
   function setTaste(taste: Taste) {
     // Explicit changes to interests start a new search. Passive feedback keeps the deck history.
     if (taste.weights !== preferences.current.current.taste.weights) recent.clear();
@@ -138,8 +149,11 @@ function useAppState() {
   async function search(
     body: RecommendationsBody,
     nextQuery?: RecommendationRequest,
+    skip: readonly string[] = [],
   ) {
     if ("areaId" in body) {
+      // Carry skips through consecutive alternatives only, never a new plan.
+      viewed.current = new Set(skip);
       // A new area or party must never show the previous search's event nudge while loading.
       happeningController.current?.abort();
       setHappening(undefined);
@@ -172,11 +186,12 @@ function useAppState() {
       }
     } else if (nextQuery) setQuery(nextQuery);
     try {
-      const data = await api.recommend(request, controller.signal);
+      const data = await api.recommend(skipForSearch(request, skip), controller.signal);
       if (!controller.signal.aborted) {
         setSeenPage(allPicksSeen(request, data.items));
         setResult(data);
-        if (plan) refreshHappening(plan);
+        // Leaving the event deck should not immediately promote the same events again.
+        if (plan && !skip.length) refreshHappening(plan);
       }
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -327,7 +342,8 @@ function useAppState() {
     tasteHydrated: preferences.ready,
     setTaste,
     learn,
-    recordPick: recent.record,
+    recordPick,
+    searchBeyond,
     seenPage,
     firstArrival,
     dismissArrival: () => setFirstArrival(false),
