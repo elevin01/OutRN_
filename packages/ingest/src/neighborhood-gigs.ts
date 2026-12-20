@@ -136,6 +136,29 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // Dec 20 check. Restaurant pin at 1128 North Street, Google Place ChIJIWRm_baWwokRmSiK-FBc-Cg.
+    // https://www.restaurantji.com/ny/white-plains/north-street-tavern-and-wood-fired-pizza-/map/
+    const tavern = { name: "North Street Tavern", lat: 41.0018391, lon: -73.7278158 };
+    for (const [date, slug, title] of [
+      ["2026-12-26", "srd4akaax5mdcnnfwdsbrxwezglmng", "Hear The Bookends play at North Street Tavern"],
+      ["2026-12-31", "nye-with-dirty-water-dogs", "Count down to midnight with Dirty Water Dogs"],
+      ["2027-01-08", "deep-cover-band", "Catch Deep Cover Band at North Street Tavern"],
+      ["2027-01-09", "dj-lady-tita-disco-classics-party-3", "Dance to disco classics with Lady Tita"],
+      ["2027-01-15", "dom-and-nick", "Hear the Dom and Nick Trio at North Street Tavern"],
+      ["2027-01-16", "streets-of-the-bronx-2", "Catch Streets of the Bronx in White Plains"],
+    ] as const) {
+      const nye = date === "2026-12-31";
+      const disco = date === "2027-01-09";
+      gig("north-street", date, nye ? 1260 : 1140, nye ? 1440 : 1320, {
+        place: tavern, title, url: "https://www.northstreettavern.com/live-music/" + slug,
+        kinds: [disco ? "nightlife" : "live_music"],
+        tip: disco
+          ? "DJ Lady Tita spins disco and classics after dinner. Call 914-437-7111 for age rules, seating and any cover or minimum."
+          : "Ask for a table near the music at 1128 North St. Call 914-437-7111 about seating, age rules and any cover or minimum.",
+        evidence: "The venue lists this three-hour set and recommends reservations. No published cover or age rule. https://www.northstreettavern.com/visit",
+      });
+    }
+
     // The room adjoining the Capitol Theatre, OSM relation 12045867, Port Chester.
     const place = { name: "Garcia’s at the Capitol Theatre", lat: 41.001681, lon: -73.6652268 };
     const tickets = "https://www.ticketmaster.com/";
