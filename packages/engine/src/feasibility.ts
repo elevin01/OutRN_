@@ -1,6 +1,6 @@
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type RoomHourPeak } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { destinationOf, isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -613,12 +613,21 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
     if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
-    const amount = v.roomHour / players;
+    let floor = v.roomHour;
+    if (v.roomHourPeak) {
+      // Every feasible start must be in peak time to exclude the cheaper rate.
+      const first = localClock(t.arrival, c.timezone);
+      const last = localClock(addMinutes(t.latestFinish, -60), c.timezone);
+      if (first.date === last.date && first.hour >= v.roomHourPeak.fromHourByDay[first.weekday]!) {
+        floor = v.roomHourPeak.amount;
+      }
+    }
+    const amount = floor / players;
     // Use a starting rate only to exclude an unaffordable hour. Otherwise keep
     // the unknown price on the card until the group can check the actual slot.
     if (v.roomHourIsMinimum && (typeof ctx.budget !== "number" || amount <= ctx.budget)) return;

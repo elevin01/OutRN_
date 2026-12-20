@@ -46,6 +46,13 @@ const ideaBudget = z.object({
 }).strict().refine((b) => !b.alternatives || b.alternatives.every((alt) => alt.perPerson < b.perPerson), "alternative must cost less");
 export type IdeaBudget = z.infer<typeof ideaBudget>;
 
+// Local hour when the higher hourly floor begins, Sunday first. Zero means all day.
+const roomHourPeak = z.object({
+  amount: z.number().positive().multipleOf(0.02),
+  fromHourByDay: z.array(z.number().int().min(0).max(23)).length(7),
+}).strict();
+export type RoomHourPeak = z.infer<typeof roomHourPeak>;
+
 // One half-hour lane, Sunday first. Shoe rental is per player.
 const laneRates = z.object({
   halfHourByDay: z.array(z.number().positive()).length(7),
@@ -84,6 +91,7 @@ const price = z
     roomHour: z.number().positive().multipleOf(0.02).optional(),
     /** A starting rate can rule out a booking but cannot confirm its final price. */
     roomHourIsMinimum: z.literal(true).optional(),
+    roomHourPeak: roomHourPeak.optional(),
     reducedAdmission: reducedAdmission.optional(),
     /** Per-person rates when booking for two. Peak hours are local to the venue. */
     forTwo: z.object({
@@ -103,6 +111,8 @@ const price = z
   .refine((p) => !p.gameRates || (p.unknown && !p.free && !p.lane && !p.roomHour && p.basis === "per_person" &&
     p.currency === "USD" && p.min === undefined && p.max === undefined), "game rates need a start time before quoting per person")
   .refine((p) => !p.roomHourIsMinimum || !!p.roomHour, "a starting room rate needs an hourly amount")
+  .refine((p) => !p.roomHourPeak || (p.roomHourIsMinimum && p.roomHour && p.roomHourPeak.amount > p.roomHour),
+    "a peak floor needs a lower starting room rate")
   .refine((p) => !p.roomHour || (p.unknown && !p.free && !p.lane && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "room rates need a party size before quoting per person")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&
