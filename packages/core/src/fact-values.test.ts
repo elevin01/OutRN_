@@ -104,5 +104,13 @@ describe("fact value schemas", () => {
       expect(validateFactValue("links", { menu }), menu).not.toBeNull();
     }
   });
-});
 
+  it("keeps a solo minimum separate from bookable or shared prices", () => {
+    const price = { currency: "USD", basis: "per_person", unknown: true, soloMinimum: 26 };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { min: 26 }, { unknown: false }, { free: true }, { soloMinimum: 0 },
+      { basis: "per_group" }, { roomHour: 26 }, { soloMinimum: 26.001 },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+});

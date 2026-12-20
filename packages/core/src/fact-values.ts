@@ -76,6 +76,8 @@ const price = z
     free: z.boolean().optional(),
     unknown: z.boolean().optional(),
     paid: z.boolean().optional(),
+    /** Lower bound for one visitor only. Neither a quote nor a group rate. */
+    soloMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
     lane: laneRates.optional(),
@@ -104,6 +106,9 @@ const price = z
     p.min === undefined && p.max === undefined), "room rates need a party size before quoting per person")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "lane rates need a party size before quoting per person")
+  .refine((p) => !p.soloMinimum || (p.unknown && !p.free && !p.lane && !p.gameRates && !p.roomHour &&
+    p.basis === "per_person" && p.currency === "USD" && p.min === undefined && p.max === undefined),
+    "a solo minimum requires an otherwise unknown price")
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
     p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
     p.forTwo.peak <= p.max), "two-person rate must be within the published per-person range")

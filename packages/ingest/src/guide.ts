@@ -49,6 +49,8 @@ export interface GuideVenue {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   } };
   minimum?: number;
+  /** Cheapest published cost of doing the suggested outing alone, when group prices are unknown. */
+  soloMinimum?: number;
   /** Published cutoff for admission, in minutes before each day's closing. */
   lastEntryOffset?: number;
   /** Editorial time for a self-guided stop, distinct from a published session length. */
@@ -134,7 +136,11 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   if (v.minAge !== undefined) add("age_limit", { minAge: v.minAge });
   if (v.minimum) add("min_useful_minutes", { minutes: v.minimum });
   if (v.lastEntryOffset !== undefined) add("last_entry_offset", { minutes: v.lastEntryOffset });
+  if (v.price && v.soloMinimum !== undefined) throw new Error("Conflicting price rules for " + v.key);
   if (v.price) add("price", { ...v.price, currency: "USD", basis: "per_person" });
+  else if (v.soloMinimum !== undefined) {
+    add("price", { currency: "USD", basis: "per_person", unknown: true, soloMinimum: v.soloMinimum });
+  }
   return facts;
 }
 
