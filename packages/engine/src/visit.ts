@@ -1,4 +1,4 @@
-import { localClock, minutesBetween, WALK_DESTINATIONS, type Category, type DestinationKind } from "@outrn/core";
+import { addMinutes, fromLocal, localClock, minutesBetween, WALK_DESTINATIONS, type Category, type DestinationKind } from "@outrn/core";
 import { subtypeOf } from "./daypart.js";
 import { destinationOf, isStreetArt } from "./destination.js";
 import type { Candidate, Evaluation, RequestContext, TimingBase, Visit } from "./types.js";
@@ -99,6 +99,28 @@ export function hasOutingTipAt(c: Candidate, arrival: Date): boolean {
   if (!tip) return false;
   const days = (tip.value as { weekdays?: number[] } | null)?.weekdays;
   return !days || days.includes(localClock(arrival, c.timezone).weekday);
+}
+
+/** The optional activity advertised on this card. Leave 15 minutes to get to the room.
+ * A later search can still offer the regular visit without this activity. */
+export function sessionForVisit(c: Candidate, t: TimingBase, tz: string, budget: RequestContext["budget"]) {
+  const idea = c.facts.outing_tip?.value as {
+    text?: string;
+    session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
+  } | undefined;
+  const session = idea?.session;
+  if (!idea?.text || !session) return;
+  const date = localClock(t.arrival, tz).date;
+  if (!session.dates.includes(date)) return;
+  const start = fromLocal(date, session.start, tz);
+  const arriveBy = addMinutes(start, -15);
+  if (t.arrival > arriveBy || addMinutes(start, session.minutes) > t.latestFinish) return;
+  const extra = session.extraPerPerson ?? 0;
+  if (extra && budget !== undefined) {
+    const price = c.facts.price?.value as { min?: number } | undefined;
+    if (budget === "free" || price?.min === undefined || price.min + extra > budget) return;
+  }
+  return { text: session.text, extra, arriveBy };
 }
 
 /** The visit for an evaluated timing: its style, the minimum used, and the typical length. */

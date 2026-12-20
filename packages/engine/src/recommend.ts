@@ -7,6 +7,7 @@ import { deadlineOf, evaluateFeasibility } from "./feasibility.js";
 import { readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { markLikelyOpen, openShares } from "./likely.js";
 import { ageDoubtIn, scoreCandidate } from "./score.js";
+import { sessionForVisit } from "./visit.js";
 import { tasteWeights } from "./taste.js";
 import { includeParkAliases, selectShortlist } from "./select.js";
 
@@ -92,6 +93,18 @@ export function evaluateAll(candidates: Candidate[], ctx: RequestContext, polici
     // Propagate the same per-person quote to card text, the API and saved snapshots.
     if (f.visitPrice) c = { ...c, facts: { ...c.facts, price: f.visitPrice } };
     const { scores, extraReasons, dayPart, tasteLead } = scoreCandidate(c, ctx, f, policy, maxTravelFor(c, ctx), weights);
+    // Expire the advertised plan, not just admission to the building. Keep any earlier
+    // venue cutoff, and include parking and entry time in the departure deadline.
+    if (extraReasons.includes("OUTING_IDEA")) {
+      const session = sessionForVisit(c, f.timing, ctx.timezone, ctx.budget);
+      if (session) {
+        const t = f.timing;
+        const expires = +session.arriveBy + 1;
+        if (!t.arrivalExpiresAt || expires < +t.arrivalExpiresAt) t.arrivalExpiresAt = new Date(expires);
+        const leave = expires - (+t.arrival - +t.departAt);
+        if (!t.departureExpiresAt || leave < +t.departureExpiresAt) t.departureExpiresAt = new Date(leave);
+      }
+    }
     // A station café may be across the platform. Preserve the requested
     // drive and its parking budget. Offer a walking estimate only when the
     // same visit passes every gate on foot, including the trip back.
