@@ -1,2 +1,4 @@
 const { getDefaultConfig } = require("expo/metro-config");
-module.exports = getDefaultConfig(__dirname);
+const config = getDefaultConfig(__dirname);
+config.transformer.assetPlugins.push(require.resolve("./scripts/public-asset-path.cjs"));
+module.exports = config;

@@ -1,12 +1,16 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
+import Feather from "@expo/vector-icons/Feather";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider, useApp } from "../state/app";
 import { colors, Loading } from "../components/ui";
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     DMSans: require("../../assets/fonts/DM-Sans.ttf"),
+    ...Feather.font,
+    ...MaterialCommunityIcons.font,
   });
   if (!loaded && !error) return <Loading label="A good few hours ahead." />;
   return (

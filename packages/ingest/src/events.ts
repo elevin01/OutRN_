@@ -83,6 +83,7 @@ const EventInput = z
 
 export const EventsFile = z.object({ source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), events: z.array(z.unknown()).max(EVENTS_FILE_MAX) }).strict();
 export type EventInput = z.infer<typeof EventInput>;
+export { EventInput as eventInputSchema };
 
 export interface EventsSummary {
   runId: string;
