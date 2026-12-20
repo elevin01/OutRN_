@@ -20,7 +20,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     sources: ["https://ecode360.com/15090302", "https://www.travellens.co/free-things-to-do-in-yonkers-ny/",
       "https://www.hudsonriver.com/hhrt/find-your-path/city-of-yonkers-waterfront-esplanade-park/"],
     // Public riverside walk only. Lighting is unverified under Yonkers §100-17.
-    hours: "Mo-Su 08:00-sunset; sunset-22:00 unknown", reviewed: "2026-12-20", through: "2027-01-10", admission: "walk_in",
+    hours: "Mo-Su 08:00-sunset; sunset-22:00 unknown", through: "2027-01-10", admission: "walk_in",
     price: { free: true }, suggestedMinimum: 15, typical: 25,
     solo: "Walk the 1,000-foot path from 100 Main St. Frame the Municipal Pier against the Palisades across the Hudson.",
     family: "Start at 100 Main St. Hunt for sculptures along the river and copy their shapes with your arms.",
