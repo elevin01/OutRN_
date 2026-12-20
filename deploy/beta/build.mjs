@@ -23,26 +23,29 @@ async function pack(name,source,config){
 // Seed a best-effort snapshot so the first search need not wait for a scheduled run.
 await pack('seed',`export {update} from './feeds.mjs';`,'{}');
 const seed=[];
-if(process.env.NETLIFY==='true' || process.env.OUTRN_CHECK_FEEDS==='true'){
+const production=process.env.NETLIFY==='true' && process.env.CONTEXT==='production';
+if(production){
   const {update}=await import('./bundles/seed.mjs');
   await Promise.race([update(async row=>seed.push(row)),new Promise(done=>setTimeout(done,45000).unref())]);
 }
 const {unlink}=await import('node:fs/promises');
 await unlink(resolve(bundles,'seed.mjs'));
-const common=`import {getStore} from '@netlify/blobs';
-const store=()=>getStore("outrn-public-events");`;
+const common=`import {getDeployStore} from '@netlify/blobs';
+import {enabled,ids,snapshot} from './feeds.mjs';
+const production=${production};
+const store=()=>getDeployStore("outrn-public-events");`;
 await pack('nearby',common+`
   import {handler} from './api.mjs';
-  import {ids} from './feeds.mjs';
   const seed=`+JSON.stringify(seed)+`;
   let cached;
   async function feeds(){
-    if(cached && Date.now()<cached.until) return cached.rows;
+    if(!production) return [];
+    if(cached && Date.now()<cached.until) return cached.rows.filter(row=>enabled(row.id));
     const timeout=new Promise(done=>setTimeout(()=>done(null),3500).unref());
-    const rows=(await Promise.all(ids.map(async id=>{
-      const initial=seed.find(x=>x.id===id);
+    const rows=(await Promise.all(ids.filter(enabled).map(async id=>{
+      const initial=snapshot(id,seed.find(x=>x.id===id));
       try{
-        const value=await Promise.race([store().get(id,{type:'json'}),timeout]);
+        const value=snapshot(id,await Promise.race([store().get(id,{type:'json'}),timeout]));
         if(value && (!initial || value.time>=initial.time)) return value;
       }catch { /* The build snapshot has the same 12-hour expiry. */ }
       return initial;
@@ -55,6 +58,7 @@ await pack('nearby',common+`
 await pack('refresh',common+`
   import {update} from './feeds.mjs';
   export default async () => {
+    if(!production || !ids.some(enabled)) return;
     process.env.OUTRN_USER_AGENT ??= "OutRN/0.1 (+https://getoutrn.com)";
     const saved=[];
     // Persist each complete feed immediately. Do not let a slow host exceed
@@ -63,7 +67,9 @@ await pack('refresh',common+`
     await Promise.race([
       update(async row=>{
         if(Date.now()>=deadline) return;
-        await store().setJSON(row.id,row);
+        const clean=snapshot(row.id,row);
+        if(!clean) return;
+        await store().setJSON(row.id,clean);
         saved.push(row.id);
       }),
       new Promise(done=>setTimeout(done,25000).unref()),

@@ -63,7 +63,7 @@ function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, F
 
 export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelMode, now: Date, windowEnd: Date, maxTravelMinutes?: number, parkingBufferMinutes?: number, destinationMaxTravelMinutes?: number): Promise<Candidate[]> {
   // Search exactly as far as the travel estimate could ever call reachable, plus 5%; for destinations
-  // (a venue with a destination fact) as far as the window lets one be (see maxTravelFor).
+  // and potential longer outings, fetch a superset. maxTravelFor enforces the limit per candidate.
   const buffer = parkingBufferMinutes === undefined ? {} : { parkingBufferForHour: () => parkingBufferMinutes };
   const radius = maxReachMetres(mode, maxTravelMinutes ?? DEFAULT_MAX_TRAVEL_MINUTES[mode], buffer) * 1.05;
   const destinationRadius = Math.max(radius, destinationMaxTravelMinutes ? maxReachMetres(mode, destinationMaxTravelMinutes, buffer) * 1.05 : 0);
@@ -79,8 +79,11 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
          from venues v
         where v.publish_state = 'eligible'
           and ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $5)
-          and (ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3) or v.facts_doc ? 'destination')`,
-      [origin.lon, origin.lat, radius, now, destinationRadius],
+          and (ST_DWithin(v.geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3) or v.facts_doc ? 'destination'
+            or ($6 and (v.facts_doc ? 'outing_tip' or exists (
+              select 1 from occurrences o where o.venue_id = v.id and o.start_at < $7 and o.end_at > $4
+                and o.status = 'scheduled'))))`,
+      [origin.lon, origin.lat, radius, now, destinationRadius, mode === "drive" && destinationRadius > radius, windowEnd],
     )
   ).rows.filter((v) => !expiredGuideListing(v.facts, now));
   const byVenue = new Map(venues.map((v) => [v.id, v]));

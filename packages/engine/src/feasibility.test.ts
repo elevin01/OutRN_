@@ -520,6 +520,13 @@ describe("feasibility: fixed-start occurrences", () => {
       const { items, all } = recommend(pool, x, POLICIES);
       expect(merit(all[0]!)).toBe(merit(all[1]!));
       expect(items.map((e) => e.candidate.name)).toEqual(["Z early set"]);
+      // A delayed departure moves the wait home. It must not erase it
+      // when the shortlist keeps only one performance per venue.
+      const walkIns = pool.map(c => ({ ...c, facts: { ...c.facts, admission: {
+        value: { requirement: "walk_in" }, confidence: 1, independentSources: 1,
+        evidenceClass: "published" as const, validUntil: null,
+      } } }));
+      expect(recommend(walkIns, x, POLICIES).items.map(e => e.candidate.name)).toEqual(["Z early set"]);
     }
   });
 });
@@ -1243,8 +1250,14 @@ describe("appeal signals", () => {
     const casino = venue({ id: "casino", category: "activity", subtype: "casino", hours: "24/7" });
     casino.facts.age_limit = { value: { minAge: 21 }, confidence: 0.5, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
     for (const party of [{ company: "family" as const }, { youngestAge: 10 }]) {
-      const late = recommend([bar, casino, park], ctx("2026-10-03 22:30", 120, { sunset, ...party }), POLICIES);
-      expect(late.ordered.map((e) => e.candidate.id), JSON.stringify(party)).toEqual(["park", "bar", "casino"]);
+      const evening = recommend([bar, casino, park], ctx("2026-10-03 20:30", 120, { sunset, ...party }), POLICIES);
+      expect(evening.ordered.map((e) => e.candidate.id), JSON.stringify(party)).toEqual(["park", "bar", "casino"]);
+      const x = ctx("2026-10-03 22:30", 120, { sunset, ...party });
+      const late = recommend([bar, casino, park], x, POLICIES);
+      expect(late.ordered.map((e) => e.candidate.id)).toEqual(["park"]);
+      const alternatives = ["a", "b"].map((id) => venue({ id, category: "dessert", hours: "24/7" }));
+      const later = recommend([bar, casino, park, ...alternatives], x, POLICIES, { offset: 3 });
+      expect(later.items.map((e) => e.candidate.id)).toEqual(["bar", "casino"]);
     }
     // Adults out late: the bar comes before the dark lawn, as above.
     expect(recommend([bar, park], ctx("2026-10-03 22:30", 120, { sunset }), POLICIES).ordered.map((e) => e.candidate.id)).toEqual(["bar", "park"]);
@@ -1979,6 +1992,31 @@ describe("feasibility: who can go", () => {
     expect(one(pub, ctx("2026-10-04 13:00", 180, { company: "friends" })).unresolved).not.toContain("KIDS_UNCERTAIN");
   });
 
+  it("keeps uncertain late-night bar visits out of a family's first suggestions without asserting a door rule", () => {
+    const pub = venue({ id: "pub", name: "Main Street Pub", category: "bar", hours: "Mo-Su 11:00-04:00" });
+    const club = venue({ id: "club", category: "nightclub", hours: "Mo-Su 20:00-04:00" });
+    const trip = ctx("2026-12-30 22:45", 180, { company: "family", youngestAge: 7 });
+    for (const c of [pub, club]) {
+      for (const x of [trip, ctx("2026-12-30 20:59", 180, { company: "family" }),
+        ctx("2026-12-31 00:15", 120, { company: "friends", youngestAge: 15 })]) {
+        const result = recommend([c], x, POLICIES);
+        expect(result.all[0]).toMatchObject({ class: "check_first", unresolved: expect.arrayContaining(["KIDS_UNCERTAIN"]) });
+        expect(result.items).toEqual([]);
+        expect(result.fewerThanThree).toBe(true);
+        expect(result.hasMore).toBe(false);
+        const explicit = recommend([c], { ...x, categories: [c.category] }, POLICIES);
+        expect(explicit.items[0]?.unresolved).toContain("KIDS_UNCERTAIN");
+      }
+      expect(recommend([c], { ...trip, youngestAge: 23 }, POLICIES).items).toHaveLength(1);
+    }
+    const earlier = ctx("2026-12-30 20:30", 120, { company: "family" });
+    expect(recommend([pub], earlier, POLICIES).items[0]?.unresolved).toContain("KIDS_UNCERTAIN");
+    const restaurant = venue({ id: "kitchen", name: pub.name, category: "restaurant", hours: "Mo-Su 11:00-04:00" });
+    expect(recommend([restaurant, pub], trip, POLICIES).items[1]?.unresolved).toContain("KIDS_UNCERTAIN");
+    pub.facts.age_limit = { ...pub.facts.name!, value: { minAge: 0 } };
+    expect(recommend([pub], trip, POLICIES).items).toHaveLength(1);
+  });
+
   it("a child's age, when given, flags such a bar just the same, whoever the child is with; an adult's never does", () => {
     const pub = venue({ category: "bar", hours: "Mo-Su 12:00-02:00" });
     for (const youngestAge of [0, 5, 17]) {
@@ -2702,6 +2740,19 @@ describe("pop-ups: an event site is nothing but its events", () => {
     if (kinds) c.facts.event_kind = { value: { interests: kinds }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
     return c;
   };
+
+  it("keeps a later walk-in session but leads with a trip that can start now", () => {
+    const x = ctx("2026-10-03 19:30", 180);
+    const later = show("Evening art");
+    const early = one(later, x);
+    expect(early.timing!.arrival).toEqual(later.occurrence!.start);
+    expect(+early.timing!.departAt).toBe(+later.occurrence!.start - (early.timing!.travel.minutes + 5) * 60_000);
+    const cafe = venue({ id: "open", category: "cafe", hours: "24/7" });
+    const picks = recommend([later, cafe], x, POLICIES).items;
+    expect(picks.map(p=>p.candidate.id)).toEqual([cafe.id, later.id]);
+    const cutoff = { ...later, occurrence: { ...later.occurrence!, entryCutoff: new Date(+x.now + 12 * 60_000) } };
+    expect(one(cutoff, x).timing!.departAt).toEqual(x.now);
+  });
 
   it("lets you join a walk-in pop-up late, as you would a band on the lawn, but not a ticketed one", () => {
     const lawn = (admission: string) => {
@@ -3658,5 +3709,52 @@ describe("variety and refresh on Now", () => {
     expect(suitsCompany(place, "date")).toBe(false);
     expect(suitsCompany(place, "friends")).toBe(true);
     expect(cuisinesOf(place)).toEqual(["italian"]);
+  });
+});
+
+describe("longer drives for sourced activities", () => {
+  const far = { lat: ORIGIN.lat + 0.225, lon: ORIGIN.lon };
+  const drive = ctx("2026-10-03 13:00", 180, { mode: "drive" });
+  function game() {
+    const c = venue({ category: "activity", point: far, subtype: "table_tennis" });
+    c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play singles or doubles." } };
+    return c;
+  }
+  it("keeps user limits, short windows, travel modes and evidence gates", () => {
+    const c = game();
+    const e = one(c, drive);
+    expect(e.class).toBe("ready");
+    expect(e.timing!.travel.minutes).toBeGreaterThan(30);
+    expect(e.timing!.travel.minutes).toBeLessThanOrEqual(45);
+    for (const extra of [{ maxTravelMinutes: 30 }, { windowMinutes: 120 }, { mode: "walk" as const },
+      { backBy: new Date(+drive.now + 120 * 60_000) }]) {
+      expect(one(c, { ...drive, ...extra }).excludedBy).toBe("TOO_FAR");
+    }
+    c.facts.opening_hours!.conflict = true;
+    expect(one(c, drive).excludedBy).toBe("TOO_FAR");
+    c.facts.opening_hours!.conflict = false;
+    delete c.facts.outing_tip;
+    expect(one(c, drive).excludedBy).toBe("TOO_FAR");
+  });
+
+  it("only offers the full session and expires it before the ordinary minimum visit", () => {
+    const c = game();
+    const e = one(c, drive);
+    const t = e.timing!;
+    expect(+t.arrivalExpiresAt!).toBe(+t.latestFinish - 75 * 60_000 + 1);
+    c.facts.opening_hours!.value = { osm: "Mo-Su 09:00-15:00" };
+    expect(one(c, drive).excludedBy).toBe("NOT_ENOUGH_TIME");
+  });
+
+  it("considers a dated show, skipping a short drop-in, unknown end and sold-out performance", () => {
+    const start = new Date(+drive.now + 65 * 60_000);
+    const c = venue({ category: "event_site", kind: "occurrence", point: far, occurrence: {
+      id: "show", title: "Live set", start, end: new Date(+start + 60 * 60_000),
+      status: "scheduled", entryCutoff: null, lateEntry: false,
+    } });
+    expect(one(c, drive).class).toBe("ready");
+    for (const change of [{ end: null }, { end: new Date(+start + 30 * 60_000) }, { status: "sold_out" as const }]) {
+      expect(one({ ...c, occurrence: { ...c.occurrence!, ...change } }, drive).class).toBe("ineligible");
+    }
   });
 });

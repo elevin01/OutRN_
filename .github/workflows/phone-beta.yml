@@ -22,7 +22,8 @@ jobs:
       - run: bash deploy/beta/build.sh
         env:
           URL: https://phone.example.invalid
-          OUTRN_CHECK_FEEDS: 'true'
+          CONTEXT: production
+          DEPLOY_PRIME_URL: https://wrong-origin.example.invalid
           OUTRN_USER_AGENT: 'OutRN/0.1 (+https://getoutrn.com)'
       - run: pnpm test packages/api/test/phone-beta.test.ts
       - name: Exercise the production export in mobile WebKit

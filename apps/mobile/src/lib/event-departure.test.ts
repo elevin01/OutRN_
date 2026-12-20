@@ -35,6 +35,13 @@ const response = {
 const deadline = (i: RecommendationItem) => departureExpiresAt(response.expiresAt, i);
 
 describe("the event's last reachable departure", () => {
+  it("keeps a future event off Go Now even when an older plan says to leave immediately", () => {
+    const gallery = { ...item, event: { ...event, startsAt: iso(99), entryCutoffAt: null, endsAt: iso(399) },
+      timing: { ...item.timing, arriveAt: iso(17), finishBy: iso(180) } };
+    expect(outingStatus(gallery, response, venue)).toBe("Leave later");
+    expect(outingStatus({ ...gallery, callToAction: "book" }, response, venue)).toBe("Book first");
+    expect(outingStatus({ ...gallery, event: { ...gallery.event, entryCutoffAt: iso(20) } }, response, venue)).toBe("Ready now");
+  });
   it("uses the exact server cutoff through the mobile HTTP client", async () => {
     const issued = {
       ...item, event: { ...event, departureExpiresAt: iso(1), arrivalExpiresAt: iso(9) },

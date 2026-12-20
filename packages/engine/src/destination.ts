@@ -20,14 +20,36 @@ export function destinationOf(c: Candidate): DestinationView | null {
   return v && isDestinationKind(v.kind) ? { kind: v.kind, note: typeof v.note === "string" ? v.note : null } : null;
 }
 
-/**
- * The farthest this candidate may be, one way: the request's own limit when it sets one, else a
- * destination's for the window (destinationMaxTravel), else the mode's everyday limit.
- */
+/** The activity advertised for the visit, independent of the type of building. */
+export function recreationKind(c: Candidate): string | null {
+  if (c.kind !== "venue") return null;
+  const subtype = subtypeOf(c);
+  if (c.category === "bowling" || (c.category === "bar" && subtype === "bowling_bar")) return "bowling";
+  if (c.category === "bar") {
+    if (subtype === "billiards" || subtype === "karaoke") return subtype;
+    return subtype === "arcade_bar" ? "arcade" : null;
+  }
+  if (c.category === "arcade") return subtype ?? "arcade";
+  if (c.category === "activity" && subtype && subtype !== "casino") return subtype;
+  return null;
+}
+
+/** A long drive needs a scheduled event or a specific activity with published hours.
+ * Leave ordinary stops, short windows and user-supplied limits alone. */
 export function maxTravelFor(c: Candidate, ctx: RequestContext): number {
-  if (ctx.maxTravelMinutes) return ctx.maxTravelMinutes;
-  if (!destinationOf(c)) return DEFAULT_MAX_TRAVEL_MINUTES[ctx.mode];
-  return destinationMaxTravel(ctx.mode, ctx.endAt ? minutesBetween(ctx.now, ctx.endAt) : (ctx.windowMinutes ?? 180));
+  if (ctx.maxTravelMinutes !== undefined) return ctx.maxTravelMinutes;
+  const window = ctx.endAt ? minutesBetween(ctx.now, ctx.endAt) : (ctx.windowMinutes ?? 180);
+  if (destinationOf(c)) return destinationMaxTravel(ctx.mode, window);
+  const base = DEFAULT_MAX_TRAVEL_MINUTES[ctx.mode];
+  if (ctx.mode !== "drive") return base;
+  const minutes = ctx.backBy ? Math.min(window, minutesBetween(ctx.now, ctx.backBy)) : window;
+  if (minutes < 150) return base;
+  const { opening_hours: hours, outing_tip: tip } = c.facts;
+  const session = c.kind === "occurrence" && c.occurrence?.end && c.occurrence.status === "scheduled";
+  if (!session && !(tip && !tip.conflict && hours?.evidenceClass === "published" &&
+      !hours.conflict && recreationKind(c))) return base;
+  // At most a quarter of the available time each way, capped at 45 minutes.
+  return Math.min(45, Math.floor(minutes / 4));
 }
 
 /**
