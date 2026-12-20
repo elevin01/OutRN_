@@ -120,6 +120,23 @@ describe("a range that ends when it starts", () => {
   });
 });
 
+describe("a dated exception that has passed", () => {
+  it("leaves the remaining hours exact, whatever the machine's clock says", () => {
+    const at = fromLocal("2026-10-24", 14 * 60, TZ);
+    for (const osm of [
+      "Mo-Su 10:00-18:00; 2020 Jan 01 off",
+      "Mo-Su 10:00-18:00; 2020 Jan 01-2020 Jan 05 off",
+      "Mo-Su 10:00-18:00; 2020 Mo-Fr 09:00-10:00",
+      "Mo-Su 10:00-18:00, 2020 Dec 19 09:00-10:00 unknown",
+    ]) {
+      const ev = evaluateHours({ osm }, at, TZ);
+      expect([ev.openNow, ev.approximate], osm).toEqual([true, false]);
+    }
+    // Any other warning still makes the hours approximate.
+    expect(evaluateHours({ osm: "Mo-Su 10:00-18:00; 2020 Jan 01 off; Mo 10-12" }, at, TZ).approximate).toBe(true);
+  });
+});
+
 describe("sun-relative hours: the real sun where the place is", () => {
   const park = { lat: 40.7185, lon: -73.988 };
   // NYC on Oct 3 2026: civil dawn 6:28, sunrise 6:55, sunset 6:36pm, civil dusk 7:04pm; on Dec 21 sunrise 7:17, sunset 4:32pm.
