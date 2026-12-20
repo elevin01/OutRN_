@@ -3680,3 +3680,50 @@ describe("variety and refresh on Now", () => {
     expect(cuisinesOf(place)).toEqual(["italian"]);
   });
 });
+
+describe("longer drives for sourced activities", () => {
+  const far = { lat: ORIGIN.lat + 0.225, lon: ORIGIN.lon };
+  const drive = ctx("2026-10-03 13:00", 180, { mode: "drive" });
+  function game() {
+    const c = venue({ category: "activity", point: far, subtype: "table_tennis" });
+    c.facts.outing_tip = { ...c.facts.name!, value: { text: "Play singles or doubles." } };
+    return c;
+  }
+  it("keeps user limits, short windows, travel modes and evidence gates", () => {
+    const c = game();
+    const e = one(c, drive);
+    expect(e.class).toBe("ready");
+    expect(e.timing!.travel.minutes).toBeGreaterThan(30);
+    expect(e.timing!.travel.minutes).toBeLessThanOrEqual(45);
+    for (const extra of [{ maxTravelMinutes: 30 }, { windowMinutes: 120 }, { mode: "walk" as const },
+      { backBy: new Date(+drive.now + 120 * 60_000) }]) {
+      expect(one(c, { ...drive, ...extra }).excludedBy).toBe("TOO_FAR");
+    }
+    c.facts.opening_hours!.conflict = true;
+    expect(one(c, drive).excludedBy).toBe("TOO_FAR");
+    c.facts.opening_hours!.conflict = false;
+    delete c.facts.outing_tip;
+    expect(one(c, drive).excludedBy).toBe("TOO_FAR");
+  });
+
+  it("only offers the full session and expires it before the ordinary minimum visit", () => {
+    const c = game();
+    const e = one(c, drive);
+    const t = e.timing!;
+    expect(+t.arrivalExpiresAt!).toBe(+t.latestFinish - 75 * 60_000 + 1);
+    c.facts.opening_hours!.value = { osm: "Mo-Su 09:00-15:00" };
+    expect(one(c, drive).excludedBy).toBe("NOT_ENOUGH_TIME");
+  });
+
+  it("considers a dated show, skipping a short drop-in, unknown end and sold-out performance", () => {
+    const start = new Date(+drive.now + 65 * 60_000);
+    const c = venue({ category: "event_site", kind: "occurrence", point: far, occurrence: {
+      id: "show", title: "Live set", start, end: new Date(+start + 60 * 60_000),
+      status: "scheduled", entryCutoff: null, lateEntry: false,
+    } });
+    expect(one(c, drive).class).toBe("ready");
+    for (const change of [{ end: null }, { end: new Date(+start + 30 * 60_000) }, { status: "sold_out" as const }]) {
+      expect(one({ ...c, occurrence: { ...c.occurrence!, ...change } }, drive).class).toBe("ineligible");
+    }
+  });
+});

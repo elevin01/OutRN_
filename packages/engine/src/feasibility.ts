@@ -1,9 +1,9 @@
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
-import { isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
+import { destinationOf, isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
 import type { Candidate, CategoryPolicy, Evaluation, ExclusionCode, NearbyParking, ReasonCode, RequestContext, Timing, TimingBase } from "./types.js";
 import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
@@ -720,6 +720,22 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   const visit = visitFor(c, ctx, base);
   const timing: Timing = { ...base, visit, conditions: conditionsFor(c, ctx, base, visit) };
   const bail = (excludedBy: ExclusionCode): FeasibilityOutcome => ({ class: "ineligible", excludedBy, reasons, unresolved, timing, cta: null, price: priceOf(c, ctx).price, evidenceConfidence: 0 });
+  // The extra drive is only worthwhile for a real session, not a brief stop
+  // or the last minutes of a drop-in. Respect the actual day of the activity.
+  if (ctx.maxTravelMinutes === undefined && ctx.mode === "drive" && !destinationOf(c) &&
+      Math.max(base.travel.minutes, base.returnTravel?.minutes ?? 0) > DEFAULT_MAX_TRAVEL_MINUTES.drive) {
+    if (c.kind === "venue" && (!hasOutingTipAt(c, base.arrival) || base.openUnconfirmed ||
+        visit.typicalMinutes < 45)) return bail("TOO_FAR");
+    const required = c.kind === "occurrence" ? 45 : visit.typicalMinutes;
+    if (base.usefulMinutes < required) return bail("NOT_ENOUGH_TIME");
+    // Refresh the card as soon as delaying departure would leave too little
+    // of this session, even when the usual minimum visit would still fit.
+    const expires = +base.latestFinish - required * 60_000 + 1;
+    if (timing.arrivalExpiresAt && expires < +timing.arrivalExpiresAt) {
+      timing.arrivalExpiresAt = new Date(expires);
+      timing.departureExpiresAt = new Date(expires - (+base.arrival - +base.departAt));
+    }
+  }
   // A programme venue with nothing listed is worth a look only arriving in its prime time: the same
   // instant the score reads the time of day at.
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");

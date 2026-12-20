@@ -19,16 +19,22 @@ async function page(body: unknown) {
 }
 
 describe("phone mood priority near Tuckahoe Road", () => {
-  it("keeps saved food picks for Any, and restricts both Active pages to participation", async () => {
+  it("keeps saved food picks for Any, and restricts all Active pages to participation", async () => {
     expect((await page(plan)).items[0]?.name).toBe("East Harbor Seafood Restaurant");
     const first = await page({ ...plan, mood: "active" });
     expect(first.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "Skate on Cross County’s pop-up synthetic rink", "Monster Mini Golf Yonkers", "Bowlero White Plains",
+      "Skate on Cross County’s pop-up synthetic rink", "Monster Mini Golf Yonkers", "GOLFZON Social Scarsdale",
     ]));
     expect(first.page.nextCursor).toBeTruthy();
     const next = await page({ cursor: first.page.nextCursor });
-    expect(next.items.length).toBeGreaterThan(0);
-    for (const item of next.items) expect(item.name).toMatch(/Rock Club|HAPIK|GolfCave/);
+    expect(next.items.map(i => i.name)).toEqual(expect.arrayContaining([
+      "The Rock Club", "Bowlero White Plains", "Westchester Table Tennis Center",
+    ]));
+    const third = await page({ cursor: next.page.nextCursor });
+    expect(third.items.length).toBeGreaterThan(0);
+    for (const item of third.items) expect(item.name).toMatch(/HAPIK|GolfCave|Archery/);
+    const ids = [...first.items, ...next.items, ...third.items].map(i => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
     const events = await page({ ...plan, mood: "active", eventsOnly: true });
     expect(events.items.map(i => i.name)).toEqual(["Skate on Cross County’s pop-up synthetic rink"]);
   });
@@ -50,5 +56,55 @@ describe("phone mood priority near Tuckahoe Road", () => {
     const result = await page({ ...plan, mood, taste: [{ interest, weight: 1 }] });
     expect(result.items).toHaveLength(3);
     for (const item of result.items) expect(item.interests.some(i => matches.some(m => m === i))).toBe(true);
+  });
+});
+
+describe("Saturday night in Yonkers", () => {
+  const plan = { areaId: "yonkers", windowMinutes: 180, travelMode: "drive" };
+  async function picks(time: string, body: unknown) {
+    const at = new Date("2026-12-19T" + time + ":00-05:00");
+    const respond = handler(new Map(readPolicies()), async () => [], () => at);
+    const r = await respond(new Request("https://example.org/v1/recommendations", {
+      method: "POST", body: JSON.stringify(body),
+    }));
+    expect(r.status).toBe(200);
+    return RecommendationResponse.parse(await r.json());
+  }
+
+  it("shows three different full outings, preserving the counter stop and checks on later pages", async () => {
+    let result = await picks("21:52", plan);
+    expect(result.items.map(i => i.name)).toEqual([
+      "Homefield Bowl", "The Corner Pocket", "GOLFZON Social Scarsdale",
+    ]);
+    expect(result.items.every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
+    const items = [...result.items];
+    while (result.page.nextCursor) {
+      result = await picks("21:52", { cursor: result.page.nextCursor });
+      items.push(...result.items);
+      expect(items.length).toBeLessThanOrEqual(90);
+    }
+    expect(new Set(items.map(i => i.id)).size).toBe(items.length);
+    expect(items.some(i => i.name === "NYCE Gourmet Deli")).toBe(true);
+    expect(items.find(i => i.name.includes("Pelham Manor"))).toMatchObject({ status: "check_first" });
+  });
+
+  it("preserves intent, saved preferences, brief breaks and dismissals", async () => {
+    for (const extra of [{ mood: "food" }, { windowMinutes: 60 }, { categories: ["restaurant"] },
+      { taste: [{ interest: "food", weight: 1 }] }]) {
+      expect((await picks("21:52", { ...plan, ...extra })).items[0]?.name).toBe("NYCE Gourmet Deli");
+    }
+    const active = await picks("21:52", { ...plan, mood: "active", taste: [{ interest: "food", weight: 1 }] });
+    expect(active.items.map(i => i.name)).toEqual(["Homefield Bowl", "GOLFZON Social Scarsdale", "Bowlero White Plains"]);
+    const dismissedIds = active.items.map(i => i.id);
+    expect((await picks("21:52", { ...plan, mood: "active", dismissedIds })).items).toEqual([]);
+  });
+
+  it("drops a late simulator session and offers karaoke with the door check intact", async () => {
+    const later = await picks("23:00", plan);
+    expect(later.items.some(i => i.name.includes("GOLFZON"))).toBe(false);
+    expect(later.items[2]).toMatchObject({ name: "Saturday karaoke at Olibar", status: "check_first",
+      caveats: [expect.objectContaining({ code: "ADMISSION_UNKNOWN" })] });
+    const family = await picks("23:00", { ...plan, company: "family", youngestAge: 9 });
+    expect(family.items.every(i => i.category.id !== "bar")).toBe(true);
   });
 });
