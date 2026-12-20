@@ -107,7 +107,9 @@ export const INTERESTS_OF_SUBTYPE: Readonly<Record<string, InterestStrengths>> =
 const TITLE_INTERESTS: readonly [RegExp, InterestStrengths][] = [
   [/\b(comedy|stand-?up(?![- ]paddle)|improv)\b/i, { comedy: 1 }],
   [/\bopen mic\b/i, { comedy: 0.5, live_music: 0.5 }],
-  [/\b(jazz|blues|concerts?|(?<!rubber |resistance |elastic |wedding )bands?|live[- ](?:music|sets?)|jam sessions?|battle of the bands|dj|orchestra|symphony|quartet|gig|rock(?![- ](?:climb|painting|garden|wall))|hip-?hop|folk|choir|recital|salsa(?![- ](?:making|tasting)))\b/i, { live_music: 1 }],
+  // A DJ credit alone says nothing about a live band. Keep independent performance cues and published kinds.
+  [/\bdjs?\b/i, { nightlife: 1 }],
+  [/\b(jazz|blues|concerts?|(?<!rubber |resistance |elastic |wedding )bands?|live[- ](?:music|sets?)|jam sessions?|battle of the bands|orchestra|symphony|quartet|gig|rock(?![- ](?:climb|painting|garden|wall))|hip-?hop|folk|choir|recital|salsa(?![- ](?:making|tasting)))\b/i, { live_music: 1 }],
   [/\b(films?|movies?|cinema|documentar(?:y|ies)|(?:outdoor|special|advance|sneak preview) screenings?|screening of)\b|^screening:/i, { film: 1 }],
   [/\b(musical|theat(?:re|er)|dance(?!\s+to\b)|ballet|opera|cabaret|burlesque|drag)\b/i, { theatre: 1 }],
   [/\b(exhibit(?:ion)?s?|art|opening reception|artist talk)\b/i, { art: 1 }],
