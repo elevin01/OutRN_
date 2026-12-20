@@ -104,6 +104,10 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     add("menu_preview", { items: v.menu.items });
     add("links", { menu: v.menu.url });
   }
+  if (v.projectMinimum !== undefined) {
+    if (v.price || v.category !== "activity") throw new Error("Invalid project minimum for " + v.key);
+    add("price", { currency: "USD", basis: "per_person", unknown: true, projectMinimum: v.projectMinimum });
+  }
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
@@ -111,7 +115,6 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("outing_tip", {
     text: v.tip,
     ...(v.tipBudget && { budget: v.tipBudget }),
-    ...(v.projectMinimum !== undefined && { projectMinimum: v.projectMinimum }),
     ...(v.tipDays && { weekdays: v.tipDays }),
     ...(v.solo && { solo: v.solo }),
     ...(v.date && { date: v.date }),

@@ -742,10 +742,11 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
 
   // For a studio outing each painter needs a project. The least expensive
   // one can rule this plan out, but says nothing about stock or the final bill.
-  const tip = c.facts.outing_tip;
+  const projectPrice = c.facts.price;
   if (c.kind === "venue" && c.category === "activity" && typeof ctx.budget === "number" &&
-      tip?.sources?.includes("local_guide") && !tip.conflict && hasOutingTipAt(c, base.arrival)) {
-    const minimum = (tip.value as { projectMinimum?: number }).projectMinimum;
+      projectPrice?.evidenceClass === "published" && !projectPrice.conflict &&
+      (!projectPrice.validUntil || base.latestFinish <= projectPrice.validUntil) && hasOutingTipAt(c, base.arrival)) {
+    const minimum = (projectPrice.value as { projectMinimum?: number }).projectMinimum;
     if (minimum !== undefined && ctx.budget < minimum) return bail("OVER_BUDGET");
   }
 
