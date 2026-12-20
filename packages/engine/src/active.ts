@@ -8,7 +8,7 @@ import type { Candidate } from "./types.js";
 function activeSession(c: Candidate): boolean {
   const title = (c.occurrence?.title ?? c.name).slice(0, 200);
   if (/\b(?:watch(?:ing)?|spectators?|vs|versus|exhibition|performance|show|recital|championships?|tournament|film|screening|talk|lecture)\b/i.test(title)) return false;
-  if (/\b(?:hikes?|hiking|(?:trail|nature|guided) walks?|kayaking|canoeing|paddle[- ]?boarding|5k|10k|fun run|yoga|zumba|pilates|tai chi)\b/i.test(title)) return true;
+  if (/\b(?:hikes?|hiking|(?:trail|nature|garden|guided) walks?|kayaking|canoeing|paddle[- ]?boarding|5k|10k|fun run|yoga|zumba|pilates|tai chi)\b/i.test(title)) return true;
   if (/\b(?:skate (?:on|at|under|for)|(?:public|open|free)[- ]skat(?:e|ing)|skating session|open gym|dance (?:class|lesson)s?)\b/i.test(title)) return true;
   const tags = (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests;
   const sport = interestsOfTitle(title).sports === 1 || (Array.isArray(tags) && tags.includes("sports"));
