@@ -17,6 +17,28 @@ const date = { ...request, company: "date" };
 const reader = { ...empty, taste: setPick(EMPTY_TASTE, "books", "like") };
 
 describe("Scout ideas", () => {
+  it("never suggests ordering a drink to a family or a party with anyone under 21", () => {
+    const bar = {
+      ...park,
+      category: { id: "bar", label: "Bar" },
+      subtype: { id: "cocktail_bar", label: "Cocktail bar" },
+      interests: ["drinks"],
+      caveats: [],
+      reasons: [],
+    } as typeof park;
+    const drink = /house pick|seats at the bar/;
+    for (const query of [
+      { ...request, company: "family" },
+      { ...request, company: "family", youngestAge: 8 },
+      { ...request, company: "friends", youngestAge: 17 },
+      { ...request, company: "date", youngestAge: 19 },
+    ]) {
+      expect(scoutIdeas(bar, { ...empty, query }).join(" "), JSON.stringify(query)).not.toMatch(drink);
+    }
+    expect(scoutIdeas(bar, { ...empty, query: { ...request, company: "alone" } })[0]).toMatch(/house pick/);
+    expect(scoutIdeas(bar, { ...empty, query: date })[0]).toMatch(/seats at the bar/);
+  });
+
   it("avoids leading with the same idea across similar cards without reshuffling on return", () => {
     const items = ["A", "B", "C"].map((id) => ({ ...gallery, id, name: "Gallery " + id }));
     const page = { ...afternoon, items };
