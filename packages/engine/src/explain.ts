@@ -1,4 +1,4 @@
-import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS, type AgeOrHeight } from "@outrn/core";
+import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf, isStreetArt } from "./destination.js";
 import { subtypeOf } from "./daypart.js";
 import { waitCeilingMinutes } from "./conditions.js";
@@ -10,6 +10,7 @@ import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
 import { timeBeforeEvent } from "./visit.js";
 import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
+import type { AgeOrHeight } from "@outrn/core";
 
 /**
  * Explanations are rendered from reason codes and timing facts, never free text. A sentence
