@@ -324,7 +324,10 @@ export function compareEvaluations(a: Evaluation, b: Evaluation): number {
   const ta = a.timing?.travel.minutes ?? Number.POSITIVE_INFINITY;
   const tb = b.timing?.travel.minutes ?? Number.POSITIVE_INFINITY;
   if (ta !== tb) return ta - tb;
-  const wait = timeBeforeEvent(a) - timeBeforeEvent(b);
+  // Count waiting at home as well as at the venue. Delaying the trip to
+  // a later session should not make it beat an equally good earlier one.
+  const wait = ((a.timing?.departAt.getTime() ?? 0) - (b.timing?.departAt.getTime() ?? 0)) +
+    (timeBeforeEvent(a) - timeBeforeEvent(b)) * 60_000;
   if (wait) return wait;
   return a.candidate.name.localeCompare(b.candidate.name, "en") || (a.candidate.id < b.candidate.id ? -1 : a.candidate.id > b.candidate.id ? 1 : 0);
 }
