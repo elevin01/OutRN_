@@ -55,6 +55,33 @@ describe("Scout ideas", () => {
     expect(scoutIdeas(park, reader)[0]).toContain(park.name);
   });
 
+  it("gives street art and light displays their own prompts without changing scenic overlooks", () => {
+    const view = {
+      ...park,
+      category: { id: "viewpoint", label: "Viewpoint" },
+      subtype: null,
+      reasons: [],
+      interests: ["outdoors"],
+    };
+    const art = { ...view, subtype: { id: "public_art", label: "Public art" }, interests: ["art", "outdoors"] };
+    const lights = { ...view, subtype: { id: "holiday_lights", label: "Holiday lights" } };
+    const family = { ...empty, query: { ...request, company: "family" } };
+    expect(scoutIdeas(art, family)[0]).toContain("youngest");
+    expect(scoutIdeas(art, { ...empty, query: date })[0]).toContain("each other");
+    expect(scoutIdeas(art, reader)[0]).toContain("book");
+    expect(scoutIdeas(lights, family)[0]).toContain("lights");
+    const skip = { ...empty, taste: setPick(EMPTY_TASTE, "books", "skip"), saved: [bakery] };
+    expect(scoutIdeas(art, skip).join(" ")).not.toContain("book");
+    for (const item of [art, lights]) {
+      const prompts = scoutIdeas(item, { ...reader, saved: [bakery] });
+      expect(prompts.length).toBeGreaterThan(1);
+      expect(prompts.join(" ")).not.toMatch(/horizon|picnic|pinecone|nature bingo/i);
+    }
+    expect(scoutIdeas(view, empty).join(" ")).toContain("horizon");
+    const concert = { ...event, category: view.category, subtype: art.subtype, interests: ["live_music"] };
+    expect(scoutIdeas(concert, empty)).toEqual(scoutIdeas({ ...concert, subtype: null }, empty));
+  });
+
   it("honors skips over mood and saves, and reflects a learned change immediately", () => {
     const query = { ...request, mood: "food" };
     expect(scoutIdeas(park, { ...empty, query })[0]).toContain("dessert");
