@@ -37,6 +37,12 @@ describe("time-limited venue guide", () => {
     }
   });
 
+  it("treats the public Pier 26 boardwalk as outdoors for weather checks", () => {
+    const pier = GUIDE.find(v => v.key === "hudson_river_pier_26")!;
+    const facts = guideFacts(pier, "pier", "test", fromLocal("2026-12-27", 720, zone));
+    expect(facts.find(f => f.attribute === "indoor_outdoor")?.value).toEqual({ value: "outdoor" });
+  });
+
   it("keeps the Yonkers sidewalk mural separate from the riverside park's access rules", () => {
     const at = (hour: number) => fromLocal("2026-12-20", hour * 60, zone);
     const art = GUIDE.find((v) => v.key === "yonkers_past_present")!;

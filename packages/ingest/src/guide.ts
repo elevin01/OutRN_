@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type DestinationKind, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, contentHash, fromLocal, websiteUrl, type Category, type DestinationKind, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -105,7 +105,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
-  add("indoor_outdoor", { value: v.category === "park" || v.category === "viewpoint" ? "outdoor" : "indoor" });
+  add("indoor_outdoor", { value: ACTIVITY_OF_CATEGORY[v.category] === "outdoors" ? "outdoor" : "indoor" });
   add("outing_tip", {
     text: v.tip,
     ...(v.tipBudget && { budget: v.tipBudget }),
