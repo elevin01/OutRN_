@@ -1,6 +1,6 @@
 import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
-import { compareEvaluations, hasAgeDoubt, merit, standing } from "./score.js";
+import { compareEvaluations, hasAgeDoubt, isLateNightHour, merit, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
 import { isOutdoor } from "./forecast.js";
 import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
@@ -526,6 +526,12 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // Once a record of its name is listed (the host it is held in), the warning is what the party
     // most needs to see: never hold it back behind one that does not carry it.
     if (ordered.length < FIRST_PAGE && e.candidate.kind === "occurrence" && e.unresolved.includes("AGE_LIMIT_LIKELY") && !shownAlready(e, false)) return false;
+    // A sparse broad search shouldn't send children to nightlife on a guess.
+    // Keep a displayed twin's warning, explicit searches and published all-ages visits.
+    if (!narrowed && ordered.length < FIRST_PAGE && e.candidate.kind === "venue" &&
+        hasAgeDoubt(e) && minorInParty(ctx) && e.timing &&
+        (e.candidate.category === "bar" || e.candidate.category === "nightclub" || subtypeOf(e.candidate) === "casino") &&
+        isLateNightHour(localClock(e.timing.arrival, e.candidate.timezone).hour) && !shownAlready(e, false)) return false;
     const parent = e.candidate.parentVenueId;
     if (usedVenues.has(e.candidate.venueId) || shownAlready(e)) return false;
     // Preserve the warning for a displayed twin without recommending an unverified stop on its own.
