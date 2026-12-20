@@ -1973,6 +1973,26 @@ describe("feasibility: who can go", () => {
     expect(e.excludedBy).toBe("MEMBERS_ONLY");
   });
 
+  it("flags unknown bar admission for young adults without inventing an age cutoff", () => {
+    const pub = venue({ category: "bar", hours: "Mo-Su 12:00-02:00", admission: "walk_in" });
+    const visit = (youngestAge?: number) => ctx("2026-10-04 19:00", 180, { company: "date", youngestAge, taste: new Map([["nightlife", 1]]) });
+    for (const age of [18, 19, 20]) {
+      const e = one(pub, visit(age));
+      expect(e).toMatchObject({ class: "check_first", unresolved: ["BAR_AGE_UNCONFIRMED"] });
+      expect(caveatNotes(e).map(n => n.text)).toEqual(["check the venue’s age policy before going"]);
+      expect(e.reasons).not.toContain("TASTE_MATCH");
+    }
+    expect(one(pub, visit(21)).class).toBe("ready");
+    expect(one(pub, visit()).class).toBe("ready");
+    expect(one({ ...pub, category: "restaurant" }, visit(19)).class).toBe("ready");
+    pub.facts.age_limit = { ...pub.facts.name!, value: { minAge: 21 }, evidenceClass: "estimate" };
+    expect(one(pub, visit(19))).toMatchObject({ class: "check_first", unresolved: ["AGE_LIMIT_LIKELY"], tasteLead: null });
+    for (const minAge of [0, 18, 21]) {
+      pub.facts.age_limit = { ...pub.facts.name!, value: { minAge } };
+      expect(one(pub, visit(19)).class).toBe(minAge === 21 ? "ineligible" : "ready");
+    }
+  });
+
   it("with children, a bar that serves food and names no age limit is shown, flagged, and ranked below family places", () => {
     const pub = venue({ id: "pub", category: "bar", hours: "Mo-Su 12:00-02:00" });
     const park = venue({ id: "park", category: "park", hours: "Mo-Su 06:00-22:00" });
@@ -2225,10 +2245,11 @@ describe("what a place offers at the hour: happy hour, tables outside", () => {
     expect(one(happy("uncertain", "Fr 16:00-19:00; Fr 19:00-21:00 unknown"), friday()).reasons).not.toContain("HAPPY_HOUR");
   });
 
-  it("happy hour is never a reason for a party with a child", () => {
+  it("happy hour is never a reason for a party with someone under 21", () => {
     expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 10 })).reasons).not.toContain("HAPPY_HOUR");
     expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ company: "family" })).reasons).not.toContain("HAPPY_HOUR");
-    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 25 })).reasons).toContain("HAPPY_HOUR");
+    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 20 })).reasons).not.toContain("HAPPY_HOUR");
+    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 21 })).reasons).toContain("HAPPY_HOUR");
   });
 
   it("tables outside are a reason only when the forecast is dry and mild", () => {
@@ -3312,6 +3333,7 @@ describe("entry requirements for planned outings", () => {
   it("allows an earlier visit to end at the age cutoff and rejects an evening or overnight visit", () => {
     const c = rules(venue({ category: "bar", hours: "Mo-Su 12:00-03:00" }), { adultsFromHour: 19 });
     const at = (time: string) => one(c, ctx("2026-12-19 " + time, 240, { youngestAge: 20 }));
+    expect(at("16:00").unresolved).not.toContain("BAR_AGE_UNCONFIRMED");
     expect(at("16:00").timing?.latestFinish).toEqual(fromLocal("2026-12-19", 19 * 60, TZ));
     expect(at("20:00").excludedBy).toBe("AGE_RESTRICTED");
     expect(at("01:00").excludedBy).toBe("AGE_RESTRICTED");

@@ -281,9 +281,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     } else if (youngest === "minor") {
       unresolved.push("AGE_LIMIT_UNCERTAIN"); // e.g. 16+ with children whose ages we do not know
     }
-  } else if (!limit && !entry?.requires21PlusGuest && minorInParty(ctx) && (c.category === "bar" || c.category === "nightclub")) {
-    // A bar that serves food has no age limit we know of, but children may not be welcome, least of all late.
-    unresolved.push("KIDS_UNCERTAIN");
+  } else if (!limit && !entry?.requires21PlusGuest && (c.category === "bar" || c.category === "nightclub")) {
+    // A walk-in policy says nothing about age. A published evening cutoff is handled at arrival below.
+    if (minorInParty(ctx)) unresolved.push("KIDS_UNCERTAIN");
+    else if (typeof youngest === "number" && youngest < 21 && !entry?.adultsFromHour) unresolved.push("BAR_AGE_UNCONFIRMED");
   }
 
   // How the food is had: a place that does not do takeout cannot serve a takeout request, and a
