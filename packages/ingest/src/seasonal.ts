@@ -19,7 +19,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
       evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
     }];
-    return [...hike, ...crossCounty(now)];
+    return [...hike, ...crossCounty(now), ...foodTrucks(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -124,6 +124,26 @@ export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
 }
 
+
+/** Dec 20 check. Only regular market dates fully within center hours.
+ * Skip the holiday exceptions and Sundays with conflicting closing times. */
+function foodTrucks(now: Date): EventInput[] {
+  const rows: EventInput[] = [];
+  for (const day of ["2026-12-23", "2026-12-26", "2026-12-30", "2027-01-02"]) {
+    const end = fromLocal(day, 20 * 60, ZONE);
+    if (now >= end) continue;
+    rows.push({
+      id: "cross-food-trucks:" + day, start: fromLocal(day, 12 * 60, ZONE).toISOString(), end: end.toISOString(),
+      title: "Try Cross County’s holiday food trucks on The Green",
+      place: { name: "Cross County Center, The Green", lat: 40.92689, lon: -73.85303 },
+      url: "https://www.crosscountycenter.com/event/44317-holiday-food-truck-market",
+      kinds: ["food", "markets"], outdoors: true, selfPaced: true, admission: "walk_in",
+      tip: "Look for El Patio’s Dominican food or Matrix on the Go’s Jamaican menu. Check trucks, prices and weather before leaving.",
+      evidence: "Wed–Sun noon–8 pm through Jan 3, weather permitting. No extended hours assumed. Center hours at https://www.crosscountycenter.com/hours",
+    });
+  }
+  return rows;
+}
 
 /** Published hours are a sequence of 50-minute starts, not a continuous late-entry window. */
 function crossCounty(now: Date): EventInput[] {
