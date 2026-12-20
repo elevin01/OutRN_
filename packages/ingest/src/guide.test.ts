@@ -231,8 +231,12 @@ describe("restaurant details near Bronxville", () => {
       expect(evaluateHours(hours, at(1200), zone, v).openNow, key).toBe(true);
       expect(evaluateHours(hours, at(1405), zone, v).openNow, key).toBe(key === "whitebird_tavern");
       expect(evaluateHours(hours, at(1415), zone, v).openNow, key).toBe(false);
-      expect(facts.find((f) => f.attribute === "menu_preview")?.value).toMatchObject({ items: v.menu!.items });
-      expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: v.menu!.url });
+      if (key === "rosies_bistro") {
+        expect(facts.some(f => f.attribute === "menu_preview" || f.attribute === "links")).toBe(false);
+      } else {
+        expect(facts.find((f) => f.attribute === "menu_preview")?.value).toMatchObject({ items: v.menu!.items });
+        expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: v.menu!.url });
+      }
       expect(facts.some((f) => f.attribute === "price")).toBe(false);
     }
   });

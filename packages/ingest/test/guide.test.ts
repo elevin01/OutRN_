@@ -108,7 +108,8 @@ describe.skipIf(!available)("local guide replay", () => {
       "Rosie's Bistro Italiano", "East Harbor Seafood Restaurant", "Whitebird Tavern", "Tuck'd Away Bar and Grill",
     ]);
     for (const row of restaurants.rows) {
-      expect(row.menu.length).toBeGreaterThan(0);
+      if (row.external_id === "node/12222666168") expect(row.menu).toBeNull();
+      else expect(row.menu.length).toBeGreaterThan(0);
       expect(row.hours).toContain(row.external_id === "node/6393154641" ? "22:30" : "23:");
     }
     const closures = async () => (await db.query<{

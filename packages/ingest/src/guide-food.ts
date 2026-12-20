@@ -14,7 +14,10 @@ export const FOOD_GUIDE: GuideVenue[] = [
     hours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
     kitchenHours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "unknown",
-    tip: "Ask about the crudo trio with tuna, yellowtail and salmon. Happy hour runs from 3 to 5 pm, Monday through Saturday.",
+    tipBudget: { perPerson: 28, alternatives: [{
+      perPerson: 12, text: "For a snack, ask for the blistered shishito peppers with lemon zest. $12 before tax and tip.",
+    }] },
+    tip: "Try the crudo trio with tuna, yellowtail and salmon. The dinner menu lists it at $28 before tax and tip.",
   },
   {
     key: "east_harbor_yonkers", area: "bronxville", name: "East Harbor Seafood Restaurant", category: "restaurant",
@@ -55,13 +58,11 @@ export const FOOD_GUIDE: GuideVenue[] = [
     address: "10 Palmer Avenue, Bronxville, NY 10708", phone: "+1 914-793-2000",
     url: "https://www.rosiesbronxville.com/", sources: ["https://www.opentable.com/r/rosies-bistro-italiano"],
     cuisines: ["italian"],
-    menu: { url: "https://www.rosiesbronxville.com/s/Rosies-Dinner-menu-WEB-wtcy.pdf", items: [
-      { name: "Baked clams", cents: 1595 }, { name: "Mela salad", cents: 1495 }, { name: "Short rib ravioli", cents: 2395 },
-    ] },
+    // The old dinner PDF no longer establishes current prices or lunch availability.
     // The restaurant lists noon opening. The closing times come from the dinner listing.
     hours: "Mo-Th 12:00-22:00; Fr-Sa 12:00-23:00; Su 12:00-21:00; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "unknown",
-    tip: "Dinner starts at 3 pm Monday through Saturday and noon on Sunday. Ask about the short rib ravioli and last seating.",
+    tip: "Ask about the pasta specials and prices. Mon–Sat lunch runs noon to 3 pm, then dinner. Sunday is dinner all day.",
   },
   {
     key: "lost_borough_yonkers", area: "yonkers", name: "Lost Borough Ice Cream", category: "dessert",
@@ -126,13 +127,17 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",
     lat: 40.9418385, lon: -73.8342424, pin: "Bronxville capture, OpenStreetMap node 14083494479",
     url: "https://gelateriasorella.com/",
-    sources: ["https://gelateriasorella.com/order", "https://www.openstreetmap.org/node/14083494479"],
+    sources: ["https://gelateriasorella.com/order", "https://toast.app/r/gelateria-sorella-5-pondfield-rd/order",
+      "https://www.openstreetmap.org/node/14083494479"],
+    // Dec 20. Keep the overlap with Toast hours. The shop’s own order page lists the gingersnap as sold out.
     hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-22:00; Su 12:00-21:00",
     through: "2026-12-23", admission: "walk_in",
-    tipBudget: { perPerson: 8, alternatives: [{
-      perPerson: 5.50, text: "Ask for a gingersnap made with fresh ginger and molasses. Listed online at $5.50 before tax.",
+    tipBudget: { perPerson: 7, alternatives: [{
+      perPerson: 5, text: "Ask about the chocolate chip cookie with dark chocolate chunks at 5 Pondfield. $5 online before tax.",
+    }, {
+      perPerson: 4, text: "Ask about the rainbow cookie at 5 Pondfield. $4 online before tax.",
     }] },
-    tip: "At 5 Pondfield, try the Fronnoli, a cannoli shell filled with ricotta gelato and chocolate chips. $8 online before tax.",
+    tip: "At 5 Pondfield, ask about the Fronnoli, a cannoli shell filled with ricotta gelato and chocolate chips. $7 online before tax.",
   },
   {
     key: "whistling_rail", area: "bronxville", name: "Whistling Rail", category: "bar", subtype: "cocktail_bar",
@@ -188,12 +193,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "opus_lobby_lounge", area: "white_plains", name: "The Opus Lobby Lounge", category: "restaurant",
     lat: 41.0328349, lon: -73.7673733, pin: "White Plains capture, OpenStreetMap node 10135400964",
     url: "https://www.theopuswestchester.com/dining/the-lounge",
-    sources: ["https://artswestchester.org/gallery-exhibit/world-builders/"],
+    sources: ["https://www.marriott.com/en-us/hotels/nycap-the-opus-westchester-autograph-collection/dining/"],
     // The hotel now serves breakfast only in the lobby. Evening cocktails are upstairs at Bar XI.
     hours: "Mo-Fr 07:00-11:00; Sa-Su 07:00-13:00",
     through: "2026-12-23", admission: "unknown",
-    solo: "Take a slow breakfast in the hotel lobby. On weekends, check the gallery hours at Peckham before walking over.",
-    tip: "Make it a breakfast date in the hotel lobby. On weekends, walk to World Builders at Peckham Gallery after noon.",
+    family: "Play I Spy with the lobby décor over breakfast. Call 914-946-5500 about prices and seating for non-guests.",
+    tip: "Try a slow lobby breakfast at 3 Renaissance Square. Call 914-946-5500 about prices and seating for non-guests.",
   },
   {
     key: "bar_xi_white_plains", area: "white_plains", name: "Bar XI", category: "bar", subtype: "cocktail_bar",
