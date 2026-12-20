@@ -1,6 +1,6 @@
 import { cuisineFromName, isFreshConfirmation, localClock, minutesBetween, type Interest } from "@outrn/core";
-import { destinationOf, isStreetArt, type DestinationView } from "./destination.js";
-import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores } from "./types.js";
+import { destinationOf, recreationKind, isStreetArt, type DestinationView } from "./destination.js";
+import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext, ResultClass, Scores, Timing } from "./types.js";
 import { waitFloorMinutes } from "./conditions.js";
 import { isOutdoor, readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { dayPart, subtypeOf, type DayPart } from "./daypart.js";
@@ -17,7 +17,7 @@ import { LIKELY_OPEN } from "./likely.js";
  * rescue a candidate that failed it, and Evidence is never traded against Appeal.
  */
 
-/** What a 9pm+ window is for: bars and late food. */
+/** Late dining and nightlife, alongside recreation that fits after arrival. */
 const LATE_NIGHT = new Set(["bar", "nightclub", "restaurant"]);
 export const isLateNightHour = (hour: number) => hour >= 21 || hour < 4;
 
@@ -81,6 +81,21 @@ export function longWindowOf(ctx: RequestContext): number {
 /** What being a destination adds to a place's appeal in this search (see scoreCandidate, and detour.ts). */
 export function destinationAppeal(dest: DestinationView, ctx: RequestContext): number {
   return APPEAL_WEIGHTS.destination + longWindowOf(ctx) * APPEAL_WEIGHTS.destinationLongWindow + (dest.note ? APPEAL_WEIGHTS.destinationNamed : 0);
+}
+
+/** When choosing a whole outing, a counter order can still win on its own
+ * merits without the bonus for nightlife or an automatic slot for variety. */
+export function quickMeal(c: Candidate, t: Timing, ctx: RequestContext): boolean {
+  if (c.category !== "restaurant" || t.visit.style !== "counter" || t.visit.typicalMinutes > 30 ||
+      ctx.mood || ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length) return false;
+  const until = Math.min(+deadlineOf(ctx), ctx.backBy?.getTime() ?? Infinity);
+  return until - +ctx.now >= 120 * 60_000;
+}
+
+export function fullRecreation(c: Candidate, t: Timing, reasons: ReasonCode[]): string | null {
+  if (!reasons.includes("OUTING_IDEA") || t.visit.typicalMinutes < 45 ||
+      t.usefulMinutes - waitFloorMinutes(t.conditions) < t.visit.typicalMinutes) return null;
+  return recreationKind(c);
 }
 
 export function scoreCandidate(
@@ -193,7 +208,8 @@ export function scoreCandidate(
   // A franchise is the same everywhere; prefer the local place unless the user asked for that kind of place.
   if (c.brand && !ctx.categories?.includes(c.category)) appeal -= APPEAL_WEIGHTS.chainPenalty;
   const arrivalHour = localClock(t.arrival, ctx.timezone).hour;
-  if (isLateNightHour(arrivalHour) && LATE_NIGHT.has(c.category)) appeal += APPEAL_WEIGHTS.lateNight;
+  if (isLateNightHour(arrivalHour) && (fullRecreation(c, t, extra) ||
+      (LATE_NIGHT.has(c.category) && !quickMeal(c, t, ctx)))) appeal += APPEAL_WEIGHTS.lateNight;
   // Open isn't the same as a good idea: a park after dark or a bar at 10am sinks, a café at 8am rises.
   // An event is its own time, so the kind of place it is held in doesn't judge it.
   const part = c.kind === "occurrence" ? null : dayPart(c.category, t.arrival, ctx.timezone, ctx.sunset, subtypeOf(c));
