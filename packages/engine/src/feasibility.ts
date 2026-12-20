@@ -317,13 +317,19 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const buffer = Math.max(policy.admissionBufferMinutes, lead);
   let travel = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal: hour, ...parking });
   const session = c.kind === "occurrence" ? c.occurrence : undefined;
-  const delayed = session && (!session.entryCutoff || session.entryCutoff >= session.start) &&
-    fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in" &&
-    +session.start - +departAt >= (travel.minutes + buffer + 20) * 60_000;
+  // For scheduled shows, allow half an hour before the start or an earlier
+  // entry cutoff, on top of travel and admission. Keep short waits and
+  // walk-in openings as before. This is a planning buffer, not a door time.
+  const entryBy = session?.entryCutoff && session.entryCutoff < session.start ? session.entryCutoff : session?.start;
+  const walkIn = session && entryBy === session.start && fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in";
+  const target = entryBy && (walkIn ? entryBy : addMinutes(entryBy, -30));
+  // Move at least 30 minutes of a scheduled wait home. For walk-ins
+  // the existing 20-minute threshold still applies.
+  const delayed = target && +target - +departAt >= (travel.minutes + buffer + (walkIn ? 20 : 30)) * 60_000;
   if (delayed && ctx.mode === "drive") {
     // A deferred trip may enter rush hour. Avoid shortening the allowance
     // if moving departure earlier would cross back into a faster hour.
-    const later = addMinutes(session.start, -(travel.minutes + buffer));
+    const later = addMinutes(target, -(travel.minutes + buffer));
     const hourLocal = localClock(later, ctx.timezone).hour;
     const projected = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal, ...parking });
     if (projected.minutes > travel.minutes) travel = projected;
@@ -430,14 +436,26 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const lastArrival = lateAlreadyCovered || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
     // Equality is still reachable. Include every buffer in the original arrival estimate.
     const arrivalExpiresAt = new Date(+lastArrival + 1);
-    const departureExpiresAt = new Date(+arrivalExpiresAt - (+arrival - +departAt));
+    let departureExpiresAt = new Date(+arrivalExpiresAt - (+arrival - +departAt));
+    // A driver delaying until the very last minute may cross into rush hour.
+    // Refresh at the slower hour's start if even its first departure is too late.
+    if (ctx.mode === "drive") {
+      const lastTrip = new Date(+departureExpiresAt - 1);
+      const { hour: hourLocal, minutes } = localClock(lastTrip, ctx.timezone);
+      if (hourLocal !== hour) {
+        const lastDrive = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal, ...parking });
+        if (lastDrive.minutes > travel.minutes) {
+          const hourStart = (Math.floor(+lastTrip / 60_000) - minutes % 60) * 60_000;
+          const expires = +arrivalExpiresAt - (lastDrive.minutes + buffer) * 60_000;
+          departureExpiresAt = new Date(lastDrive.minutes > maxTravelFor(c, ctx) ? hourStart : Math.max(hourStart, expires));
+        }
+      }
+    }
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    // Don't send people to an unopened walk-in session. Arrival already
-    // includes parking and admission. Keep the trip duration and hard
-    // deadlines intact, including an earlier published entry cutoff.
-    if (delayed && arrival < o.start) arrival = o.start;
+    // Move only the planned trip. Expiry above uses the actual travel and entry allowance.
+    if (delayed && arrival < target) arrival = target;
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
@@ -733,7 +751,8 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
     const expires = +base.latestFinish - required * 60_000 + 1;
     if (timing.arrivalExpiresAt && expires < +timing.arrivalExpiresAt) {
       timing.arrivalExpiresAt = new Date(expires);
-      timing.departureExpiresAt = new Date(expires - (+base.arrival - +base.departAt));
+      const departure = expires - (+base.arrival - +base.departAt);
+      if (!timing.departureExpiresAt || departure < +timing.departureExpiresAt) timing.departureExpiresAt = new Date(departure);
     }
   }
   // A programme venue with nothing listed is worth a look only arriving in its prime time: the same
