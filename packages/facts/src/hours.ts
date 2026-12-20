@@ -157,11 +157,18 @@ function sunWindow(rule: string, timeZone: string, lat: number, lon: number, day
  */
 const SAME_TIME_RANGE = /(?<![\d:])(\d{1,2}:\d{2})\s*-\s*\1(?![\d:])/;
 
+/**
+ * The library checks a rule's dates against the machine's clock and warns about the ones that
+ * have passed. A finished exception says nothing about the hours that remain, and a rule must read
+ * the same whenever it is parsed (this cache keeps the first reading for the life of the process).
+ */
+const PAST_DATE = /\((?:The year is|This date is|This date range is entirely) in the past\.\)$/;
+
 export function parseOsmHours(rule: string): ParsedRule {
   return remember(parsed, rule, PARSED_MAX, () => {
     try {
       const oh = new opening_hours(rule, NOMINATIM, { mode: 0, tag_key: "opening_hours", map_value: undefined, warnings_severity: undefined, locale: undefined });
-      const warnings = oh.getWarnings();
+      const warnings = oh.getWarnings().filter((w) => !PAST_DATE.test(w));
       // Quoted comments ("call 10:00-10:00") are not hours.
       return { oh, error: null, approximate: warnings.length > 0 || /SH/.test(rule) || SAME_TIME_RANGE.test(rule.replace(QUOTED, "")), publicHolidays: /\bPH\b/.test(rule) };
     } catch (e) {
