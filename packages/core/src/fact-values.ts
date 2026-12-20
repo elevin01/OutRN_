@@ -82,6 +82,8 @@ const price = z
     gameRates: gameRates.optional(),
     /** Flat rental for a private room for one hour, with an exact two-way split in cents. */
     roomHour: z.number().positive().multipleOf(0.02).optional(),
+    /** A starting rate can rule out a booking but cannot confirm its final price. */
+    roomHourIsMinimum: z.literal(true).optional(),
     reducedAdmission: reducedAdmission.optional(),
     /** Per-person rates when booking for two. Peak hours are local to the venue. */
     forTwo: z.object({
@@ -100,6 +102,7 @@ const price = z
     (p.max === undefined || p.min === p.max)), "reduced admission needs a higher fixed per-person price")
   .refine((p) => !p.gameRates || (p.unknown && !p.free && !p.lane && !p.roomHour && p.basis === "per_person" &&
     p.currency === "USD" && p.min === undefined && p.max === undefined), "game rates need a start time before quoting per person")
+  .refine((p) => !p.roomHourIsMinimum || !!p.roomHour, "a starting room rate needs an hourly amount")
   .refine((p) => !p.roomHour || (p.unknown && !p.free && !p.lane && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "room rates need a party size before quoting per person")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&
@@ -183,6 +186,7 @@ export const FACT_VALUE_SCHEMAS = {
     familyOnly: z.literal(true).optional(),
     requiresGroup: z.literal(true).optional(),
     requires21PlusGuest: z.literal(true).optional(),
+    requiresAdultBooker: z.literal(true).optional(),
     adultsFromHour: z.number().int().min(12).max(23).optional(),
   }).strict(),
   outing_tip: z.object({

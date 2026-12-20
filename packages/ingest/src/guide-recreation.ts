@@ -6,6 +6,37 @@ const holidayHours = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01
 // pass still needs a slot, so neither is represented as a walk-in or event.
 export const RECREATION_GUIDE: GuideVenue[] = [
   {
+    key: "pingpod_les", area: "les", name: "PingPod Lower East Side", category: "activity", subtype: "table_tennis",
+    lat: 40.7162, lon: -73.99161, pin: "42 Allen St, OpenStreetMap node 2567561049",
+    address: "40 & 42 Allen St, New York, NY 10002", phone: "929-484-2129",
+    url: "https://pingpod.com/locations/les/",
+    sources: ["https://pingpod.com/pricing/", "https://pingpod.com/faq/", "https://pingpod.com/terms-of-service/",
+      "https://mapcarta.com/N2567561049"],
+    // Shared tables only. The 24-hour private room is a different booking.
+    hours: "Mo-Su 06:00-03:00" + holidayHours + ", 2026 Dec 26 00:00-03:00 unknown, 2027 Jan 02 00:00-03:00 unknown",
+    reviewed: "2026-12-19", through: "2027-01-10", admission: "reservation", requiresAdultBooker: true,
+    minimum: 30, typical: 30,
+    tip: "Book a half-hour ping-pong rally. Open Pod standard $30–48/hr per table. Register everyone. Use your phone to get in.",
+    friends: "Play doubles on a shared-room table. Standard $30–48/hr for up to four. Reserve online and register everyone.",
+    solo: "Practice serves for half an hour. Book an Open Pod table and check robot setup first. Paddles and balls included.",
+    family: "Book a table and register everyone. Bring one supervisor over 18 per four minors. Paddles and balls included.",
+  },
+  {
+    key: "block_golf_east_village", area: "les", name: "Block Golf East Village", category: "activity", subtype: "golf_simulator",
+    lat: 40.72659, lon: -73.98874, pin: "300 East 5th St, Manhattan CB3 address geocode, p. 6",
+    address: "300 E 5th St, New York, NY 10003", phone: "347-781-5085",
+    url: "https://block-golf.com/locations/east-village",
+    sources: ["https://block-golf.com/terms-of-service", "https://block-golf.com/locations",
+      "https://www.nyc.gov/assets/manhattancb3/downloads/sla/2023/02/questionnaires/11-300-East-5th-Street-Questionnaire.pdf#page=6"],
+    // A bay's starting rate cannot establish the price per player or the cost of a specific hour.
+    hours: "Mo-Su 00:00-24:00" + holidayHours,
+    reviewed: "2026-12-19", through: "2027-01-10", admission: "reservation", requiresAdultBooker: true,
+    suggestedMinimum: 60, typical: 60, price: { unknown: true, roomHour: 35, roomHourIsMinimum: true },
+    tip: "Compare swing replays with the clubs provided. Bays start at $35/hr. Reserve in the app and register every guest.",
+    friends: "Take turns aiming for the pin on TrackMan. Bays from $35/hr. Check the group rate and register everyone in the app.",
+    family: "Check the rules for minors before booking a simulator. Register everyone. Clubs included. Bays from $35/hr.",
+  },
+  {
     key: "golfzon_scarsdale", area: "yonkers", name: "GOLFZON Social Scarsdale", category: "activity", subtype: "golf_simulator",
     lat: 40.9993, lon: -73.8163, pin: "Parscape simulator location on Central Park Avenue",
     address: "691 Central Park Ave, Scarsdale, NY 10583", phone: "914-348-2020",

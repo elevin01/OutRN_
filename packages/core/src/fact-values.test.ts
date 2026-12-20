@@ -16,6 +16,8 @@ describe("fact value schemas", () => {
 
   it("keeps room rentals separate from fixed prices and bowling rates", () => {
     const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
+    expect(validateFactValue("price", { ...price, roomHourIsMinimum: true })).toBeNull();
+    expect(validateFactValue("price", { ...price, roomHour: undefined, roomHourIsMinimum: true })).not.toBeNull();
     expect(validateFactValue("price", price)).toBeNull();
     for (const change of [
       { free: true }, { unknown: false }, { roomHour: 0 }, { roomHour: 75.01 }, { min: 5 }, { max: 75 },

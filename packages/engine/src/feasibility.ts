@@ -253,7 +253,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
-  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; requiresAdultBooker?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
   // A child's age alone doesn't imply a family party. For a restricted event require both
@@ -263,6 +263,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
   // Knowing the youngest age rules out a solo visit, but cannot establish who else is coming.
+  if (entry?.requiresAdultBooker && minorInParty(ctx)) {
+    if (ctx.company === "alone") return out("AGE_RESTRICTED");
+    unresolved.push("ADULT_BOOKER_REQUIRED");
+  }
   if (entry?.requires21PlusGuest && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
     if (ctx.company === "alone") return out("AGE_RESTRICTED");
     unresolved.push("ADMISSION_UNCONFIRMED");
@@ -609,12 +613,15 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
     if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
     const amount = v.roomHour / players;
+    // Use a starting rate only to exclude an unaffordable hour. Otherwise keep
+    // the unknown price on the card until the group can check the actual slot.
+    if (v.roomHourIsMinimum && (typeof ctx.budget !== "number" || amount <= ctx.budget)) return;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
   if (!rates && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;

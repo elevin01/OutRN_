@@ -32,6 +32,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   NIGHT_ACCESS_UNCONFIRMED: "confirm park access after dark",
   HOURS_APPROXIMATE: "hours are approximate",
   ADMISSION_UNCONFIRMED: "admission not confirmed",
+  ADULT_BOOKER_REQUIRED: "an adult must book and attend. Check supervision rules for minors",
   ADMISSION_UNKNOWN: "walk-in status unknown",
   TOUR_ONLY: "by guided tour only",
   PRICE_UNKNOWN: "price unknown",

@@ -45,7 +45,7 @@ export interface GuideVenue {
   subtype?: string;
   wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
-  price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
+  price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number; roomHourIsMinimum?: true } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   } };
   minimum?: number;
@@ -59,6 +59,7 @@ export interface GuideVenue {
   /** Evening door rules can be stricter than afternoon family hours. */
   adultsFromHour?: number;
   requires21PlusGuest?: true;
+  requiresAdultBooker?: true;
   familyOnly?: true;
   requiresGroup?: true;
   leadMinutes?: number;
@@ -122,12 +123,12 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("business_status", { status: "operating" }, true);
   if (v.wheelchair) add("wheelchair", { value: v.wheelchair });
   if (v.subtype) add("subtype", { value: v.subtype });
-  const { familyOnly, requiresGroup, requires21PlusGuest, leadMinutes, adultsFromHour } = v;
-  if (familyOnly || requiresGroup || requires21PlusGuest || leadMinutes || adultsFromHour || v.minAge) {
+  const { familyOnly, requiresGroup, requires21PlusGuest, requiresAdultBooker, leadMinutes, adultsFromHour } = v;
+  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.minAge) {
     add("entry_rules", {
       reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
-      ...(requires21PlusGuest && { requires21PlusGuest }),
+      ...(requires21PlusGuest && { requires21PlusGuest }), ...(requiresAdultBooker && { requiresAdultBooker }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
     });
   }
@@ -158,7 +159,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
           // A lapsed timetable is no evidence a group or age rule was lifted. Even on a
           // fresh database, guard an independently listed venue if its identity is unambiguous.
           // Never create a place, restore its hours, or apply a rule to a replacement tenant.
-          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.adultsFromHour || v.minAge)) continue;
+          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.requiresAdultBooker || v.adultsFromHour || v.minAge)) continue;
           const matches = await tx.query<{ id: string }>(
             `select v.id from venues v
               where v.publish_state = 'eligible' and v.name_key = $1
