@@ -25,10 +25,20 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     const piano = "4zxtyly3np2gz2h-bzgmd-xy38j-c489k-gk4jr-e8tsl-rlkbb-2ymdy-8rrdn-cdkp5-pmr23-mknje-hxmkp-nxj6g-779yx-jyn3n";
     for (const [date, suffix] of [["2026-12-21", ""], ["2026-12-28", "-mmmgj"]] as const) {
       gig("mondays-in-the-club", date, 1290, 1439, {
-        place, url: calendar + piano + suffix, minAge: 21, price: { free: true },
+        place, url: calendar + piano + suffix, minAge: 21,
         title: "Gather around the piano with Lance Horne and Hunter Canning",
         tip: "No cover for Mondays in the Club. Check space around the piano and any drink minimum before heading over.",
         evidence: "Dated venue page lists the hosts, no cover and 9:30–11:59 pm. Piano and 21+ policy at https://clubcummingnyc.com/burlesque",
+      });
+    }
+    // Dec 20 check. No cover is not a statement about the total cost.
+    const craft = "9m94bn44p4czydk-hb4cr-kn8x3-e4f3r-st7ks-9acnk-l2exx-xm5js-jcknf-p2jrc-pz8rj-4fk64-dbzew-p583y-y5j6a-";
+    for (const [date, suffix] of [["2026-12-22", "r62yt"], ["2026-12-29", "t5ezs"]] as const) {
+      gig("make-it", date, 1080, 1200, {
+        place, url: calendar + craft + suffix, minAge: 21, kinds: ["art"], lateEntry: false,
+        title: "Join Brini Maxwell for Make It craft night",
+        tip: "No cover, but there's a two-drink minimum. Check prices, space and what supplies to bring. Ages 21+.",
+        evidence: "Dated Club Cumming calendar, formerly Knit @ Nite, 6–8 pm. Age policy at https://clubcummingnyc.com/burlesque",
       });
     }
     // Only the starting price is certain. The page does not confirm fees or remaining tiers.
