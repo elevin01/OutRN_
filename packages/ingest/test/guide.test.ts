@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { localClock } from "@outrn/core";
 import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
 import { resolveOne } from "@outrn/identity";
@@ -34,7 +35,10 @@ describe.skipIf(!available)("local guide replay", () => {
   it("materializes venue facts and dated sessions once, preserves launch state and retires expired listings", async () => {
     const area = "white_plains";
     const before = await getArea(db, "yonkers");
-    const n = GUIDE.filter((v) => v.area === area).length;
+    // Replaying an earlier date must not import a later review, even if it is still in the file.
+    const day = localClock(now, "America/New_York").date;
+    const active = GUIDE.filter(v => v.area === area && (!v.reviewed || v.reviewed <= day) && day <= v.through);
+    const n = active.length;
     const listing = guideEvents(now);
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
@@ -53,7 +57,7 @@ describe.skipIf(!available)("local guide replay", () => {
     expect((await getArea(db, "yonkers")).launch_state).toBe(before.launch_state);
     // A server running past midnight must refresh the winners without another manual import.
     const cutover = new Date("2026-12-21T05:00:00Z");
-    const expired = GUIDE.filter((v) => v.area === area && v.through < "2026-12-21").length;
+    const expired = active.filter(v => v.through < "2026-12-21").length;
     expect(expired).toBeGreaterThan(0);
     expect(await expireGuideFacts(db, new Date(+cutover - 1))).toBe(0);
     expect(await expireGuideFacts(db, cutover)).toBe(expired);
