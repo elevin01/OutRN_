@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–19, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–20, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -46,6 +46,27 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       price: { free: true },
       tip: "Two sets from 8:30pm. No cover. Call 212-982-3929 about age rules, seating and any drink minimum.",
       evidence: "The Dec 29 listing specifically states no cover for Tarantinos NYC. Contact details at https://11thstbar.com/",
+    });
+  }
+
+  if (area === undefined || area === "les") {
+    // LES capture, OpenStreetMap node 9128276521. Time the visit from the first song, excluding the
+    // half hour between doors and music. No separate tickets or late entry inferred.
+    const place = { name: "The Delancey", lat: 40.717912, lon: -73.9853522 };
+    const url = "https://thedelancey.com/live-music.html";
+    gig("delancey", "2026-12-23", 18 * 60, 23 * 60 + 30, {
+      place, url, title: "Hear Lindsay B. Davis open downstairs at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 5:30, music at 6pm. Paige Lipsey follows at 7. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/kevinv-chosen-brotherbrandon-mikenunziante-paigel-lindsaydavis-tickets-2005155888239",
+    });
+    gig("delancey", "2026-12-26", 16 * 60 + 30, 22 * 60 + 30, {
+      place, url, title: "Catch Joseph Sevier opening at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 4, music at 4:30. The Gilad Bloom Band follows at 5:30. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/charmiec-jaeedarapper-brownbuddha-setfire2thestage-giladb-josephs-tickets-2004773803413",
     });
   }
 
