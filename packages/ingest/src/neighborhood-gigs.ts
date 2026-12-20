@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–19, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–20, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -132,6 +132,12 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       url: base + "new-years-eve-bash-featuring-popa-chubby-the-bayou/",
       tip: "Check fees and age rules on the $25 ticket. Call 914-668-2634 separately to reserve a table for dinner.",
       evidence: "The Bayou lists tickets, a special dinner menu and limited seating for its 8:30 pm New Year’s Eve party.",
+    });
+    gig("bayou-karaoke", "2027-01-01", 21 * 60, null, {
+      place, title: "Sing karaoke or cheer on friends in Fleetwood", kinds: ["nightlife"],
+      url: base + "karaoke-night-at-the-bayo/",
+      tip: "Pick a song together. Call 914-668-2634 about sign-up, age rules and any cover at 580 Gramatan Ave.",
+      evidence: "Dec 20 check. The Bayou lists karaoke at 9 pm on January 1. No finish, age limit or cover stated.",
     });
   }
 
