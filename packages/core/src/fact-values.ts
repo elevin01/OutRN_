@@ -187,6 +187,7 @@ export const FACT_VALUE_SCHEMAS = {
   }).strict(),
   outing_tip: z.object({
     budget: ideaBudget.optional(),
+    projectMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
     text: z.string().trim().min(3).max(125),
     weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     solo: z.string().trim().min(3).max(125).optional(),

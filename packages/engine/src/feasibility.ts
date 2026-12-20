@@ -740,6 +740,15 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   // instant the score reads the time of day at.
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");
 
+  // For a studio outing each painter needs a project. The least expensive
+  // one can rule this plan out, but says nothing about stock or the final bill.
+  const tip = c.facts.outing_tip;
+  if (c.kind === "venue" && c.category === "activity" && typeof ctx.budget === "number" &&
+      tip?.sources?.includes("local_guide") && !tip.conflict && hasOutingTipAt(c, base.arrival)) {
+    const minimum = (tip.value as { projectMinimum?: number }).projectMinimum;
+    if (minimum !== undefined && ctx.budget < minimum) return bail("OVER_BUDGET");
+  }
+
   // Budget
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
   // Only some possible starts fit the cap. Get the actual slot price before sending anyone.

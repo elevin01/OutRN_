@@ -36,6 +36,8 @@ export interface GuideVenue {
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
+  /** Cheapest published project for a plan where each participant makes one. */
+  projectMinimum?: number;
   /** Local arrival weekdays for the idea only. Sunday = 0. */
   tipDays?: number[];
   solo?: string;
@@ -109,6 +111,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("outing_tip", {
     text: v.tip,
     ...(v.tipBudget && { budget: v.tipBudget }),
+    ...(v.projectMinimum !== undefined && { projectMinimum: v.projectMinimum }),
     ...(v.tipDays && { weekdays: v.tipDays }),
     ...(v.solo && { solo: v.solo }),
     ...(v.date && { date: v.date }),
