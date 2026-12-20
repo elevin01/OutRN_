@@ -69,6 +69,12 @@ const reducedAdmission = z.object({
 }).strict();
 export type ReducedAdmission = z.infer<typeof reducedAdmission>;
 
+export const youthRate = z.object({
+  under: z.number().int().positive().max(120),
+  amount: z.number().positive().max(10000).multipleOf(0.01),
+}).strict();
+export type YouthRate = z.infer<typeof youthRate>;
+
 const price = z
   .object({
     currency: z.string().length(3),
@@ -78,6 +84,7 @@ const price = z
     paid: z.boolean().optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
+    youthRate: youthRate.optional(),
     lane: laneRates.optional(),
     gameRates: gameRates.optional(),
     /** Flat rental for a private room for one hour, with an exact two-way split in cents. */
@@ -95,6 +102,9 @@ const price = z
     tier: z.number().int().min(1).max(4).optional(),
   })
   .strict()
+  .refine((p) => !p.youthRate || (p.currency === "USD" && p.basis === "per_person" && !p.free && !p.unknown &&
+    !p.forTwo && !p.reducedAdmission && p.min !== undefined && p.max === p.min && p.youthRate.amount < p.min),
+    "youth rate needs a higher fixed per-person price")
   .refine((p) => !p.reducedAdmission || (p.basis === "per_person" && p.currency === "USD" && !p.free && !p.unknown &&
     !p.forTwo && !p.lane && p.min !== undefined && p.reducedAdmission.amount < p.min &&
     (p.max === undefined || p.min === p.max)), "reduced admission needs a higher fixed per-person price")

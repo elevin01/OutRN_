@@ -3,6 +3,7 @@ import { assertSourceAllowed, audit, getArea, loadParkingRule, withTx, type Db, 
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { eventSiteFor, matchKey } from "@outrn/identity";
 import { finishRun, startRun } from "@outrn/sources";
+import { youthRate } from "@outrn/core";
 import { z } from "zod";
 import { resolveVenueRef } from "./founder.js";
 import { ingestExtentFor } from "./pipeline.js";
@@ -72,7 +73,14 @@ const EventInput = z
     atBar: z.literal(true).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
     /** Omit max for a fixed price. Explicit null means the source lists only a starting price. */
-    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(), currency: z.literal("USD") }).strict()]).optional(),
+    price: z.union([
+      z.object({ free: z.literal(true) }).strict(),
+      z.object({
+        min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(),
+        currency: z.literal("USD"), youthRate: youthRate.optional(),
+      }).strict().refine(p => !p.youthRate || ((p.max === undefined || p.max === p.min) && p.youthRate.amount < p.min),
+        "youth rate needs a higher fixed price"),
+    ]).optional(),
     place: Place,
     /** How much demand there is for it, 0 to 1, as the source measures it (SeatGeek's score). */
     popularity: z.number().min(0).max(1).optional(),
@@ -177,6 +185,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
   if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {
+    ...(e.price.youthRate && { youthRate: e.price.youthRate, basis: "per_person" }),
     currency: "USD", min: e.price.min, ...(e.price.max !== null && { max: e.price.max ?? e.price.min }),
   }, 0.8));
   if (e.popularity !== undefined) out.push(pub("popularity", { score: e.popularity, source: sourceId }, 0.7));

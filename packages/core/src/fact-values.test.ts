@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { validateFactValue } from "./fact-values.js";
 
 describe("fact value schemas", () => {
+  it("limits age discounts to a known lower price for one person", () => {
+    const price = { currency: "USD", basis: "per_person", min: 15, max: 15, youthRate: { under: 20, amount: 12 } };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { youthRate: { under: 20, amount: 15 } }, { youthRate: { under: 19.5, amount: 12 } },
+      { max: 16 }, { unknown: true }, { free: true }, { basis: "per_group" },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+
   it("requires a full week of per-player game rates with no competing quote", () => {
     const gameRates = Array(7).fill({ cents: 1798, change: { hour: 18, cents: 2298 } });
     const price = { currency: "USD", basis: "per_person", unknown: true, gameRates };
