@@ -1,5 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
+const pistachioCrepe = "Pistachio Lovers crêpe with white chocolate ($13.49 on ChowNow before tax). Call 914-202-9558 for price and last orders.";
+
 export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "whitebird_tavern", area: "bronxville", name: "Whitebird Tavern", category: "restaurant",
@@ -257,15 +259,23 @@ export const FOOD_GUIDE: GuideVenue[] = [
     lat: 40.953369, lon: -73.8577572, pin: "328 Tuckahoe Rd, Yonkers. Corner directions, Google ChIJ8YpxRgDtwokR7hhTmoEvNCE",
     address: "328 Tuckahoe Rd, Yonkers, NY 10710", phone: "+1 914-202-9558",
     url: "https://chocolatehouseus.com/",
-    sources: ["https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
+    sources: ["https://direct.chownow.com/order/29911/locations/61552",
+      "https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
       "https://www.google.com/maps/search/?api=1&query=40.953369,-73.8577572&query_place_id=ChIJ8YpxRgDtwokR7hhTmoEvNCE"],
-    // Dec 19. Yonkers branch hours only. No posted last order or in-store prices.
+    // Dec 21. Yonkers branch hours only. No posted last order or in-store prices.
     // Friday service normally spills into Saturday. Don't assume that on Christmas night.
     hours: "Mo-Th 13:00-24:00, Fr-Sa 13:00-01:00, Su 12:00-24:00" +
       ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-01:00 unknown",
-    through: "2026-12-30", admission: "unknown",
-    family: "Split a strawberry banana Nutella crêpe. Vote on which fruit goes best. Call 914-202-9558 for price and last orders.",
-    date: "Share a Dubai crêpe with kunafa and pistachio butter. Call 914-202-9558 for price and last orders.",
-    tip: "Try the Pistachio Lovers crêpe with banana and white chocolate. Call 914-202-9558 for price and last orders.",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
+    // Dec 21 Yonkers pickup menu. Budget for the entire order even when sharing.
+    tipBudget: { perPerson: 15.99, alternatives: [
+      { perPerson: 13.49, text: pistachioCrepe },
+      { perPerson: 11.99, text: "Try a strawberry banana Nutella crêpe ($11.99 on ChowNow before tax). Check counter price and last orders." },
+      { perPerson: 5.99, text: "Try five chocolate-dipped marshmallows ($5.99 on ChowNow before tax). Check counter price and last orders." },
+      { perPerson: 4.29, text: "Pick one scoop of ice cream ($4.29 on ChowNow before tax). Call to check flavors, counter price and last orders." },
+    ] },
+    family: "Split a strawberry banana Nutella crêpe ($11.99 on ChowNow before tax). Vote for a fruit. Call 914-202-9558 for last orders.",
+    date: "Share a Dubai crêpe with kunafa ($15.99 on ChowNow before tax). Call 914-202-9558 for price and last orders.",
+    tip: pistachioCrepe,
   },
 ];
