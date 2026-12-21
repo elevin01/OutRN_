@@ -8,14 +8,23 @@ const policies = new Map(readPolicies());
 function dining(time: string, cap: number, company = "alone") {
   const breakfast = time.startsWith("20T");
   const now = new Date("2026-12-" + time + ":00-05:00");
-  const page = search({
+  const read = (input: unknown) => RecommendationResponse.parse(search(input, now, [], policies, false));
+  let page = read({
     areaId: breakfast ? "white_plains" : "bronxville",
     origin: breakfast ? { lat: 41.034, lon: -73.764 } : { lat: 40.9413763, lon: -73.8373709 },
     windowMinutes: breakfast ? 120 : 90, company, youngestAge: company === "family" ? 7 : 23,
     ...(breakfast && { backBy: new Date(+now + 120 * 60_000).toISOString() }),
     mood: "food", categories: ["restaurant"], budget: { kind: "max", maxCents: cap, currency: "USD" },
-  }, now, [], policies, false);
-  return RecommendationResponse.parse(page).items;
+  });
+  // A new nearby counter can move a restaurant off page one. Check
+  // the actual dish and caveats wherever the restaurant appears.
+  const items = [...page.items];
+  while (page.page.nextCursor) {
+    page = read({ cursor: page.page.nextCursor });
+    items.push(...page.items);
+    expect(items.length).toBeLessThanOrEqual(90);
+  }
+  return items;
 }
 
 it("respects the price of the suggested dish without treating it as a meal quote", () => {
