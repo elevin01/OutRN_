@@ -268,4 +268,23 @@ export const FOOD_GUIDE: GuideVenue[] = [
     date: "Share a Dubai crêpe with kunafa and pistachio butter. Call 914-202-9558 for price and last orders.",
     tip: "Try the Pistachio Lovers crêpe with banana and white chocolate. Call 914-202-9558 for price and last orders.",
   },
+  {
+    key: "lezamas_yonkers", area: "yonkers", name: "Lezama’s Pizza", category: "restaurant", subtype: "counter_service",
+    lat: 40.9182793, lon: -73.896328, pin: "Pizza Explorer directions to 444 S Broadway",
+    address: "444 S Broadway, Yonkers, NY 10705", phone: "+1 914-613-8484", cuisines: ["pizza"],
+    url: "https://www.orderlezamaspizza.com/",
+    sources: ["https://pizzaexplorer.com/us/ny/yonkers/lezamas-pizza", "https://www.restaurantji.com/ny/yonkers/i-love-ny-pizza-/",
+      "https://storefront.slicelife.com/restaurants/ny/yonkers/10705/i-love-ny-pizza-yonkers/menu",
+      "https://coverage-4c508839aa035b2155201abe24dfe349.web.ordersave.com/"],
+    // Both directories list longer store hours. Only suggest visits within the shorter Slice order window.
+    hours: "Su-Th 11:00-22:00; Fr-Sa 11:00-23:00, Mo-Su 11:00-12:00 unknown, Su-Th 21:15-22:00 unknown" +
+      ", Fr-Sa 21:15-23:00 unknown, 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 6, alternatives: [{
+      perPerson: 4, text: "Try a Jamaican beef patty ($4 on Slice before tax). Call to check the counter price and what’s still hot.",
+    }, {
+      perPerson: 2, text: "Ask about garlic knots ($2 on Slice before tax). Call to check the quantity, counter price and last order.",
+    }] },
+    tip: "Ask which gourmet slice just came out ($6 on Slice before tax). Call to check the counter price and last order.",
+  },
 ];
