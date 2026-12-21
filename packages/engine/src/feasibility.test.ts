@@ -801,6 +801,25 @@ describe("feasibility: travel, deadlines, budget, access", () => {
 });
 
 describe("selection: diversity and fewer than three", () => {
+  it("keeps budgeted food suggestions nearby and never upgrades a more uncertain order", () => {
+    const request = ctx("2026-12-21 17:30", 120, { mood: "food", budget: 10 });
+    const local = one(venue({ id: "local", category: "restaurant", admission: "walk_in", boost: 0.25 }), request);
+    const cafe = venue({ id: "order", category: "restaurant", admission: "walk_in" });
+    cafe.facts.outing_tip = { value: { text: "Ask for the $9 bowl.", budget: { perPerson: 9 } },
+      confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const priced = one(cafe, request);
+    const first = (extraMinutes: number, changes: Partial<Evaluation> = {}, filters: Partial<RequestContext> = {}) => {
+      const timing = { ...priced.timing!, travel: { ...priced.timing!.travel, minutes: local.timing!.travel.minutes + extraMinutes } };
+      return orderForDisplay([local, { ...priced, timing, ...changes }], { ...request, ...filters })[0]!.candidate.id;
+    };
+    expect(first(5)).toBe("order");
+    expect(first(6)).toBe("local");
+    expect(first(1, { unresolved: ["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"] })).toBe("local");
+    expect(first(1, {}, { budget: 8 })).toBe("local");
+    expect(first(1, {}, { categories: ["restaurant"] })).toBe("local");
+    expect(first(1, {}, { seenIds: ["order"] })).toBe("local");
+  });
+
   it("a broad request spans activity types and never repeats a venue", () => {
     const cands = [
       venue({ id: "r1", category: "restaurant", hours: "Mo-Su 11:00-23:00" }),
