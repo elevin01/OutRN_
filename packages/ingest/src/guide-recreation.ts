@@ -98,7 +98,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     address: "73 Allen St, 2nd floor, New York, NY", phone: "+12127750010",
     hours: "Tu-Fr 13:00-21:00; Sa-Su 12:00-20:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
     through: "2027-01-17", admission: "reservation", minAge: 10, leadMinutes: 15,
-    price: { min: 45 }, minimum: 60, typical: 60,
+    price: { min: 45 }, minimum: 60, typical: 60, requiresAdultCompanion: true,
     tip: "Reserve a one-hour intro class before leaving. Arrive 15 min early. Ages 10+, with a parent or guardian present under 18.",
   },
   {

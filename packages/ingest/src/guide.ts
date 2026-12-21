@@ -61,6 +61,8 @@ export interface GuideVenue {
   requires21PlusGuest?: true;
   familyOnly?: true;
   requiresGroup?: true;
+  /** A guardian must stay for participants between the published minimum age and 18. */
+  requiresAdultCompanion?: true;
   leadMinutes?: number;
 }
 
@@ -79,6 +81,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
+  if (v.requiresAdultCompanion && !v.minAge) throw new Error("Missing participant age floor for " + v.key);
   const own = guideWebsite(v);
   const facts: FactInput[] = [];
   const add = (attribute: FactInput["attribute"], value: unknown, estimate = false) => {
@@ -126,6 +129,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   if (familyOnly || requiresGroup || requires21PlusGuest || leadMinutes || adultsFromHour || v.minAge) {
     add("entry_rules", {
       reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
+      ...(v.requiresAdultCompanion && { requiresAdultCompanion: true }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
       ...(requires21PlusGuest && { requires21PlusGuest }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),

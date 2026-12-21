@@ -3274,6 +3274,20 @@ describe("entry requirements for planned outings", () => {
     expect(one(age, afternoon(150, { company: "family", youngestAge: 5 })).excludedBy).toBe("AGE_RESTRICTED");
   });
 
+  it("checks who is coming even with tickets confirmed and only excludes on a clear published companion rule", () => {
+    const c = rules(venue({ category: "activity", admission: "ticket" }), { requiresAdultCompanion: true });
+    c.facts.admission_status = { ...c.facts.admission!, value: { status: "confirmed" } };
+    const solo = afternoon(180, { company: "alone", youngestAge: 17 });
+    expect(one(c, solo).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(c, afternoon(180, { company: "friends", youngestAge: 17 })).unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(one(c, afternoon(180, { company: "alone", youngestAge: 18 })).unresolved).not.toContain("ADMISSION_UNCONFIRMED");
+    c.facts.entry_rules!.conflict = true;
+    expect(one(c, solo).class).toBe("check_first");
+    c.facts.entry_rules!.conflict = false;
+    c.facts.entry_rules!.evidenceClass = "estimate";
+    expect(one(c, solo).class).toBe("check_first");
+  });
+
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
     const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
     expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");
