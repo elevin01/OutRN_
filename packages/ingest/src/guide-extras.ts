@@ -179,9 +179,9 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     hours: "Tu-Su 13:00-18:00; 2026 Dec 24-25 unknown",
     reviewed: "2026-12-21", through: "2026-12-30",
     admission: "reservation_available",
-    tip: "Paint a mug. Pieces average $36.50 + tax, pickup in a week. Reserve for everyone on weekends and school breaks.",
-    date: "Paint a mug for each other. Pieces average $36.50 + tax. Reserve for two and pick them up in a week.",
-    family: "Paint a family plate. Pieces average $36.50 + tax. Reserve for everyone, including nonpainters. Pickup in a week.",
+    tip: "Paint a mug. Call for prices. Pieces average $36.50 + tax. Reserve for all on weekends and school breaks. Pickup in a week.",
+    date: "Paint mugs for each other. Call for prices. Pieces average $36.50 + tax. Reserve for two. Pick them up in a week.",
+    family: "Paint a family plate. Call for prices. Pieces average $36.50 + tax. Reserve for nonpainters too. Pickup in a week.",
     suggestedMinimum: 90, typical: 90,
   },
   {

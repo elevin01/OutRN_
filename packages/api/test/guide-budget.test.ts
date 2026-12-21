@@ -246,9 +246,9 @@ describe("guide ideas under a per-person cap", () => {
     const studio = venue("made_art_studio_mamaroneck", new Date("2026-12-21T18:00:00Z"));
     const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
       kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
-    function walk(day: number, time: string, company: "date" | "family" = "date") {
+    function walk(day: number, time: string, company: "date" | "family" = "date", budget = 40) {
       const ctx: RequestContext = { origin: studio.point, now: new Date(`2026-12-${day}T${time}:00-05:00`),
-        timezone, mode: "walk", company, budget: 40, windowMinutes: 120 };
+        timezone, mode: "walk", company, budget, windowMinutes: 120 };
       const e = evaluateAll([studio], ctx, new Map([[studio.category, policy]]))[0]!;
       return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
     }
@@ -263,6 +263,9 @@ describe("guide ideas under a per-person cap", () => {
       expect(walk(day, "16:21")).toBeNull();
     }
     expect(walk(27, "13:30", "family")?.copy.sentence).toContain("nonpainters");
+    const capped = walk(27, "13:30", "family", 25);
+    expect(capped?.copy.sentence).toContain("Call for prices");
+    expect(capped?.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
     for (const day of [24, 25, 28, 31]) expect(walk(day, "13:30")).toBeNull();
   });
 
