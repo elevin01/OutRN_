@@ -357,6 +357,21 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     ageCutoff = fromLocal(at.date, entry.adultsFromHour * 60, c.timezone);
     if (ageCutoff < deadline) deadline = ageCutoff;
   }
+  // Only a known solo child cannot meet the accompaniment rule. A family
+  // label alone doesn't establish that a parent or legal guardian is present.
+  const guardian = fact<{ guardianAfter?: { underAge: number; hour: number } }>(c, "entry_rules")?.value.guardianAfter;
+  let guardianAfter: TimingBase["guardianAfter"];
+  if (guardian && (typeof youngest !== "number" || youngest < guardian.underAge)) {
+    const local = localClock(arrival, c.timezone);
+    const at = fromLocal(local.date, guardian.hour * 60, c.timezone);
+    guardianAfter = { underAge: guardian.underAge, at };
+    if (ctx.company === "alone" && typeof youngest === "number" &&
+        c.facts.entry_rules?.evidenceClass === "published" && !c.facts.entry_rules.conflict) {
+      if (arrival >= at) return out("AGE_RESTRICTED");
+      if (!ageCutoff || at < ageCutoff) ageCutoff = at;
+      if (at < deadline) deadline = at;
+    }
+  }
   const userDeadline = deadline;
   if (closureAt && closureAt < deadline) deadline = closureAt;
   const closureBinds = closureAt !== null && deadline === closureAt;
@@ -601,6 +616,12 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
   if (ageCutoff) timing.ageCutoff = ageCutoff;
+  if (guardianAfter && (latestFinish > guardianAfter.at || ageCutoff === guardianAfter.at)) {
+    timing.guardianAfter = guardianAfter;
+    if (latestFinish > guardianAfter.at && !unresolved.includes("ADMISSION_UNCONFIRMED")) {
+      unresolved.push("ADMISSION_UNCONFIRMED");
+    }
+  }
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
 

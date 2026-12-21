@@ -4,7 +4,7 @@ import { SMITHTOWN } from "./guide-smithtown.js";
 import { WESTCHESTER } from "./guide-westchester.js";
 import { ESSEX } from "./guide-essex.js";
 import { CRAFT_GUIDE } from "./guide-crafts.js";
-import { RECREATION_GUIDE } from "./guide-recreation.js";
+import { RECREATION_GUIDE, RIDGE_HILL_EVENING } from "./guide-recreation.js";
 import { QUICK_GUIDE } from "./guide-quick.js";
 import { SHORT_GUIDE } from "./guide-short.js";
 import { FOOD_GUIDE } from "./guide-food.js";
@@ -52,6 +52,7 @@ export const GUIDE: GuideVenue[] = [
     key: "monster_mini_golf_yonkers",
     area: "white_plains",
     name: "Monster Mini Golf Yonkers",
+    ...RIDGE_HILL_EVENING,
     category: "activity",
     subtype: "miniature_golf",
     lat: 40.9650246,

@@ -184,6 +184,10 @@ export const FACT_VALUE_SCHEMAS = {
     requiresGroup: z.literal(true).optional(),
     requires21PlusGuest: z.literal(true).optional(),
     adultsFromHour: z.number().int().min(12).max(23).optional(),
+    guardianAfter: z.object({
+      underAge: z.number().int().min(1).max(18),
+      hour: z.number().int().min(12).max(23),
+    }).strict().optional(),
   }).strict(),
   outing_tip: z.object({
     budget: ideaBudget.optional(),

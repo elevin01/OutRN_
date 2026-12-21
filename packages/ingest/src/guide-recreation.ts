@@ -1,5 +1,11 @@
 import type { GuideVenue } from "./guide.js";
 
+// Ridge Hill's property rules apply even when a tenant stays open later.
+export const RIDGE_HILL_EVENING = {
+  adultsFromHour: 22,
+  guardianAfter: { underAge: 17, hour: 21, source: "https://ridgehill.com/code-of-conduct/" },
+};
+
 const holidayHours = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown";
 
 // Published building hours bound a possible visit. A timed class or climbing
@@ -115,6 +121,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
   },
   {
     key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
+    ...RIDGE_HILL_EVENING,
     lat: 40.961833, lon: -73.856074, pin: "51 Market St, Yonkers. Yelp 4FXGePWYJJCkbwSPSD9m4g",
     url: "https://hapik.us/your-center/ridge-hill-yonkers-ny", phone: "315-690-3602",
     sources: ["https://hapik.us/climbing-passes", "https://mininavigators.com/listing/hapik-yonkers/"],

@@ -58,6 +58,8 @@ export interface GuideVenue {
   session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   /** Evening door rules can be stricter than afternoon family hours. */
   adultsFromHour?: number;
+  /** Earlier parent/guardian requirement before the 21+ cutoff. */
+  guardianAfter?: { underAge: number; hour: number; source: string };
   requires21PlusGuest?: true;
   familyOnly?: true;
   requiresGroup?: true;
@@ -75,6 +77,9 @@ function guideWebsite(v: GuideVenue) {
 
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
 export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
+  if (v.guardianAfter && (!v.adultsFromHour || v.guardianAfter.hour >= v.adultsFromHour)) {
+    throw new Error("Expected a guardian rule before 21+ hours for " + v.key);
+  }
   const readAt = reviewedAt(v);
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
@@ -85,7 +90,8 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     facts.push({
       subjectKind: "venue", subjectId: venueId, sourceRecord: v.key, sourceId: SOURCE,
       attribute, value, evidenceClass: estimate ? "estimate" : "published",
-      evidence: [v.url, ...(v.menu ? [v.menu.url] : []), ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
+      evidence: [v.url, ...(v.menu ? [v.menu.url] : []), ...(v.sources ?? []),
+        ...(attribute === "entry_rules" && v.guardianAfter ? [v.guardianAfter.source] : [])].join(" "), fetchedAt: readAt,
       lineageGroup: own ? "firstparty:" + new URL(own).hostname : SOURCE, ingestionRunId: runId,
       validUntil: attribute === "entry_rules" ? null : until, confidence: estimate ? 0.6 : 0.8,
     });
@@ -129,6 +135,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
       ...(requires21PlusGuest && { requires21PlusGuest }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
+      ...(v.guardianAfter && { guardianAfter: { underAge: v.guardianAfter.underAge, hour: v.guardianAfter.hour } }),
     });
   }
   if (v.minAge !== undefined) add("age_limit", { minAge: v.minAge });

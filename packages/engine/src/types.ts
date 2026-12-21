@@ -261,7 +261,9 @@ export interface TimingBase {
    * Plans and copy say so; it is never shown as a confirmed closing time.
    */
   closesAtIsEstimate: boolean;
-  /** Time this party must leave when the venue changes to 21+ service. */
+  /** Evening guardian rule relevant to this party. */
+  guardianAfter?: { underAge: number; at: Date };
+  /** Time this party must leave under a published age restriction. */
   ageCutoff?: Date;
   deadline: Date;
   returnTravel: TravelEstimate | null;

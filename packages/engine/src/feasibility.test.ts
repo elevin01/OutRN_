@@ -3317,6 +3317,22 @@ describe("entry requirements for planned outings", () => {
     expect(at("01:00").excludedBy).toBe("AGE_RESTRICTED");
   });
 
+  it("separates the guardian deadline from the later adults-only cutoff", () => {
+    const c = rules(venue({ category: "activity", hours: "Mo-Su 10:00-23:00" }),
+      { guardianAfter: { hour: 21, underAge: 17 }, adultsFromHour: 22 });
+    const visit = (youngestAge: number, company: "friends" | "alone", time = "19:30") =>
+      one(c, ctx("2026-12-26 " + time, 210, { youngestAge, company }));
+    expect(visit(16, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 21 * 60, TZ));
+    expect(visit(16, "friends").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 22 * 60, TZ));
+    expect(visit(16, "friends").unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(visit(17, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 22 * 60, TZ));
+    expect(visit(21, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 23 * 60, TZ));
+    expect(visit(16, "alone", "21:00").excludedBy).toBe("AGE_RESTRICTED");
+    expect(visit(20, "friends", "22:00").excludedBy).toBe("AGE_RESTRICTED");
+    c.facts.entry_rules!.conflict = true;
+    expect(visit(16, "alone", "20:30").unresolved).toContain("ADMISSION_UNCONFIRMED");
+  });
+
   it("allows leaving public skate early without assuming walk-ins or permitting late arrivals", () => {
     const c = venue({ kind: "occurrence", category: "event_site", admission: "unknown", hours: null,
       occurrence: { id: "ice", title: "Public skate", start: fromLocal("2026-12-19", 14 * 60, TZ), end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
