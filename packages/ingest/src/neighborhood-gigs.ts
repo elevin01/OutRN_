@@ -47,6 +47,22 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       tip: "Two sets from 8:30pm. No cover. Call 212-982-3929 about age rules, seating and any drink minimum.",
       evidence: "The Dec 29 listing specifically states no cover for Tarantinos NYC. Contact details at https://11thstbar.com/",
     });
+
+    // Checked Dec 21. Five Spot Jazz, 231 E 9th St, LES capture OSM node 13003153501.
+    // The doors open at 5:30pm. Both quartets play from 8 to 10pm.
+    const fiveSpot = { name: "Five Spot Jazz", lat: 40.7296107, lon: -73.9878145 };
+    for (const [date, title, listing] of [
+      ["2026-12-22", "Hear jazz violin with the Benjamin Sutin Quartet", "benjamin-sutin-quartet-at-five-spot-jazz-on-december-22"],
+      ["2026-12-23", "Catch vocalist Noa Havakook and her quartet", "noa-havakook-quartet-at-five-spot-jazz-on-december-23"],
+    ] as const) {
+      gig("five-spot", date, 1200, 1320, {
+        place: fiveSpot, title, url: "https://www.fivespotjazz.com/upcomingshows",
+        price: { min: 20, max: null, currency: "USD" }, lateEntry: false,
+        tip: "$20 music cover per person. Check Resy for seats and call 347-855-7768 about age rules and any food or drink minimum.",
+        evidence: "Venue lists the quartet and set times. Weeknight cover and phone at https://www.fivespotjazz.com/resv " +
+          "Dated listing: https://www.jazznearyou.com/nyc/events/" + listing,
+      });
+    }
   }
 
   if (area === undefined || area === "yonkers") {
