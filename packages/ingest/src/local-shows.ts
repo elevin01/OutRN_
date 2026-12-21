@@ -19,6 +19,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "bronxville") {
+    // 1 Library Plaza. Pin from https://www.latlong.net/poi/new-rochelle-public-library-510648
+    const nrpl = { name: "New Rochelle Public Library", lat: 40.9097454, lon: -73.7825150 };
+    show("nrpl-nutcracker", "2026-12-28", 660, 705, {
+      place: nrpl, title: "Sing in English and Spanish at Musiquita’s tap-dance Nutcracker",
+      kinds: ["live_music", "theatre"], forKids: true, audienceMaxAge: 11, lateEntry: false,
+      url: "https://www.newrochellelibrary.org/event/childrens-winter-vacation-nutcracker-tap-dance-special-80897",
+      tip: "Ages 3–11. Arrive early at Ossie Davis Theater. First come, limited space. Call 914-813-3716 to check cost.",
+      evidence: "Checked Dec 21. NRPL lists bilingual singing, tap, piano and violin Dec 28 from 11 to 11:45 am. No price stated.",
+    });
+    show("nrpl-turtle", "2026-12-30", 660, 705, {
+      place: nrpl, title: "Dance through bubbles with Mr. Matt at Turtle Dance Music",
+      kinds: ["live_music", "comedy"], forKids: true, lateEntry: false,
+      url: "https://www.newrochellelibrary.org/event/childrens-winter-vacation-turtle-dance-music-80922",
+      tip: "Ages 2+. Autism-friendly show at Ossie Davis Theater. First come, arrive early. Call 914-813-3716 to check cost.",
+      evidence: "Checked Dec 21. NRPL lists the music, dance and comedy performance Dec 30 from 11 to 11:45 am. No price stated.",
+    });
+  }
+
   if (area === undefined || area === "yonkers") {
     show("philipse-yoga", "2026-12-20", 630, 705, {
       place: { name: "Philipse Manor Hall", lat: 40.93556, lon: -73.89972 },
