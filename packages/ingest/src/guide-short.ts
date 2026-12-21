@@ -4,16 +4,20 @@ export const SHORT_GUIDE: GuideVenue[] = [
   {
     key: "periwinkle_books", area: "bronxville", name: "Periwinkle Books", category: "bookshop",
     lat: 40.940289, lon: -73.833588, pin: "76 Pondfield Road, Bronxville",
+    address: "76 Pondfield Road, Bronxville, NY 10708", phone: "+1 914-215-5115",
     url: "https://www.periwinklebooks.com/",
     sources: [
       "https://bookshop.org/shop/periwinklebooks",
       "https://shelf-awareness.com/theshelf/2026-09-25/periwinkle_books_opens_in_bronxville_n.y..html",
       "https://www.google.com/maps/search/?api=1&query=40.940289,-73.833588&query_place_id=ChIJzQ4vccSTwokRCb7yMWdQyUY",
     ],
-    hours: "Tu-Sa 10:00-17:30; Su 12:00-17:00", through: "2026-12-23", admission: "walk_in",
+    // The shop lists regular browsing hours but no Christmas schedule.
+    hours: "Tu-Sa 10:00-17:30; Su 12:00-17:00; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
     suggestedMinimum: 15, typical: 20,
-    solo: "Start with Meredith Hanson’s mural in India’s Corner. Find its colors in the art books at the front of the shop.",
-    tip: "Find Meredith Hanson’s mural in India’s Corner. Then pick an art book from the front display for each other.",
+    solo: "Start at 76 Pondfield. Pick an art book and find a color that matches Meredith Hanson’s mural in India’s Corner.",
+    family: "Let the kids pick a color in Meredith Hanson’s mural in India’s Corner. Hunt for a book cover to match.",
+    tip: "Browse the art books at 76 Pondfield. Each pick a cover you think the other person would hang on the wall.",
   },
   {
     key: "yonkers_riverfront_library", area: "yonkers", name: "Riverfront Library", category: "library",
