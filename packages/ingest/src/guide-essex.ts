@@ -15,6 +15,9 @@ export const ESSEX: GuideVenue[] = [
     // Use the narrower Chinatown page hours. The locations directory says 10:30–21:30.
     hours: "Mo-Su 11:00-21:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
     admission: "walk_in", tipBudget: { perPerson: 6.50 },
+    date: "Split two orders of eight, chive-pork and cabbage-pork ($13 on Uber Eats before tax). Call to check the counter price.",
+    friends: "Compare pork dumplings with chive or cabbage ($6.50 on Uber Eats before tax for eight). Check the counter price.",
+    family: "Try eight cabbage and pork dumplings ($6.50 on Uber Eats before tax). Call to check the wait and counter price.",
     tip: "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.",
   },
   {
