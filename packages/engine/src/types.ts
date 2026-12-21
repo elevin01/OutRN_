@@ -1,7 +1,7 @@
 import type { Attribute, Category, EvidenceClass, Interest, LatLon, TravelEstimate, TravelMode } from "@outrn/core";
 
 export const ENGINE_VERSION = "0.7.0";
-export const WEIGHTS_VERSION = "2026-12-15.3";
+export const WEIGHTS_VERSION = "2026-12-19.2";
 
 export type Mood = "relaxed" | "active" | "food" | "culture";
 export type Company = "alone" | "date" | "friends" | "family";
@@ -200,6 +200,7 @@ export type ExclusionCode =
   | "CLOSED_PERMANENTLY"
   | "CLOSED_TEMPORARILY"
   | "EXCLUDED_BY_OVERRIDE"
+  | "OTHER_MOOD"
   | "NOT_REQUESTED"
   | "OTHER_CUISINE"
   | "DIET_NOT_KNOWN"

@@ -6,6 +6,7 @@ import type {
 } from "@outrn/contracts";
 import type { Taste } from "./taste";
 import { outingTip } from "./outing";
+import { duration } from "./presentation";
 
 type ScoutContext = {
   taste: Taste;
@@ -376,6 +377,19 @@ export function scoutIdeas(
     const takeaway = item.timing.visit.style === "takeout" || query?.visitStyle === "takeout";
     const cafe = category === "cafe";
     const sweet = category === "dessert";
+    const counter = item.timing.visit.style === "counter" || kind === "counter_service";
+    if (category === "restaurant") {
+      // The guide may quote a delivery menu. Don't present it as the walk-in
+      // price, or pull an order out of a note with dietary or budget terms.
+      if (query?.diets?.length)
+        add("Check the ingredients and how the kitchen prepares your dish before ordering.", ["food"], 0.2);
+      else if ((counter || takeaway) && minutes <= 30)
+        add(`About ${duration(minutes)} here. Ask which orders can be ready in time.`, ["food"], 0.2);
+      else if (counter && /\bon (?:Uber Eats|DoorDash|Grubhub|Postmates)\b/i.test(note ?? ""))
+        add("Delivery prices can differ. Ask for the counter total with tax before you order.", ["food"], 0.15);
+      else if (query?.budget && query.budget.kind !== "any")
+        add("Check which sides cost extra and ask for the total before ordering.", ["food"], 0.1);
+    }
     const cuisine = (item.cuisines.find((c) => query?.cuisines?.includes(c.id)) ?? item.cuisines[0])
       ?.label;
     if (cuisine)
@@ -428,11 +442,19 @@ export function scoutIdeas(
           ["cafes"],
           0.05,
         );
+      } else if (counter) {
+        add(
+          together
+            ? "Ask which orders take longest so everyone’s food can come out together."
+            : "Ask what’s freshly made now and what’s worth waiting for.",
+          ["food"],
+        );
+        add("Ask what the regulars order that’s easy to miss on the menu.", ["food"]);
       } else {
         add(
           together
-            ? "Pick a dish each for an imaginary dinner party. Who’s on the guest list?"
-            : "Find one ingredient on the menu you’ve never cooked with.",
+            ? "Before ordering to share, ask how many people each dish serves."
+            : "Ask which dish the kitchen makes best and how long it takes.",
           ["food"],
         );
         add(`Sketch a new logo for ${venue} inspired by your plate.`, ["art"]);
@@ -441,11 +463,24 @@ export function scoutIdeas(
         add("Choose a dish for a favorite fictional character. Why that one?", ["books", "film"]);
       }
     }
-  } else if (["pickleball", "badminton", "billiards"].includes(kind ?? "")) {
+  } else if (kind === "billiards") {
+    // A billiards tag alone says nothing about other games at this venue.
+    if (/\bswitch to darts\b/i.test(note ?? ""))
+      add("Ask how to get the next pool table. See if a dartboard is open while you wait.", ["games"], 0.1);
+    add(
+      company === "alone"
+        ? "Ask about joining a game before paying for a whole table on your own."
+        : together
+          ? "Play call-pocket pool. Before each shot, name the ball and the pocket."
+          : "Ask if tables cost less by the game or by the hour for the time you have.",
+      ["games"],
+    );
+    add("Try a stop shot. Sink a ball straight on and leave the cue ball in its place.", ["games"]);
+  } else if (kind === "pickleball" || kind === "badminton") {
     add(
       together
-        ? "Play one round with a second prize for the best comeback."
-        : "Keep track of the shot that surprises you most.",
+        ? "Warm up with a rally to ten before you start keeping score."
+        : "Ask whether there’s a drop-in game for your skill level before booking a court.",
       ["games"],
     );
     add(`Pick a walk-on song for your next ${kind} match.`, ["live_music"]);
@@ -465,7 +500,23 @@ export function scoutIdeas(
         : "Choose one thing you’d love to do better on your next visit.",
       ["games"],
     );
-  } else if (kind === "karaoke_box") {
+  } else if (kind === "golf_simulator") {
+    add(
+      together
+        ? "Ask how many can share a bay and whether the hourly rate includes clubs."
+        : "Check the bay minimum and club rental cost before booking a solo session.",
+      ["sports"],
+      0.15,
+    );
+    add(
+      together
+        ? "Try closest to the pin. Give everyone three swings on the same hole."
+        : "Hit five shots with the same club and compare how far each one carries.",
+      ["games"],
+    );
+  } else if (kind === "karaoke" || kind === "karaoke_box") {
+    if (kind === "karaoke")
+      add("Ask when signups close and whether there’s a cover before heading over.", ["live_music"], 0.15);
     add(
       together
         ? "Pick each other a song from the year you met."
@@ -489,26 +540,47 @@ export function scoutIdeas(
       ["games"],
     );
     add("Afterward, turn the trickiest clue into a plot twist for a mystery.", ["books"]);
-  } else if (
-    category === "arcade" ||
-    kind === "arcade_bar" ||
-    category === "bowling" ||
-    kind === "bowling_bar"
-  ) {
-    const bowling = category === "bowling" || kind === "bowling_bar";
+  } else if (category === "bowling" || kind === "bowling_bar") {
+    // Use the high end of an estimated queue as a what-if, never a live
+    // lane count. usefulMinutes already excludes travel and admission.
+    const wait = item.conditions.find((c) => c.kind === "wait")?.minutes?.max;
+    const play = item.timing.visit.typicalMinutes;
+    if (wait && play > 0) {
+      const total = wait + play;
+      add(
+        total > minutes || item.caveats.some((c) => c.code === "WAIT_MAY_NOT_FIT")
+          ? `A ${duration(wait)} wait could cut into your bowling time. Check lanes first.`
+          : `If you wait ${duration(wait)} for a lane, allow about ${duration(total)} here for ${duration(play)} of bowling.`,
+        ["games"],
+        0.2,
+      );
+    }
     add(
-      bowling
-        ? "Pick a theme song for your next strike."
-        : "Find a game with a soundtrack you’d put on a playlist.",
-      ["live_music"],
+      together
+        ? "Keep a separate tally for spares. See who can rescue the most frames."
+        : "Aim at the arrows on the lane. Try to hit the same one three throws in a row.",
+      ["games"],
     );
+    add("Ask if shoes are included when comparing prices by the game and by the hour.", ["games"]);
+  } else if (category === "arcade" || kind === "arcade_bar") {
+    add("Find a game with a soundtrack you’d put on a playlist.", ["live_music"]);
     add(
       together
         ? "Try to beat your combined score instead of competing."
-        : `Set a personal target for the first ${bowling ? "frame" : "round"}.`,
+        : "Set a personal target for the first round.",
       ["games"],
     );
   } else if (category === "bar" || category === "nightclub") {
+    if (item.caveats.some((c) => c.code === "ADMISSION_UNKNOWN"))
+      add("Check the door policy and cover charge before making the trip.", ["nightlife"], 0.2);
+    else if (kind === "cocktail_bar")
+      add(
+        date
+          ? "Ask about two seats at the bar if there’s a wait for a table."
+          : "Name a flavor you like and a price range. Ask for a house pick that fits both.",
+        ["drinks"],
+        0.1,
+      );
     if (patio)
       add(
         together

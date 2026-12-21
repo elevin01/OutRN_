@@ -71,6 +71,7 @@ export function ActivityExperience({
   response,
   position,
   onNext,
+  atEnd,
   onPrevious,
   onRefresh,
   seenPage,
@@ -85,6 +86,7 @@ export function ActivityExperience({
   response?: RecommendationResponse;
   position?: number;
   onNext?: () => void;
+  atEnd?: boolean;
   onPrevious?: () => void;
   onRefresh?: () => void;
   seenPage?: boolean;
@@ -225,7 +227,10 @@ export function ActivityExperience({
   const planNow = response && (demoMode || response.request.atIsExplicit)
     ? Date.parse(response.asOf)
     : now;
-  const plan = planDetails(item, mode, expired || closed, planNow);
+  // An older event response can still say to leave now for a much later start.
+  const deferredEvent = status === "Leave later" && item?.kind === "event";
+  const premature = deferredEvent && Date.parse(item.timing.leaveAt) <= planNow;
+  const plan = planDetails(item, mode, expired || closed || premature, planNow);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
     place?.actions.directionsUrls[mode] ||
@@ -269,7 +274,7 @@ export function ActivityExperience({
     return () => controller.abort();
   }, [placeId, attempt, expired]);
   const start = () => {
-    if (!item || !response || !place || closed || !status) return;
+    if (!item || !response || !place || closed || !status || deferredEvent) return;
     if (!demoMode && Date.now() >= deadline) {
       refreshClock();
       return;
@@ -305,7 +310,7 @@ export function ActivityExperience({
               ? (item?.kind === "event" ? "This event needs a fresh time check." : "This visit needs a fresh time check.")
               : "This recommendation has expired."}
           </Copy>
-          {needsTimeCheck && onNext && <Button label="Next activity" onPress={onNext} />}
+          {needsTimeCheck && onNext && <Button label={atEnd ? "Try something else" : "Next activity"} onPress={onNext} />}
           <Button label="Find fresh options" onPress={onRefresh ?? findFresh} />
           {onBack && <Button label="Back" secondary onPress={onBack} />}
         </Panel>
@@ -408,6 +413,7 @@ export function ActivityExperience({
             }
             onStart={status === "Ready now" ? start : undefined}
             onNext={onNext}
+            atEnd={atEnd}
             onBack={onBack}
             onDetails={() =>
               scroll.current?.scrollTo({
@@ -648,7 +654,7 @@ export function ActivityExperience({
             </>
           ) : (
             <Copy style={styles.sub}>
-              {item && !closed
+              {item && !closed && !premature
                 ? "Change the travel mode in Plans & preferences to update your timing."
                 : "Refresh your options for current timing."}
             </Copy>
@@ -665,7 +671,7 @@ export function ActivityExperience({
               anything.
             </Copy>
           )}
-          {item && !closed && !cannotDepart ? (
+          {deferredEvent ? null : item && !closed && !cannotDepart ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
@@ -680,8 +686,8 @@ export function ActivityExperience({
           {onNext && (
             <Button
               secondary
-              label="See the next activity"
-              icon="arrow-right"
+              label={atEnd ? "Try something else" : "See the next activity"}
+              icon={atEnd ? "shuffle" : "arrow-right"}
               onPress={onNext}
             />
           )}

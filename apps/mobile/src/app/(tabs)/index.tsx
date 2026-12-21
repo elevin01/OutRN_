@@ -17,7 +17,7 @@ import {
 import { Wordmark } from "../../components/Wordmark";
 import { ActivityExperience } from "../../components/ActivityExperience";
 import { EventsOnlyPill, HappeningPill } from "../../components/HappeningPill";
-import { deckSelection, twoHourAlternative, walkingAlternative } from "../../lib/recent-picks";
+import { deckSelection, longerWindow, twoHourAlternative, walkingAlternative } from "../../lib/recent-picks";
 import { eventFilter, happeningSoon } from "../../lib/happening";
 import { demoMode } from "../../lib/api";
 import { isExpired } from "../../lib/presentation";
@@ -124,8 +124,9 @@ export default function NowScreen() {
           retry={
             error.retryable || error.code.startsWith("CURSOR_")
               ? () => {
-                  if (error.restart || query)
-                    void search((error.restart || query)!);
+                  // The cursor may carry skips for just the previous search.
+                  const retry = query ?? error.restart;
+                  if (retry) void search(retry);
                   else void initialize();
                 }
               : undefined
@@ -168,7 +169,7 @@ function ActivityDeck({
   banner?: ReactNode;
 }) {
   const {
-    firstArrival, dismissArrival, recordPick, seenPage, dismissedIds, query, search,
+    firstArrival, dismissArrival, recordPick, seenPage, dismissedIds, query, search, searchBeyond, areas,
   } = useApp();
   const [selected, setSelected] = useState<string | null>();
   const { items, index, item } = deckSelection(result.items, dismissedIds, selected, startAtEnd);
@@ -191,22 +192,32 @@ function ActivityDeck({
     else setSelected(null);
   };
   const more = result.page.nextCursor;
+  const finished = !item && !more && result.items.length > 0;
   const includePlaces = query?.eventsOnly
     ? () => {
         dismissArrival();
-        void search(eventFilter(query, false));
+        const mixed = eventFilter(query, false);
+        if (finished) void searchBeyond(mixed);
+        else void search(mixed);
       }
     : undefined;
   const noEvents = !!includePlaces && !result.items.length && !more;
+  const emptyMood = !result.items.length && !more && query?.mood
+    ? areas?.filters.moods.find((option) => option.id === query.mood)?.label
+    : undefined;
   const walk = walkingAlternative(query, result);
   const longer = twoHourAlternative(query, result);
-  const alternative = walk ?? longer;
+  const extraTime = finished && !walk && !includePlaces && query && areas
+    ? longerWindow(query, result.request, areas.filters.windows)
+    : undefined;
+  const alternative = walk ?? longer ?? extraTime;
   const action = alternative ? (
     <Button
       label={alternative.label}
       onPress={() => {
         dismissArrival();
-        void search(alternative.request);
+        if (finished) void searchBeyond(alternative.request);
+        else void search(alternative.request);
       }}
     />
   ) : undefined;
@@ -235,6 +246,7 @@ function ActivityDeck({
         position={result.page.offset + result.items.indexOf(item) + 1}
         onPrevious={previous}
         onNext={next}
+        atEnd={index === items.length - 1 && !more}
         onRefresh={refresh}
         banner={
           includePlaces ? <EventsOnlyPill onClear={includePlaces} /> : banner
@@ -247,43 +259,51 @@ function ActivityDeck({
         {noEvents
           ? "No events fit this plan"
           : items.length
-            ? "That’s your shortlist"
+            ? "Nothing catch your eye?"
             : result.items.length
               ? "You’ve passed on these picks."
               : walk
                 ? "Nothing fits by car"
                 : longer
                   ? "No free options fit in an hour"
-                  : "Let’s try a little differently."}
+                  : emptyMood
+                    ? `Nothing fits your ${emptyMood} mood right now`
+                    : "Let’s try a little differently."}
       </Heading>
       <Copy>
         {noEvents
           ? "Try a different time or area, or include places with the same filters."
-          : walk
-            ? "Keep your time and filters. See what fits on foot."
-            : longer
-              ? "Have more time? We’ll keep your other filters the same."
-              : !items.length && more
-                ? "There are more options in this search."
-                : items.length && !seenPage
-                  ? "Revisit an activity or find some fresh options."
-                  : "Try a different time, budget, or kind of place."}
+          : finished && includePlaces
+            ? "That’s all the events for this plan. Try nearby places with the same time and budget."
+            : walk
+              ? "Keep your time and filters. See what fits on foot."
+              : longer || extraTime
+                ? "Got more time? Try a longer outing with the same budget."
+                : more
+                  ? "There are more options in this search."
+                  : "Try a different time, budget, or area."}
       </Copy>
       {action}
       {includePlaces && (
         <Button
           label="Include places"
           onPress={includePlaces}
-          secondary={!noEvents}
+          secondary={!!alternative || !!more}
         />
       )}
       {!items.length && more && (
         <Button label="See more options" onPress={() => page(more, false)} />
       )}
-      {previous && (
-        <Button label="Previous activity" onPress={previous} secondary />
-      )}
-      {!seenPage && (
+      {emptyMood && query ? (
+        <Button
+          label="Clear mood"
+          onPress={() => {
+            dismissArrival();
+            void search({ ...query, mood: undefined });
+          }}
+          secondary={!!alternative || noEvents}
+        />
+      ) : !result.items.length && !seenPage && !more && (
         <Button
           label="Find fresh options"
           onPress={refresh}
@@ -291,8 +311,8 @@ function ActivityDeck({
         />
       )}
       <Button
-        label="Plans & preferences"
-        secondary={!seenPage || !!alternative}
+        label={finished ? "Change my plan" : "Plans & preferences"}
+        secondary={!!alternative || !!includePlaces || !finished}
         onPress={() => router.push("/filters")}
       />
       <Button
@@ -300,6 +320,9 @@ function ActivityDeck({
         secondary
         onPress={() => router.push("/areas")}
       />
+      {previous && (
+        <Button label="Previous activity" onPress={previous} secondary />
+      )}
       {result.insufficient?.relaxations
         .filter((r) =>
           r.code !== "try_two_hours" &&

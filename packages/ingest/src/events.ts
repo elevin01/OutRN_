@@ -83,6 +83,7 @@ const EventInput = z
 
 export const EventsFile = z.object({ source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), events: z.array(z.unknown()).max(EVENTS_FILE_MAX) }).strict();
 export type EventInput = z.infer<typeof EventInput>;
+export { EventInput as eventInputSchema };
 
 export interface EventsSummary {
   runId: string;
@@ -150,7 +151,7 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
 }
 
 /** The facts an event states about itself, and the one age estimate a drink event, or one held in a bar, at a site of its own gets. */
-function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId: string, runId: string, now: Date): FactInput[] {
+export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, sourceId: string, runId: string, now: Date): FactInput[] {
   const e = c.input;
   const evidence = e.evidence ? `${sourceId}: ${e.evidence}` : `${sourceId} event ${e.id}`;
   const pub = (attribute: FactInput["attribute"], value: unknown, confidence: number): FactInput => ({

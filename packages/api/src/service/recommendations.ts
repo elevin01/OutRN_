@@ -96,7 +96,7 @@ interface Snapshot {
   expiresAt: Date;
 }
 
-function pageOf(s: Snapshot, offset: number): RecommendationResponse {
+export function pageOf(s: Snapshot, offset: number): RecommendationResponse {
   const items = s.items.slice(offset, offset + PAGE_SIZE);
   const hasMore = items.length > 0 && s.items.length > offset + items.length;
   return {

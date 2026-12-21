@@ -174,6 +174,72 @@ describe("Scout ideas", () => {
     expect(scoutIdeas(editorial("A".repeat(100)), empty)).toEqual(scoutIdeas(park, empty));
   });
 
+  it("uses the available time and potential lane wait without promising a booking", () => {
+    const bowling: RecommendationItem = {
+      ...park,
+      category: { id: "bowling", label: "Bowling" },
+      subtype: null,
+      interests: ["games"],
+      reasons: [],
+      caveats: [],
+      timing: {
+        ...park.timing,
+        usefulMinutes: 152,
+        visit: { ...park.timing.visit, typicalMinutes: 60 },
+      },
+      conditions: [{
+        kind: "wait", level: "long", minutes: { min: 20, max: 45 },
+        basis: "typical", isEstimate: true, reportedAt: null, text: "Usually 20–45 min",
+      }],
+    };
+    expect(scoutIdeas(bowling, empty)[0]).toMatch(/If you wait 45 min.*1h 45m.*1h of bowling/);
+    const tight = { ...bowling, timing: { ...bowling.timing, usefulMinutes: 95 } };
+    expect(scoutIdeas(tight, empty)[0]).toContain("Check lanes first");
+    const noEstimate = { ...bowling, conditions: [] };
+    expect(scoutIdeas(noEstimate, { ...empty, query: date })[0]).toContain("spares");
+    expect(scoutIdeas(noEstimate, empty).join(" ")).not.toContain("45 min");
+    expect(scoutIdeas(bowling, { ...empty, taste: setPick(EMPTY_TASTE, "games", "skip") })).toEqual([]);
+  });
+
+  it("only suggests darts with a venue tip and adapts the pool game to the party", () => {
+    const pool = {
+      ...park,
+      category: { id: "bar", label: "Bar" },
+      subtype: { id: "billiards", label: "Billiards" },
+      interests: ["games", "drinks"],
+      reasons: [],
+    };
+    expect(scoutIdeas(pool, { ...empty, query: date })[0]).toContain("call-pocket");
+    expect(scoutIdeas(pool, { ...empty, query: { ...request, company: "alone" } })[0]).toContain("joining");
+    expect(scoutIdeas(pool, empty).join(" ")).not.toContain("dartboard");
+    const text = "Play a race to three, then switch to darts. Call first to check table rates, waits and door rules.";
+    const withDarts = { ...pool, reasons: [{ code: "OUTING_IDEA", required: false, text, params: {} }] };
+    expect(scoutIdeas(withDarts, empty)[0]).toContain("dartboard");
+    expect(scoutIdeas({ ...event, subtype: pool.subtype, reasons: withDarts.reasons }, empty).join(" ")).not.toContain("dartboard");
+  });
+
+  it("uses delivery quotes as a reason to check counter prices, respecting timing and diets", () => {
+    const text = "Ask for chicken over rice ($11.99 on Uber Eats before tax). Call to check the grill and counter price.";
+    const deli = {
+      ...park,
+      category: { id: "restaurant", label: "Restaurant" },
+      subtype: { id: "counter_service", label: "Counter service" },
+      interests: ["food"],
+      timing: { ...park.timing, usefulMinutes: 90 },
+      cuisines: [],
+      features: [],
+      reasons: [{ code: "OUTING_IDEA", required: false, text, params: {} }],
+    };
+    const tips = scoutIdeas(deli, empty);
+    expect(tips[0]).toContain("counter total");
+    expect(tips.join(" ")).not.toMatch(/11\.99|chicken/);
+    expect(scoutIdeas({ ...deli, reasons: [] }, empty).join(" ")).not.toContain("Delivery");
+    const quick = { ...deli, timing: { ...deli.timing, usefulMinutes: 21 } };
+    expect(scoutIdeas(quick, empty)[0]).toContain("21 min");
+    const restricted = { ...empty, query: { ...request, diets: ["vegan"] } };
+    expect(scoutIdeas(deli, restricted)[0]).toContain("ingredients");
+  });
+
   it("returns stable, bounded, distinct ideas across every fixture without changing the plan", () => {
     for (const scenario of scenarios)
       for (const page of scenario.pages)
@@ -188,4 +254,13 @@ describe("Scout ideas", () => {
           expect(JSON.stringify(item)).toBe(before);
         }
   });
+});
+
+it("offers practical tips for a golf bay or an open mic, without guessing prices", () => {
+  const golf = { ...gallery, category: { id: "activity", label: "Activity" },
+    subtype: { id: "golf_simulator", label: "Golf simulator" } };
+  expect(scoutIdeas(golf, empty)[0]).toContain("rental");
+  expect(scoutIdeas(golf, { ...empty, query: date })[0]).toContain("share a bay");
+  const mic = { ...gallery, category: { id: "bar", label: "Bar" }, subtype: { id: "karaoke", label: "Karaoke" } };
+  expect(scoutIdeas(mic, empty)[0]).toContain("signups");
 });

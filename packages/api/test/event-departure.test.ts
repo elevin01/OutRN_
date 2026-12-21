@@ -30,7 +30,7 @@ function boundary(c: Candidate, lastArrival: Date, endAt = at(180), from = now) 
     return item && RecommendationItem.parse(toItem(item, ctx));
   }
   const card = run(from)!;
-  const trip = Date.parse(card.timing.arriveAt) - +from;
+  const trip = Date.parse(card.timing.arriveAt) - Date.parse(card.timing.leaveAt);
   const lastDeparture = +lastArrival - trip;
   const expiry = new Date(lastDeparture + 1);
   expect(card.event!.departureExpiresAt).toBe(expiry.toISOString());

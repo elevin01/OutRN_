@@ -12,9 +12,11 @@ describe("time-limited venue guide", () => {
   it("makes every recommendation traceable, parses its hours and expires without a new check", () => {
     expect(new Set(GUIDE.map((v) => v.key)).size).toBe(GUIDE.length);
     for (const v of GUIDE) {
-      const facts = guideFacts(v, "test", "replay", now);
+      const checked = v.reviewed ? fromLocal(v.reviewed, 12 * 60, zone) : now;
+      if (v.reviewed) expect(guideFacts(v, "test", "replay", new Date(+fromLocal(v.reviewed, 0, zone) - 1))).toEqual([]);
+      const facts = guideFacts(v, "test", "replay", checked);
       expect(facts.length).toBeGreaterThan(5);
-      if (v.hours) expect(evaluateHours({ osm: v.hours }, now, zone, v).parseError, v.key).toBeFalsy();
+      if (v.hours) expect(evaluateHours({ osm: v.hours }, checked, zone, v).parseError, v.key).toBeFalsy();
       else {
         expect(v).toMatchObject({ category: "viewpoint", subtype: "public_art", price: { free: true } });
         expect(facts.some((f) => f.attribute === "opening_hours")).toBe(false);

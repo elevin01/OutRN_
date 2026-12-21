@@ -39,6 +39,30 @@
       {
         "minutes": 240,
         "label": "4 hours"
+      },
+      {
+        "minutes": 300,
+        "label": "5 hours"
+      },
+      {
+        "minutes": 360,
+        "label": "6 hours"
+      },
+      {
+        "minutes": 420,
+        "label": "7 hours"
+      },
+      {
+        "minutes": 480,
+        "label": "8 hours"
+      },
+      {
+        "minutes": 540,
+        "label": "9 hours"
+      },
+      {
+        "minutes": 600,
+        "label": "10 hours"
       }
     ],
     "defaultWindowMinutes": 180,
@@ -424,7 +448,7 @@
   "limits": {
     "windowMinutes": {
       "min": 30,
-      "max": 480
+      "max": 600
     },
     "youngestAge": {
       "min": 0,

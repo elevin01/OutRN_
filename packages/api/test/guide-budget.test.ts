@@ -301,6 +301,30 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(venue("katzs_delicatessen"), 5.95).text).toContain("frankfurter");
   });
 
+  it("offers a late Yonkers dessert with a call for last orders, never a price or holiday promise", () => {
+    const shop = venue("chocolate_house_yonkers");
+    const policy: CategoryPolicy = { category: "dessert", minUsefulMinutes: 25, admissionBufferMinutes: 5,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
+    const drive = (at: string, company: RequestContext["company"] = "family", budget: RequestContext["budget"] = 30) => {
+      const now = new Date(`2026-12-${at}:00-05:00`);
+      const ctx: RequestContext = { origin: { lat: 40.9347, lon: -73.8999 }, now, timezone, company, budget,
+        mode: "drive", windowMinutes: 180, backBy: new Date(+now + 180 * 60_000) };
+      const e = evaluateAll([shop], ctx, new Map([[shop.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    };
+    for (const [company, idea] of [["family", "strawberry banana"], ["date", "kunafa"], ["friends", "white chocolate"]] as const) {
+      const item = drive("30T22:45", company);
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" },
+        timing: { closesAt: "2026-12-31T05:00:00.000Z" },
+        caveats: expect.arrayContaining([expect.objectContaining({ code: "PRICE_UNKNOWN", required: true })]) });
+      expect(item?.copy.sentence).toContain(idea);
+      expect(item?.copy.sentence).toContain("914-202-9558");
+    }
+    expect(drive("30T22:45", "family", "free")).toBeNull();
+    expect(drive("26T23:30")?.timing.closesAt).toBe("2026-12-27T06:00:00.000Z");
+    for (const at of ["24T19:30", "25T19:30", "26T00:05", "30T23:30", "31T19:30"]) expect(drive(at), at).toBeNull();
+  });
+
   it("offers a downtown Yonkers pub lead without promising a set, admission or price", () => {
     const pub = venue("francey_bradys");
     const policy: CategoryPolicy = { category: "bar", minUsefulMinutes: 45, admissionBufferMinutes: 5,

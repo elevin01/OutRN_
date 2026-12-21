@@ -23,7 +23,7 @@ export function activityHighlight(
     const { startsAt } = item.event;
     const time = clock(startsAt, timezone);
     // The scheduled start says nothing about late admission or whether the show is still on.
-    const when = Date.parse(startsAt) <= now ? `Started at ${time}` : time;
+    const when = Date.parse(startsAt) <= now ? `Started at ${time}` : `Starts ${time}`;
     return venue ? `${when} · ${venue}` : when;
   }
 

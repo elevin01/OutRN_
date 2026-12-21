@@ -1,18 +1,66 @@
 import type { GuideVenue } from "./guide.js";
 
+const holidayHours = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown";
+
 // Published building hours bound a possible visit. A timed class or climbing
 // pass still needs a slot, so neither is represented as a walk-in or event.
 export const RECREATION_GUIDE: GuideVenue[] = [
   {
+    key: "golfzon_scarsdale", area: "yonkers", name: "GOLFZON Social Scarsdale", category: "activity", subtype: "golf_simulator",
+    lat: 40.9993, lon: -73.8163, pin: "Parscape simulator location on Central Park Avenue",
+    address: "691 Central Park Ave, Scarsdale, NY 10583", phone: "914-348-2020",
+    url: "https://golfzonsocial.com/locations/scarsdale/",
+    sources: ["https://www.parscape.com/location/simulators/golfzonsocialscarsdalescarsdalenewyork"],
+    hours: "Mo,We,Su 09:00-22:00, Tu,Th 09:00-23:00, Fr-Sa 09:00-24:00" + holidayHours,
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", suggestedMinimum: 60, typical: 60,
+    // Weekday daytime bays cost less. Neither hourly quote is a per-person price.
+    tip: "Replay your swing on the simulator. A bay is $65–79/hr for up to six. Call ahead for space and club rental fees.",
+    friends: "Split a simulator bay for closest to the pin. $79/hr evenings or weekends for up to six. Check bays. Club rental extra.",
+    solo: "Compare two swings on video at the virtual range. $65–79/hr for a bay. Check availability and club rental fees.",
+  },
+  {
+    key: "pelham_manor_arcade", area: "yonkers", name: "Dave & Buster’s Pelham Manor", category: "arcade",
+    lat: 40.893254, lon: -73.820826, pin: "KidsOutAndAbout Westchester, Pelham Parkway",
+    address: "881 Pelham Pkwy, Pelham Manor, NY 10803", phone: "914-380-8500",
+    url: "https://www.daveandbusters.com/us/en/about/locations/pelham-manor",
+    sources: ["https://www.daveandbusters.com/us/en/terms-of-use/house-policies",
+      "https://westchester.kidsoutandabout.com/content/dave-busters-pelham-manor",
+      "https://www.opentable.com/r/dave-and-busters-pelham-manor-pelham",
+      "https://www.waze.com/live-map/directions/dave-and-busters-pelham-pkwy-881-pelham-manor?to=place.w.187564441.1875513337.1955760"],
+    // Use only the hours shared by the listings. The chain's guardian and curfew rules vary by location.
+    hours: "Mo-Fr 11:00-24:00, Sa-Su 10:00-24:00" + holidayHours,
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "unknown", suggestedMinimum: 30, typical: 50,
+    tip: "Try arcade hoops and racing games. Call 914-380-8500 about game card prices, guardian rules and late entry.",
+    friends: "Play air hockey, then race for the tiebreaker. Call 914-380-8500 to check game card prices, ages and curfew.",
+    family: "Try arcade basketball. Check 25+ guardian rules, curfew and game card prices at 914-380-8500 before leaving.",
+  },
+  {
+    key: "olibar_karaoke", area: "yonkers", name: "Saturday karaoke at Olibar", category: "bar", subtype: "karaoke",
+    lat: 40.9072004, lon: -73.7846001, pin: "House The Party map marker at 583 Main St",
+    address: "583 Main St, New Rochelle, NY 10801", phone: "914-813-8426",
+    url: "https://www.olibarnr.com/",
+    sources: ["https://www.olibarnr.com/contact-us", "https://housetheparty.com/venues/karaoke/ny/new-rochelle/olibar-peruvian-cuisine"],
+    // Only the advertised karaoke window. No dated show, guaranteed entry or available mic slot.
+    hours: "Sa 21:00-02:00" + holidayHours + ", 2026 Dec 26-27 unknown, 2027 Jan 02-03 unknown",
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "unknown", suggestedMinimum: 45, typical: 60,
+    tip: "Olibar lists live music and karaoke Saturday 9pm–2am. Call 914-813-8426 to confirm the set, age rules and cover.",
+    friends: "Sing a duet at this Peruvian spot on Main St. Call 914-813-8426 to check tonight’s signup, cover and age rules.",
+  },
+  {
     key: "homefield_bowl", area: "yonkers", name: "Homefield Bowl", category: "bowling",
     lat: 40.967079, lon: -73.869236, pin: "938 Saw Mill River Road, Yonkers. ChIJ49a9wxntwokRSzuxa0KuzFg",
+    address: "938 Saw Mill River Rd, Yonkers, NY 10710", phone: "914-969-5592",
     url: "https://homefieldbowl.com/open-bowling-schedule/",
     sources: ["https://homefieldbowl.com/hours/", "https://homefieldbowl.com/reserve-a-lane/",
+      "https://homefieldbowl.com/", "https://homefieldbowl.com/specials/",
       "https://opengovny.com/place/ChIJ49a9wxntwokRSzuxa0KuzFg"],
     // These are open bowling hours. The building stays open through league blocks.
     hours: "Mo 13:00-17:30,21:30-24:00; Tu 09:00-18:00,21:30-24:00; We 09:00-17:00,21:30-24:00; " +
-      "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00",
-    through: "2026-12-23", admission: "reservation_available", minimum: 60,
+      "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00" +
+      holidayHours + ", 2026 Dec 26 00:00-01:00 unknown, 2027 Jan 02 00:00-01:00 unknown",
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", minimum: 60,
+    // The homepage and specials page disagree on per-lane vs per-person pricing.
+    friends: "Four sharing an hour with shoes pay $21.25–22.50 each at regular cash rates. Call 914-969-5592 for lanes and specials.",
     date: "One lane for an hour and two shoe rentals cost $69.50–74.50 cash. Card costs more. Check lanes at 914-969-5592.",
     solo: "Call 914-969-5592 for an open lane. One hour with shoes costs $61.75–66.75 cash. Card costs more.",
     tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
@@ -46,8 +94,10 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     lat: 40.717740, lon: -73.991503, pin: "73 Allen St, 2nd floor, Manhattan. Yelp vljhgudoOZ4zjG2dlexiAA",
     url: "https://www.got-archery.com/nyc-archery-and-rentals/intro-archery-classes-in-new-york-city/",
     sources: ["https://www.got-archery.com/contact-us/", "https://www.got-archery.com/first-visit/"],
-    hours: "Tu-Fr 13:00-21:00; Sa-Su 12:00-20:00",
-    through: "2026-12-23", admission: "reservation", minAge: 10, leadMinutes: 15,
+    // Regular schedule rechecked Dec 19. Do not infer holiday opening or a class slot.
+    address: "73 Allen St, 2nd floor, New York, NY", phone: "+12127750010",
+    hours: "Tu-Fr 13:00-21:00; Sa-Su 12:00-20:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-17", admission: "reservation", minAge: 10, leadMinutes: 15,
     price: { min: 45 }, minimum: 60, typical: 60,
     tip: "Reserve a one-hour intro class before leaving. Arrive 15 min early. Ages 10+, with a parent or guardian present under 18.",
   },
@@ -56,8 +106,10 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     lat: 40.917669, lon: -73.776573, pin: "130 Rhodes St, New Rochelle. Yelp pWB-wgRXLVev0M6jhBYN9w",
     url: "https://pinebrookfitness.com/the-rock-club/first-visit/",
     sources: ["https://pinebrookfitness.com/the-rock-club/"],
-    hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00",
-    through: "2026-12-23", admission: "walk_in", minAge: 14, price: { min: 22 },
+    // Regular schedule rechecked Dec 19. Do not infer holiday opening or a class slot.
+    address: "130 Rhodes St, New Rochelle, NY", phone: "+19146337625",
+    hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-17", admission: "walk_in", minAge: 14, price: { min: 22 },
     date: "Start on the short walls after an intro. Sign waivers first. Both renting shoes adds $12. Ages 14+ unguided.",
     tip: "Try the short bouldering walls after a quick intro at the desk. Ages 14+ unguided. Sign the waiver first. Shoe rental is $6.",
   },

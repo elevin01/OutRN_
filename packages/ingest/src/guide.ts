@@ -1,4 +1,4 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
+import { contentHash, fromLocal, websiteUrl, type Category, type DestinationKind, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
@@ -11,7 +11,9 @@ import { guideEvents } from "./seasonal.js";
 
 export interface GuideVenue {
   key: string;
-  area: "white_plains" | "bronxville" | "les" | "yonkers";
+  area: "white_plains" | "bronxville" | "les" | "yonkers" | "smithtown";
+  reviewed?: string;
+  destination?: { kind: DestinationKind; note: string };
   name: string;
   category: Category;
   lat: number;
@@ -64,7 +66,7 @@ export interface GuideVenue {
 
 const SOURCE = "local_guide";
 const ZONE = "America/New_York";
-const readAt = fromLocal("2026-12-15", 0, ZONE);
+const reviewedAt = (v: GuideVenue) => fromLocal(v.reviewed ?? "2026-12-15", 0, ZONE);
 
 // An article about a mural is a useful card link. Its publisher does not own the viewing spot.
 function guideWebsite(v: GuideVenue) {
@@ -73,6 +75,7 @@ function guideWebsite(v: GuideVenue) {
 
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
 export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
+  const readAt = reviewedAt(v);
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
@@ -89,6 +92,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   };
   add("name", { value: v.name });
   add("category", { value: v.category });
+  if (v.destination) add("destination", v.destination);
   if (v.address) add("address", { value: v.address });
   add("website", { value: v.url });
   if (v.phone) add("phone", { value: v.phone });
@@ -148,6 +152,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       const reviewPrefix = `pending:${areaSlug}:`;
       const restricted: { id: string; key: string }[] = [];
       for (const v of entries) {
+        const readAt = reviewedAt(v);
         if (now < readAt) continue;
         if (now >= fromLocal(v.through, 1440, ZONE)) {
           // A lapsed timetable is no evidence a group or age rule was lifted. Even on a

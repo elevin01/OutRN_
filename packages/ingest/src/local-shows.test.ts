@@ -5,7 +5,7 @@ import { localShows } from "./local-shows.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
 import { guideReview } from "./guide-review.js";
 
-const areas = ["white_plains", "bronxville", "yonkers", "les"];
+const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown"];
 const now = new Date("2026-12-15T19:00:00Z");
 
 describe("dated local programs", () => {

@@ -1,0 +1,33 @@
+name: Phone beta bundle
+on:
+  pull_request:
+    paths:
+      - 'deploy/beta/**'
+      - 'netlify.toml'
+      - '.github/workflows/phone-beta.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - run: bash deploy/beta/build.sh
+        env:
+          URL: https://phone.example.invalid
+          CONTEXT: production
+          DEPLOY_PRIME_URL: https://wrong-origin.example.invalid
+          OUTRN_USER_AGENT: 'OutRN/0.1 (+https://getoutrn.com)'
+      - run: pnpm test packages/api/test/phone-beta.test.ts
+      - name: Exercise the production export in mobile WebKit
+        run: |
+          npm install --no-save --prefix deploy/beta --no-audit --no-fund playwright@1.58.2
+          deploy/beta/node_modules/.bin/playwright install --with-deps webkit
+          node deploy/beta/phone-check.mjs
