@@ -101,7 +101,7 @@ describe("dated local programs", () => {
   it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
     const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
     expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
-      end: "2026-12-20T17:00:00.000Z", forKids: true, admission: "ticket",
+      end: "2026-12-20T17:00:00.000Z", forKids: true, audienceMaxAge: 6, admission: "ticket",
     });
     expect(sky.some((e) => e.start >= "2026-12-26" && e.start < "2027-01-09")).toBe(false);
   });

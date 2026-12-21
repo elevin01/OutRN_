@@ -2756,6 +2756,22 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(gated, ctx("2026-10-24 15:01", 120)).excludedBy).toBe("EVENT_STARTED");
   });
 
+  it("uses a clear audience range to choose shows without changing admission or assuming ages", () => {
+    const c = show("Puppet songs", ["theatre"]);
+    c.facts.audience = { value: { kids: true, maxAge: 8 }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (youngestAge?: number) => recommend([c], ctx("2026-10-03 20:00", 180, { company: "family", youngestAge }), POLICIES);
+    expect(results().ordered).toHaveLength(1);
+    expect(results(8).ordered).toHaveLength(1);
+    const older = results(9);
+    expect(older.ordered).toHaveLength(0);
+    expect(older.all[0]!.excludedBy).toBeNull();
+    c.facts.audience.conflict = true;
+    expect(results(9).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results(9).ordered).toHaveLength(1);
+  });
+
   it("an event made for children leads for a family and sinks for grown-ups out on their own", () => {
     const at = (id: string, forKids: boolean) => {
       const c = venue({ kind: "occurrence", id, category: "event_site", hours: null, price: { currency: "USD", free: true }, occurrence: { id, title: id, start: fromLocal("2026-10-24", 14 * 60, TZ), end: fromLocal("2026-10-24", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
