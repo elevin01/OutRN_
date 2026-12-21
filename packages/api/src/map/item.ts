@@ -78,7 +78,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
     ageLimit: ageLimitFrom(c.facts.age_limit),
     reasons: reasonNotes(e, ctx.timezone, ctx.company, ctx.budget).map((n) => ({ ...n, required: REQUIRED_REASONS.has(n.code) })),
     caveats: caveatNotes(e).map((n) => ({ ...n, required: true })),
-    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: o && t.departAt > ctx.now && copy.cta === "Go now" ? "Leave later" : copy.cta ?? "Check first" },
+    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: t.departAt > ctx.now && copy.cta === "Go now" ? "Leave later" : copy.cta ?? "Check first" },
     actions: {
       directionsUrl: directionsUrl(c.point, t.travel.mode),
       websiteUrl: websiteUrl(textFrom(c.facts.website?.value)),
