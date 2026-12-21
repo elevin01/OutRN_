@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromLocal, isDrinkTitle, validateFactValue, type Category } from "@outrn/core";
+import { estimateTravel, fromLocal, isDrinkTitle, validateFactValue, type Category } from "@outrn/core";
 import { conditionsFor, waitFloorMinutes } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { weatherCondition } from "./forecast.js";
@@ -745,6 +745,29 @@ describe("feasibility: travel, deadlines, budget, access", () => {
     const base = one(c, ctx("2026-10-03 19:00", 120, { mode: "drive" }));
     const evening = one(c, ctx("2026-10-03 19:00", 120, { mode: "drive", parkingBufferMinutes: 5 }));
     expect(evening.timing!.travel.minutes).toBe(base.timing!.travel.minutes - 3);
+  });
+
+  it.each([11, 20, 22])("reserves the drive home at departure speed before %i:00", hour => {
+    const backBy = fromLocal("2026-12-22", hour * 60, TZ);
+    const x = ctx(`2026-12-22 ${hour - 3}:00`, 180, { mode: "drive", backBy });
+    const t = one(venue({ point: FAR, hours: "24/7" }), x).timing!;
+    const drive = estimateTravel(FAR, ORIGIN, "drive", { hourLocal: hour - 1 });
+    expect(t.returnTravel).toEqual(drive);
+    expect(+t.latestFinish).toBe(+backBy - (drive.minutes + 5) * 60_000);
+  });
+
+  it("keeps a return starting at 8pm and rejects a show that needs the rush-hour buffer", () => {
+    const drive = estimateTravel(FAR, ORIGIN, "drive", { hourLocal: 20 });
+    const at = (minute: number) => fromLocal("2026-12-22", minute, TZ);
+    const leaving = at(20 * 60);
+    const request = (backBy: Date) => ctx("2026-12-22 17:00", 240, { mode: "drive", backBy });
+    const t = one(venue({ point: FAR, hours: "24/7" }), request(at(20 * 60 + drive.minutes + 5))).timing!;
+    expect(t.latestFinish).toEqual(leaving);
+    const show = venue({ point: FAR, category: "live_music", kind: "occurrence", hours: null, admission: "ticket",
+      occurrence: { id: "show", title: "Early set", start: at(18 * 60), end: at(20 * 60 - drive.minutes - 5),
+        entryCutoff: null, lateEntry: false, status: "scheduled" } });
+    expect(one(show, request(leaving)).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+    expect(one(show, request(at(21 * 60))).timing).toBeTruthy();
   });
 
   it("a 'back by' deadline subtracts the return trip", () => {
