@@ -34,6 +34,13 @@ describe("fact value schemas", () => {
     ]) expect(validateFactValue("price", { ...price, ...over })).not.toBeNull();
   });
 
+  it("keeps adult programs distinct from children's audience ranges", () => {
+    expect(validateFactValue("audience", { adults: true })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, maxAge: 8 })).toBeNull();
+    expect(validateFactValue("audience", { adults: true, kids: true })).not.toBeNull();
+    expect(validateFactValue("audience", { adults: true, maxAge: 8 })).not.toBeNull();
+  });
+
   it("accept every shape the OSM, first-party and founder paths emit", () => {
     const ok: [Parameters<typeof validateFactValue>[0], unknown][] = [
       ["name", { value: "Pete's Park Place Tavern" }],

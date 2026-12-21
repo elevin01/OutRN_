@@ -29,6 +29,24 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Museum requires registration at $18 per person. Instructor lists 10:30–11:45 am ET at https://neem-dewji.offeringtree.com/schedule/66593560-8946-4042-ad73-5ce4a9898908_1797780600",
     });
 
+    // Dec 21 check. 1500 Central Park Ave, Yonkers (Bronxville capture, OSM node 6670887082).
+    // YPL lists an adult audience without specifying a minimum age or entry terms.
+    const will = { name: "Grinton I. Will Library", lat: 40.9513524, lon: -73.8445525 };
+    show("will-guitar", "2026-12-21", 18 * 60, 19 * 60 + 30, {
+      place: will, title: "Bring your guitar to an adult jam at Will Library",
+      kinds: ["live_music"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/strings-attached-guitar-group-122334",
+      tip: "Your own guitar is required. Trade techniques in Will Auditorium. Call 914-771-9616 to check cost and entry.",
+      evidence: "Yonkers Public Library lists Strings Attached Guitar Group for adults from 6 to 7:30 pm. Bring your own instrument.",
+    });
+    show("will-ukulele", "2027-01-11", 12 * 60 + 45, 14 * 60 + 45, {
+      place: will, title: "Bring your ukulele to an adult jam at Will Library",
+      kinds: ["live_music"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/ukulele-monthly-meetup-122312",
+      tip: "Your own ukulele is required. Beginners welcome in the Will Teen Area. Call 914-771-9616 to check cost and entry.",
+      evidence: "Yonkers Public Library lists the adult Ukulele Monthly Meetup from 12:45 to 2:45 pm. Bring your own instrument.",
+    });
+
     // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
     // https://www.yonkersny.gov/DocumentCenter/View/16027/2026-Tentative-Assessment-Roll-Section-8-PDF#page=373
     show("west-center-opera", "2026-12-20", 14 * 60, 16 * 60, {
