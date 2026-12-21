@@ -112,6 +112,17 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "white_plains") {
+    // Dec 21 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    gig("ron-blacks-trivia", "2026-12-22", 20 * 60, 21 * 60 + 30, {
+      place: { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 },
+      title: "Play team trivia with Paddy Tubz", kinds: ["games", "nightlife"],
+      url: "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials",
+      tip: "Go for the creative team name prize. Call 914-358-5811 to check fees, age rules and space.",
+      evidence: "Dec 22 trivia runs 8–9:30 pm. The venue lists a creative team name prize, no entry price or age policy. https://ronblacks.com/",
+    });
+  }
+
   if (area === undefined || area === "bronxville") {
     // OSM node 9349639203, 580 Gramatan Avenue, Fleetwood.
     const place = { name: "The Bayou", lat: 40.9261812, lon: -73.8357969 };

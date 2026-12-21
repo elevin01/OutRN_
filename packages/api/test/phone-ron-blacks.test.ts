@@ -1,0 +1,36 @@
+import { expect, it } from "vitest";
+import { RecommendationResponse } from "@outrn/contracts";
+import { search } from "../../../deploy/beta/api.mjs";
+import { readPolicies } from "../../../deploy/beta/policies.mjs";
+
+const policies = new Map(readPolicies());
+
+function trivia(slot: string, free = false) {
+  const request = {
+    areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 },
+    company: "friends", youngestAge: 24, windowMinutes: 180, eventsOnly: true,
+    budget: free ? { kind: "free" } : { kind: "max", maxCents: 1500, currency: "USD" },
+    taste: [{ interest: "games", weight: 1 }],
+  };
+  const now = new Date("2026-12-" + slot + ":00-05:00");
+  const page = RecommendationResponse.parse(search(request, now, [], policies, false));
+  return page.items.slice(0, 3).find(i => i.placeName === "Ron Blacks Beer Hall");
+}
+
+it("offers Tuesday team trivia as a game with unconfirmed admission", () => {
+  const item = trivia("22T19:15")!;
+  expect(item).toMatchObject({
+    name: expect.stringContaining("Paddy Tubz"), status: "check_first", price: { kind: "unknown" },
+    event: { startsAt: "2026-12-23T01:00:00.000Z", endsAt: "2026-12-23T02:30:00.000Z" },
+  });
+  expect(item.interests).toContain("games");
+  expect(item.interests).not.toContain("live_music");
+  expect(item.copy.sentence).toContain("914-358-5811");
+  expect(item.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
+});
+
+it("does not treat trivia as free, keep it after the final round or repeat it next week", () => {
+  expect(trivia("22T19:15", true)).toBeUndefined();
+  expect(trivia("22T21:30")).toBeUndefined();
+  expect(trivia("29T19:15")).toBeUndefined();
+});
