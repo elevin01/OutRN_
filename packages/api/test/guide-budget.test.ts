@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationItem } from "@outrn/contracts";
-import { validateFactValue } from "@outrn/core";
+import { fromLocal, validateFactValue } from "@outrn/core";
 import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
 import { guideFacts } from "@outrn/ingest";
 import { GUIDE } from "../../ingest/src/guide-data.js";
@@ -9,19 +9,24 @@ import { toItem } from "../src/map/item.js";
 const now = new Date("2026-12-18T18:00:00Z");
 const timezone = "America/New_York";
 
-function venue(key: string) {
+function venue(key: string, asOf = now) {
   const v = GUIDE.find((entry) => entry.key === key)!;
+  // Exercise refreshed menus at lunch on the review date if the default fixture predates them.
+  if (asOf === now && v.reviewed) {
+    const reviewed = fromLocal(v.reviewed, 13 * 60, timezone);
+    if (reviewed > now) asOf = reviewed;
+  }
   const facts: Candidate["facts"] = {};
-  for (const f of guideFacts(v, key, "test", now)) {
+  for (const f of guideFacts(v, key, "test", asOf)) {
     facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
       validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
   }
-  return { id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
-    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate;
+  return { asOf, id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
+    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate & { asOf: Date };
 }
 
-function visit(c: Candidate, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
-  const ctx: RequestContext = { origin: c.point, now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
+function visit(c: Candidate & { asOf?: Date }, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
+  const ctx: RequestContext = { origin: c.point, now: c.asOf ?? now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
   const policy: CategoryPolicy = { category: c.category, minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
   const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
@@ -399,7 +404,7 @@ describe("ICP Thursday admission", () => {
 });
 
 describe("a one-hour private simulator booking in White Plains", () => {
-  const at = new Date("2026-12-19T19:05:00-05:00");
+  const at = new Date("2026-12-26T19:05:00-05:00");
   const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
   function play(company: RequestContext["company"], budget: RequestContext["budget"], c = venue("white_plains_golfcave")) {
