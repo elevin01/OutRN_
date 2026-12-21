@@ -96,3 +96,7 @@ export function outingStatus(
   if (place.hoursNow.state === "closed") return "Closed now";
   return "Ready now";
 }
+
+/** Keep the Start action off both venue and event plans that require waiting. */
+export const isDepartureDeferred = (status: ReturnType<typeof outingStatus>) =>
+  status === "Leave later";

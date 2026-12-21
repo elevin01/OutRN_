@@ -27,7 +27,7 @@ import type {
 } from "@outrn/contracts";
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
-import { departureExpiresAt, outingStatus, outingTip, unavailable } from "../lib/outing";
+import { departureExpiresAt, isDepartureDeferred, outingStatus, outingTip, unavailable } from "../lib/outing";
 import { readableHours, venueActions } from "../lib/venue-info";
 import { usePlanClock } from "../state/plan-clock";
 import { ideasForCard } from "../lib/scout";
@@ -227,9 +227,9 @@ export function ActivityExperience({
   const planNow = response && (demoMode || response.request.atIsExplicit)
     ? Date.parse(response.asOf)
     : now;
+  const deferred = isDepartureDeferred(status);
   // An older event response can still say to leave now for a much later start.
-  const deferredEvent = status === "Leave later" && item?.kind === "event";
-  const premature = deferredEvent && Date.parse(item.timing.leaveAt) <= planNow;
+  const premature = deferred && item?.kind === "event" && Date.parse(item.timing.leaveAt) <= planNow;
   const plan = planDetails(item, mode, expired || closed || premature, planNow);
   const afterDismiss = onNext || (item?.kind === "event" ? onBack : undefined);
   const directions =
@@ -274,7 +274,7 @@ export function ActivityExperience({
     return () => controller.abort();
   }, [placeId, attempt, expired]);
   const start = () => {
-    if (!item || !response || !place || closed || !status || deferredEvent) return;
+    if (!item || !response || !place || closed || !status || deferred) return;
     if (!demoMode && Date.now() >= deadline) {
       refreshClock();
       return;
@@ -671,7 +671,7 @@ export function ActivityExperience({
               anything.
             </Copy>
           )}
-          {deferredEvent ? null : item && !closed && !cannotDepart ? (
+          {deferred ? null : item && !closed && !cannotDepart ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
