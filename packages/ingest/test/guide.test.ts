@@ -197,4 +197,23 @@ describe.skipIf(!available)("local guide replay", () => {
     expect(links.rows[0]).toMatchObject({ identity_url: null, card_url: guide.url });
     expect((await db.query("select canonical_name from venues where id = $1", [other.venueId])).rows[0].canonical_name).toBe("Pizza");
   });
+
+  it("retires only the old Palmer Avenue tenant when the new shop is reviewed", async () => {
+    const areaSlug = "bronxville";
+    await ingestOsmArea(db, {
+      areaSlug, fromFile: resolve(__dirname, "../../../fixtures/live/bronxville.json"),
+      clock: () => new Date("2026-09-30T12:00:00Z"),
+    });
+    const at = new Date("2026-12-21T17:00:00Z");
+    await ingestGuide(db, areaSlug, at);
+    const shops = async () => (await db.query(
+      `select canonical_name, publish_state from venues where canonical_name in
+       ('Full Moon Pizza', 'Bronxville Pizza Station', 'Dumpling + Noodle') order by canonical_name`,
+    )).rows;
+    expect(await shops()).toEqual([
+      { canonical_name: "Bronxville Pizza Station", publish_state: "eligible" },
+      { canonical_name: "Dumpling + Noodle", publish_state: "eligible" },
+      { canonical_name: "Full Moon Pizza", publish_state: "excluded" },
+    ]);
+  }, 30_000);
 });
