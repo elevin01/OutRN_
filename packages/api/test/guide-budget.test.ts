@@ -9,10 +9,10 @@ import { toItem } from "../src/map/item.js";
 const now = new Date("2026-12-18T18:00:00Z");
 const timezone = "America/New_York";
 
-function venue(key: string) {
+function venue(key: string, asOf = now) {
   const v = GUIDE.find((entry) => entry.key === key)!;
   const facts: Candidate["facts"] = {};
-  for (const f of guideFacts(v, key, "test", now)) {
+  for (const f of guideFacts(v, key, "test", asOf)) {
     facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
       validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
   }
@@ -240,6 +240,30 @@ describe("guide ideas under a per-person cap", () => {
     }
     expect(walk(25, "12:00")).toBeNull();
     expect(walk(27, "10:00")).toBeNull();
+  });
+
+  it("leaves time to paint at MADE without promising a table, a fixed price or a posted last entry", () => {
+    const studio = venue("made_art_studio_mamaroneck", new Date("2026-12-21T18:00:00Z"));
+    const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
+    function walk(day: number, time: string, company: "date" | "family" = "date") {
+      const ctx: RequestContext = { origin: studio.point, now: new Date(`2026-12-${day}T${time}:00-05:00`),
+        timezone, mode: "walk", company, budget: 40, windowMinutes: 120 };
+      const e = evaluateAll([studio], ctx, new Map([[studio.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    expect(studio.facts.phone?.value).toEqual({ value: "+1 914-341-1922" });
+    expect(studio.facts.admission_status).toBeUndefined();
+    expect(studio.facts.last_entry_offset).toBeUndefined();
+    for (const day of [26, 27, 29, 30]) {
+      const item = walk(day, "16:20");
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" },
+        timing: { arriveAt: `2026-12-${day}T21:30:00.000Z`, visit: { typicalMinutes: 90, isEstimate: true } } });
+      expect(item?.copy.sentence).toContain("Reserve");
+      expect(walk(day, "16:21")).toBeNull();
+    }
+    expect(walk(27, "13:30", "family")?.copy.sentence).toContain("nonpainters");
+    for (const day of [24, 25, 28, 31]) expect(walk(day, "13:30")).toBeNull();
   });
 
   it("fits a family walk into PLAY’s own hours even when the mall is open longer", () => {
