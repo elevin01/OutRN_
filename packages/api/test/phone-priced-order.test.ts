@@ -21,9 +21,23 @@ function dinner(cap: number, overrides = {}, time = "21T17:30") {
   return items;
 }
 
+// A nearby counter can also lead. Passing on that option should still
+// surface a specific order at a second restaurant.
+function dinnerAfterPizza(time = "21T17:30") {
+  const items = dinner(10, {}, time);
+  const first = items[0]!;
+  if (first.name !== "Bronxville Pizza Station") return items;
+  expect(first.copy.sentence).toContain("Buffalo chicken roll");
+  expect(first.copy.sentence).toContain("$9.50 before tax");
+  expect(first.status).toBe("check_first");
+  const next = dinner(10, { dismissedIds: [first.id] }, time);
+  expect(next.some(i => i.id === first.id)).toBe(false);
+  return next;
+}
+
 describe("a concrete order on a limited dinner budget", () => {
   it("leads with an affordable order near the station while keeping the total unconfirmed", () => {
-    const items = dinner(10);
+    const items = dinnerAfterPizza();
     expect(items[0]).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
     expect(items[0]!.copy.sentence).toMatch(/dumplings.*\$8.95|lo mein.*\$8.50/);
     expect(items[0]!.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
@@ -44,7 +58,7 @@ describe("a concrete order on a limited dinner budget", () => {
   });
 
   it("puts a priced order first without bringing a closed or costly dish back", () => {
-    expect(dinner(10, {}, "28T19:00")[0]?.copy.sentence).toMatch(/\$8\.(50|95)/);
+    expect(dinnerAfterPizza("28T19:00")[0]?.copy.sentence).toMatch(/\$8\.(50|95)/);
     const cheap = dinner(8);
     expect(cheap.slice(0, 3).map(i => i.copy.sentence).join(" ")).not.toMatch(/lo mein|pork soup dumplings|roast duck/i);
     const sweet = dinner(10, { taste: [{ interest: "cafes", weight: 1 }] });
