@@ -32,6 +32,17 @@ describe("a concrete order on a limited dinner budget", () => {
     expect(dinner(10, { seenIds: [items[0]!.id] })[0]?.id).not.toBe(items[0]!.id);
   });
 
+  it("keeps the counter-price warning when a Yonkers delivery menu provides the price", () => {
+    const yonkers = { areaId: "yonkers", origin: { lat: 40.9347, lon: -73.8999 } };
+    for (const [cap, order] of [[10, "smoothie"], [15, "chicken over rice"]] as const) {
+      const first = dinner(cap, yonkers)[0]!;
+      expect(first).toMatchObject({ name: "NYCE Gourmet Deli", status: "check_first", price: { kind: "unknown" } });
+      expect(first.copy.sentence).toContain(order);
+      expect(first.copy.sentence).toMatch(/Uber Eats.*counter price/);
+    }
+    expect(dinner(7, yonkers).some(i => i.copy.sentence?.includes("$7.99"))).toBe(false);
+  });
+
   it("puts a priced order first without bringing a closed or costly dish back", () => {
     expect(dinner(10, {}, "28T19:00")[0]?.copy.sentence).toMatch(/\$8\.(50|95)/);
     const cheap = dinner(8);
