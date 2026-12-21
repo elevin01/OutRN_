@@ -20,7 +20,7 @@ import {
   travelLabel,
 } from "../../lib/presentation";
 import { byId, loadSavedMatches, savedMatchCurrent, savedTile, type SavedMatches } from "../../lib/saved-now";
-import { departureExpiresAt } from "../../lib/outing";
+import { departureExpiresAt, venueHoursDeadline } from "../../lib/outing";
 import {
   MAX_COLLECTIONS,
   type RemovedSave,
@@ -135,7 +135,11 @@ export default function SavedScreen() {
     const next = Math.min(
       Date.parse(fitData.response.expiresAt),
       ...Object.values(fitData.matches)
-        .map((match) => departureExpiresAt(match.response.expiresAt, match.item))
+        .flatMap(({ item, response }) => [
+          Date.parse(item.timing.leaveAt),
+          departureExpiresAt(response.expiresAt, item),
+          venueHoursDeadline(item, byId(details, item.placeId)),
+        ])
         .filter((deadline) => deadline > now),
     );
     if (next <= now) return;
@@ -145,7 +149,7 @@ export default function SavedScreen() {
       Math.max(0, Math.min(delay, 2_147_483_647)),
     );
     return () => clearTimeout(timer);
-  }, [fitData, now]);
+  }, [details, fitData, now]);
   useEffect(() => {
     // Opening a place and coming back should not start the whole page chain
     // again. The key includes the plan, preferences, save IDs and refresh count.

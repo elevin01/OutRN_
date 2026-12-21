@@ -33,6 +33,52 @@ const place = {
 };
 
 describe("a venue's last usable departure", () => {
+  const delayed = {
+    ...item, departureExpiresAt: iso(20), arrivalExpiresAt: iso(20),
+    timing: { ...item.timing, leaveAt: iso(1), arriveAt: iso(9), finishBy: iso(60), closesAt: iso(60),
+      travel: { ...item.timing.travel, minutes: 8 } },
+  };
+  const open = { ...place, asOf: iso(1), hoursNow: { ...place.hoursNow, closesAt: iso(60) } };
+
+  it("requires hours checked at departure or later and time for the trip and visit", () => {
+    const prior = { ...open, asOf: iso(0.5) };
+    const short = { ...open, hoursNow: { ...open.hoursNow, closesAt: iso(3) } };
+    const exact = { ...open, hoursNow: { ...open.hoursNow, closesAt: iso(24) } };
+    const match = { item: delayed, response };
+    for (const detail of [short, prior]) {
+      expect(outingStatus(delayed, response, detail, at(1))).toBeUndefined();
+      expect(savedTile(match, detail, false, at(1), false).status).toBeUndefined();
+    }
+    // Leave at +1, arrive at +9, stay 15 minutes. One millisecond later no longer fits.
+    expect(outingStatus(delayed, response, exact, at(1))).toBe("Ready now");
+    expect(savedTile(match, exact, false, at(1), false).status).toBe("Ready now");
+    expect(outingStatus(delayed, response, exact, at(1) + 1)).toBeUndefined();
+    expect(savedTile(match, exact, false, at(1) + 1, false).status).toBeUndefined();
+  });
+
+  it("rechecks a scheduled departure against live hours until the plan expires", () => {
+    const wait = { code: "WAIT_FOR_OPENING", required: false, text: "Opens later", params: {} };
+    const closed = { ...open, hoursNow: { ...open.hoursNow, state: "closed" as const } };
+    const unknown = { ...open, hoursNow: { ...open.hoursNow, state: "unknown" as const } };
+    const pinned = { ...response, request: { ...response.request, atIsExplicit: true } };
+    for (const venue of [delayed, { ...delayed, reasons: [wait] }]) {
+      expect(outingStatus(venue, response, open, at(1) - 1)).toBe("Leave later");
+      expect(outingStatus(venue, response, open, at(1))).toBe("Ready now");
+      expect(outingStatus(venue, response, undefined, at(1))).toBeUndefined();
+      expect(outingStatus(venue, response, unknown, at(1))).toBeUndefined();
+      const stale = { ...open, hoursNow: { ...open.hoursNow, closesAt: iso(1) } };
+      expect(outingStatus(venue, response, stale, at(1))).toBeUndefined();
+      expect(outingStatus(venue, response, closed, at(1))).toBe("Closed now");
+      expect(outingStatus(venue, response, open, at(20))).toBeUndefined();
+      expect(outingStatus(venue, pinned, open, at(1))).toBe("Planned");
+      expect(outingStatus({ ...venue, callToAction: "book" }, response, open, at(1))).toBe("Book first");
+      expect(savedTile({ item: venue, response }, open, false, at(1), false).status).toBe("Ready now");
+    }
+    // A warning without a distinct departure does not tell us when to leave.
+    const ambiguous = { ...delayed, timing: { ...delayed.timing, leaveAt: iso(0) }, reasons: [wait] };
+    expect(outingStatus(ambiguous, response, open, at(1))).toBe("Leave later");
+  });
+
   it("keeps server limits through HTTP and removes Go Now after the last feasible departure", async () => {
     const client = createApi("https://api.example", async () =>
       new Response(JSON.stringify(response)),

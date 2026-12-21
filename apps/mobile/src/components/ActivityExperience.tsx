@@ -27,7 +27,7 @@ import type {
 } from "@outrn/contracts";
 import { api, demoMode, RequestError } from "../lib/api";
 import type { DemoContent } from "../lib/demo-content";
-import { departureExpiresAt, isDepartureDeferred, outingStatus, outingTip, unavailable } from "../lib/outing";
+import { departureExpiresAt, isDepartureDeferred, outingStatus, outingTip, unavailable, venueHoursDeadline } from "../lib/outing";
 import { readableHours, venueActions } from "../lib/venue-info";
 import { usePlanClock } from "../state/plan-clock";
 import { ideasForCard } from "../lib/scout";
@@ -114,6 +114,7 @@ export function ActivityExperience({
   } = useApp();
   const [resource, setResource] = useState<{
     id: string;
+    hoursCheck: number;
     place?: PlaceDetails;
     error?: RequestError;
   }>();
@@ -130,12 +131,29 @@ export function ActivityExperience({
   const scroll = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const deadline = response ? departureExpiresAt(response.expiresAt, item) : Infinity;
+  const leaveAt = item && response && !response.request.atIsExplicit
+    ? Date.parse(item.timing.leaveAt)
+    : Infinity;
+  const delayedVenue = item?.kind === "venue" && response && !response.request.atIsExplicit &&
+    leaveAt > Date.parse(response.asOf);
+  const arrival = delayedVenue ? Date.parse(item.timing.arriveAt) : Infinity;
+  const hoursDeadline = delayedVenue && resource?.id === placeId
+    ? venueHoursDeadline(item, resource.place)
+    : Infinity;
   const { now, focused, refreshClock } = usePlanClock(
+    hoursDeadline,
+    leaveAt,
+    arrival,
     deadline,
     response ? Date.parse(response.expiresAt) : Infinity,
   );
-  const place = resource?.id === placeId ? resource.place : undefined;
-  const error = resource?.id === placeId ? resource.error : undefined;
+  // A venue may still be closed at departure. Recheck at planned arrival too.
+  const hoursCheck = !demoMode && delayedVenue && now >= leaveAt
+    ? now >= arrival ? arrival : leaveAt
+    : 0;
+  const current = resource?.id === placeId && resource.hoursCheck === hoursCheck ? resource : undefined;
+  const place = current?.place;
+  const error = current?.error;
   const name = item?.name || place?.name || "Activity";
   const category = item?.category || place?.category;
   const zone = response?.area.timezone || place?.timezone || "America/New_York";
@@ -228,6 +246,7 @@ export function ActivityExperience({
     ? Date.parse(response.asOf)
     : now;
   const deferred = isDepartureDeferred(status);
+  const needsFreshOptions = delayedVenue && !status && !!(place || error);
   // An older event response can still say to leave now for a much later start.
   const premature = deferred && item?.kind === "event" && Date.parse(item.timing.leaveAt) <= planNow;
   const plan = planDetails(item, mode, expired || closed || premature, planNow);
@@ -266,16 +285,18 @@ export function ActivityExperience({
     api
       .place(placeId, controller.signal)
       .then((place) => {
-        if (!controller.signal.aborted) setResource({ id: placeId, place });
+        if (!controller.signal.aborted) setResource({ id: placeId, hoursCheck, place });
       })
       .catch((error: RequestError) => {
-        if (!controller.signal.aborted) setResource({ id: placeId, error });
+        if (!controller.signal.aborted) setResource({ id: placeId, hoursCheck, error });
       });
     return () => controller.abort();
-  }, [placeId, attempt, expired]);
+  }, [placeId, attempt, expired, hoursCheck]);
   const start = () => {
     if (!item || !response || !place || closed || !status || deferred) return;
-    if (!demoMode && Date.now() >= deadline) {
+    const tappedAt = Date.now();
+    if (!demoMode && (tappedAt >= deadline ||
+      (delayedVenue && outingStatus(item, response, place, tappedAt) !== status))) {
       refreshClock();
       return;
     }
@@ -671,11 +692,11 @@ export function ActivityExperience({
               anything.
             </Copy>
           )}
-          {deferred ? null : item && !closed && !cannotDepart ? (
+          {deferred ? null : item && !closed && !cannotDepart && !needsFreshOptions ? (
             <Button
               label="Start this outing"
               icon="arrow-up-right"
-              disabled={!place}
+              disabled={!place || !status}
               onPress={start}
             />
           ) : (

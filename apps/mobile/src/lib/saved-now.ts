@@ -49,7 +49,7 @@ export function savedTile(
     open: !!fresh && !closed &&
       (hours?.state === "open" || hours?.state === "always_open"),
     status: match && !closed && savedMatchCurrent(match, now, demo)
-      ? outingStatus(match.item, match.response, fresh)
+      ? outingStatus(match.item, match.response, fresh, demo ? undefined : now)
       : undefined,
   };
 }
