@@ -1,7 +1,6 @@
 import type { Aerial, Photo, RecommendationItem } from "@outrn/contracts";
 import { CUISINE_CATEGORIES, DEFAULT_PARKING_BUFFER_MINUTES } from "@outrn/core";
 import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, fmtTime, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
-import { evaluateHours, isHoursValue } from "@outrn/facts";
 import { labelOf } from "../config.js";
 import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOptions, linksFrom, parkingFrom, priceOf, subtypeFrom, textFrom, websiteUrl } from "./values.js";
 
@@ -14,19 +13,7 @@ function departureAction(e: Evaluation, now: Date, action: string): string {
   const { candidate: c, timing: t } = e;
   if (action !== "Go now" || !t) return action;
   if (t.departAt > now) return "Leave later";
-  // Entry time is part of the plan, but it doesn't make the journey longer.
-  // Someone following the directions immediately could reach a locked door.
-  const door = new Date(+t.departAt + t.travel.minutes * 60_000);
-  const hours = c.facts.opening_hours;
-  if (c.kind !== "venue" || door >= t.arrival || hours?.evidenceClass !== "published" ||
-      hours.conflict || !isHoursValue(hours.value)) return action;
-  const schedule = evaluateHours(hours.value, door, c.timezone, c.point);
-  const opens = schedule.interval?.open;
-  if (schedule.openNow === false && !schedule.approximate && !schedule.openUnconfirmed &&
-      opens && opens > door && opens <= t.arrival && (!hours.validUntil || opens < hours.validUntil)) {
-    return `Opens at ${fmtTime(opens, c.timezone)}`;
-  }
-  return action;
+  return t.opensDuringEntry ? `Opens at ${fmtTime(t.opensDuringEntry, c.timezone)}` : action;
 }
 
 /**

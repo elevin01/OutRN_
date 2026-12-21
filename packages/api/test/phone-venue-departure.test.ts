@@ -37,6 +37,20 @@ describe("venue departure prompts", () => {
     expect(venues(new Date(walkAt))("Autophoto").copy.action).toBe("Go now");
   });
 
+  it("does not rely on an uncertain first hour for the walk to Riverfront Library", () => {
+    function library(time: string) {
+      const now = new Date(`2026-12-26T${time}:00-05:00`);
+      return RecommendationResponse.parse(search({
+        areaId: "yonkers", categories: ["library"], origin: { lat: 40.9347, lon: -73.8999 },
+        travelMode: "walk", windowMinutes: 180, company: "alone", youngestAge: 23,
+      }, now, [], policies, false)).items.find(item => item.name === "Riverfront Library")!;
+    }
+    const early = library("09:55");
+    expect(early).toMatchObject({ status: "check_first", callToAction: "check", copy: { action: "Check first" } });
+    expect(early.caveats.some(note => note.code === "HOURS_APPROXIMATE")).toBe(true);
+    expect(library("09:57").copy.action).toBe("Go now");
+  });
+
   it("keeps booking and verification instructions for later departures", () => {
     const now = new Date("2026-12-23T09:15:00-05:00");
     const find = venues(now);

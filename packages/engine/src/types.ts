@@ -240,6 +240,8 @@ export interface Visit {
 export interface TimingBase {
   /** A delayed arrival starts in confirmed hours, but the actual opening is unknown. */
   openUnconfirmed?: boolean;
+  /** The journey ends before the doors open, but the planned entry allowance covers the gap. */
+  opensDuringEntry?: Date;
   travel: TravelEstimate;
   departAt: Date;
   /** Exclusive departure deadline under this plan's travel and admission estimate. */
