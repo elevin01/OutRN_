@@ -35,11 +35,12 @@ export const WESTCHESTER: GuideVenue[] = [
     lat: 40.9596789, lon: -73.8430018, pin: "Life4Cuts directions to H Mart, 1789 Central Park Ave, Yonkers",
     url: "https://life4cutsusa.com/",
     sources: ["https://www.hmart.jp/yonkers", "https://boothbeacon.org/booth/life4cuts-yonkers-h-mart-yonkers"],
-    // Walk-up booth. These are host hours. Neither uptime nor a price per strip is published.
-    hours: "Mo-Su 08:00-22:00", through: "2026-12-23", admission: "walk_in",
-    suggestedMinimum: 10, typical: 15,
-    tip: "Find the Korean photo booth inside H Mart. Tell a story in four poses and print the strip. Check the price on the booth.",
-    solo: "At the booth inside H Mart, shoot four frames like a flipbook and print the strip. Check the price on the booth.",
+    address: "1789 Central Park Ave, Yonkers, NY 10710", phone: "+1 914-500-6550",
+    // H Mart publishes store hours only. Confirm the walk-up machine is in service before heading over.
+    hours: "Mo-Su 08:00-22:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "unknown", suggestedMinimum: 10, typical: 15,
+    tip: "Act out a four-frame silent movie. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
+    solo: "Shoot four poses like a flipbook. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
   },
   {
     key: "lego_westchester", area: "white_plains", name: "LEGO Store at The Westchester",
