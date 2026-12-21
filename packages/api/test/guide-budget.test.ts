@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationItem } from "@outrn/contracts";
-import { validateFactValue } from "@outrn/core";
+import { fromLocal, validateFactValue } from "@outrn/core";
 import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
 import { guideFacts } from "@outrn/ingest";
 import { GUIDE } from "../../ingest/src/guide-data.js";
@@ -9,19 +9,24 @@ import { toItem } from "../src/map/item.js";
 const now = new Date("2026-12-18T18:00:00Z");
 const timezone = "America/New_York";
 
-function venue(key: string) {
+function venue(key: string, asOf = now) {
   const v = GUIDE.find((entry) => entry.key === key)!;
+  // Exercise refreshed menus at lunch on the review date if the default fixture predates them.
+  if (asOf === now && v.reviewed) {
+    const reviewed = fromLocal(v.reviewed, 13 * 60, timezone);
+    if (reviewed > now) asOf = reviewed;
+  }
   const facts: Candidate["facts"] = {};
-  for (const f of guideFacts(v, key, "test", now)) {
+  for (const f of guideFacts(v, key, "test", asOf)) {
     facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
       validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
   }
-  return { id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
-    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate;
+  return { asOf, id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
+    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate & { asOf: Date };
 }
 
-function visit(c: Candidate, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
-  const ctx: RequestContext = { origin: c.point, now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
+function visit(c: Candidate & { asOf?: Date }, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
+  const ctx: RequestContext = { origin: c.point, now: c.asOf ?? now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
   const policy: CategoryPolicy = { category: c.category, minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
   const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
@@ -78,6 +83,26 @@ describe("guide ideas under a per-person cap", () => {
     expect(regular.e.timing!.minUsefulMinutes).toBe(35);
     expect(regular.e.scores.appeal).toBeGreaterThan(low.e.scores.appeal);
     expect(visit(c, undefined, "alone").text).toContain("truffle");
+  });
+
+  it("gives Bronxville diners a priced choice after Christmas without promising a table or holiday service", () => {
+    const meal = (day: number) => venue("dumpling_plus_noodle", new Date(`2026-12-${day}T18:00:00-05:00`));
+    for (const day of [26, 27, 28, 29, 30]) {
+      const c = meal(day);
+      const { item, text } = visit(c, 13.95, "alone");
+      expect(text).toContain("roast duck over rice");
+      expect(item.actions.phone).toBe("+1 914-779-0902");
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+      expect(visit(c, 13.94).text).toContain("pork soup dumplings");
+      expect(visit(c, 14.95, "date").text).toContain("$23.90");
+      expect(visit(c, 14.95, "alone").text).not.toContain("$23.90");
+    }
+    for (const day of [24, 25]) {
+      const c = meal(day);
+      const ctx: RequestContext = { origin: c.point, now: c.asOf, timezone, mode: "walk", windowMinutes: 150 };
+      expect(evaluateAll([c], ctx, new Map())[0]?.class).toBe("ineligible");
+    }
+    expect(meal(31).facts).toEqual({});
   });
 
   it.each([

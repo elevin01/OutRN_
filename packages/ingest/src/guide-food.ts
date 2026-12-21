@@ -208,17 +208,22 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "dumpling_plus_noodle", area: "bronxville", name: "Dumpling + Noodle", category: "restaurant",
     lat: 40.9413542, lon: -73.8375325, pin: "Bronxville capture, OpenStreetMap node 7938969559",
+    address: "26 Palmer Ave, Bronxville, NY 10708", phone: "+1 914-779-0902",
     url: "https://www.dumplingplusnoodle.com/menu",
     sources: ["https://www.dumplingplusnoodle.com/noodles-rice", "https://www.dumplingplusnoodle.com/about"],
-    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30",
-    through: "2026-12-23", admission: "reservation_available",
+    // Dec 21. Dining hours, not the shorter delivery window. No published Christmas schedule.
+    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "reservation_available",
     typical: 60,
     tipBudget: { perPerson: 14.95, alternatives: [{
+      perPerson: 13.95, text: "Try R10, roast duck over rice ($13.95 before tax and tip). Call ahead for a table.",
+    }, {
       perPerson: 8.95, text: "Try six steamed pork soup dumplings ($8.95 before tax and tip). Call ahead for a table.",
     }, {
       perPerson: 7.95, text: "Try six steamed mushroom and vegetable dumplings ($7.95 before tax and tip). Contains egg. Call ahead for a table.",
     }] },
     tip: "Warm up with the roast duck noodle soup ($14.95 before tax and tip). Call 914-779-0902 for a table.",
+    date: "Split roast duck noodle soup and six pork soup dumplings ($23.90 total before tax and tip). Call ahead for a table.",
   },
   {
     key: "jc_fogartys", area: "bronxville", name: "J.C. Fogarty's", category: "restaurant", subtype: "pub",
