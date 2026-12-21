@@ -87,10 +87,13 @@ export const EXTRA_GUIDE: GuideVenue[] = [
   {
     key: "white_plains_library", area: "white_plains", name: "White Plains Public Library", category: "library",
     lat: 41.0303466, lon: -73.769955, pin: "White Plains capture, OpenStreetMap way 329212157",
-    url: "https://whiteplainslibrary.org/", sources: ["https://calendar.whiteplainslibrary.org/event/17784186",
+    url: "https://whiteplainslibrary.org/", sources: ["https://calendar.whiteplainslibrary.org/event/17398290",
+      "https://hudsonvalleywave.com/news/white-plains-public-library-earlier-hours-december-7-2026/",
       "https://www.cityofwhiteplains.com/332/Metered-Parking", "https://www.cityofwhiteplains.com/facilities/facility/details/Library-Garage-4"],
-    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-17:00; Su 13:00-17:00",
-    through: "2026-12-23", admission: "walk_in", price: { free: true },
+    // Dec 20 check of the calendar’s branch hours. Dec 31 has an inconsistent opening time.
+    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-17:00; Su 13:00-17:00" +
+      ", 2026 Dec 07-30 Mo-Sa 09:00-10:00; 2026 Dec 24 10:00-13:00; 2026 Dec 25 off",
+    through: "2026-12-30", admission: "walk_in", price: { free: true },
     tip: "Ask for the Museum Gallery, then find a book on the same theme. Library Garage meters at 100 Martine cost $1.25/hr.",
   },
   {

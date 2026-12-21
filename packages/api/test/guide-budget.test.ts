@@ -260,6 +260,12 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit?.copy.sentence).toContain("lighted tile table");
     expect(walk("20T17:15")?.timing.finishBy).toBe("2026-12-20T23:00:00.000Z");
     expect(walk("20T13:00", false)).toBeNull();
+    for (const day of [22, 23]) {
+      expect(walk(`${day}T09:00`)).toBeNull();
+      expect(walk(`${day}T10:00`)).toMatchObject({ status: "ready", timing: { closesAt: null } });
+      expect(walk(`${day}T20:10`)).toBeNull();
+    }
+    expect(walk("24T13:00")).toBeNull();
   });
 
   it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
