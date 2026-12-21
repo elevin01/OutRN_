@@ -1,6 +1,7 @@
 import type { Aerial, Photo, RecommendationItem } from "@outrn/contracts";
 import { CUISINE_CATEGORIES, DEFAULT_PARKING_BUFFER_MINUTES } from "@outrn/core";
-import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
+import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, fmtTime, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
+import { evaluateHours, isHoursValue } from "@outrn/facts";
 import { labelOf } from "../config.js";
 import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOptions, linksFrom, parkingFrom, priceOf, subtypeFrom, textFrom, websiteUrl } from "./values.js";
 
@@ -8,6 +9,25 @@ import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOption
 const REQUIRED_REASONS: ReadonlySet<string> = new Set(["DAWN_TO_DUSK"]);
 
 const VISIT_LABEL: Record<string, string> = { dine_in: "Sit-down meal", counter: "Counter service", takeout: "Takeout", visit: "Visit", event: "Event", walk: "A walk" };
+
+function departureAction(e: Evaluation, now: Date, action: string): string {
+  const { candidate: c, timing: t } = e;
+  if (action !== "Go now" || !t) return action;
+  if (t.departAt > now) return "Leave later";
+  // Entry time is part of the plan, but it doesn't make the journey longer.
+  // Someone following the directions immediately could reach a locked door.
+  const door = new Date(+t.departAt + t.travel.minutes * 60_000);
+  const hours = c.facts.opening_hours;
+  if (c.kind !== "venue" || door >= t.arrival || hours?.evidenceClass !== "published" ||
+      hours.conflict || !isHoursValue(hours.value)) return action;
+  const schedule = evaluateHours(hours.value, door, c.timezone, c.point);
+  const opens = schedule.interval?.open;
+  if (schedule.openNow === false && !schedule.approximate && !schedule.openUnconfirmed &&
+      opens && opens > door && opens <= t.arrival && (!hours.validUntil || opens < hours.validUntil)) {
+    return `Opens at ${fmtTime(opens, c.timezone)}`;
+  }
+  return action;
+}
 
 /**
  * Engine evaluation → public item. The engine's `Evaluation` never crosses the boundary: only what
@@ -78,7 +98,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
     ageLimit: ageLimitFrom(c.facts.age_limit),
     reasons: reasonNotes(e, ctx.timezone, ctx.company, ctx.budget).map((n) => ({ ...n, required: REQUIRED_REASONS.has(n.code) })),
     caveats: caveatNotes(e).map((n) => ({ ...n, required: true })),
-    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: t.departAt > ctx.now && copy.cta === "Go now" ? "Leave later" : copy.cta ?? "Check first" },
+    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: departureAction(e, ctx.now, copy.cta ?? "Check first") },
     actions: {
       directionsUrl: directionsUrl(c.point, t.travel.mode),
       websiteUrl: websiteUrl(textFrom(c.facts.website?.value)),

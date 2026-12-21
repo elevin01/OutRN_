@@ -21,7 +21,7 @@ function venues(now: Date) {
 }
 
 describe("venue departure prompts", () => {
-  it("only says Go now once it is time to leave for opening", () => {
+  it("waits for the trip itself to reach opening before saying Go now", () => {
     const now = new Date("2026-12-29T10:25:00-05:00");
     const find = venues(now);
     const booth = find("Autophoto");
@@ -30,7 +30,11 @@ describe("venue departure prompts", () => {
     expect(booth.copy.action).toBe("Leave later");
     expect(find("Astor Place Cube").copy.action).toBe("Go now");
     expect(venues(new Date(departure - 1))("Autophoto").copy.action).toBe("Leave later");
-    expect(venues(new Date(departure))("Autophoto").copy.action).toBe("Go now");
+    // The plan includes five minutes for admission. Walking there takes only three.
+    expect(venues(new Date(departure))("Autophoto").copy.action).toBe("Opens at 12pm");
+    const walkAt = Date.parse(booth.timing.arriveAt) - booth.timing.travel.minutes * 60_000;
+    expect(venues(new Date(walkAt - 1))("Autophoto").copy.action).toBe("Opens at 12pm");
+    expect(venues(new Date(walkAt))("Autophoto").copy.action).toBe("Go now");
   });
 
   it("keeps booking and verification instructions for later departures", () => {
