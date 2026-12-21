@@ -419,6 +419,35 @@ export function localShows(now: Date, area?: string): EventInput[] {
       "Thursday’s Showroom ticket covers all three bands.");
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
+
+    // Dec 20 check. The two curtains have different dates, including a New Year's Day matinee.
+    // 155 First Ave, https://michaelminn.net/newyork/theatres/downtown/theatre-for-the-new-city/index.html
+    for (const [start, days] of [
+      [900, ["2026-12-26", "2026-12-27", "2026-12-30", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-10"]],
+      [1200, ["2026-12-26", "2026-12-30", "2027-01-02", "2027-01-07", "2027-01-08", "2027-01-09"]],
+    ] as const) {
+      for (const day of days) {
+        show("marionette-carol", day, start, start + 75, {
+          place: { name: "Theater for the New City", lat: 40.728629, lon: -73.984884 },
+          title: "Watch Scrooge and the ghosts in a marionette Christmas Carol",
+          kinds: ["theatre", "live_music"], forKids: true, lateEntry: false, admission: "ticket",
+          price: { min: 20, max: null, currency: "USD" },
+          url: "https://theaterforthenewcity.net/shows/czechoslovak-american-marionette-theatre-a-christmas-carol-oy-hanukkah-merry-kwanzaa-happy-ramadan/",
+          tip: "Hear a live choir in the Cabaret Theater. $20 regular, $15 for kids, students and seniors. Check seats and fees.",
+          evidence: "The theater lists seven matinees and six evenings, 75 minutes without intermission. Discount eligibility varies by person.",
+        });
+      }
+    }
+
+    // The gift age range is not an entry restriction. Pin at https://westchester.kidsoutandabout.com/content/teatro-sea
+    show("three-kings", "2027-01-06", 900, 1020, {
+      place: { name: "The Clemente", lat: 40.719155, lon: -73.986263 },
+      title: "See Teatro SEA’s giant Three Kings puppets and hear live Latin music",
+      kinds: ["festivals", "live_music"], forKids: true, lateEntry: false, price: { free: true },
+      url: "https://teatrosea.org/teatro-sea-presents-its-26th-annual-three-kings-day-celebration/",
+      tip: "The procession starts at 3 pm at 107 Suffolk St. Check space at 212-529-1545. Gifts are limited to the first 1,000 kids 2–12.",
+      evidence: "Teatro SEA lists a free community event on Jan 6, 3–5 pm, opening with the procession. Contact at https://teatrosea.org/",
+    });
   }
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
