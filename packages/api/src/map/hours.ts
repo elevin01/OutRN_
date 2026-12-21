@@ -14,7 +14,8 @@ export function placeHours(hours: unknown, now: Date, tz: string, point: LatLon,
   if (guideUntil) {
     // A current listing can still point to a next opening beyond the reviewed dates.
     if (now >= guideUntil || ev.approximate) return unknown();
-    if (!ev.openNow && ev.interval && ev.interval.open >= guideUntil)
+    // No next interval does not mean the venue was closed all day.
+    if (!ev.openNow && (!ev.interval || ev.interval.open >= guideUntil))
       return { state: "closed", closesAt: null, opensAt: null, summary: "Closed now" };
     if (ev.openNow && ev.interval && ev.interval.close > guideUntil)
       return { state: "open", closesAt: null, opensAt: null, summary: "Open now" };

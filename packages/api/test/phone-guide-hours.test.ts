@@ -30,6 +30,10 @@ describe("phone guide hours on the place screen", () => {
     for (const patch of [{ conflict: true }, { evidenceClass: "estimate" }, { validUntil: now }, { validUntil: null }]) {
       expect(withHours(patch)).toMatchObject({ state: "unknown", opensAt: null, closesAt: null });
     }
+    // This morning's opening is over, and the next one is outside the lookahead.
+    expect(withHours({ value: { osm: "Tu 09:00-12:00" } })).toEqual({
+      state: "closed", opensAt: null, closesAt: null, summary: "Closed now",
+    });
     expect(withHours({ validUntil: at("29T16:00") })).toEqual({
       state: "open", opensAt: null, closesAt: null, summary: "Open now",
     });
