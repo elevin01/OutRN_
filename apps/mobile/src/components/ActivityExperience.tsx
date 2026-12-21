@@ -134,24 +134,34 @@ export function ActivityExperience({
   const leaveAt = item && response && !response.request.atIsExplicit
     ? Date.parse(item.timing.leaveAt)
     : Infinity;
-  const delayedVenue = item?.kind === "venue" && response && !response.request.atIsExplicit &&
-    leaveAt > Date.parse(response.asOf);
-  const arrival = delayedVenue ? Date.parse(item.timing.arriveAt) : Infinity;
-  const hoursDeadline = delayedVenue && resource?.id === placeId
-    ? venueHoursDeadline(item, resource.place)
+  const liveVenue = item?.kind === "venue" && response && !response.request.atIsExplicit && !demoMode;
+  const delayedVenue = liveVenue && leaveAt > Date.parse(response.asOf);
+  const cached = resource?.id === placeId ? resource : undefined;
+  const hours = cached?.place?.hoursNow;
+  const opening = hours?.state === "closed" && hours.opensAt ? Date.parse(hours.opensAt) : Infinity;
+  // Keep the last check after new details replace the original opening timestamp.
+  const checked = cached && cached.hoursCheck >= leaveAt ? cached.hoursCheck : 0;
+  const arrival = liveVenue && (delayedVenue || opening <= Date.parse(item.timing.arriveAt))
+    ? Date.parse(item.timing.arriveAt)
+    : Infinity;
+  const hoursDeadline = liveVenue && (delayedVenue || checked)
+    ? venueHoursDeadline(item, cached?.place)
     : Infinity;
   const { now, focused, refreshClock } = usePlanClock(
     hoursDeadline,
     leaveAt,
+    opening,
     arrival,
     deadline,
     response ? Date.parse(response.expiresAt) : Infinity,
   );
-  // A venue may still be closed at departure. Recheck at planned arrival too.
-  const hoursCheck = !demoMode && delayedVenue && now >= leaveAt
-    ? now >= arrival ? arrival : leaveAt
-    : 0;
-  const current = resource?.id === placeId && resource.hoursCheck === hoursCheck ? resource : undefined;
+  const hoursCheck = liveVenue ? Math.max(
+    checked,
+    delayedVenue && now >= leaveAt ? leaveAt : 0,
+    opening >= leaveAt && now >= opening ? opening : 0,
+    now >= arrival ? arrival : 0,
+  ) : 0;
+  const current = cached?.hoursCheck === hoursCheck ? cached : undefined;
   const place = current?.place;
   const error = current?.error;
   const name = item?.name || place?.name || "Activity";
@@ -223,7 +233,7 @@ export function ActivityExperience({
     ) : undefined;
   const status =
     item && response && !expired
-      ? outingStatus(item, response, place, demoMode ? Date.parse(response.asOf) : now)
+      ? outingStatus(item, response, place, demoMode ? Date.parse(response.asOf) : now, hoursCheck)
       : undefined;
   const closed = unavailable(place) || status === "Closed now";
   const tip = item && !expired && !closed ? outingTip(item) : undefined;
@@ -246,7 +256,7 @@ export function ActivityExperience({
     ? Date.parse(response.asOf)
     : now;
   const deferred = isDepartureDeferred(status);
-  const needsFreshOptions = delayedVenue && !status && !!(place || error);
+  const needsFreshOptions = (delayedVenue || hoursCheck > 0) && !status && !!(place || error);
   // An older event response can still say to leave now for a much later start.
   const premature = deferred && item?.kind === "event" && Date.parse(item.timing.leaveAt) <= planNow;
   const plan = planDetails(item, mode, expired || closed || premature, planNow);
@@ -296,7 +306,7 @@ export function ActivityExperience({
     if (!item || !response || !place || closed || !status || deferred) return;
     const tappedAt = Date.now();
     if (!demoMode && (tappedAt >= deadline ||
-      (delayedVenue && outingStatus(item, response, place, tappedAt) !== status))) {
+      (liveVenue && outingStatus(item, response, place, tappedAt, hoursCheck) !== status))) {
       refreshClock();
       return;
     }

@@ -139,6 +139,7 @@ export default function SavedScreen() {
           Date.parse(item.timing.leaveAt),
           departureExpiresAt(response.expiresAt, item),
           venueHoursDeadline(item, byId(details, item.placeId)),
+          Date.parse(byId(details, item.placeId)?.hoursNow.opensAt ?? ""),
         ])
         .filter((deadline) => deadline > now),
     );

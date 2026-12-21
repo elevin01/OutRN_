@@ -77,12 +77,33 @@ export function outingTip(item: RecommendationItem) {
   return note?.text.trim().replace(/^OutRN idea\s*[·:]\s*/i, "");
 }
 
+/** Closed at departure is compatible with a verified opening en route.
+ * An entry buffer never counts as travel to the door. */
+function opensDuringTrip(item: RecommendationItem, place: PlaceDetails, now: number, hoursCheck: number) {
+  const { timing, departureExpiresAt } = item;
+  const { opensAt } = place.hoursNow;
+  if (!opensAt || !timing.closesAt || !departureExpiresAt) return false;
+  const source = place.facts.find((f) => f.attribute === "opening_hours")?.provenance;
+  if (source?.evidence !== "published" || source.conflict || source.dueForRecheck) return false;
+  const leave = Date.parse(timing.leaveAt);
+  const checked = Date.parse(place.asOf);
+  const opens = Date.parse(opensAt);
+  const trip = timing.travel.minutes * 60_000;
+  const planned = Date.parse(timing.arriveAt) - leave;
+  const arrival = now + Math.max(trip, planned);
+  const finish = Math.min(Date.parse(timing.finishBy), Date.parse(timing.closesAt));
+  return checked >= Math.max(leave, hoursCheck) && checked < opens && now < opens &&
+    opens <= now + Math.min(trip, planned) &&
+    arrival < finish && arrival + timing.visit.minMinutes * 60_000 <= finish;
+}
+
 /** Admission comes from the recommendation. A future plan isn't a prompt to leave now. */
 export function outingStatus(
   item: RecommendationItem,
   response: RecommendationResponse,
   place?: PlaceDetails,
   now = Date.parse(response.generatedAt),
+  hoursCheck = 0,
 ) {
   // A pinned search describes its requested time even if it's too late to leave now.
   const deadline = response.request.atIsExplicit
@@ -105,16 +126,18 @@ export function outingStatus(
   const later = early || leaveAt > now ||
     (!delayedVenue && item.reasons.some((r) => r.code === "WAIT_FOR_OPENING"));
   // A fresh closure also matters on a Check first card. Keep future plans and events separate.
-  if (item.kind === "venue" && !response.request.atIsExplicit && !later && place?.hoursNow.state === "closed")
-    return "Closed now";
+  if (item.kind === "venue" && !response.request.atIsExplicit && !later && place?.hoursNow.state === "closed") {
+    if (!opensDuringTrip(item, place, now, hoursCheck)) return "Closed now";
+    return admission === "Go now" ? "Ready now" : admission;
+  }
   if (admission !== "Go now") return admission;
   if (response.request.atIsExplicit) return "Planned";
   if (later) return "Leave later";
   if (!place) return undefined;
   if (place.hoursNow.state === "closed") return "Closed now";
-  if (delayedVenue && (
+  if ((delayedVenue || hoursCheck > 0) && (
     place.hoursNow.state === "unknown" ||
-    Date.parse(place.asOf) < leaveAt ||
+    Date.parse(place.asOf) < Math.max(leaveAt, hoursCheck) ||
     now >= venueHoursDeadline(item, place)
   )) return undefined;
   return "Ready now";
