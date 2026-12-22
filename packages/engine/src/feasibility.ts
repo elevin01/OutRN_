@@ -799,6 +799,11 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   const usd = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
   // A starting price can rule out a ticket, but cannot guarantee a seat under the cap.
   const startingPrice = c.kind === "occurrence" && v.max === undefined;
+  // The ticket alone consumes the cap. A required purchase makes the
+  // outing unaffordable even when the venue does not post its menu.
+  if (startingPrice && ctx.budget === min && (v as { extraPurchaseRequired?: true }).extraPurchaseRequired) {
+    return { price: { text: `from ${usd(min)}`, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
+  }
   const text = startingPrice ? `from ${usd(min)}` : min === max ? usd(min) : `${usd(min)}–${usd(max)}`;
   if (ctx.budget === "free") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
   if (typeof ctx.budget === "number") {

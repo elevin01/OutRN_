@@ -50,6 +50,8 @@ const EventInput = z
     start: z.string().datetime({ offset: true }),
     end: z.string().datetime({ offset: true }).nullable().optional(),
     status: z.enum(["scheduled", "cancelled", "sold_out"]).optional(),
+    /** A mandatory purchase on top of the stated ticket floor. No amount is inferred. */
+    extraPurchaseRequired: z.literal(true).optional(),
     /** Fixed-entry session: walk-in admission does not permit arriving after its start. */
     lateEntry: z.literal(false).optional(),
     /** The event's own page: https, a public host. */
@@ -94,7 +96,9 @@ const EventInput = z
     /** How this is known (the founder's own list needs it: "flyer at the pier, 10/1"). */
     evidence: text(500).optional(),
   })
-  .strict();
+  .strict()
+  .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
+    "price: extra purchase needs a ticket floor with no known total");
 
 export const EventsFile = z.object({ source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), events: z.array(z.unknown()).max(EVENTS_FILE_MAX) }).strict();
 export type EventInput = z.infer<typeof EventInput>;
@@ -215,6 +219,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {
     ...(e.price.youthRate && { youthRate: e.price.youthRate, basis: "per_person" }),
     currency: "USD", min: e.price.min, ...(e.price.max !== null && { max: e.price.max ?? e.price.min }),
+    ...(e.extraPurchaseRequired && { extraPurchaseRequired: true }),
   }, 0.8));
   if (e.popularity !== undefined) out.push(pub("popularity", { score: e.popularity, source: sourceId }, 0.7));
   const titleAge = TITLE_AGE.exec(e.title);

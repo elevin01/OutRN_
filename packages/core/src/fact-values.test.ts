@@ -44,6 +44,14 @@ describe("fact value schemas", () => {
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
   });
 
+  it("accepts a required additional purchase only on a base price without a known total", () => {
+    const base = { currency: "USD", min: 15, extraPurchaseRequired: true };
+    expect(validateFactValue("price", base)).toBeNull();
+    for (const conflict of [{ free: true }, { unknown: true }, { max: 15 }, { min: undefined }]) {
+      expect(validateFactValue("price", { ...base, ...conflict })).not.toBeNull();
+    }
+  });
+
   it("only accepts a lower published admission within a single local day", () => {
     const window = { weekday: 4, startMin: 1020, endMin: 1200 };
     const price = { currency: "USD", basis: "per_person", min: 18, reducedAdmission: { amount: 5, window } };

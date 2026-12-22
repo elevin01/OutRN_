@@ -3543,6 +3543,8 @@ describe("entry requirements for planned outings", () => {
       occurrence: { id: "countdown", title: "Countdown", start: fromLocal("2026-12-19", 14 * 60, TZ),
         end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
     expect(one(c, afternoon(180, { budget: 25 })).excludedBy).toBe("OVER_BUDGET");
+    // A starting price alone does not imply a mandatory extra purchase.
+    expect(one(c, afternoon(180, { budget: 29.99 })).unresolved).toContain("PRICE_UNKNOWN");
     const option = one(c, afternoon(180, { budget: 30 }));
     expect(option.price.text).toBe("from $29.99");
     expect(option.reasons).not.toContain("FITS_BUDGET");

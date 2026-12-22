@@ -86,6 +86,7 @@ const price = z
   .object({
     currency: z.string().length(3),
     basis: z.enum(["per_person", "per_group"]).optional(),
+    extraPurchaseRequired: z.literal(true).optional(),
     free: z.boolean().optional(),
     unknown: z.boolean().optional(),
     paid: z.boolean().optional(),
@@ -146,6 +147,8 @@ const price = z
     Object.keys(p).every(k => ["projectMinimum", "unknown", "currency", "basis"].includes(k))),
     "project minimum cannot supply a final price or a competing quote")
   .refine((p) => p.min === undefined || p.max === undefined || p.min <= p.max, "price min is above max")
+  .refine((p) => !p.extraPurchaseRequired || (!p.free && !p.unknown && p.min !== undefined && p.max === undefined),
+    "an extra purchase requires a base price without a known total")
   .refine((p) => p.free === true || p.unknown === true || p.min !== undefined || p.max !== undefined, "price needs free, unknown, or an amount");
 
 export type BookingRates = NonNullable<z.infer<typeof price>["forTwo"]>;
