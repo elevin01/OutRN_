@@ -318,6 +318,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Adults and kids must enter together. Pay by card and find the Make Station. Park in Playland’s main lot.",
       evidence: "Dec 21 crafts from 9:30 am to 5:30 pm. Programs included and accompaniment required per https://www.discoverwcm.org/faqs. General admission at https://www.discoverwcm.org/tickets-admission",
     });
+    // One regular Monday only. The next is the December Open and January has new rates.
+    show("wttc-group-lesson", "2026-12-21", 19 * 60 + 30, null, {
+      place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+      title: "Join Ben Nisbet’s group table tennis lesson",
+      kinds: ["sports"], lateEntry: false, price: { min: 15, currency: "USD", youthRate: { under: 20, amount: 12 } },
+      url: "https://www.westchestertabletennis.com/lessons.asp",
+      tip: "Unrated or USATT under 1600. Day pass includes lesson and paddle. $15 adults, $12 under 20. Check space at 914-741-0738.",
+      evidence: "Dec 20 check. Club lists Monday lessons at 7:30pm, no finish or availability. Day pass through Dec 31 at " +
+        "https://www.westchestertabletennis.com/membership.asp and tournament dates at https://www.westchestertabletennis.com/upcoming.asp",
+    });
     // These ticket windows stand on their own after the venues' regular schedules expire.
     show("lego-noon", "2026-12-31", 11 * 60, 13 * 60, {
       place: { name: "LEGOLAND Discovery Center", lat: 40.966804, lon: -73.8567669 }, // OSM node 13396547793

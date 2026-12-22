@@ -8,6 +8,7 @@ import type { Candidate, CategoryPolicy, Evaluation, ExclusionCode, NearbyParkin
 import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
+import type { YouthRate } from "@outrn/core";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
 import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
 import type { AgeOrHeight } from "@outrn/core";
@@ -140,7 +141,7 @@ function matchesCategory(c: Candidate, wanted: Category[]): boolean {
   if (!wanted.includes("activity")) return false;
   const title = c.occurrence?.title ?? c.name;
   if (/\b(?:watch|screening|spectator|vs\.?|exhibition|performance)\b/i.test(title)) return false;
-  if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|pickup|drop-in)\b/i.test(title)) return true;
+  if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|lessons?|pickup|drop-in)\b/i.test(title)) return true;
   return (tags.includes("games") || tags.includes("art")) &&
     /\b(?:workshop|make|mix paint|decorate|class|board game night|open studio|paint your own)\b/i.test(title);
 }
@@ -624,6 +625,16 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }
 
+// Only a solo age establishes that everyone qualifies for a youth day pass.
+function soloYouthPrice(c: Candidate, ctx: RequestContext, t: TimingBase) {
+  if (ctx.company !== "alone" || typeof ctx.youngestAge !== "number") return;
+  const p = c.facts.price;
+  if (p?.evidenceClass !== "published" || p.conflict || (p.validUntil && t.latestFinish > p.validUntil)) return;
+  const rate = (p.value as { youthRate?: YouthRate }).youthRate;
+  if (!rate || ctx.youngestAge >= rate.under) return;
+  return { ...p, value: { currency: "USD", basis: "per_person", min: rate.amount, max: rate.amount } };
+}
+
 /** Evaluate the range of *start times*, not the clock when the search ran.
  * A higher price that begins during the visit does not change that booking. */
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
@@ -713,7 +724,7 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
 function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number, hadClosingTime = base.closesAt !== null): FeasibilityOutcome {
   // Clipping a visit to the guide's coverage must not make a previously
   // uncertain lane or admission quote appear valid for the original window.
-  const visitPrice = priceForParty(c, ctx, base);
+  const visitPrice = soloYouthPrice(c, ctx, base) ?? priceForParty(c, ctx, base);
   if (c.kind === "venue") {
     // Recurring hours can run past the last date we checked. The guide's
     // expiry bounds the plan but says nothing about when the doors close.

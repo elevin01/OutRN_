@@ -4,6 +4,7 @@ import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outr
 import { matchKey, resolveOne } from "@outrn/identity";
 import type { RoomHourPeak } from "@outrn/core";
 import { finishRun, startRun } from "@outrn/sources";
+import type { YouthRate } from "@outrn/core";
 import { ingestEvents } from "./events.js";
 import { ownSiteUrl } from "./firstparty-job.js";
 import { applyGuideClosures } from "./guide-closures.js";
@@ -48,7 +49,7 @@ export interface GuideVenue {
   minAge?: number;
   price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
-  } };
+  }; youthRate?: YouthRate };
   minimum?: number;
   /** Published cutoff for admission, in minutes before each day's closing. */
   lastEntryOffset?: number;

@@ -130,7 +130,7 @@ export const WESTCHESTER: GuideVenue[] = [
       "https://maps.roadtrippers.com/us/pleasantville-ny/sports/westchester-table-tennis-center"],
     // Regular drop-in only, before the holiday tournament and January price change.
     hours: "Mo-Su 10:00-22:00", through: "2026-12-23", admission: "walk_in",
-    price: { min: 15 }, suggestedMinimum: 30, typical: 60,
+    price: { min: 15, max: 15, youthRate: { under: 20, amount: 12 } }, suggestedMinimum: 30, typical: 60,
     tip: "Play a best-of-five at this 30-table club. Enter on Vermilyea St. $15 adults, $12 under 20. Paddles and balls included.",
     solo: "Call 914-741-0738 to check for a practice partner before going. $15 adults, $12 under 20. Borrow a paddle for free.",
   },
