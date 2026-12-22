@@ -112,15 +112,18 @@ export const WESTCHESTER: GuideVenue[] = [
     key: "white_plains_golfcave", area: "white_plains", name: "GolfCave White Plains",
     category: "activity", subtype: "golf_simulator",
     lat: 41.03824, lon: -73.80695, pin: "93 Knollwood Road, White Plains",
+    address: "93 Knollwood Road, White Plains, NY 10607", phone: "+1 914-546-2283",
     url: "https://www.golfcave.com/locations/white-plains",
     sources: ["https://www.golfcave.com/driving-range-and-golf-course-play", "https://www.golfcave.com/blog/trackman-games",
       "https://maps.roadtrippers.com/us/white-plains-ny/sports/golfcave-white-plains-ny--0"],
-    // Guest hours only. The nonmember fee is hourly for the private room.
-    hours: "Mo-Su 09:00-21:15", through: "2026-12-23", admission: "reservation", minimum: 60, typical: 60,
+    // Staffed hours only. No posted Christmas schedule. The FAQ requests an adult for under-18s.
+    hours: "Mo-Su 09:00-21:15, 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "reservation", minimum: 60, typical: 60,
     price: { unknown: true, roomHour: 75 },
-    tip: "Book an hour of Capture the Flag on a private simulator. Guests pay by the room. Confirm rates and clubs.",
-    date: "Book an hour for two. Steal each other’s flags on the virtual range in Capture the Flag. Confirm the slot and clubs.",
-    solo: "Book an hour to play Closest to the Pin on a private simulator. Free parking. Confirm the slot and clubs.",
+    tip: "Play Capture the Flag in a private bay. Confirm the hourly room rate. GolfCave asks anyone under 18 to bring an adult.",
+    date: "Book an hour for two. Steal each other’s flags in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
+    family: "Take turns aiming at the nearest green in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
+    solo: "Book an hour of Closest to the Pin. Ask to borrow clubs. GolfCave asks anyone under 18 to bring an adult.",
   },
   {
     key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",

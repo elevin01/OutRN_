@@ -471,7 +471,7 @@ describe("ICP Thursday admission", () => {
 });
 
 describe("a one-hour private simulator booking in White Plains", () => {
-  const at = new Date("2026-12-19T19:05:00-05:00");
+  const at = new Date("2026-12-26T19:05:00-05:00");
   const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
   function play(company: RequestContext["company"], budget: RequestContext["budget"], c = venue("white_plains_golfcave")) {
