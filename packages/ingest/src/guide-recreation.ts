@@ -76,6 +76,26 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
   },
   {
+    key: "cafe_billiards_yonkers", area: "yonkers", name: "Cafe Billiards Club", category: "bar", subtype: "billiards",
+    lat: 40.953371, lon: -73.845434, pin: "610 Tuckahoe Rd, Yonkers parcel 5.-5530-720 (EPSG:2260, 672917 E, 772886 N)",
+    address: "610 Tuckahoe Rd, Yonkers, NY 10710", phone: "+1 914-779-6718",
+    url: "https://www.restaurantji.com/ny/yonkers/cafe-billiards-club-/",
+    sources: ["https://www.poolhalls.org/pool-hall/cafe-billiards-club-yonkers-ny/",
+      "https://findbilliards.com/New-York/Cafe-Billiards-Club-67521706478/",
+      "https://maps.roadtrippers.com/us/yonkers-ny/entertainment/cafe-billiards-club",
+      "https://www.yonkersny.gov/DocumentCenter/View/16023/2026-Tentative-Assessment-Roll-Section-1-part-2-PDF#page=2648"],
+    // Directories differ on Monday opening and weekend closing. Only use their overlap.
+    // Skip the overnight stretch after Christmas and leave walk-ins and per-player rates unconfirmed.
+    hours: "Su-Th 16:00-01:00, Fr-Sa 16:00-03:00" +
+      ", Mo 16:00-18:00 unknown, Sa-Su 02:00-03:00 unknown" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-03:00 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
+    tip: "Play a race to three in eight-ball. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    friends: "Team up for doubles and rotate partners each rack. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    date: "Take turns trying the same bank shot. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    solo: "Try to sink five balls in a row. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+  },
+  {
     key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
     lat: 40.93453, lon: -73.90172, pin: "72 Main St, Yonkers, on the waterfront",
     url: "https://www.franceybradys.com/events/",
