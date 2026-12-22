@@ -117,10 +117,14 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
     lat: 40.961833, lon: -73.856074, pin: "51 Market St, Yonkers. Yelp 4FXGePWYJJCkbwSPSD9m4g",
     url: "https://hapik.us/your-center/ridge-hill-yonkers-ny", phone: "315-690-3602",
-    sources: ["https://hapik.us/climbing-passes", "https://mininavigators.com/listing/hapik-yonkers/"],
-    hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00",
-    through: "2026-12-23", admission: "ticket", price: { min: 29.90 }, minimum: 110, typical: 110,
-    tip: "20 min prep + 90 min climbing. Waivers for all. Closed-toe shoes, 35–275 lb. Supervise kids. Nonclimbing guardians free.",
+    sources: ["https://hapik.us/climbing-passes", "https://hapik.us/products?center=ridge-hill-yonkers-ny"],
+    // Both schedules agree on weekends. No dated weekday vacation calendar or verified holiday slots.
+    hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 28-31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "ticket",
+    price: { min: 23.90, max: 29.90 }, minimum: 110, typical: 110,
+    family: "Starter $29.90. Book a 110-min slot. Waivers, closed-toe shoes, 35–275 lb. Nonclimbing guardians supervise for free.",
+    tip: "Adult $23.90, Starter $29.90. Check 110-min slots every 20 min. Waivers, closed-toe shoes, 35–275 lb. Supervise kids.",
   },
   {
     key: "hard_luck_white_plains", area: "white_plains", name: "Hard Luck Pool Hall", category: "bar", subtype: "billiards",

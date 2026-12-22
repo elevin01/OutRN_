@@ -170,6 +170,20 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(dia, "test", "run", now).find((f) => f.attribute === "wheelchair")?.value).toEqual({ value: "no" });
   });
 
+  it("keeps Ridge Hill climbs ticketed with regular pass prices and no inferred holiday hours", () => {
+    const gym = GUIDE.find((v) => v.key === "hapik_yonkers")!;
+    const open = (day: string, hour: number) =>
+      evaluateHours({ osm: gym.hours }, fromLocal(day, hour * 60, zone), zone, gym).openNow;
+    for (const date of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]) expect(open(date, 15)).toBeNull();
+    expect(open("2026-12-26", 11)).toBe(true);
+    expect(open("2027-01-06", 13)).toBe(false);
+    expect(open("2027-01-06", 14)).toBe(true);
+    const facts = guideFacts(gym, "test", "run", fromLocal("2027-01-06", 900, zone));
+    expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ min: 23.90, max: 29.90 });
+    expect(facts.find((f) => f.attribute === "admission")?.value).toMatchObject({ requirement: "ticket" });
+    expect(facts.find((f) => f.attribute === "min_useful_minutes")?.value).toEqual({ minutes: 110 });
+  });
+
   it("uses Krause’s posted public hours and keeps holiday gallery visits unconfirmed", () => {
     const krause = GUIDE.find((v) => v.key === "krause_orchard")!;
     const smith = GUIDE.find((v) => v.key === "ki_smith_forsyth")!;

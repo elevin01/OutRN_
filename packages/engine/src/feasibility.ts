@@ -757,10 +757,15 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
 
   // Budget
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
-  // Only some possible starts fit the cap. Get the actual slot price before sending anyone.
+  // A ticket range may depend on which passes the party qualifies for.
+  // Keep a more specific slot or group quote when available.
+  const adm = fact<{ requirement: string }>(c, "admission");
   if (typeof ctx.budget === "number" && pr.ok === "yes") {
     const missingPairRate = ctx.company === "date" && (c.facts.price?.value as { forTwo?: unknown })?.forTwo;
-    if (visitPrice ? visitPrice.value.max > ctx.budget : missingPairRate) pr.ok = "unknown";
+    const ticketMax = c.kind === "venue" && adm?.value.requirement === "ticket"
+      ? (c.facts.price?.value as { max?: number })?.max : undefined;
+    const maximum = visitPrice?.value.max ?? ticketMax;
+    if ((maximum !== undefined && maximum > ctx.budget) || (!visitPrice && missingPairRate)) pr.ok = "unknown";
   }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
   if (pr.ok === "unknown") {
@@ -783,7 +788,6 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   }
 
   // Admission
-  const adm = fact<{ requirement: string }>(c, "admission");
   const admStatus = fact<{ status: string }>(c, "admission_status");
   const rules = fact<{ reviewAfter?: string; familyOnly?: true }>(c, "entry_rules");
   let cta: Evaluation["cta"] = "go";
