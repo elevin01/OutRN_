@@ -60,6 +60,27 @@ describe("time-limited venue guide", () => {
     expect(evaluateHours(hours, at(18), zone, park).openNow).not.toBe(true);
   });
 
+  it("applies White Plains library's earlier opening from December 7 and respects holiday closures", () => {
+    const library = GUIDE.find((v) => v.key === "white_plains_library")!;
+    const open = (day: string, hour: number) =>
+      evaluateHours({ osm: library.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, library).openNow;
+    expect(open("05", 9)).toBe(false);
+    expect(open("05", 10)).toBe(true);
+    for (const day of ["07", "21", "22", "23", "26", "30"]) expect(open(day, 9), day).toBe(true);
+    const morning = fromLocal("2026-12-22", 9 * 60, zone);
+    expect(evaluateHours({ osm: library.hours }, morning, zone, library).interval)
+      .toEqual({ open: morning, close: fromLocal("2026-12-22", 20 * 60, zone) });
+    expect(open("24", 9)).toBe(false);
+    expect(open("24", 10)).toBe(true);
+    expect(open("24", 13)).toBe(false);
+    expect(open("25", 12)).toBe(false);
+    expect(open("27", 12)).toBe(false);
+    expect(open("27", 13)).toBe(true);
+    const lastDay = guideFacts(library, "test", "run", fromLocal("2026-12-30", 720, zone));
+    expect(lastDay.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+    expect(guideFacts(library, "test", "run", fromLocal("2026-12-31", 0, zone))).toEqual([]);
+  });
+
   it("keeps a directory on the card without treating it as the bar's website", () => {
     const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
     expect(ownSiteUrl(venue.url)).toBeNull();
