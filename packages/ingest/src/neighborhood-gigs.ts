@@ -19,6 +19,38 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // Club Cumming, 505 E 6th St. LES capture, OpenStreetMap node 9147146733.
+    const place = { name: "Club Cumming", lat: 40.7253473, lon: -73.9834179 };
+    const calendar = "https://clubcummingnyc.com/schedule/";
+    const piano = "4zxtyly3np2gz2h-bzgmd-xy38j-c489k-gk4jr-e8tsl-rlkbb-2ymdy-8rrdn-cdkp5-pmr23-mknje-hxmkp-nxj6g-779yx-jyn3n";
+    for (const [date, suffix] of [["2026-12-21", ""], ["2026-12-28", "-mmmgj"]] as const) {
+      gig("mondays-in-the-club", date, 1290, 1439, {
+        place, url: calendar + piano + suffix, minAge: 21,
+        title: "Gather around the piano with Lance Horne and Hunter Canning",
+        tip: "No cover for Mondays in the Club. Check space around the piano and any drink minimum before heading over.",
+        evidence: "Dated venue page lists the hosts, no cover and 9:30–11:59 pm. Piano and 21+ policy at https://clubcummingnyc.com/burlesque",
+      });
+    }
+    // Dec 20 check. No cover is not a statement about the total cost.
+    const craft = "9m94bn44p4czydk-hb4cr-kn8x3-e4f3r-st7ks-9acnk-l2exx-xm5js-jcknf-p2jrc-pz8rj-4fk64-dbzew-p583y-y5j6a-";
+    for (const [date, suffix] of [["2026-12-22", "r62yt"], ["2026-12-29", "t5ezs"]] as const) {
+      gig("make-it", date, 1080, 1200, {
+        place, url: calendar + craft + suffix, minAge: 21, kinds: ["art"], lateEntry: false,
+        title: "Join Brini Maxwell for Make It craft night",
+        tip: "No cover, but there's a two-drink minimum. Check prices, space and what supplies to bring. Ages 21+.",
+        evidence: "Dated Club Cumming calendar, formerly Knit @ Nite, 6–8 pm. Age policy at https://clubcummingnyc.com/burlesque",
+      });
+    }
+    // Only the starting price is certain. The page does not confirm fees or remaining tiers.
+    gig("ruckus-nye", "2026-12-31", 1260, 1620, {
+      place, url: calendar + "ccnye27", minAge: 21, admission: "ticket", price: { min: 20, max: null, currency: "USD" },
+      title: "Hear The Ruckus play funk, then dance into the new year",
+      tip: "Doors at 8pm, funk at 9, dance party at 11:30. Check tickets and fees for the $20–30 general admission.",
+      evidence: "Club Cumming lists a 9pm show after doors, then a dance party. The event ends at 3am on Jan 1. Ages 21+.",
+    });
+  }
+
+  if (area === undefined || area === "les") {
     // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16, 18 and 19.
     const place = { name: "11th St. Bar", lat: 40.7280803, lon: -73.9812286 };
     const url = "https://11thstbar.com/new-york-east-village-11th-st-bar-events";
