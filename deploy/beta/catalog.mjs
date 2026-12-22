@@ -6,6 +6,7 @@ import {guideFacts} from '../../packages/ingest/src/guide.ts';
 import {guideEvents} from '../../packages/ingest/src/seasonal.ts';
 import {eventFacts} from '../../packages/ingest/src/events.ts';
 import {directionsUrl, textFrom, priceOf, ageLimitFrom, subtypeFrom, linksFrom} from '../../packages/api/src/map/values.ts';
+import {placeHours} from '../../packages/api/src/map/hours.ts';
 import {labelOf} from '../../packages/api/src/config.ts';
 import {PlaceDetails} from '../../packages/contracts/src/index.ts';
 
@@ -87,13 +88,16 @@ export function catalogue(at, actualNow, feeds) {
 export function details(c, now) {
   const f=c.facts;
   const website=websiteUrl(textFrom(f.website?.value));
-  const schedule=f.opening_hours?.value?.osm;
-  const summary=schedule ? 'Published schedule · check exceptions with the venue' : 'Check the listing for admission times';
   const event=c.kind==='occurrence';
+  const hours=event ? undefined : f.opening_hours;
+  const schedule=hours?.value?.osm;
+  const summary=schedule ? 'Published schedule · check exceptions with the venue' : 'Check the listing for admission times';
+  const hoursNow=hours?.validUntil && hours.evidenceClass==='published' && !hours.conflict
+    ? placeHours(hours.value,now,timezone,c.point,hours.validUntil) : null;
   return PlaceDetails.parse({
     id:c.venueId,name:c.venueName??c.name,category:{id:c.category,label:labelOf(c.category)},
     subtype:subtypeFrom(f.subtype?.value),timezone,location:c.point,address:textFrom(f.address?.value),
-    photos:[],aerial:null,status:'unknown',hoursNow:{state:'unknown',closesAt:null,opensAt:null,summary},
+    photos:[],aerial:null,status:'unknown',hoursNow:hoursNow && hoursNow.state!=='unknown' ? hoursNow : {state:'unknown',closesAt:null,opensAt:null,summary},
     price:priceOf(event ? undefined : f.price),ageLimit:ageLimitFrom(event ? undefined : f.age_limit),
     facts:[{attribute:'opening_hours',label:'Hours',value:schedule??'Not listed',detail:summary,
       provenance:{sources:schedule?[{id:'local_guide',label:'OutRN local guide'}]:[],evidence:schedule?'published':'missing',

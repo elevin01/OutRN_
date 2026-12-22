@@ -1,8 +1,8 @@
 import type { PlaceDetails, PlaceFact, Provenance, TravelMode } from "@outrn/contracts";
 import { AS_OF_SQL, isFreshConfirmation, SURVEYED_AT_SQL, VERIFIED_AT_SQL, type Category } from "@outrn/core";
 import type { Queryable } from "@outrn/db";
-import { describeFacts, expiredGuideListing, hoursToday, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord, type ListingFacts } from "@outrn/engine";
-import { evaluateHours, isHoursValue } from "@outrn/facts";
+import { describeFacts, expiredGuideListing, loadNearbyParking, PARKING_SOURCE, sourceName, type FactRecord, type ListingFacts } from "@outrn/engine";
+import { placeHours } from "../map/hours.js";
 import { labelOf } from "../config.js";
 import { ApiProblem, isUuid } from "../errors.js";
 import { ageLimitFrom, directionsUrl, linksFrom, parkingFrom, priceOf, subtypeFrom, textFrom, websiteUrl } from "../map/values.js";
@@ -88,16 +88,7 @@ export async function placeDetails(q: Queryable, id: string, opts: { clock?: () 
     return { attribute: r.attribute, label: r.label, value: r.value, detail: r.detail, provenance };
   });
 
-  const hours = facts["opening_hours"]?.value;
-  let hoursNow: PlaceDetails["hoursNow"] = { state: "unknown", closesAt: null, opensAt: null, summary: null };
-  if (isHoursValue(hours)) {
-    const ev = evaluateHours(hours, now, tz, point);
-    const summary = hoursToday(hours, now, tz, point);
-    if (ev.openNow === null) hoursNow = { state: "unknown", closesAt: null, opensAt: null, summary: null };
-    else if (ev.always) hoursNow = { state: "always_open", closesAt: null, opensAt: null, summary };
-    else if (ev.openNow && ev.interval) hoursNow = { state: "open", closesAt: ev.closeUnconfirmed ? null : ev.interval.close.toISOString(), opensAt: null, summary };
-    else hoursNow = { state: "closed", closesAt: null, opensAt: ev.openUnconfirmed ? null : ev.interval?.open.toISOString() ?? null, summary };
-  }
+  const hoursNow = placeHours(facts["opening_hours"]?.value, now, tz, point);
 
   const visitorAddress = facts["address"];
   const status = (facts["business_status"]?.value as { status?: string } | undefined)?.status;
