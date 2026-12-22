@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { localClock } from "@outrn/core";
 import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
 import { resolveOne } from "@outrn/identity";
@@ -34,7 +35,10 @@ describe.skipIf(!available)("local guide replay", () => {
   it("materializes venue facts and dated sessions once, preserves launch state and retires expired listings", async () => {
     const area = "white_plains";
     const before = await getArea(db, "yonkers");
-    const n = GUIDE.filter((v) => v.area === area).length;
+    // Replaying an earlier date must not import a later review, even if it is still in the file.
+    const day = localClock(now, "America/New_York").date;
+    const active = GUIDE.filter(v => v.area === area && (!v.reviewed || v.reviewed <= day) && day <= v.through);
+    const n = active.length;
     const listing = guideEvents(now);
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
@@ -53,7 +57,7 @@ describe.skipIf(!available)("local guide replay", () => {
     expect((await getArea(db, "yonkers")).launch_state).toBe(before.launch_state);
     // A server running past midnight must refresh the winners without another manual import.
     const cutover = new Date("2026-12-21T05:00:00Z");
-    const expired = GUIDE.filter((v) => v.area === area && v.through < "2026-12-21").length;
+    const expired = active.filter(v => v.through < "2026-12-21").length;
     expect(expired).toBeGreaterThan(0);
     expect(await expireGuideFacts(db, new Date(+cutover - 1))).toBe(0);
     expect(await expireGuideFacts(db, cutover)).toBe(expired);
@@ -65,8 +69,9 @@ describe.skipIf(!available)("local guide replay", () => {
   }, 30_000);
 
   it("guards a separately listed venue without restoring expired guide details or restricting a replacement tenant", async () => {
-    // Only the White Plains guide was replayed above. Other areas can require groups too.
     const v = GUIDE.find((g) => g.area === "white_plains" && g.requiresGroup)!;
+    // This review postdates the historical replay. Seed the venue before testing expiry.
+    await ingestGuide(db, v.area, new Date((v.reviewed ?? "2026-12-15") + "T19:00:00Z"));
     const after = new Date("2027-02-01T18:00:00Z");
     const { id } = (await db.query<{id: string}>(`select id from venues where canonical_name = $1`, [v.name])).rows[0]!;
     const publish = async (name: string) => {
@@ -79,6 +84,7 @@ describe.skipIf(!available)("local guide replay", () => {
     const attrs = async () => (await db.query(
       `select attribute, value from current_facts where subject_kind='venue' and subject_id=$1 and 'local_guide'=any(source_ids)`, [id],
     )).rows;
+    await ingestGuide(db, v.area, after);
     await publish(v.name);
     await ingestGuide(db, v.area, after);
     expect(await attrs()).toMatchObject([{ attribute: "entry_rules", value: { requiresGroup: true } }]);
@@ -108,7 +114,8 @@ describe.skipIf(!available)("local guide replay", () => {
       "Rosie's Bistro Italiano", "East Harbor Seafood Restaurant", "Whitebird Tavern", "Tuck'd Away Bar and Grill",
     ]);
     for (const row of restaurants.rows) {
-      expect(row.menu.length).toBeGreaterThan(0);
+      if (row.external_id === "node/12222666168") expect(row.menu).toBeNull();
+      else expect(row.menu.length).toBeGreaterThan(0);
       expect(row.hours).toContain(row.external_id === "node/6393154641" ? "22:30" : "23:");
     }
     const closures = async () => (await db.query<{
@@ -168,6 +175,29 @@ describe.skipIf(!available)("local guide replay", () => {
     expect(await state(growlers)).toEqual(open);
   });
 
+  it("resolves the station café and bar to separate map listings despite the shared phone", async () => {
+    const areaSlug = "bronxville";
+    await ingestOsmArea(db, {
+      areaSlug, fromFile: resolve(__dirname, "../../../fixtures/live/bronxville.json"),
+      clock: () => new Date("2026-09-30T12:00:00Z"),
+    });
+    await ingestGuide(db, areaSlug, new Date("2026-12-21T13:00:00Z"));
+    const { rows } = await db.query(
+      `select g.external_id as guide, o.external_id as pin, v.facts_doc->'opening_hours'->'value'->>'osm' as hours
+       from source_entities g join entity_links gl on gl.source_entity_id=g.id and gl.superseded_by is null
+       join venues v on v.id=gl.venue_id
+       join entity_links ol on ol.venue_id=v.id and ol.superseded_by is null
+       join source_entities o on o.id=ol.source_entity_id
+       where g.source_id='local_guide' and g.external_id in ('bxvl_coffeehouse', 'whistling_rail')
+         and o.source_id='osm' and o.external_id in ('node/12179109031', 'node/12179324756')
+       order by g.external_id`,
+    );
+    expect(rows).toEqual([
+      { guide: "bxvl_coffeehouse", pin: "node/12179109031", hours: expect.stringContaining("06:00-14:00") },
+      { guide: "whistling_rail", pin: "node/12179324756", hours: expect.stringContaining("17:30") },
+    ]);
+  }, 30_000);
+
   it("keeps neighbouring restaurants separate when they link to the same ordering platform", async () => {
     const area = await getArea(db, "yonkers");
     const guide = GUIDE.find((g) => g.key === "capis_pizza")!;
@@ -197,4 +227,23 @@ describe.skipIf(!available)("local guide replay", () => {
     expect(links.rows[0]).toMatchObject({ identity_url: null, card_url: guide.url });
     expect((await db.query("select canonical_name from venues where id = $1", [other.venueId])).rows[0].canonical_name).toBe("Pizza");
   });
+
+  it("retires only the old Palmer Avenue tenant when the new shop is reviewed", async () => {
+    const areaSlug = "bronxville";
+    await ingestOsmArea(db, {
+      areaSlug, fromFile: resolve(__dirname, "../../../fixtures/live/bronxville.json"),
+      clock: () => new Date("2026-09-30T12:00:00Z"),
+    });
+    const at = new Date("2026-12-21T17:00:00Z");
+    await ingestGuide(db, areaSlug, at);
+    const shops = async () => (await db.query(
+      `select canonical_name, publish_state from venues where canonical_name in
+       ('Full Moon Pizza', 'Bronxville Pizza Station', 'Dumpling + Noodle') order by canonical_name`,
+    )).rows;
+    expect(await shops()).toEqual([
+      { canonical_name: "Bronxville Pizza Station", publish_state: "eligible" },
+      { canonical_name: "Dumpling + Noodle", publish_state: "eligible" },
+      { canonical_name: "Full Moon Pizza", publish_state: "excluded" },
+    ]);
+  }, 30_000);
 });

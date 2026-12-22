@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationItem } from "@outrn/contracts";
-import { validateFactValue } from "@outrn/core";
+import { fromLocal, validateFactValue } from "@outrn/core";
 import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
 import { guideFacts } from "@outrn/ingest";
 import { GUIDE } from "../../ingest/src/guide-data.js";
@@ -9,19 +9,24 @@ import { toItem } from "../src/map/item.js";
 const now = new Date("2026-12-18T18:00:00Z");
 const timezone = "America/New_York";
 
-function venue(key: string) {
+function venue(key: string, asOf = now) {
   const v = GUIDE.find((entry) => entry.key === key)!;
+  // Exercise refreshed menus at lunch on the review date if the default fixture predates them.
+  if (asOf === now && v.reviewed) {
+    const reviewed = fromLocal(v.reviewed, 13 * 60, timezone);
+    if (reviewed > now) asOf = reviewed;
+  }
   const facts: Candidate["facts"] = {};
-  for (const f of guideFacts(v, key, "test", now)) {
+  for (const f of guideFacts(v, key, "test", asOf)) {
     facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
       validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
   }
-  return { id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
-    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate;
+  return { asOf, id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
+    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate & { asOf: Date };
 }
 
-function visit(c: Candidate, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
-  const ctx: RequestContext = { origin: c.point, now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
+function visit(c: Candidate & { asOf?: Date }, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
+  const ctx: RequestContext = { origin: c.point, now: c.asOf ?? now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
   const policy: CategoryPolicy = { category: c.category, minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
   const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
@@ -30,6 +35,17 @@ function visit(c: Candidate, budget: RequestContext["budget"], company: RequestC
 }
 
 describe("guide ideas under a per-person cap", () => {
+  it("steps up Fan’s pickup order only at each posted price", () => {
+    const fan = venue("fan_szechuan", new Date("2026-12-30T18:00:00Z"));
+    expect(visit(fan, 4.99).e.reasons).not.toContain("OUTING_IDEA");
+    expect(visit(fan, 5).text).toContain("from $5");
+    expect(visit(fan, 9.94).text).toContain("soup");
+    expect(visit(fan, 9.95).text).toContain("scallion pancake");
+    expect(visit(fan, 10.94, "friends").text).toContain("$9.95");
+    expect(visit(fan, 10.95, "alone").text).toContain("dan dan noodles");
+    expect(visit(fan, 10.95, "date").text).toContain("chili-garlic wontons");
+  });
+
   it("offers pool and crêpes to White Plains friends without assuming a table or late orders", () => {
     const pool = venue("hard_luck_white_plains");
     const crepes = venue("t_swirl_white_plains");
@@ -80,17 +96,38 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit(c, undefined, "alone").text).toContain("truffle");
   });
 
+  it("gives Bronxville diners a priced choice after Christmas without promising a table or holiday service", () => {
+    const meal = (day: number) => venue("dumpling_plus_noodle", new Date(`2026-12-${day}T18:00:00-05:00`));
+    for (const day of [26, 27, 28, 29, 30]) {
+      const c = meal(day);
+      const { item, text } = visit(c, 13.95, "alone");
+      expect(text).toContain("roast duck over rice");
+      expect(item.actions.phone).toBe("+1 914-779-0902");
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+      expect(visit(c, 13.94).text).toContain("pork soup dumplings");
+      expect(visit(c, 14.95, "date").text).toContain("$23.90");
+      expect(visit(c, 14.95, "alone").text).not.toContain("$23.90");
+    }
+    for (const day of [24, 25]) {
+      const c = meal(day);
+      const ctx: RequestContext = { origin: c.point, now: c.asOf, timezone, mode: "walk", windowMinutes: 150 };
+      expect(evaluateAll([c], ctx, new Map())[0]?.class).toBe("ineligible");
+    }
+    expect(meal(31).facts).toEqual({});
+  });
+
   it.each([
     ["ramen_ishida_ludlow", 10, "chāshū rice", "$19"],
     ["ramen_ishida_ludlow", 15, "ramen salad", "$19"],
-    ["fan_szechuan", 10, "spring rolls", "dan dan"],
+    ["fan_szechuan", 5.95, "mushroom hot and sour soup", "spring rolls"],
+    ["fan_szechuan", 10, "scallion pancake", "dan dan"],
     ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
     ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
     ["t_swirl_white_plains", 12.49, "Mini Banana Chocolate", "Lychee"],
     ["t_swirl_white_plains", 12.50, "Lychee Romantic", "Matcha"],
     ["dumpling_plus_noodle", 10, "pork soup dumplings", "roast duck"],
     ["dumpling_plus_noodle", 8, "mushroom", "pork soup dumplings"],
-    ["gelateria_sorella", 6, "gingersnap", "Fronnoli"],
+    ["gelateria_sorella", 6, "chocolate chip cookie", "Fronnoli"],
     ["nyce_gourmet", 10, "The Bronx", "chicken over rice"],
   ] as const)("keeps %s specific without promising an all-in meal price", (key, budget, alternative, regular) => {
     for (const company of ["date", "alone", "friends"] as const) {
@@ -105,16 +142,30 @@ describe("guide ideas under a per-person cap", () => {
 
   it.each([
     ["dumpling_plus_noodle", 7.95, 14.95, "roast duck"],
-    ["gelateria_sorella", 5.50, 8, "Fronnoli"],
+    ["gelateria_sorella", 4, 7, "Fronnoli"],
     ["nyce_gourmet", 7.99, 11.99, "chicken over rice"],
   ] as const)("withholds %s orders below the cheapest checked option", (key, lowest, regular, dish) => {
     const c = venue(key);
-    const low = visit(c, 5, "family");
+    const low = visit(c, lowest - 0.01, "family");
     expect(low.e.reasons).not.toContain("OUTING_IDEA");
     expect(low.e.unresolved).toContain("PRICE_UNKNOWN");
     expect(visit(c, lowest - 0.01).e.reasons).not.toContain("OUTING_IDEA");
     expect(visit(c, lowest).e.reasons).toContain("OUTING_IDEA");
     expect(visit(c, regular).text).toContain(dish);
+  });
+
+  it("uses Sorella’s own menu prices and skips the sold-out gingersnap at every tier", () => {
+    const shop = venue("gelateria_sorella");
+    for (const [cap, name, price] of [
+      [4, "rainbow cookie", "$4"], [4.99, "rainbow cookie", "$4"],
+      [5, "chocolate chip cookie", "$5"], [6.99, "chocolate chip cookie", "$5"],
+      [7, "Fronnoli", "$7"], [undefined, "Fronnoli", "$7"],
+    ] as const) {
+      const { item, text } = visit(shop, cap);
+      expect(text).toContain(name);
+      expect(text).toContain(price + " online before tax");
+      expect(JSON.stringify(item)).not.toMatch(/gingersnap|\$5\.50|\$8/i);
+    }
   });
 
   it("steps up Katz’s order only when each person can cover the posted menu price", () => {
@@ -242,6 +293,33 @@ describe("guide ideas under a per-person cap", () => {
     expect(walk(27, "10:00")).toBeNull();
   });
 
+  it("leaves time to paint at MADE without promising a table, a fixed price or a posted last entry", () => {
+    const studio = venue("made_art_studio_mamaroneck", new Date("2026-12-21T18:00:00Z"));
+    const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
+      kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
+    function walk(day: number, time: string, company: "date" | "family" = "date", budget = 40) {
+      const ctx: RequestContext = { origin: studio.point, now: new Date(`2026-12-${day}T${time}:00-05:00`),
+        timezone, mode: "walk", company, budget, windowMinutes: 120 };
+      const e = evaluateAll([studio], ctx, new Map([[studio.category, policy]]))[0]!;
+      return e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx));
+    }
+    expect(studio.facts.phone?.value).toEqual({ value: "+1 914-341-1922" });
+    expect(studio.facts.admission_status).toBeUndefined();
+    expect(studio.facts.last_entry_offset).toBeUndefined();
+    for (const day of [26, 27, 29, 30]) {
+      const item = walk(day, "16:20");
+      expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" },
+        timing: { arriveAt: `2026-12-${day}T21:30:00.000Z`, visit: { typicalMinutes: 90, isEstimate: true } } });
+      expect(item?.copy.sentence).toContain("Reserve");
+      expect(walk(day, "16:21")).toBeNull();
+    }
+    expect(walk(27, "13:30", "family")?.copy.sentence).toContain("nonpainters");
+    const capped = walk(27, "13:30", "family", 25);
+    expect(capped?.copy.sentence).toContain("Call for prices");
+    expect(capped?.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
+    for (const day of [24, 25, 28, 31]) expect(walk(day, "13:30")).toBeNull();
+  });
+
   it("fits a family walk into PLAY’s own hours even when the mall is open longer", () => {
     const play = venue("play_at_the_westchester");
     const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
@@ -260,6 +338,12 @@ describe("guide ideas under a per-person cap", () => {
     expect(visit?.copy.sentence).toContain("lighted tile table");
     expect(walk("20T17:15")?.timing.finishBy).toBe("2026-12-20T23:00:00.000Z");
     expect(walk("20T13:00", false)).toBeNull();
+    for (const day of [22, 23]) {
+      expect(walk(`${day}T09:00`)).toBeNull();
+      expect(walk(`${day}T10:00`)).toMatchObject({ status: "ready", timing: { closesAt: null } });
+      expect(walk(`${day}T20:10`)).toBeNull();
+    }
+    expect(walk("24T13:00")).toBeNull();
   });
 
   it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
@@ -399,7 +483,7 @@ describe("ICP Thursday admission", () => {
 });
 
 describe("a one-hour private simulator booking in White Plains", () => {
-  const at = new Date("2026-12-19T19:05:00-05:00");
+  const at = new Date("2026-12-26T19:05:00-05:00");
   const policy: CategoryPolicy = { category: "activity", minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "entertainment" };
   function play(company: RequestContext["company"], budget: RequestContext["budget"], c = venue("white_plains_golfcave")) {

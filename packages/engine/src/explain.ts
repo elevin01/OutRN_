@@ -1,4 +1,4 @@
-import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
+import { addMinutes, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf, isStreetArt } from "./destination.js";
 import { subtypeOf } from "./daypart.js";
 import { waitCeilingMinutes } from "./conditions.js";
@@ -8,8 +8,9 @@ import { ageLimitOf } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
-import { timeBeforeEvent } from "./visit.js";
+import { sessionForVisit, timeBeforeEvent } from "./visit.js";
 import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
+import type { AgeOrHeight } from "@outrn/core";
 
 /**
  * Explanations are rendered from reason codes and timing facts, never free text. A sentence
@@ -32,12 +33,14 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   NIGHT_ACCESS_UNCONFIRMED: "confirm park access after dark",
   HOURS_APPROXIMATE: "hours are approximate",
   ADMISSION_UNCONFIRMED: "admission not confirmed",
+  ADULT_BOOKER_REQUIRED: "an adult must book and attend. Check supervision rules for minors",
   ADMISSION_UNKNOWN: "walk-in status unknown",
   TOUR_ONLY: "by guided tour only",
   PRICE_UNKNOWN: "price unknown",
   LATE_ENTRY_UNCERTAIN: "may be past last entry",
   ACCESS_LIMITED: "limited accessibility",
   WAIT_MAY_NOT_FIT: "a wait could leave too little time",
+  BAR_AGE_UNCONFIRMED: "check the venue’s age policy before going",
   KIDS_UNCERTAIN: "a bar: check children are welcome",
   PROGRAMME_UNLISTED: "check what's on",
   RAIN_LIKELY: "rain likely",
@@ -142,34 +145,26 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
   const idea = e.candidate.facts.outing_tip?.value as {
     text?: string; solo?: string; date?: string; family?: string; friends?: string;
-    session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   } | undefined;
   let timingAdvice = "";
   if (has("OUTING_IDEA") && idea?.text) {
-    const session = idea.session;
-    const date = localClock(t.arrival, tz).date;
-    const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
-    // Leave time to enter and find the room. The regular visit remains the fallback.
-    const fitsTime = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    const session = sessionForVisit(e.candidate, t, tz, budget);
     const price = e.candidate.facts.price;
     const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
-    const extra = session?.extraPerPerson ?? 0;
-    const fits = fitsTime && (!extra || budget === undefined ||
-      (typeof budget === "number" && amount?.min !== undefined && amount.min + extra <= budget));
     // The budget is still per person. Price a pair only from an explicit
     // per-person rate, never a group price, inferred cost, or menu item.
     let pair = "";
     if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
         amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
-      const total = Math.round((amount.min + (fits ? extra : 0)) * 100) * 2;
+      const total = Math.round((amount.min + (session?.extra ?? 0)) * 100) * 2;
       const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
-      pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
+      pair = session?.extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
     const tailored = company && idea[company === "alone" ? "solo" : company];
     const suggestion = tailored || idea.text;
-    if (!fits) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
+    if (!session) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
     const walk = e.walkMinutes ? ` About ${e.walkMinutes} min on foot from your start. Driving time includes parking.` : "";
-    add("OUTING_IDEA", (fits ? session.text : suggestion + timingAdvice) + pair + walk);
+    add("OUTING_IDEA", (session?.text ?? suggestion + timingAdvice) + pair + walk);
   }
   if (has("EVENT_STARTS_SOON")) {
     const gap = timeBeforeEvent(e);
@@ -241,12 +236,18 @@ export function caveatNotes(e: Evaluation): Note[] {
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
   const entry = e.candidate.facts.entry_rules;
+  const alternative = entry?.evidenceClass === "published" && (entry.value as { ageOrHeight?: AgeOrHeight }).ageOrHeight;
   const needsAdult = entry?.evidenceClass === "published" && (entry.value as { requires21PlusGuest?: true }).requires21PlusGuest;
   const cutoff = e.timing?.ageCutoff;
+  const guardian = e.timing?.guardianAfter;
+  const ticket = (e.candidate.facts.admission?.value as { requirement?: string })?.requirement === "ticket";
   const own: Partial<Record<ReasonCode, string>> = {
+    ...(alternative ? { ADMISSION_UNCONFIRMED: `check that anyone under ${alternative.years} is at least ${alternative.inches} inches tall` } : {}),
     ...(needsAdult ? { ADMISSION_UNCONFIRMED: cutoff
       ? `one 21+ guest required, everyone must be 21+ from ${fmtTime(cutoff, e.candidate.timezone)}`
       : "check that your group includes a 21+ guest and confirm entry" } : {}),
+    ...(guardian && e.timing && e.timing.latestFinish > guardian.at ? { ADMISSION_UNCONFIRMED:
+      `anyone under ${guardian.underAge} needs a parent or legal guardian after ${fmtTime(guardian.at, e.candidate.timezone)}${ticket ? ". Check tickets" : ""}` } : {}),
     ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
@@ -367,7 +368,9 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const byDeadline = f.getTime() === t.deadline.getTime();
   const byAge = !byClose && t.ageCutoff?.getTime() === f.getTime();
   const forTripBack = !byAge && !byClose && byDeadline && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
-  const why = byAge ? ", when 21+ hours begin" : byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const ageReason = t.guardianAfter?.at.getTime() === f.getTime()
+    ? ", when a parent or legal guardian is required" : ", when 21+ hours begin";
+  const why = byAge ? ageReason : byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });

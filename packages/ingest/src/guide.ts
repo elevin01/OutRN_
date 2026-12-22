@@ -1,8 +1,10 @@
-import { contentHash, fromLocal, websiteUrl, type Category, type DestinationKind, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, contentHash, fromLocal, websiteUrl, type Category, type DestinationKind, type FactInput, type IdeaBudget, type GameRates, type LaneRates, type ReducedAdmission } from "@outrn/core";
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
+import type { RoomHourPeak } from "@outrn/core";
 import { finishRun, startRun } from "@outrn/sources";
+import type { YouthRate } from "@outrn/core";
 import { ingestEvents } from "./events.js";
 import { ownSiteUrl } from "./firstparty-job.js";
 import { applyGuideClosures } from "./guide-closures.js";
@@ -36,6 +38,8 @@ export interface GuideVenue {
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
+  /** Cheapest published project for a plan where each participant makes one. */
+  projectMinimum?: number;
   /** Local arrival weekdays for the idea only. Sunday = 0. */
   tipDays?: number[];
   solo?: string;
@@ -45,10 +49,12 @@ export interface GuideVenue {
   subtype?: string;
   wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
-  price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
+  price?: { free: true } | { unknown: true; gameRates: GameRates } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
-  } };
+  }; youthRate?: YouthRate };
   minimum?: number;
+  /** Cheapest published cost of doing the suggested outing alone, when group prices are unknown. */
+  soloMinimum?: number;
   /** Published cutoff for admission, in minutes before each day's closing. */
   lastEntryOffset?: number;
   /** Editorial time for a self-guided stop, distinct from a published session length. */
@@ -58,9 +64,14 @@ export interface GuideVenue {
   session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   /** Evening door rules can be stricter than afternoon family hours. */
   adultsFromHour?: number;
+  /** Earlier parent/guardian requirement before the 21+ cutoff. */
+  guardianAfter?: { underAge: number; hour: number; source: string };
   requires21PlusGuest?: true;
+  requiresAdultBooker?: true;
   familyOnly?: true;
   requiresGroup?: true;
+  /** A guardian must stay for participants between the published minimum age and 18. */
+  requiresAdultCompanion?: true;
   leadMinutes?: number;
 }
 
@@ -75,17 +86,22 @@ function guideWebsite(v: GuideVenue) {
 
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
 export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
+  if (v.guardianAfter && (!v.adultsFromHour || v.guardianAfter.hour >= v.adultsFromHour)) {
+    throw new Error("Expected a guardian rule before 21+ hours for " + v.key);
+  }
   const readAt = reviewedAt(v);
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
+  if (v.requiresAdultCompanion && !v.minAge) throw new Error("Missing participant age floor for " + v.key);
   const own = guideWebsite(v);
   const facts: FactInput[] = [];
   const add = (attribute: FactInput["attribute"], value: unknown, estimate = false) => {
     facts.push({
       subjectKind: "venue", subjectId: venueId, sourceRecord: v.key, sourceId: SOURCE,
       attribute, value, evidenceClass: estimate ? "estimate" : "published",
-      evidence: [v.url, ...(v.menu ? [v.menu.url] : []), ...(v.sources ?? [])].join(" "), fetchedAt: readAt,
+      evidence: [v.url, ...(v.menu ? [v.menu.url] : []), ...(v.sources ?? []),
+        ...(attribute === "entry_rules" && v.guardianAfter ? [v.guardianAfter.source] : [])].join(" "), fetchedAt: readAt,
       lineageGroup: own ? "firstparty:" + new URL(own).hostname : SOURCE, ingestionRunId: runId,
       validUntil: attribute === "entry_rules" ? null : until, confidence: estimate ? 0.6 : 0.8,
     });
@@ -102,10 +118,14 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
     add("menu_preview", { items: v.menu.items });
     add("links", { menu: v.menu.url });
   }
+  if (v.projectMinimum !== undefined) {
+    if (v.price || v.category !== "activity") throw new Error("Invalid project minimum for " + v.key);
+    add("price", { currency: "USD", basis: "per_person", unknown: true, projectMinimum: v.projectMinimum });
+  }
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);
   add("admission", { requirement: v.admission });
-  add("indoor_outdoor", { value: v.category === "park" || v.category === "viewpoint" ? "outdoor" : "indoor" });
+  add("indoor_outdoor", { value: ACTIVITY_OF_CATEGORY[v.category] === "outdoors" ? "outdoor" : "indoor" });
   add("outing_tip", {
     text: v.tip,
     ...(v.tipBudget && { budget: v.tipBudget }),
@@ -122,19 +142,25 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   add("business_status", { status: "operating" }, true);
   if (v.wheelchair) add("wheelchair", { value: v.wheelchair });
   if (v.subtype) add("subtype", { value: v.subtype });
-  const { familyOnly, requiresGroup, requires21PlusGuest, leadMinutes, adultsFromHour } = v;
-  if (familyOnly || requiresGroup || requires21PlusGuest || leadMinutes || adultsFromHour || v.minAge) {
+  const { familyOnly, requiresGroup, requires21PlusGuest, requiresAdultBooker, leadMinutes, adultsFromHour } = v;
+  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.minAge) {
     add("entry_rules", {
       reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
+      ...(v.requiresAdultCompanion && { requiresAdultCompanion: true }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
-      ...(requires21PlusGuest && { requires21PlusGuest }),
+      ...(requires21PlusGuest && { requires21PlusGuest }), ...(requiresAdultBooker && { requiresAdultBooker }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
+      ...(v.guardianAfter && { guardianAfter: { underAge: v.guardianAfter.underAge, hour: v.guardianAfter.hour } }),
     });
   }
   if (v.minAge !== undefined) add("age_limit", { minAge: v.minAge });
   if (v.minimum) add("min_useful_minutes", { minutes: v.minimum });
   if (v.lastEntryOffset !== undefined) add("last_entry_offset", { minutes: v.lastEntryOffset });
+  if (v.price && v.soloMinimum !== undefined) throw new Error("Conflicting price rules for " + v.key);
   if (v.price) add("price", { ...v.price, currency: "USD", basis: "per_person" });
+  else if (v.soloMinimum !== undefined) {
+    add("price", { currency: "USD", basis: "per_person", unknown: true, soloMinimum: v.soloMinimum });
+  }
   return facts;
 }
 
@@ -158,7 +184,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
           // A lapsed timetable is no evidence a group or age rule was lifted. Even on a
           // fresh database, guard an independently listed venue if its identity is unambiguous.
           // Never create a place, restore its hours, or apply a rule to a replacement tenant.
-          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.adultsFromHour || v.minAge)) continue;
+          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.requiresAdultBooker || v.adultsFromHour || v.minAge)) continue;
           const matches = await tx.query<{ id: string }>(
             `select v.id from venues v
               where v.publish_state = 'eligible' and v.name_key = $1

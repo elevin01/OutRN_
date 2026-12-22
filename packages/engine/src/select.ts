@@ -1,8 +1,8 @@
-import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, type IdeaBudget, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, fullRecreation, hasAgeDoubt, isLateNightHour, merit, quickMeal, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
-import { recreationKind } from "./destination.js";
+import { isStreetArt, recreationKind } from "./destination.js";
 import { isOutdoor } from "./forecast.js";
 import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
 import { candidateInterests, TASTE } from "./taste.js";
@@ -96,7 +96,7 @@ function activity(e: Evaluation): string {
 // the activity where we have a real idea and time to do it, so a second
 // bowling alley does not win a slot just because it is also a bar.
 function varietyKey(e: Evaluation): string {
-  const kind = e.class === "ready" && e.timing && fullRecreation(e.candidate, e.timing, e.reasons);
+  const kind = e.timing && fullRecreation(e.candidate, e.timing, e.reasons);
   return kind ? "play:" + kind : activity(e);
 }
 
@@ -107,6 +107,10 @@ function shortStop(e: Evaluation, ctx: RequestContext): boolean {
 }
 
 function incidental(e: Evaluation, ctx: RequestContext): boolean {
+  // A game that still needs confirmation can earn a place on merit. Don't
+  // give it a variety slot if getting there and back takes longer than playing.
+  if (e.class === "check_first" && e.timing && 2 * e.timing.travel.minutes > e.timing.visit.typicalMinutes &&
+      e.reasons.includes("OUTING_IDEA") && recreationKind(e.candidate)) return true;
   const c = e.candidate;
   if (c.kind === "occurrence" || likes(e) || ctx.budget === "free" || ctx.features?.includes("wifi")) return false;
   if (e.timing && quickMeal(c, e.timing, ctx)) return true;
@@ -122,6 +126,30 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 
 /** Options on the first page. */
 export const FIRST_PAGE = 3;
+
+// A dish with a known price is useful when the meal total still needs checking.
+// Trade only the leading unpriced restaurant for a comparable nearby order.
+// Keep the other first-page activities and every candidate available on paging.
+function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
+  const cap = ctx.budget;
+  const lead = ordered[0];
+  if (ctx.mood !== "food" || typeof cap !== "number" || !lead?.timing ||
+      lead.class !== "check_first" || lead.candidate.category !== "restaurant" ||
+      lead.candidate.kind !== "venue" || !lead.unresolved.includes("PRICE_UNKNOWN")) return;
+  const priced = (e: Evaluation) => {
+    const tip = e.candidate.facts.outing_tip;
+    const cost = (tip?.value as { budget?: { perPerson: number } } | undefined)?.budget?.perPerson;
+    return e.reasons.includes("OUTING_IDEA") && tip && !tip.conflict && cost !== undefined && cost <= cap;
+  };
+  if (priced(lead)) return;
+  const nearby = lead.timing.travel.minutes + 5;
+  const index = ordered.findIndex(e => e.candidate.kind === "venue" && e.candidate.category === "restaurant" &&
+    e.class === lead.class && standing(e) === standing(lead) && !viewed(e, ctx) && goodFit(e) &&
+    (e.scores.taste ?? 0.5) >= (lead.scores.taste ?? 0.5) && (!lead.tasteLead || e.tasteLead === lead.tasteLead) &&
+    e.timing && +e.timing.departAt === +ctx.now && e.timing.travel.minutes <= nearby &&
+    !e.reasons.includes("CLOSES_SOON") && e.unresolved.every(code => code === "PRICE_UNKNOWN") && priced(e));
+  if (index > 0) [ordered[0], ordered[index]] = [ordered[index]!, lead];
+}
 
 /**
  * Keep the leader and cover distinct favorites with the remaining slots.
@@ -213,6 +241,28 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
   const displaced = ordered[slot]!;
   ordered[slot] = pick!;
   ordered.splice(FIRST_PAGE, 0, displaced);
+}
+
+// On a short break keep a Ready lead, then show the person's favorite
+// alongside it if the only uncertainty is a price they can check.
+function featureCafeBreak(ordered: Evaluation[], ctx: RequestContext): void {
+  if (ctx.mood !== "relaxed" || typeof ctx.budget !== "number" || +deadlineOf(ctx) - +ctx.now > 90 * 60_000) return;
+  const [lead, second, pick] = ordered;
+  if (!lead || !second || !pick || lead.class !== "ready" || second.class !== "ready" ||
+      second.candidate.kind !== "venue" || lead.tasteLead || second.tasteLead) return;
+  const { timing, candidate, unresolved, reasons } = pick;
+  if (candidate.kind !== "venue" || pick.tasteLead !== "cafes" || !loved(pick) || !goodFit(pick) || viewed(pick, ctx) ||
+      pick.class !== "check_first" || unresolved.length !== 1 || unresolved[0] !== "PRICE_UNKNOWN" ||
+      !timing || +timing.departAt !== +ctx.now || 2 * timing.travel.minutes > timing.visit.typicalMinutes ||
+      reasons.includes("CLOSES_SOON") || !reasons.includes("OUTING_IDEA")) return;
+  const { outing_tip: tip, phone } = candidate.facts;
+  if (!tip || tip.conflict) return;
+  const cost = (tip.value as { budget?: IdeaBudget }).budget?.perPerson;
+  // For caps below $10 require a listed order. A phone number alone
+  // can help check the price, but cannot establish a budget match.
+  if (cost !== undefined ? cost <= ctx.budget : ctx.budget >= 10 && phone && !phone.conflict) {
+    [ordered[1], ordered[2]] = [pick, second];
+  }
 }
 
 /**
@@ -494,9 +544,28 @@ function unverifiedOffHours(e: Evaluation): boolean {
   return !!sun && (at < sun.rise || at >= sun.set);
 }
 
+// Match the intended audience independently of admission. A younger sibling
+// could still enjoy a kids’ program unless everyone is older than its range.
+function outsideAudience(e: Evaluation, ctx: RequestContext): boolean {
+  if (e.candidate.kind !== "occurrence") return false;
+  const audience = e.candidate.facts.audience;
+  if (audience?.evidenceClass !== "published" || audience.conflict) return false;
+  const { adults, maxAge, childProgram } = audience.value as {
+    adults?: boolean; maxAge?: number; childProgram?: { supervisionUnder?: number };
+  };
+  if (adults === true) return minorInParty(ctx);
+  // A family-friendly label alone doesn't require a child participant.
+  if (childProgram && !minorInParty(ctx)) return true;
+  if (ctx.youngestAge === undefined) return false;
+  if (ctx.company === "alone" && childProgram?.supervisionUnder !== undefined && ctx.youngestAge < childProgram.supervisionUnder) return true;
+  return maxAge !== undefined && ctx.youngestAge > maxAge;
+}
+
 /** Display order for all pages. Pages ("More options") are slices of this. */
 export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluation[] {
   const narrowed = Boolean(ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length);
+  const broad = !narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length;
+  const cultureMoodOnly = broad && ctx.mood === "culture" && !ctx.taste?.size;
   // Age warnings wait for the last pass, when we know whether the other record is shown.
   const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || hasAgeDoubt(e) || !unverifiedOffHours(e))).sort(compareEvaluations);
   const ordered: Evaluation[] = [];
@@ -593,6 +662,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // Every place a page can show (MAX_OFFSET + a page) is ordered this way; the rest follow in merit order.
     while (ordered.length < MAX_OFFSET + 3) {
       const recent = ordered.slice(-VARIETY.window);
+      // Let the first street-art stop carry the culture bonus. A second one
+      // can still win on its own merits, or fill an otherwise sparse page.
+      const artShown = cultureMoodOnly && ordered.length < FIRST_PAGE && recent.some((r) => isStreetArt(r.candidate));
       for (const r of recent) kinds(r);
       let best: Evaluation | null = null;
       let bestScore = Number.NEGATIVE_INFINITY;
@@ -601,7 +673,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
         const m = merit(e);
         if (m <= bestScore) break;
         if (!admissible(e, pass)) continue;
-        const score = m - repeatPenalty(e, kinds(e), recent, kindCache);
+        const repeatedArtBonus = artShown && isStreetArt(e.candidate)
+          ? Math.max(0, (e.scores.taste ?? 0.5) - 0.5) * TASTE.merit.taste : 0;
+        const score = m - repeatPenalty(e, kinds(e), recent, kindCache) - repeatedArtBonus;
         if (score > bestScore) {
           best = e;
           bestScore = score;
@@ -613,9 +687,11 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
   keepLovedOnFirstPage(ordered, ctx);
-  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
+  if (broad) {
     keepActivityOnFirstPage(ordered, ctx);
+    featureCafeBreak(ordered, ctx);
     roundOutPage(ordered, ctx);
+    preferPricedOrder(ordered, ctx);
     featureOutings(ordered, eligible, ctx, (show) => {
       const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
       if (host >= 0 || show.candidate.parentVenueId || usedVenues.has(show.candidate.venueId)) return host;
@@ -628,13 +704,19 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
       return nearby?.length === 1 && nearby[0]!.entry.candidate.kind === "venue" ? ordered.indexOf(nearby[0]!.entry) : -1;
     });
   }
-  // Keep the chosen mix, but lead with a trip that can start now when a
-  // walk-in event would otherwise send the visitor out much later.
+  // Preserve the first page, but give people a way to leave now. For venues,
+  // tolerate a short wait and don't replace a personal match with a generic
+  // stop. Keep the existing immediate-departure rule for timed events.
   const lead = ordered[0];
-  if (lead?.candidate.kind === "occurrence" && lead.timing && lead.timing.departAt > ctx.now) {
-    const ready = ordered.slice(0, 3).findIndex(e =>
-      e.class === "ready" && standing(e) === "ready" && !!e.timing && +e.timing.departAt === +ctx.now);
-    if (ready > 0) ordered.unshift(...ordered.splice(ready, 1));
+  if (lead?.timing && lead.timing.departAt > ctx.now) {
+    const event = lead.candidate.kind === "occurrence";
+    const longWait = +lead.timing.departAt - +ctx.now >= 20 * 60_000;
+    if (event || longWait) {
+      const ready = ordered.slice(0, FIRST_PAGE).findIndex(e =>
+        e.class === "ready" && standing(e) === "ready" && !!e.timing && +e.timing.departAt === +ctx.now &&
+        (event || (goodFit(e) && !viewed(e, ctx) && !kidsOnly(e, ctx) && (!lead.tasteLead || e.tasteLead === lead.tasteLead))));
+      if (ready > 0) ordered.unshift(...ordered.splice(ready, 1));
+    }
   }
   return ordered;
 }
@@ -650,7 +732,8 @@ export function selectShortlist(all: Evaluation[], ctx: RequestContext, opts: { 
   const size = opts.size ?? 3;
   const maxOffset = opts.maxOffset ?? MAX_OFFSET;
   const offset = Math.min(Math.max(0, Math.floor(opts.offset ?? 0)), maxOffset);
-  const ordered = orderForDisplay(all, ctx);
+  const relevant = all.filter((e) => !outsideAudience(e, ctx));
+  const ordered = orderForDisplay(relevant, ctx);
   const items = ordered.slice(offset, offset + size);
   const fewer = items.length < size && offset === 0;
   const next = offset + items.length;
@@ -663,7 +746,7 @@ export function selectShortlist(all: Evaluation[], ctx: RequestContext, opts: { 
     hasMore,
     nextOffset: hasMore ? next : null,
     fewerThanThree: fewer,
-    relaxations: fewer ? relaxations(all, ctx) : [],
+    relaxations: fewer ? relaxations(relevant, ctx) : [],
     engineVersion: ENGINE_VERSION,
     weightsVersion: WEIGHTS_VERSION,
   };

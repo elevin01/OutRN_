@@ -57,11 +57,38 @@ describe("the last reachable departure for a live event", () => {
     expect(Date.parse(card.timing.arriveAt) - +now).toBe((card.timing.travel.minutes + 20) * 60_000);
     boundary(event(), at(40));
   });
+  it("moves a long wait home and keeps both the original trip buffers and the exact expiry", () => {
+    for (const entryCutoff of [null, at(135), at(200)]) {
+      const show = event({ start: at(180), end: at(300), entryCutoff });
+      show.facts.entry_rules = published({ leadMinutes: 20 });
+      const card = boundary(show, entryCutoff ?? at(180), at(320));
+      const target = at(entryCutoff === null || entryCutoff > at(180) ? 150 : 105);
+      expect(card.timing.arriveAt).toBe(target.toISOString());
+      expect(Date.parse(card.timing.leaveAt)).toBe(+target - (card.timing.travel.minutes + 20) * 60_000);
+      expect(card.plan[0]).toMatchObject({ kind: "leave", at: card.timing.leaveAt });
+      expect(card.status).toBe("check_first");
+      expect(card.reasons.some(r => r.code === "EVENT_STARTS_SOON")).toBe(false);
+    }
+  });
   it("allows walk-in pop-ups until a full useful visit no longer fits", () => {
     boundary(event({}, true), at(130));
     boundary(event({}, true), at(60), at(90));
     boundary(event({ lateEntry: false }, true), at(40));
     boundary(event({ entryCutoff: at(50) }, true), at(50));
+  });
+  it("does not send a walk-in visitor to a meeting point after a group has left", () => {
+    const hike = "Hiking Club Series: John Muir Trail";
+    for (const title of [hike, "Ranger-led Hike", "Bird Walk", "Guided Nature Walk", "History Walking Tour"]) {
+      boundary(event({ title }, true), at(40));
+    }
+    boundary(event({ title: hike, entryCutoff: at(35) }, true), at(35));
+    boundary(event({ title: hike, lateEntry: true }, true), at(130));
+    for (const title of ["Self-guided Walking Tour", "Hiking Gear Swap", "Walk-in Clinic"]) {
+      boundary(event({ title }, true), at(130));
+    }
+    const trail = event({ title: "Bird Walk" }, true);
+    trail.facts.event_kind = published({ interests: ["outdoors"], selfPaced: true });
+    boundary(trail, at(130));
   });
   it("keeps source-permitted late entry and uses the estimated end if necessary", () => {
     const show = event({ lateEntry: true });

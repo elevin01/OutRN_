@@ -17,6 +17,28 @@ const date = { ...request, company: "date" };
 const reader = { ...empty, taste: setPick(EMPTY_TASTE, "books", "like") };
 
 describe("Scout ideas", () => {
+  it("never suggests ordering a drink to a family or a party with anyone under 21", () => {
+    const bar = {
+      ...park,
+      category: { id: "bar", label: "Bar" },
+      subtype: { id: "cocktail_bar", label: "Cocktail bar" },
+      interests: ["drinks"],
+      caveats: [],
+      reasons: [],
+    } as typeof park;
+    const drink = /house pick|seats at the bar/;
+    for (const query of [
+      { ...request, company: "family" },
+      { ...request, company: "family", youngestAge: 8 },
+      { ...request, company: "friends", youngestAge: 17 },
+      { ...request, company: "date", youngestAge: 19 },
+    ]) {
+      expect(scoutIdeas(bar, { ...empty, query }).join(" "), JSON.stringify(query)).not.toMatch(drink);
+    }
+    expect(scoutIdeas(bar, { ...empty, query: { ...request, company: "alone" } })[0]).toMatch(/house pick/);
+    expect(scoutIdeas(bar, { ...empty, query: date })[0]).toMatch(/seats at the bar/);
+  });
+
   it("avoids leading with the same idea across similar cards without reshuffling on return", () => {
     const items = ["A", "B", "C"].map((id) => ({ ...gallery, id, name: "Gallery " + id }));
     const page = { ...afternoon, items };
@@ -53,6 +75,33 @@ describe("Scout ideas", () => {
     expect(scoutIdeas(gallery, reader)[0]).toContain("opening line");
     expect(scoutIdeas(beach, reader)[0]).toContain("by the water");
     expect(scoutIdeas(park, reader)[0]).toContain(park.name);
+  });
+
+  it("gives street art and light displays their own prompts without changing scenic overlooks", () => {
+    const view = {
+      ...park,
+      category: { id: "viewpoint", label: "Viewpoint" },
+      subtype: null,
+      reasons: [],
+      interests: ["outdoors"],
+    };
+    const art = { ...view, subtype: { id: "public_art", label: "Public art" }, interests: ["art", "outdoors"] };
+    const lights = { ...view, subtype: { id: "holiday_lights", label: "Holiday lights" } };
+    const family = { ...empty, query: { ...request, company: "family" } };
+    expect(scoutIdeas(art, family)[0]).toContain("youngest");
+    expect(scoutIdeas(art, { ...empty, query: date })[0]).toContain("each other");
+    expect(scoutIdeas(art, reader)[0]).toContain("book");
+    expect(scoutIdeas(lights, family)[0]).toContain("lights");
+    const skip = { ...empty, taste: setPick(EMPTY_TASTE, "books", "skip"), saved: [bakery] };
+    expect(scoutIdeas(art, skip).join(" ")).not.toContain("book");
+    for (const item of [art, lights]) {
+      const prompts = scoutIdeas(item, { ...reader, saved: [bakery] });
+      expect(prompts.length).toBeGreaterThan(1);
+      expect(prompts.join(" ")).not.toMatch(/horizon|picnic|pinecone|nature bingo/i);
+    }
+    expect(scoutIdeas(view, empty).join(" ")).toContain("horizon");
+    const concert = { ...event, category: view.category, subtype: art.subtype, interests: ["live_music"] };
+    expect(scoutIdeas(concert, empty)).toEqual(scoutIdeas({ ...concert, subtype: null }, empty));
   });
 
   it("honors skips over mood and saves, and reflects a learned change immediately", () => {

@@ -1,10 +1,47 @@
 import type { GuideVenue } from "./guide.js";
 
+// Ridge Hill's property rules apply even when a tenant stays open later.
+export const RIDGE_HILL_EVENING = {
+  adultsFromHour: 22,
+  guardianAfter: { underAge: 17, hour: 21, source: "https://ridgehill.com/code-of-conduct/" },
+};
+
 const holidayHours = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown";
 
 // Published building hours bound a possible visit. A timed class or climbing
 // pass still needs a slot, so neither is represented as a walk-in or event.
 export const RECREATION_GUIDE: GuideVenue[] = [
+  {
+    key: "pingpod_les", area: "les", name: "PingPod Lower East Side", category: "activity", subtype: "table_tennis",
+    lat: 40.7162, lon: -73.99161, pin: "42 Allen St, OpenStreetMap node 2567561049",
+    address: "40 & 42 Allen St, New York, NY 10002", phone: "929-484-2129",
+    url: "https://pingpod.com/locations/les/",
+    sources: ["https://pingpod.com/pricing/", "https://pingpod.com/faq/", "https://pingpod.com/terms-of-service/",
+      "https://mapcarta.com/N2567561049"],
+    // Shared tables only. The 24-hour private room is a different booking.
+    hours: "Mo-Su 06:00-03:00" + holidayHours + ", 2026 Dec 26 00:00-03:00 unknown, 2027 Jan 02 00:00-03:00 unknown",
+    reviewed: "2026-12-19", through: "2027-01-10", admission: "reservation", requiresAdultBooker: true,
+    minimum: 30, typical: 30,
+    tip: "Book a half-hour ping-pong rally. Open Pod standard $30–48/hr per table. Register everyone. Use your phone to get in.",
+    friends: "Play doubles on a shared-room table. Standard $30–48/hr for up to four. Reserve online and register everyone.",
+    solo: "Practice serves for half an hour. Book an Open Pod table and check robot setup first. Paddles and balls included.",
+    family: "Book a table and register everyone. Bring one supervisor over 18 per four minors. Paddles and balls included.",
+  },
+  {
+    key: "block_golf_east_village", area: "les", name: "Block Golf East Village", category: "activity", subtype: "golf_simulator",
+    lat: 40.72659, lon: -73.98874, pin: "300 East 5th St, Manhattan CB3 address geocode, p. 6",
+    address: "300 E 5th St, New York, NY 10003", phone: "347-781-5085",
+    url: "https://block-golf.com/locations/east-village",
+    sources: ["https://block-golf.com/terms-of-service", "https://block-golf.com/locations",
+      "https://www.nyc.gov/assets/manhattancb3/downloads/sla/2023/02/questionnaires/11-300-East-5th-Street-Questionnaire.pdf#page=6"],
+    // A bay's starting rate cannot establish the price per player or the cost of a specific hour.
+    hours: "Mo-Su 00:00-24:00" + holidayHours,
+    reviewed: "2026-12-19", through: "2027-01-10", admission: "reservation", requiresAdultBooker: true,
+    suggestedMinimum: 60, typical: 60, price: { unknown: true, roomHour: 35, roomHourIsMinimum: true },
+    tip: "Compare swing replays with the clubs provided. Bays start at $35/hr. Reserve in the app and register every guest.",
+    friends: "Take turns aiming for the pin on TrackMan. Bays from $35/hr. Check the group rate and register everyone in the app.",
+    family: "Check the rules for minors before booking a simulator. Register everyone. Clubs included. Bays from $35/hr.",
+  },
   {
     key: "golfzon_scarsdale", area: "yonkers", name: "GOLFZON Social Scarsdale", category: "activity", subtype: "golf_simulator",
     lat: 40.9993, lon: -73.8163, pin: "Parscape simulator location on Central Park Avenue",
@@ -13,10 +50,13 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     sources: ["https://www.parscape.com/location/simulators/golfzonsocialscarsdalescarsdalenewyork"],
     hours: "Mo,We,Su 09:00-22:00, Tu,Th 09:00-23:00, Fr-Sa 09:00-24:00" + holidayHours,
     reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", suggestedMinimum: 60, typical: 60,
-    // Weekday daytime bays cost less. Neither hourly quote is a per-person price.
+    // Regular one-hour outing, excluding rental. The venue charges per bay, not per person.
+    price: { unknown: true, roomHour: 65, roomHourIsMinimum: true,
+      roomHourPeak: { amount: 79, fromHourByDay: [0, 16, 16, 16, 16, 16, 0] } },
+    date: "Trade shots for an hour. A bay is $65 before 4pm weekdays, $79 otherwise. Check space and club fees.",
     tip: "Replay your swing on the simulator. A bay is $65–79/hr for up to six. Call ahead for space and club rental fees.",
     friends: "Split a simulator bay for closest to the pin. $79/hr evenings or weekends for up to six. Check bays. Club rental extra.",
-    solo: "Compare two swings on video at the virtual range. $65–79/hr for a bay. Check availability and club rental fees.",
+    solo: "Compare swings on video. Bays cost $65/hr weekdays before 4pm, $79 otherwise. Check availability and club fees.",
   },
   {
     key: "pelham_manor_arcade", area: "yonkers", name: "Dave & Buster’s Pelham Manor", category: "arcade",
@@ -59,10 +99,12 @@ export const RECREATION_GUIDE: GuideVenue[] = [
       "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00" +
       holidayHours + ", 2026 Dec 26 00:00-01:00 unknown, 2027 Jan 02 00:00-01:00 unknown",
     reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", minimum: 60,
-    // The homepage and specials page disagree on per-lane vs per-person pricing.
+    // Even the senior and league rates cost $26 for a solo hour before shoes. The cheaper
+    // Saturday special requires at least two, and sources disagree on the split.
+    soloMinimum: 26,
     friends: "Four sharing an hour with shoes pay $21.25–22.50 each at regular cash rates. Call 914-969-5592 for lanes and specials.",
-    date: "One lane for an hour and two shoe rentals cost $69.50–74.50 cash. Card costs more. Check lanes at 914-969-5592.",
-    solo: "Call 914-969-5592 for an open lane. One hour with shoes costs $61.75–66.75 cash. Card costs more.",
+    date: "Regular cash rate for two is $69.50–74.50 with shoes for an hour. Ask 914-969-5592 about specials and card rates.",
+    solo: "Cash lanes $54–59/hr, $26 for seniors or Homefield league members. Shoes $7.75 extra. Call 914-969-5592 to check.",
     tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
   },
   {
@@ -74,6 +116,26 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00", through: "2026-12-23", admission: "walk_in",
     tip: "Play a race to three on McLean Ave, then switch to darts. Call 914-613-8322 for table rates, waits and door rules.",
     solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
+  },
+  {
+    key: "cafe_billiards_yonkers", area: "yonkers", name: "Cafe Billiards Club", category: "bar", subtype: "billiards",
+    lat: 40.953371, lon: -73.845434, pin: "610 Tuckahoe Rd, Yonkers parcel 5.-5530-720 (EPSG:2260, 672917 E, 772886 N)",
+    address: "610 Tuckahoe Rd, Yonkers, NY 10710", phone: "+1 914-779-6718",
+    url: "https://www.restaurantji.com/ny/yonkers/cafe-billiards-club-/",
+    sources: ["https://www.poolhalls.org/pool-hall/cafe-billiards-club-yonkers-ny/",
+      "https://findbilliards.com/New-York/Cafe-Billiards-Club-67521706478/",
+      "https://maps.roadtrippers.com/us/yonkers-ny/entertainment/cafe-billiards-club",
+      "https://www.yonkersny.gov/DocumentCenter/View/16023/2026-Tentative-Assessment-Roll-Section-1-part-2-PDF#page=2648"],
+    // Directories differ on Monday opening and weekend closing. Only use their overlap.
+    // Skip the overnight stretch after Christmas and leave walk-ins and per-player rates unconfirmed.
+    hours: "Su-Th 16:00-01:00, Fr-Sa 16:00-03:00" +
+      ", Mo 16:00-18:00 unknown, Sa-Su 02:00-03:00 unknown" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-03:00 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
+    tip: "Play a race to three in eight-ball. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    friends: "Team up for doubles and rotate partners each rack. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    date: "Take turns trying the same bank shot. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    solo: "Try to sink five balls in a row. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
   },
   {
     key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
@@ -98,7 +160,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     address: "73 Allen St, 2nd floor, New York, NY", phone: "+12127750010",
     hours: "Tu-Fr 13:00-21:00; Sa-Su 12:00-20:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
     through: "2027-01-17", admission: "reservation", minAge: 10, leadMinutes: 15,
-    price: { min: 45 }, minimum: 60, typical: 60,
+    price: { min: 45 }, minimum: 60, typical: 60, requiresAdultCompanion: true,
     tip: "Reserve a one-hour intro class before leaving. Arrive 15 min early. Ages 10+, with a parent or guardian present under 18.",
   },
   {
@@ -115,12 +177,17 @@ export const RECREATION_GUIDE: GuideVenue[] = [
   },
   {
     key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
+    ...RIDGE_HILL_EVENING,
     lat: 40.961833, lon: -73.856074, pin: "51 Market St, Yonkers. Yelp 4FXGePWYJJCkbwSPSD9m4g",
     url: "https://hapik.us/your-center/ridge-hill-yonkers-ny", phone: "315-690-3602",
-    sources: ["https://hapik.us/climbing-passes", "https://mininavigators.com/listing/hapik-yonkers/"],
-    hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00",
-    through: "2026-12-23", admission: "ticket", price: { min: 29.90 }, minimum: 110, typical: 110,
-    tip: "20 min prep + 90 min climbing. Waivers for all. Closed-toe shoes, 35–275 lb. Supervise kids. Nonclimbing guardians free.",
+    sources: ["https://hapik.us/climbing-passes", "https://hapik.us/products?center=ridge-hill-yonkers-ny"],
+    // Both schedules agree on weekends. No dated weekday vacation calendar or verified holiday slots.
+    hours: "Mo-Th 14:00-20:00; Fr 14:00-22:00; Sa 10:00-22:00; Su 10:00-20:00; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 28-31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-19", through: "2027-01-17", admission: "ticket",
+    price: { min: 23.90, max: 29.90 }, minimum: 110, typical: 110,
+    family: "Starter $29.90. Book a 110-min slot. Waivers, closed-toe shoes, 35–275 lb. Nonclimbing guardians supervise for free.",
+    tip: "Adult $23.90, Starter $29.90. Check 110-min slots every 20 min. Waivers, closed-toe shoes, 35–275 lb. Supervise kids.",
   },
   {
     key: "hard_luck_white_plains", area: "white_plains", name: "Hard Luck Pool Hall", category: "bar", subtype: "billiards",

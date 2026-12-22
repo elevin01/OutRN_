@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { validateFactValue } from "./fact-values.js";
 
 describe("fact value schemas", () => {
+  it("limits age discounts to a known lower price for one person", () => {
+    const price = { currency: "USD", basis: "per_person", min: 15, max: 15, youthRate: { under: 20, amount: 12 } };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { youthRate: { under: 20, amount: 15 } }, { youthRate: { under: 19.5, amount: 12 } },
+      { max: 16 }, { unknown: true }, { free: true }, { basis: "per_group" },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+
   it("requires a full week of per-player game rates with no competing quote", () => {
     const gameRates = Array(7).fill({ cents: 1798, change: { hour: 18, cents: 2298 } });
     const price = { currency: "USD", basis: "per_person", unknown: true, gameRates };
@@ -14,13 +23,33 @@ describe("fact value schemas", () => {
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
   });
 
+  it("requires a full week of local cutoffs and a higher peak floor", () => {
+    const peak = { amount: 79, fromHourByDay: [0, 16, 16, 16, 16, 16, 0] };
+    const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 65, roomHourIsMinimum: true, roomHourPeak: peak };
+    expect(validateFactValue("price", price)).toBeNull();
+    expect(validateFactValue("price", { ...price, roomHourIsMinimum: undefined })).not.toBeNull();
+    for (const invalid of [{ amount: 64 }, { amount: 79.01 }, { fromHourByDay: [16] }, { fromHourByDay: Array(7).fill(24) }]) {
+      expect(validateFactValue("price", { ...price, roomHourPeak: { ...peak, ...invalid } })).not.toBeNull();
+    }
+  });
+
   it("keeps room rentals separate from fixed prices and bowling rates", () => {
     const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
+    expect(validateFactValue("price", { ...price, roomHourIsMinimum: true })).toBeNull();
+    expect(validateFactValue("price", { ...price, roomHour: undefined, roomHourIsMinimum: true })).not.toBeNull();
     expect(validateFactValue("price", price)).toBeNull();
     for (const change of [
       { free: true }, { unknown: false }, { roomHour: 0 }, { roomHour: 75.01 }, { min: 5 }, { max: 75 },
       { basis: "per_group" }, { currency: "EUR" }, { lane: { halfHourByDay: Array(7).fill(30), shoes: 5 } },
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+
+  it("accepts a required additional purchase only on a base price without a known total", () => {
+    const base = { currency: "USD", min: 15, extraPurchaseRequired: true };
+    expect(validateFactValue("price", base)).toBeNull();
+    for (const conflict of [{ free: true }, { unknown: true }, { max: 15 }, { min: undefined }]) {
+      expect(validateFactValue("price", { ...base, ...conflict })).not.toBeNull();
+    }
   });
 
   it("only accepts a lower published admission within a single local day", () => {
@@ -32,6 +61,17 @@ describe("fact value schemas", () => {
       { reducedAdmission: { amount: 5, window: { ...window, endMin: 1500 } } },
       { reducedAdmission: { amount: 5, window: { ...window, endMin: 1000 } } },
     ]) expect(validateFactValue("price", { ...price, ...over })).not.toBeNull();
+  });
+
+  it("keeps adult programs distinct from children's audience ranges", () => {
+    expect(validateFactValue("audience", { adults: true })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, maxAge: 8 })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: 9 } })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: -1 } })).not.toBeNull();
+    expect(validateFactValue("audience", { childProgram: { supervisionUnder: 9 } })).not.toBeNull();
+    expect(validateFactValue("audience", { adults: true, childProgram: { supervisionUnder: 9 } })).not.toBeNull();
+    expect(validateFactValue("audience", { adults: true, kids: true })).not.toBeNull();
+    expect(validateFactValue("audience", { adults: true, maxAge: 8 })).not.toBeNull();
   });
 
   it("accept every shape the OSM, first-party and founder paths emit", () => {
@@ -104,5 +144,13 @@ describe("fact value schemas", () => {
       expect(validateFactValue("links", { menu }), menu).not.toBeNull();
     }
   });
-});
 
+  it("keeps a solo minimum separate from bookable or shared prices", () => {
+    const price = { currency: "USD", basis: "per_person", unknown: true, soloMinimum: 26 };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { min: 26 }, { unknown: false }, { free: true }, { soloMinimum: 0 },
+      { basis: "per_group" }, { roomHour: 26 }, { soloMinimum: 26.001 },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
+});

@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–19, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–20, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -15,6 +15,38 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     events.push({
       kinds: ["live_music"], ...listing, atBar: true, id: `gig:${key}:${date}:${open}`,
       start: start.toISOString(), end: end?.toISOString() ?? null,
+    });
+  }
+
+  if (area === undefined || area === "les") {
+    // Club Cumming, 505 E 6th St. LES capture, OpenStreetMap node 9147146733.
+    const place = { name: "Club Cumming", lat: 40.7253473, lon: -73.9834179 };
+    const calendar = "https://clubcummingnyc.com/schedule/";
+    const piano = "4zxtyly3np2gz2h-bzgmd-xy38j-c489k-gk4jr-e8tsl-rlkbb-2ymdy-8rrdn-cdkp5-pmr23-mknje-hxmkp-nxj6g-779yx-jyn3n";
+    for (const [date, suffix] of [["2026-12-21", ""], ["2026-12-28", "-mmmgj"]] as const) {
+      gig("mondays-in-the-club", date, 1290, 1439, {
+        place, url: calendar + piano + suffix, minAge: 21,
+        title: "Gather around the piano with Lance Horne and Hunter Canning",
+        tip: "No cover for Mondays in the Club. Check space around the piano and any drink minimum before heading over.",
+        evidence: "Dated venue page lists the hosts, no cover and 9:30–11:59 pm. Piano and 21+ policy at https://clubcummingnyc.com/burlesque",
+      });
+    }
+    // Dec 20 check. No cover is not a statement about the total cost.
+    const craft = "9m94bn44p4czydk-hb4cr-kn8x3-e4f3r-st7ks-9acnk-l2exx-xm5js-jcknf-p2jrc-pz8rj-4fk64-dbzew-p583y-y5j6a-";
+    for (const [date, suffix] of [["2026-12-22", "r62yt"], ["2026-12-29", "t5ezs"]] as const) {
+      gig("make-it", date, 1080, 1200, {
+        place, url: calendar + craft + suffix, minAge: 21, kinds: ["art"], lateEntry: false,
+        title: "Join Brini Maxwell for Make It craft night",
+        tip: "No cover, but there's a two-drink minimum. Check prices, space and what supplies to bring. Ages 21+.",
+        evidence: "Dated Club Cumming calendar, formerly Knit @ Nite, 6–8 pm. Age policy at https://clubcummingnyc.com/burlesque",
+      });
+    }
+    // Only the starting price is certain. The page does not confirm fees or remaining tiers.
+    gig("ruckus-nye", "2026-12-31", 1260, 1620, {
+      place, url: calendar + "ccnye27", minAge: 21, admission: "ticket", price: { min: 20, max: null, currency: "USD" },
+      title: "Hear The Ruckus play funk, then dance into the new year",
+      tip: "Doors at 8pm, funk at 9, dance party at 11:30. Check tickets and fees for the $20–30 general admission.",
+      evidence: "Club Cumming lists a 9pm show after doors, then a dance party. The event ends at 3am on Jan 1. Ages 21+.",
     });
   }
 
@@ -34,6 +66,9 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       ["2026-12-30", 1230, 1380, "Hear James Maddock play folk and Americana", "Catch the former Wood member in a small room."],
       ["2027-01-06", 1230, 1380, "Catch Greg Humphreys & Friends in the East Village", "The Dillon Fence frontman joins local musicians."],
       ["2027-01-07", 1230, 1380, "Hear Jay Sanford play songs spanning decades", "Look for “Sanford:” on the Thursday calendar."],
+      ["2027-01-12", 1230, 1380, "Hear the Bakersfield Breakers play instrumental surf rock", "Listen for vintage guitar covers alongside the trio’s originals."],
+      ["2027-01-13", 1200, 1380, "Catch The Brothers Yee with P.J. O’Connor and Billy Ryan", "The band changes up the songs for its monthly residency."],
+      ["2027-01-14", 1200, 1380, "Catch Muller and Kolker on a double bill", "Hear Mike Muller’s five-piece band and songwriter Kolker."],
     ] as const) {
       gig("11th-st", date, start, end, {
         place, url, title,
@@ -46,6 +81,43 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       price: { free: true },
       tip: "Two sets from 8:30pm. No cover. Call 212-982-3929 about age rules, seating and any drink minimum.",
       evidence: "The Dec 29 listing specifically states no cover for Tarantinos NYC. Contact details at https://11thstbar.com/",
+    });
+
+    // Checked Dec 21. Five Spot Jazz, 231 E 9th St, LES capture OSM node 13003153501.
+    // The doors open at 5:30pm. Both quartets play from 8 to 10pm.
+    const fiveSpot = { name: "Five Spot Jazz", lat: 40.7296107, lon: -73.9878145 };
+    for (const [date, title, listing] of [
+      ["2026-12-22", "Hear jazz violin with the Benjamin Sutin Quartet", "benjamin-sutin-quartet-at-five-spot-jazz-on-december-22"],
+      ["2026-12-23", "Catch vocalist Noa Havakook and her quartet", "noa-havakook-quartet-at-five-spot-jazz-on-december-23"],
+    ] as const) {
+      gig("five-spot", date, 1200, 1320, {
+        place: fiveSpot, title, url: "https://www.fivespotjazz.com/upcomingshows",
+        price: { min: 20, max: null, currency: "USD" }, lateEntry: false,
+        tip: "$20 music cover per person. Check Resy for seats and call 347-855-7768 about age rules and any food or drink minimum.",
+        evidence: "Venue lists the quartet and set times. Weeknight cover and phone at https://www.fivespotjazz.com/resv " +
+          "Dated listing: https://www.jazznearyou.com/nyc/events/" + listing,
+      });
+    }
+  }
+
+  if (area === undefined || area === "les") {
+    // LES capture, OpenStreetMap node 9128276521. Time the visit from the first song, excluding the
+    // half hour between doors and music. No separate tickets or late entry inferred.
+    const place = { name: "The Delancey", lat: 40.717912, lon: -73.9853522 };
+    const url = "https://thedelancey.com/live-music.html";
+    gig("delancey", "2026-12-23", 18 * 60, 23 * 60 + 30, {
+      place, url, title: "Hear Lindsay B. Davis open downstairs at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 5:30, music at 6pm. Paige Lipsey follows at 7. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/kevinv-chosen-brotherbrandon-mikenunziante-paigel-lindsaydavis-tickets-2005155888239",
+    });
+    gig("delancey", "2026-12-26", 16 * 60 + 30, 22 * 60 + 30, {
+      place, url, title: "Catch Joseph Sevier opening at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 4, music at 4:30. The Gilad Bloom Band follows at 5:30. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/charmiec-jaeedarapper-brownbuddha-setfire2thestage-giladb-josephs-tickets-2004773803413",
     });
   }
 
@@ -112,6 +184,17 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "white_plains") {
+    // Dec 21 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    gig("ron-blacks-trivia", "2026-12-22", 20 * 60, 21 * 60 + 30, {
+      place: { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 },
+      title: "Play team trivia with Paddy Tubz", kinds: ["games", "nightlife"],
+      url: "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials",
+      tip: "Go for the creative team name prize. Call 914-358-5811 to check fees, age rules and space.",
+      evidence: "Dec 22 trivia runs 8–9:30 pm. The venue lists a creative team name prize, no entry price or age policy. https://ronblacks.com/",
+    });
+  }
+
   if (area === undefined || area === "bronxville") {
     // OSM node 9349639203, 580 Gramatan Avenue, Fleetwood.
     const place = { name: "The Bayou", lat: 40.9261812, lon: -73.8357969 };
@@ -133,9 +216,38 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       tip: "Check fees and age rules on the $25 ticket. Call 914-668-2634 separately to reserve a table for dinner.",
       evidence: "The Bayou lists tickets, a special dinner menu and limited seating for its 8:30 pm New Year’s Eve party.",
     });
+    gig("bayou-karaoke", "2027-01-01", 21 * 60, null, {
+      place, title: "Sing karaoke or cheer on friends in Fleetwood", kinds: ["nightlife"],
+      url: base + "karaoke-night-at-the-bayo/",
+      tip: "Pick a song together. Call 914-668-2634 about sign-up, age rules and any cover at 580 Gramatan Ave.",
+      evidence: "Dec 20 check. The Bayou lists karaoke at 9 pm on January 1. No finish, age limit or cover stated.",
+    });
   }
 
   if (area === undefined || area === "white_plains") {
+    // Dec 20 check. Restaurant pin at 1128 North Street, Google Place ChIJIWRm_baWwokRmSiK-FBc-Cg.
+    // https://www.restaurantji.com/ny/white-plains/north-street-tavern-and-wood-fired-pizza-/map/
+    const tavern = { name: "North Street Tavern", lat: 41.0018391, lon: -73.7278158 };
+    for (const [date, slug, title] of [
+      ["2026-12-26", "srd4akaax5mdcnnfwdsbrxwezglmng", "Hear The Bookends play at North Street Tavern"],
+      ["2026-12-31", "nye-with-dirty-water-dogs", "Count down to midnight with Dirty Water Dogs"],
+      ["2027-01-08", "deep-cover-band", "Catch Deep Cover Band at North Street Tavern"],
+      ["2027-01-09", "dj-lady-tita-disco-classics-party-3", "Dance to disco classics with Lady Tita"],
+      ["2027-01-15", "dom-and-nick", "Hear the Dom and Nick Trio at North Street Tavern"],
+      ["2027-01-16", "streets-of-the-bronx-2", "Catch Streets of the Bronx in White Plains"],
+    ] as const) {
+      const nye = date === "2026-12-31";
+      const disco = date === "2027-01-09";
+      gig("north-street", date, nye ? 1260 : 1140, nye ? 1440 : 1320, {
+        place: tavern, title, url: "https://www.northstreettavern.com/live-music/" + slug,
+        kinds: [disco ? "nightlife" : "live_music"],
+        tip: disco
+          ? "DJ Lady Tita spins disco and classics after dinner. Call 914-437-7111 for age rules, seating and any cover or minimum."
+          : "Ask for a table near the music at 1128 North St. Call 914-437-7111 about seating, age rules and any cover or minimum.",
+        evidence: "The venue lists this three-hour set and recommends reservations. No published cover or age rule. https://www.northstreettavern.com/visit",
+      });
+    }
+
     // The room adjoining the Capitol Theatre, OSM relation 12045867, Port Chester.
     const place = { name: "Garcia’s at the Capitol Theatre", lat: 41.001681, lon: -73.6652268 };
     const tickets = "https://www.ticketmaster.com/";
@@ -159,16 +271,53 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
         evidence: "Garcia’s ticket page lists doors, show time and the ID requirement. No verified finish or price.",
       });
     }
+
+    // Dec 22 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    gig("ron-blacks-radio-bingo", "2026-12-24", 20 * 60, 22 * 60, {
+      place: { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 },
+      title: "Sing along and play Radio Bingo on Christmas Eve", kinds: ["games", "nightlife"],
+      price: { free: true }, lateEntry: false,
+      url: "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials",
+      tip: "Play for free at 181 Mamaroneck Ave. Call 914-358-5811 to confirm Christmas Eve hours, age rules and space.",
+      evidence: "The venue lists free-to-play Radio Bingo on Dec 24 from 8 to 10 pm. Phone at https://ronblacks.com/",
+    });
+
     for (const [day, artist, slug, id] of [
       ["09", "Bob Marley", "bob-marley", "1D006572A943393B"],
       ["30", "Grateful Dead", "grateful-dead", "1D006572A948393E"],
     ] as const) {
       gig(id, "2027-01-" + day, 720, 780, {
         place, title: `Dance to ${artist} songs at a live show for kids`,
-        forKids: true, minAge: 0, admission: "ticket",
+        forKids: true, minAge: 0, admission: "ticket", requiresAdultCompanion: true,
         url: `${tickets}the-music-of-${slug}-for-port-chester-new-york-01-${day}-2027/event/${id}`,
-        tip: "Aim for 11:30 doors. The band plays for an hour with movement games. Ages 1 and under free. Check other tickets.",
-        evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms one hour and free admission through age one. https://therockandrollplayhouse.com/faq",
+        tip: "Doors at 11:30. Kids need a parent or adult caregiver for the show. Ages 1 and under free. Check other tickets.",
+        evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms a one-hour show, free through age one, and a parent or adult caregiver required for children. https://therockandrollplayhouse.com/faq",
+      });
+    }
+  }
+  if (area === undefined || area === "les") {
+    // Checked Dec 21. 57 Grove Street, https://www.whereorg.com/arthurs-tavern-12032998
+    const place = { name: "Arthur’s Tavern", lat: 40.733218, lon: -74.003471 };
+    for (const [date, start, end, title, listing] of [
+      // Dec 22 check. Each set has its own dated listing, including both Monday starts.
+      ["2026-12-26", 1140, 1290, "Hear Axel Tosca mix Latin jazz and timba on piano",
+        "axel-tosca/?begin=19%3A00%3A00&date=2026-12-26&endtime=21%3A30%3A00&id=7077"],
+      ["2026-12-27", 930, 1080, "Catch guitarist Charlie Apicella & Iron City on Sunday afternoon",
+        "charlie-apicella-trio/?begin=15%3A30%3A00&date=2026-12-27&endtime=18%3A00%3A00&id=6935"],
+      ["2026-12-28", 1020, 1110, "Start the evening with the Anthony Bolden Trio on Grove Street",
+        "anthony-bolden-trio/?begin=17%3A00%3A00&date=2026-12-28&endtime=18%3A30%3A00&id=11448"],
+      ["2026-12-28", 1140, 1290, "Hear the Grove Street Stompers play traditional jazz",
+        "the-grove-street-stompers/?begin=19%3A00%3A00&date=2026-12-28&endtime=21%3A30%3A00&id=6924"],
+      ["2026-12-29", 1020, 1110, "Catch drummer Tomohiro Mori’s early set",
+        "tomohiro-mori/?begin=17%3A00%3A00&date=2026-12-29&endtime=18%3A30%3A00&id=9311"],
+      ["2026-12-30", 1140, 1290, "Hear Cuban singer Xiomara Laugart on Grove Street",
+        "xioamara-laugart/?begin=19%3A00%3A00&date=2026-12-30&endtime=21%3A30%3A00&id=7286"],
+    ] as const) {
+      gig("arthurs", date, start, end, {
+        place, title, url: "https://arthurstavern.nyc/events/" + listing,
+        price: { min: 15, max: null, currency: "USD" }, lateEntry: false,
+        tip: "No cover. $15 minimum per person per set. Cash only. Reserve on Resy or call 212-414-4314 to check seats and age rules.",
+        evidence: "Dated calendar lists start and end. Walk-ins welcome, seats unconfirmed. Per-set minimum at https://arthurstavern.nyc/ and cash-only policy at https://resy.com/cities/new-york-ny/venues/arthurs-tavern",
       });
     }
   }

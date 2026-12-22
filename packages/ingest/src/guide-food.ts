@@ -1,5 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
+const pistachioCrepe = "Pistachio Lovers crêpe with white chocolate ($13.49 on ChowNow before tax). Call 914-202-9558 for price and last orders.";
+
 export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "whitebird_tavern", area: "bronxville", name: "Whitebird Tavern", category: "restaurant",
@@ -14,7 +16,10 @@ export const FOOD_GUIDE: GuideVenue[] = [
     hours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
     kitchenHours: "Mo-Sa 15:00-23:30; Su off; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "unknown",
-    tip: "Ask about the crudo trio with tuna, yellowtail and salmon. Happy hour runs from 3 to 5 pm, Monday through Saturday.",
+    tipBudget: { perPerson: 28, alternatives: [{
+      perPerson: 12, text: "For a snack, ask for the blistered shishito peppers with lemon zest. $12 before tax and tip.",
+    }] },
+    tip: "Try the crudo trio with tuna, yellowtail and salmon. The dinner menu lists it at $28 before tax and tip.",
   },
   {
     key: "east_harbor_yonkers", area: "bronxville", name: "East Harbor Seafood Restaurant", category: "restaurant",
@@ -55,18 +60,16 @@ export const FOOD_GUIDE: GuideVenue[] = [
     address: "10 Palmer Avenue, Bronxville, NY 10708", phone: "+1 914-793-2000",
     url: "https://www.rosiesbronxville.com/", sources: ["https://www.opentable.com/r/rosies-bistro-italiano"],
     cuisines: ["italian"],
-    menu: { url: "https://www.rosiesbronxville.com/s/Rosies-Dinner-menu-WEB-wtcy.pdf", items: [
-      { name: "Baked clams", cents: 1595 }, { name: "Mela salad", cents: 1495 }, { name: "Short rib ravioli", cents: 2395 },
-    ] },
+    // The old dinner PDF no longer establishes current prices or lunch availability.
     // The restaurant lists noon opening. The closing times come from the dinner listing.
     hours: "Mo-Th 12:00-22:00; Fr-Sa 12:00-23:00; Su 12:00-21:00; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "unknown",
-    tip: "Dinner starts at 3 pm Monday through Saturday and noon on Sunday. Ask about the short rib ravioli and last seating.",
+    tip: "Ask about the pasta specials and prices. Mon–Sat lunch runs noon to 3 pm, then dinner. Sunday is dinner all day.",
   },
   {
     key: "lost_borough_yonkers", area: "yonkers", name: "Lost Borough Ice Cream", category: "dessert",
     lat: 40.93572, lon: -73.900784, pin: "Restaurant.voyage and Atly storefront pins at One Larkin Plaza",
-    address: "One Larkin Plaza, Yonkers, NY 10701",
+    address: "One Larkin Plaza, Yonkers, NY 10701", phone: "+1 914-810-4604",
     url: "https://lostboroughicecream.com/contact",
     sources: ["https://lostboroughicecream.com/menu", "https://restaurant.voyage/business/lost-borough-ice-cream-yonkers",
       "https://www.atly.com/location/LostBoroughIceCream"],
@@ -77,6 +80,40 @@ export const FOOD_GUIDE: GuideVenue[] = [
     date: "Pick a scoop for each other. Ask about Morir Soñando with orange and vanilla. Call 914-810-4604 for hours and prices.",
     friends: "Compare Blackout! and Bizcocho if both are in the case. Call 914-810-4604 for hours and prices.",
     family: "Let the kids pick a scoop to go or ask about seasonal hot chocolate. Call 914-810-4604 for hours and prices.",
+  },
+  {
+    key: "marios_white_plains", area: "white_plains", name: "Mario's Pizza & Restaurant", category: "restaurant", subtype: "counter_service",
+    lat: 41.0298099, lon: -73.7657192, pin: "White Plains capture, OpenStreetMap node 13744973880",
+    address: "118 Mamaroneck Avenue, White Plains, NY 10601", phone: "+1 914-761-7829", cuisines: ["pizza", "italian"],
+    url: "https://www.mariospizzawp.com/home", sources: ["https://www.openstreetmap.org/node/13744973880"],
+    menu: { url: "https://www.mariospizzawp.com/Menu/MenuPage", items: [
+      { name: "Regular slice", cents: 400 }, { name: "Sicilian slice", cents: 450 },
+    ] },
+    hours: "Mo-Su 11:00-23:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 8.50, alternatives: [{
+      perPerson: 4, text: "Ask for a regular slice at 118 Mamaroneck ($4 before tax on Mario’s menu). Check what’s hot first.",
+    }] },
+    tip: "Compare a regular slice with a Sicilian at 118 Mamaroneck ($8.50 before tax). Call to check what’s fresh.",
+    family: "Try a regular and a Sicilian slice ($8.50 for both before tax). Let the kids vote on the crust. Check what’s hot.",
+    date: "Split a Sicilian and a regular slice at 118 Mamaroneck ($8.50 together before tax). Check what’s fresh first.",
+  },
+  {
+    key: "pokemoto_white_plains", area: "white_plains", name: "Pokémoto", category: "restaurant", subtype: "counter_service",
+    lat: 41.0331985, lon: -73.764645, pin: "White Plains capture, OpenStreetMap node 8805934135",
+    address: "240 Main Street, White Plains, NY 10601", phone: "+1 914-821-2046", cuisines: ["poke"],
+    url: "https://www.pokemoto.com/locations",
+    sources: ["https://www.openstreetmap.org/node/8805934135", "https://www.restaurantji.com/ny/white-plains/pokemoto-white-plains-/",
+      "https://www.ubereats.com/store/pokemoto-white-plain/gxQrpDjhXf2yc1tgTIqtPw?diningMode=DELIVERY"],
+    // The chain lists 10pm. Local listings only support service until 9pm.
+    hours: "Mo-Su 11:00-22:00, Mo-Su 21:00-22:00 unknown; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 16.99, alternatives: [{
+      perPerson: 6.99, text: "Warm up with saimin, a Hawaiian noodle soup ($6.99 on Uber Eats before tax). Check the counter price.",
+    }, {
+      perPerson: 3.99, text: "Try Spam musubi, rice and Spam wrapped in seaweed ($3.99 on Uber Eats before tax). Check the counter price.",
+    }] },
+    tip: "Build a regular poké bowl at 240 Main ($16.99 on Uber Eats before tax). Check extras and the counter price.",
+    date: "Try a regular poké bowl and a poké burrito ($16.99 each on Uber Eats before tax). Check the counter price.",
   },
   {
     key: "t_swirl_white_plains", area: "white_plains", name: "T-swirl Crêpe", category: "dessert",
@@ -98,6 +135,24 @@ export const FOOD_GUIDE: GuideVenue[] = [
     friends: "Compare Lychee Romantic ($12.50) with Matcha Azuki Bean ($13.50) at 151 Mamaroneck. Prices before tax.",
   },
   {
+    key: "bronxville_pizza_station", area: "bronxville", name: "Bronxville Pizza Station", category: "restaurant", subtype: "counter_service",
+    lat: 40.941341, lon: -73.837551, pin: "Bronxville Overture capture 175d4a94-2bff-4e97-a470-9c4fa86bdcb7",
+    address: "26 Palmer Ave, Bronxville, NY 10708", phone: "+1 914-793-9224", cuisines: ["pizza", "italian"],
+    url: "https://bronxvillepizzastation.com/",
+    sources: ["https://storefront.slicelife.com/restaurants/ny/bronxville/10708/bronxville-pizza-station/menu"],
+    // The shop invites walk-ins. Slice stops taking orders half an hour before the posted close.
+    hours: "Mo-Su 10:00-23:00, Mo-Su 22:30-23:00 unknown; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 9.50, alternatives: [{
+      perPerson: 7, text: "Try a spinach pinwheel at 26 Palmer (Slice list price $7 before tax). Check the counter price and wait.",
+    }, {
+      perPerson: 1.75, text: "For a snack, ask about mini pepperoni rolls (Slice lists $1.75 before tax). Check the quantity and counter price.",
+    }] },
+    tip: "Ask for a Buffalo chicken roll at 26 Palmer (Slice list price $9.50 before tax). Check the counter price and wait.",
+    family: "Try a spinach and cheese roll (Slice list price $9.50 before tax). Ask what’s hot and check the counter price.",
+    date: "Swap bites of Buffalo chicken and spinach-cheese rolls (Slice lists $9.50 each before tax). Check the counter price.",
+  },
+  {
     key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
     lat: 40.935561, lon: -73.886514, pin: "Pizza Explorer map pin at 87 Yonkers Avenue",
     url: "https://www.ubereats.com/store/capis-pizza-corp/juwOCVWHQRK89OpMAm5_iA",
@@ -110,29 +165,38 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "fan_szechuan", area: "les", name: "Fan Szechuan", category: "restaurant",
     lat: 40.7190765, lon: -73.9881143, pin: "LES capture, OpenStreetMap node 13069249663",
-    url: "https://www.fanszechuan.com/",
-    sources: ["https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
+    address: "103 Essex St, New York, NY 10002", phone: "+1 212-252-8999",
+    url: "https://www.fanszechuanny.com/",
+    sources: ["https://www.fanszechuanny.com/contact-us", "https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
       "https://pos.chowbus.com/online-ordering/store/restaurant/15570",
       "https://www.openstreetmap.org/node/13069249663"],
-    hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
-    through: "2026-12-23", admission: "walk_in",
+    cuisines: ["chinese", "szechuan"],
+    // Keep the earlier district closing time. Pickup runs later. No holiday hours confirmed.
+    hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-22", through: "2026-12-30", admission: "unknown",
     tipBudget: { perPerson: 10.95, alternatives: [{
-      perPerson: 5.95, text: "Stop for a snack at 103 Essex. Ask about two vegetable spring rolls, listed online at $5.95 before tax.",
+      perPerson: 9.95, text: "Ask for a scallion pancake at 103 Essex. The pickup menu lists it at $9.95 before tax.",
+    }, {
+      perPerson: 5, text: "Warm up with mushroom hot and sour soup, listed from $5 for pickup before tax. Ask about size and price.",
     }] },
-    solo: "Order the dan dan noodles with minced pork (about $11). Stir from the bottom to coat them in chili sauce.",
-    tip: "Split dan dan noodles with minced pork and chili-garlic wontons at 103 Essex. About $21–22 before tax and tip.",
+    solo: "Try the dan dan noodles with minced pork ($10.95 for pickup before tax). Stir from the bottom to coat the noodles.",
+    tip: "Share dan dan noodles with minced pork and chili-garlic wontons. The pickup menu lists each at $10.95 before tax.",
   },
   {
     key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",
     lat: 40.9418385, lon: -73.8342424, pin: "Bronxville capture, OpenStreetMap node 14083494479",
     url: "https://gelateriasorella.com/",
-    sources: ["https://gelateriasorella.com/order", "https://www.openstreetmap.org/node/14083494479"],
+    sources: ["https://gelateriasorella.com/order", "https://toast.app/r/gelateria-sorella-5-pondfield-rd/order",
+      "https://www.openstreetmap.org/node/14083494479"],
+    // Dec 22. Toast lists Wednesday closed. Do not assume regular hours on Dec 23.
     hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-22:00; Su 12:00-21:00",
-    through: "2026-12-23", admission: "walk_in",
-    tipBudget: { perPerson: 8, alternatives: [{
-      perPerson: 5.50, text: "Ask for a gingersnap made with fresh ginger and molasses. Listed online at $5.50 before tax.",
+    through: "2026-12-22", admission: "walk_in",
+    tipBudget: { perPerson: 7, alternatives: [{
+      perPerson: 5, text: "Ask about the chocolate chip cookie with dark chocolate chunks at 5 Pondfield. $5 online before tax.",
+    }, {
+      perPerson: 4, text: "Ask about the rainbow cookie at 5 Pondfield. $4 online before tax.",
     }] },
-    tip: "At 5 Pondfield, try the Fronnoli, a cannoli shell filled with ricotta gelato and chocolate chips. $8 online before tax.",
+    tip: "At 5 Pondfield, ask about the Fronnoli, a cannoli shell filled with ricotta gelato and chocolate chips. $7 online before tax.",
   },
   {
     key: "whistling_rail", area: "bronxville", name: "Whistling Rail", category: "bar", subtype: "cocktail_bar",
@@ -188,12 +252,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "opus_lobby_lounge", area: "white_plains", name: "The Opus Lobby Lounge", category: "restaurant",
     lat: 41.0328349, lon: -73.7673733, pin: "White Plains capture, OpenStreetMap node 10135400964",
     url: "https://www.theopuswestchester.com/dining/the-lounge",
-    sources: ["https://artswestchester.org/gallery-exhibit/world-builders/"],
+    sources: ["https://www.marriott.com/en-us/hotels/nycap-the-opus-westchester-autograph-collection/dining/"],
     // The hotel now serves breakfast only in the lobby. Evening cocktails are upstairs at Bar XI.
     hours: "Mo-Fr 07:00-11:00; Sa-Su 07:00-13:00",
     through: "2026-12-23", admission: "unknown",
-    solo: "Take a slow breakfast in the hotel lobby. On weekends, check the gallery hours at Peckham before walking over.",
-    tip: "Make it a breakfast date in the hotel lobby. On weekends, walk to World Builders at Peckham Gallery after noon.",
+    family: "Play I Spy with the lobby décor over breakfast. Call 914-946-5500 about prices and seating for non-guests.",
+    tip: "Try a slow lobby breakfast at 3 Renaissance Square. Call 914-946-5500 about prices and seating for non-guests.",
   },
   {
     key: "bar_xi_white_plains", area: "white_plains", name: "Bar XI", category: "bar", subtype: "cocktail_bar",
@@ -208,17 +272,22 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "dumpling_plus_noodle", area: "bronxville", name: "Dumpling + Noodle", category: "restaurant",
     lat: 40.9413542, lon: -73.8375325, pin: "Bronxville capture, OpenStreetMap node 7938969559",
+    address: "26 Palmer Ave, Bronxville, NY 10708", phone: "+1 914-779-0902",
     url: "https://www.dumplingplusnoodle.com/menu",
     sources: ["https://www.dumplingplusnoodle.com/noodles-rice", "https://www.dumplingplusnoodle.com/about"],
-    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30",
-    through: "2026-12-23", admission: "reservation_available",
+    // Dec 21. Dining hours, not the shorter delivery window. No published Christmas schedule.
+    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "reservation_available",
     typical: 60,
     tipBudget: { perPerson: 14.95, alternatives: [{
+      perPerson: 13.95, text: "Try R10, roast duck over rice ($13.95 before tax and tip). Call ahead for a table.",
+    }, {
       perPerson: 8.95, text: "Try six steamed pork soup dumplings ($8.95 before tax and tip). Call ahead for a table.",
     }, {
       perPerson: 7.95, text: "Try six steamed mushroom and vegetable dumplings ($7.95 before tax and tip). Contains egg. Call ahead for a table.",
     }] },
     tip: "Warm up with the roast duck noodle soup ($14.95 before tax and tip). Call 914-779-0902 for a table.",
+    date: "Split roast duck noodle soup and six pork soup dumplings ($23.90 total before tax and tip). Call ahead for a table.",
   },
   {
     key: "jc_fogartys", area: "bronxville", name: "J.C. Fogarty's", category: "restaurant", subtype: "pub",
@@ -231,22 +300,41 @@ export const FOOD_GUIDE: GuideVenue[] = [
     tip: "Order the Irish lamb stew and shepherd's pie for the table. Swap a few bites and pick your favorite.",
   },
   {
+    key: "bxvl_coffeehouse", area: "bronxville", name: "BXVL Coffeehouse", category: "cafe",
+    lat: 40.9413415, lon: -73.8351171, pin: "Bronxville capture, OpenStreetMap node 12179109031",
+    address: "2 Station Plaza, Bronxville, NY 10708", phone: "+1 914-600-8139",
+    url: "https://www.bxvlcoffeehouse.com/about.html",
+    sources: ["https://www.bxvlcoffeehouse.com/cafemenu.html", "https://www.openstreetmap.org/node/12179109031"],
+    // South side of the station. Whistling Rail shares the phone, but not the room or hours.
+    hours: "Mo-Fr 06:00-14:00; Sa 08:00-14:00; Su off; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-10", admission: "walk_in",
+    solo: "Look for the original waiting-room benches on the station’s south side. Ask about overnight oats and a chai.",
+    date: "Try a matcha and a chai at the station. Pick a dream train trip together by the old waiting-room benches.",
+    family: "Find the old station benches together. Let the kids pick a fruit topping to ask for on a yogurt parfait.",
+    tip: "Meet on the south side of Bronxville station. Ask about fresh scones and spot the original waiting-room benches.",
+  },
+  {
     key: "slave_to_the_grind", area: "bronxville", name: "Slave To the Grind", category: "cafe",
     lat: 40.9407569, lon: -73.8337657, pin: "Bronxville capture, OpenStreetMap node 7938966034",
     url: "https://www.slavetothegrindcoffeehouse.com/",
     sources: ["https://www.slavetothegrindcoffeehouse.com/contact-us"],
-    // The homepage lists an extra evening hour. Use only the hours both pages agree on.
-    hours: "Mo-Th 06:30-19:00; Fr-Sa 06:30-20:00; Su 07:00-20:00",
-    through: "2026-12-23", admission: "walk_in",
-    tip: "Try a frozen blended coffee or warm up with a chai. Take a pastry for a walk down Pondfield Road.",
+    address: "58 Pondfield Road, Bronxville, NY 10708", phone: "+1 914-961-7777",
+    // The contact page closes an hour earlier. The shop asks visitors to call on holidays.
+    hours: "Mo-Th 06:30-19:00; Fr-Sa 06:30-20:00; Su 07:00-20:00; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-10", admission: "walk_in",
+    solo: "Warm up with a chai at 58 Pondfield. Ask which beans are in the brew today.",
+    tip: "Try a frozen blended coffee or warm up with a chai. Compare your picks at 58 Pondfield Road.",
   },
   {
     key: "nyce_gourmet", area: "yonkers", name: "NYCE Gourmet Deli", category: "restaurant", subtype: "counter_service",
     lat: 40.939225, lon: -73.888563, pin: "196 Ashburton Avenue, Yonkers",
+    address: "196 Ashburton Avenue, Yonkers, NY 10701", phone: "+1 914-410-4014",
     url: "https://www.ubereats.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
     sources: ["https://postmates.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
       "https://www.google.com/maps/search/?api=1&query=40.939225,-73.888563&query_place_id=ChIJAZS67rvtwokRdGikECssTU0"],
-    hours: "Mo-Su 06:00-24:00", through: "2026-12-23", admission: "walk_in",
+    // Rechecked store and pickup listings. Neither is a guarantee of grill service.
+    hours: "Mo-Su 06:00-24:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
     tipBudget: { perPerson: 11.99, alternatives: [{
       perPerson: 7.99, text: "Try The Bronx, a mango, kiwi, strawberry and banana smoothie ($7.99 on Uber Eats before tax). Check the counter price.",
     }] },
@@ -257,15 +345,42 @@ export const FOOD_GUIDE: GuideVenue[] = [
     lat: 40.953369, lon: -73.8577572, pin: "328 Tuckahoe Rd, Yonkers. Corner directions, Google ChIJ8YpxRgDtwokR7hhTmoEvNCE",
     address: "328 Tuckahoe Rd, Yonkers, NY 10710", phone: "+1 914-202-9558",
     url: "https://chocolatehouseus.com/",
-    sources: ["https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
+    sources: ["https://direct.chownow.com/order/29911/locations/61552",
+      "https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
       "https://www.google.com/maps/search/?api=1&query=40.953369,-73.8577572&query_place_id=ChIJ8YpxRgDtwokR7hhTmoEvNCE"],
-    // Dec 19. Yonkers branch hours only. No posted last order or in-store prices.
+    // Dec 21. Yonkers branch hours only. No posted last order or in-store prices.
     // Friday service normally spills into Saturday. Don't assume that on Christmas night.
     hours: "Mo-Th 13:00-24:00, Fr-Sa 13:00-01:00, Su 12:00-24:00" +
       ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-01:00 unknown",
-    through: "2026-12-30", admission: "unknown",
-    family: "Split a strawberry banana Nutella crêpe. Vote on which fruit goes best. Call 914-202-9558 for price and last orders.",
-    date: "Share a Dubai crêpe with kunafa and pistachio butter. Call 914-202-9558 for price and last orders.",
-    tip: "Try the Pistachio Lovers crêpe with banana and white chocolate. Call 914-202-9558 for price and last orders.",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
+    // Dec 21 Yonkers pickup menu. Budget for the entire order even when sharing.
+    tipBudget: { perPerson: 15.99, alternatives: [
+      { perPerson: 13.49, text: pistachioCrepe },
+      { perPerson: 11.99, text: "Try a strawberry banana Nutella crêpe ($11.99 on ChowNow before tax). Check counter price and last orders." },
+      { perPerson: 5.99, text: "Try five chocolate-dipped marshmallows ($5.99 on ChowNow before tax). Check counter price and last orders." },
+      { perPerson: 4.29, text: "Pick one scoop of ice cream ($4.29 on ChowNow before tax). Call to check flavors, counter price and last orders." },
+    ] },
+    family: "Split a strawberry banana Nutella crêpe ($11.99 on ChowNow before tax). Vote for a fruit. Call 914-202-9558 for last orders.",
+    date: "Share a Dubai crêpe with kunafa ($15.99 on ChowNow before tax). Call 914-202-9558 for price and last orders.",
+    tip: pistachioCrepe,
+  },
+  {
+    key: "lezamas_yonkers", area: "yonkers", name: "Lezama’s Pizza", category: "restaurant", subtype: "counter_service",
+    lat: 40.9182793, lon: -73.896328, pin: "Pizza Explorer directions to 444 S Broadway",
+    address: "444 S Broadway, Yonkers, NY 10705", phone: "+1 914-613-8484", cuisines: ["pizza"],
+    url: "https://www.orderlezamaspizza.com/",
+    sources: ["https://pizzaexplorer.com/us/ny/yonkers/lezamas-pizza", "https://www.restaurantji.com/ny/yonkers/i-love-ny-pizza-/",
+      "https://storefront.slicelife.com/restaurants/ny/yonkers/10705/i-love-ny-pizza-yonkers/menu",
+      "https://coverage-4c508839aa035b2155201abe24dfe349.web.ordersave.com/"],
+    // Both directories list longer store hours. Only suggest visits within the shorter Slice order window.
+    hours: "Su-Th 11:00-22:00; Fr-Sa 11:00-23:00, Mo-Su 11:00-12:00 unknown, Su-Th 21:15-22:00 unknown" +
+      ", Fr-Sa 21:15-23:00 unknown, 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 6, alternatives: [{
+      perPerson: 4, text: "Try a Jamaican beef patty ($4 on Slice before tax). Call to check the counter price and what’s still hot.",
+    }, {
+      perPerson: 2, text: "Ask about garlic knots ($2 on Slice before tax). Call to check the quantity, counter price and last order.",
+    }] },
+    tip: "Ask which gourmet slice just came out ($6 on Slice before tax). Call to check the counter price and last order.",
   },
 ];

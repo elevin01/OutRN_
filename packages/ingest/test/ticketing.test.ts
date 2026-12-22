@@ -171,6 +171,60 @@ describe.skipIf(!available)("ticketed events", () => {
     expect((await occurrence("seatgeek:sg-4"))!.status).toBe("scheduled");
   });
 
+  const read = (source: TicketingCapture["source"], events: TicketedEvent[], fetchedAt = NOW.toISOString()) =>
+    ingestTicketedEvents(db, { source, areaSlug: "les", now: NOW, fromFile: capture(source, events, { complete: false, fetchedAt }) });
+
+  it("keeps a cancellation even when the other feed lists that show and a later set", async () => {
+    const show = event({ id: "early", title: "Twin Guitars" });
+    const later = { ...show, id: "late", start: "2026-10-03T23:15:00.000Z" };
+    await read("seatgeek", [show, later]);
+    const result = await read("ticketmaster", [show, { ...show, status: "cancelled" }]);
+    expect(result.written).toBe(1);
+    expect(await occurrence("ticketmaster:early")).toMatchObject({ status: "cancelled" });
+    // A cancellation without an age leaves the other feed's nearby sets alone.
+    expect(await occurrence("seatgeek:early")).toMatchObject({ status: "scheduled" });
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "scheduled" });
+    // A 21+ listing keeps its age rule after cancellation: age-less copies give way.
+    await read("ticketmaster", [{ ...show, status: "cancelled", adultsOnly: true }]);
+    expect(await occurrence("seatgeek:early")).toMatchObject({ status: "withdrawn" });
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "withdrawn" });
+    await read("seatgeek", [later]);
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "withdrawn" });
+    // Nor can a new age-less ID bypass the cancelled listing's published age rule.
+    await read("seatgeek", [{ ...later, id: "later-still", start: "2026-10-03T23:20:00.000Z" }]);
+    expect(await occurrence("seatgeek:later-still")).toBeUndefined();
+  });
+
+  it("lets a later set through and retires only a corrected ID without reopening a 21+ show to minors", async () => {
+    const show = event({ id: "trio", title: "Uptown Trio" });
+    const other = event({ id: "second", title: "Second Stage", status: "cancelled" });
+    await read("seatgeek", [{ ...show, status: "cancelled" }, other]);
+    const later = { ...show, id: "encore", start: "2026-10-03T23:15:00.000Z" };
+    const result = await read("ticketmaster", [{ ...show, adultsOnly: true }, later]);
+    expect(result.written).toBe(2);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [{ ...show, start: later.start }]);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [show], new Date(+NOW - 60_000).toISOString());
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "cancelled" });
+    await read("seatgeek", [show]);
+    expect(await occurrence("seatgeek:trio")).toMatchObject({ status: "withdrawn" });
+    expect(await occurrence("seatgeek:second")).toMatchObject({ status: "cancelled" });
+    expect(await occurrence("ticketmaster:trio")).toMatchObject({ status: "scheduled" });
+    expect(await occurrence("ticketmaster:encore")).toMatchObject({ status: "scheduled" });
+  });
+
+  it("keeps an adult limit when overlapping pages cancel the same event ID without repeating the age", async () => {
+    const show = event({ id: "page-overlap", title: "Night Owls Comedy", kinds: ["comedy"] });
+    const nearby = { ...show, id: "doors-copy", start: "2026-10-03T22:45:00.000Z" };
+    await read("seatgeek", [nearby]);
+    await read("ticketmaster", [{ ...show, adultsOnly: true }, { ...show, status: "cancelled" }]);
+    expect(await occurrence("ticketmaster:page-overlap")).toMatchObject({ status: "cancelled" });
+    expect(await occurrence("seatgeek:doors-copy")).toMatchObject({ status: "withdrawn" });
+    await read("seatgeek", [{ ...nearby, id: "new-doors-copy" }]);
+    expect(await occurrence("seatgeek:new-doors-copy")).toBeUndefined();
+  });
+
   it("a live read with a record it could not read is not the area's whole listing: it withdraws nothing", async () => {
     const KEYS = { TICKETMASTER_API_KEY: "k", SEATGEEK_CLIENT_ID: "k" };
     const tmOk = { id: "tm-live", name: "Hamlet", dates: { start: { dateTime: "2026-10-04T23:00:00Z" } }, _embedded: { venues: [{ name: "Delancey Playhouse", location: { latitude: "40.71405", longitude: "-73.97738" } }] } };
@@ -195,10 +249,20 @@ describe.skipIf(!available)("ticketed events", () => {
     }
     expect((await occurrence("ticketmaster:tm-live"))!.status).toBe("scheduled");
     expect((await occurrence("seatgeek:991"))!.status).toBe("scheduled");
+    // These were first seen beside malformed rows. Neither partial page is
+    // authoritative about absences, but both events must be tracked.
+    expect((await occurrence("ticketmaster:tm-other"))!.status).toBe("scheduled");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("scheduled");
+    pages.next = [{ _embedded: { events: [tmOk] }, page: { number: 0, totalPages: 1 } }];
+    await ingestTicketedEvents(db, { source: "ticketmaster", areaSlug: "les", now: NOW, env: KEYS });
+    expect((await occurrence("ticketmaster:tm-other"))!.status).toBe("withdrawn");
+    expect((await occurrence("ticketmaster:tm-live"))!.status).toBe("scheduled");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("scheduled");
     // A genuinely empty answer still reconciles.
     pages.next = [{ events: [], meta: { total: 0 } }];
     expect((await ingestTicketedEvents(db, { source: "seatgeek", areaSlug: "les", now: NOW, env: KEYS })).withdrawn).toBeGreaterThanOrEqual(1);
     expect((await occurrence("seatgeek:991"))!.status).toBe("withdrawn");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("withdrawn");
   });
 
   it("refuses to run while the source is switched off, or live without its key", async () => {

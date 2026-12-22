@@ -51,6 +51,9 @@ describe("physical participation for the Active mood", () => {
     for (const name of ["Skate on Cross County’s pop-up synthetic rink", "Join a public ice skating session", "New Year’s Day hike", "Drop-in pickleball", "Yoga in the park"]) {
       expect(event(name), name).toBe(true);
     }
+    expect(event("Winter garden walk", ["outdoors"])).toBe(true);
+    expect(event("Garden walk photography exhibition", ["outdoors"])).toBe(false);
+    expect(event("Garden lights", ["outdoors", "festivals"])).toBe(false);
     expect(event("Adult beginner clinic", ["sports"])).toBe(true);
     for (const name of ["Watch the skating exhibition", "Basketball finals", "Tabletop night", "Hockey vs. the Rangers", "Holiday lights", "Film screening about hiking"]) {
       expect(event(name, ["sports"]), name).toBe(false);

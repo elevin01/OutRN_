@@ -46,6 +46,20 @@ describe("dated local programs", () => {
     expect(gigs[0]!.minAge).toBeUndefined();
   });
 
+  it("keeps the two New Rochelle jazz brunches timed and avoids promising free meals or tables", () => {
+    const brunches = guideEvents(now, "bronxville").filter((e) => e.id.startsWith("show:alvin-jazz:"));
+    expect(brunches.map((e) => e.title)).toEqual([expect.stringContaining("Charles Carrington"), expect.stringContaining("Lawrence Lamkin")]);
+    expect(brunches).toMatchObject(["20", "27"].map((day) => ({
+      start: `2026-12-${day}T17:30:00.000Z`, end: `2026-12-${day}T20:30:00.000Z`,
+      place: { name: "Alvin & Friends" }, kinds: ["live_music"], lateEntry: false,
+    })));
+    for (const e of brunches) {
+      expect(e.price).toBeUndefined();
+      expect(e.admission).toBeUndefined();
+      expect(e.tip).toContain("914-654-6549");
+    }
+  });
+
   it("uses the actual capture radius for each local calendar", () => {
     const centers = [
       { area: "white_plains", lat: 41.034, lon: -73.764, radius_m: 3000, travel_mode: "drive" },
@@ -101,7 +115,7 @@ describe("dated local programs", () => {
   it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
     const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
     expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
-      end: "2026-12-20T17:00:00.000Z", forKids: true, admission: "ticket",
+      end: "2026-12-20T17:00:00.000Z", forKids: true, audienceMaxAge: 6, admission: "ticket",
     });
     expect(sky.some((e) => e.start >= "2026-12-26" && e.start < "2027-01-09")).toBe(false);
   });
@@ -158,7 +172,7 @@ describe("dated local programs", () => {
 
   it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
-    expect(sets).toHaveLength(11);
+    expect(sets).toHaveLength(14);
     expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
     for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
     expect(sets.filter((e) => e.price)).toMatchObject([{
@@ -208,12 +222,15 @@ describe("dated local programs", () => {
     }
   });
 
-  it("keeps the three year-end songwriter sets on their published New York evenings without assuming admission", () => {
+  it("keeps the December and January sets on their published New York evenings without assuming admission", () => {
     const sets = guideEvents(new Date("2026-12-30T05:00:00Z"), "les").filter((e) => e.id.startsWith("gig:11th-st:"));
     expect(sets).toMatchObject([
       { title: expect.stringContaining("James Maddock"), start: "2026-12-31T01:30:00.000Z", end: "2026-12-31T04:00:00.000Z" },
       { title: expect.stringContaining("Greg Humphreys"), start: "2027-01-07T01:30:00.000Z", end: "2027-01-07T04:00:00.000Z" },
       { title: expect.stringContaining("Jay Sanford"), start: "2027-01-08T01:30:00.000Z", end: "2027-01-08T04:00:00.000Z" },
+      { title: expect.stringContaining("Bakersfield Breakers"), start: "2027-01-13T01:30:00.000Z", end: "2027-01-13T04:00:00.000Z" },
+      { title: expect.stringContaining("Brothers Yee"), start: "2027-01-14T01:00:00.000Z", end: "2027-01-14T04:00:00.000Z" },
+      { title: expect.stringContaining("Muller and Kolker"), start: "2027-01-15T01:00:00.000Z", end: "2027-01-15T04:00:00.000Z" },
     ]);
     for (const set of sets) {
       expect(set.kinds).toEqual(["live_music"]);

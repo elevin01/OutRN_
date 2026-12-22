@@ -1,8 +1,9 @@
-import { contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
+import { ageOrHeight, contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
 import { assertSourceAllowed, audit, getArea, loadParkingRule, withTx, type Db, type Queryable } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { eventSiteFor, matchKey } from "@outrn/identity";
 import { finishRun, startRun } from "@outrn/sources";
+import { youthRate } from "@outrn/core";
 import { z } from "zod";
 import { resolveVenueRef } from "./founder.js";
 import { ingestExtentFor } from "./pipeline.js";
@@ -49,6 +50,8 @@ const EventInput = z
     start: z.string().datetime({ offset: true }),
     end: z.string().datetime({ offset: true }).nullable().optional(),
     status: z.enum(["scheduled", "cancelled", "sold_out"]).optional(),
+    /** A mandatory purchase on top of the stated ticket floor. No amount is inferred. */
+    extraPurchaseRequired: z.literal(true).optional(),
     /** Fixed-entry session: walk-in admission does not permit arriving after its start. */
     lateEntry: z.literal(false).optional(),
     /** The event's own page: https, a public host. */
@@ -57,14 +60,23 @@ const EventInput = z
     kinds: z.array(z.string()).min(1).max(4).optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
+    /** A child needs an adult, without restricting adult-only parties. */
+    requiresAdultCompanion: z.literal(true).optional(),
     /** A ticketed guide event that requires an adult and a child to enter together. */
     familyOnly: z.literal(true).optional(),
+    ageOrHeight: ageOrHeight.optional(),
     /** An open session where a shorter visit is meaningful. No permission for late entry. */
     selfPaced: z.literal(true).optional(),
     outdoors: z.literal(true).optional(),
     tip: text(125).optional(),
     /** Local guide estimate for a set without a published finish. */
     typicalMinutes: z.number().int().min(1).max(480).optional(),
+    /** Oldest intended child in a published audience range, distinct from admission. */
+    audienceMaxAge: z.number().int().min(0).max(17).optional(),
+    /** The guide's source explicitly directs participation to children. */
+    childProgram: z.object({ supervisionUnder: z.number().int().min(1).max(18).optional() }).strict().optional(),
+    /** The guide's source targets adults without necessarily restricting admission. */
+    forAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
     /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
@@ -72,14 +84,23 @@ const EventInput = z
     atBar: z.literal(true).optional(),
     admission: z.enum(["walk_in", "ticket", "reservation"]).optional(),
     /** Omit max for a fixed price. Explicit null means the source lists only a starting price. */
-    price: z.union([z.object({ free: z.literal(true) }).strict(), z.object({ min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(), currency: z.literal("USD") }).strict()]).optional(),
+    price: z.union([
+      z.object({ free: z.literal(true) }).strict(),
+      z.object({
+        min: z.number().min(0).max(10_000), max: z.number().min(0).max(10_000).nullish(),
+        currency: z.literal("USD"), youthRate: youthRate.optional(),
+      }).strict().refine(p => !p.youthRate || ((p.max === undefined || p.max === p.min) && p.youthRate.amount < p.min),
+        "youth rate needs a higher fixed price"),
+    ]).optional(),
     place: Place,
     /** How much demand there is for it, 0 to 1, as the source measures it (SeatGeek's score). */
     popularity: z.number().min(0).max(1).optional(),
     /** How this is known (the founder's own list needs it: "flyer at the pier, 10/1"). */
     evidence: text(500).optional(),
   })
-  .strict();
+  .strict()
+  .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
+    "price: extra purchase needs a ticket floor with no known total");
 
 export const EventsFile = z.object({ source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), events: z.array(z.unknown()).max(EVENTS_FILE_MAX) }).strict();
 export type EventInput = z.infer<typeof EventInput>;
@@ -118,8 +139,16 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (!parsed.success) return fail(parsed.error.issues.map((i) => `${i.path.join(".") || "event"}: ${i.message}`).join("; "));
   const e = parsed.data;
   // A separate event site has no venue rules to inherit. Never overwrite a real venue's rules.
+  if (e.ageOrHeight && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "walk_in" ||
+    e.minAge !== undefined || TITLE_AGE.test(e.title) || !e.evidence || !e.tip)) {
+    return fail("ageOrHeight: expected a sourced walk-in guide site without a hard age limit");
+  }
   if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
     return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
+  }
+  if (e.requiresAdultCompanion && (ctx.source !== "local_guide" || "venue" in e.place || e.familyOnly ||
+    e.admission !== "ticket" || !e.evidence || !e.tip)) {
+    return fail("requiresAdultCompanion: expected a ticketed guide site with a distinct sourced rule and instructions");
   }
   if (ctx.source === "founder" && !e.evidence) return fail("evidence: say how you know about this event");
   const start = new Date(e.start);
@@ -130,6 +159,12 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if ((end ?? new Date(start.getTime() + DEFAULT_EVENT_HOURS * 3_600_000)) < ctx.now) return fail("already over");
   const url = e.url === undefined ? null : websiteUrl(e.url);
   if (e.url !== undefined && (!url || !url.startsWith("https://"))) return fail("url: not an https link to a public site");
+  if ((e.audienceMaxAge !== undefined || e.childProgram) && (!e.forKids || ctx.source !== "local_guide" || !url || !e.evidence)) {
+    return fail("audienceMaxAge or childProgram: expected a sourced guide program for kids");
+  }
+  if (e.forAdults && (e.forKids || e.familyOnly || ctx.source !== "local_guide" || !url || !e.evidence)) {
+    return fail("forAdults: expected a sourced guide program for adults");
+  }
   const kinds = e.kinds ?? [];
   const unknown = kinds.filter((k) => !isInterest(k));
   if (unknown.length) return fail(`kinds: not interests: ${unknown.join(", ")}`);
@@ -172,12 +207,25 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
+  if (e.forAdults) {
+    out.push(pub("audience", { adults: true }, 0.8));
+  } else if (e.childProgram || e.audienceMaxAge !== undefined) {
+    out.push(pub("audience", {
+      kids: true,
+      ...(e.childProgram && { childProgram: e.childProgram }),
+      ...(e.audienceMaxAge !== undefined && { maxAge: e.audienceMaxAge }),
+    }, 0.8));
+  } else
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
+  if (e.ageOrHeight) out.push(pub("entry_rules", { ageOrHeight: e.ageOrHeight }, 0.9));
   if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
+  if (e.requiresAdultCompanion) out.push(pub("entry_rules", { requiresAdultCompanion: true }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
   if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {
+    ...(e.price.youthRate && { youthRate: e.price.youthRate, basis: "per_person" }),
     currency: "USD", min: e.price.min, ...(e.price.max !== null && { max: e.price.max ?? e.price.min }),
+    ...(e.extraPurchaseRequired && { extraPurchaseRequired: true }),
   }, 0.8));
   if (e.popularity !== undefined) out.push(pub("popularity", { score: e.popularity, source: sourceId }, 0.7));
   const titleAge = TITLE_AGE.exec(e.title);
@@ -204,6 +252,8 @@ export interface IngestEventsOptions {
    * one that has not ended and that no area lists any more is withdrawn.
    */
   complete?: boolean;
+  /** Record what a partial area read did see, without withdrawing what it missed. */
+  trackListings?: boolean;
   /** Calendar feeds share one source. Track all observations, retire only within a feed's complete read. */
   calendarCoverage?: { feeds: string[]; until: Date; fetchedAt: Date };
   /**
@@ -297,13 +347,15 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         summary.written++;
       }
-      if (opts.complete || coverage) {
+      if (opts.complete || opts.trackListings || coverage) {
         // Track partial reads too, so a later full read can retire these observations.
         await tx.query(
           `insert into event_listings (source_id, area_id, occurrence_id, run_id, seen_at) select $1, $2, o, $4, $5 from unnest($3::uuid[]) o
            on conflict (source_id, area_id, occurrence_id) do update set run_id = excluded.run_id, seen_at = excluded.seen_at`,
           [source, area.id, occurrences, runId, observedAt],
         );
+      }
+      if (opts.complete || coverage) {
         // Calendar recurrence keys are calendars:<feed-id>/<hash>. A refusal or cap on another
         // host must neither erase that host's shows nor keep a removed event here alive forever.
         const rejected = new Set(summary.rejected.map((r) => r.id?.split("/")[0]));

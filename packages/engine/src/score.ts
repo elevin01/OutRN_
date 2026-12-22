@@ -4,7 +4,7 @@ import type { Candidate, CategoryPolicy, Evaluation, ReasonCode, RequestContext,
 import { waitFloorMinutes } from "./conditions.js";
 import { isOutdoor, readWeather, WEATHER_LIMITS } from "./forecast.js";
 import { dayPart, subtypeOf, type DayPart } from "./daypart.js";
-import { ageLimitOf, deadlineOf, minorInParty, type FeasibilityOutcome } from "./feasibility.js";
+import { ageLimitOf, deadlineOf, minorInParty, partyYoungest, type FeasibilityOutcome } from "./feasibility.js";
 import { AMENITIES, KID_FACILITY_REASON, kidFacilitiesFor, restroomOf, youngestUnder } from "./amenities.js";
 import { happyHourAt, OFFERS, outdoorSeatingWeather } from "./offers.js";
 import { TASTE, tasteMatch, tasteWeights } from "./taste.js";
@@ -25,7 +25,7 @@ export const isLateNightHour = (hour: number) => hour >= 21 || hour < 4;
  * An event is pushed: it happens now and not tomorrow, and it is what someone out tonight is looking
  * for. It competes with places on one list (a strong boost, not a lane); one starting soon a little more.
  */
-export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.08, outingIdea: 0.1, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
+export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.08, familyActivity: 0.08, outingIdea: 0.1, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
 /**
  * An event is popular right now from this score up, as its source measures demand (0 to 1): a film
  * among TMDB's ten most popular, a SeatGeek event in its top band. Ranking only, never a gate.
@@ -126,15 +126,16 @@ export function scoreCandidate(
   // gets the family bonus its category would otherwise earn when a minor is in the party, nor a lift
   // from their taste (below). Feasibility has already excluded published limits; this sinks estimated
   // ones. A bar with no known limit is still a bar: no family bonus, and it sinks like one with a limit.
-  const adultForMinor = minorInParty(ctx) && ((ageLimitOf(c)?.minAge ?? 0) >= 18 || c.category === "bar" || c.category === "nightclub");
+  const unsuitableForAge = ageDoubtIn(f.unresolved) ||
+    (minorInParty(ctx) && ((ageLimitOf(c)?.minAge ?? 0) >= 18 || c.category === "bar" || c.category === "nightclub"));
   // An event made for children (its source says so) is a family's: the family bonus with a minor
   // along, and it sinks in appeal (below) for grown-ups out on their own.
   // Never for one that is probably for adults (a wine tasting tagged for kids): what the source says
   // of its audience does not lift an age doubt.
-  const forKids = c.kind === "occurrence" && (c.facts.audience?.value as { kids?: unknown } | undefined)?.kids === true && !adultForMinor;
+  const forKids = c.kind === "occurrence" && (c.facts.audience?.value as { kids?: unknown } | undefined)?.kids === true && !unsuitableForAge;
   const suitable = ctx.company && suitsCompany(c, ctx.company);
   if (ctx.company) {
-    if (adultForMinor) chips -= 0.25;
+    if (unsuitableForAge) chips -= 0.25;
     else if (suitable) chips += 0.25;
   }
   if (forKids && minorInParty(ctx)) chips += 0.25;
@@ -158,7 +159,10 @@ export function scoreCandidate(
   let appeal = 0.5;
   // Prefer an actionable outing over a bare venue in close calls. Avoid attaching
   // general venue suggestions to a specific performance.
-  if (!adultForMinor && hasOutingTipAt(c, t.arrival) && (c.kind === "venue" || c.category === "event_site")) {
+  // Pool-hall tips include how to check the door and table wait. Keep those instructions
+  // for young adults without rewarding the venue for having them.
+  const poolCheck = f.unresolved.includes("BAR_AGE_UNCONFIRMED") && subtypeOf(c) === "billiards";
+  if ((!unsuitableForAge || poolCheck) && hasOutingTipAt(c, t.arrival) && (c.kind === "venue" || c.category === "event_site")) {
     extra.push("OUTING_IDEA");
     // A concrete order helps on a short break. When friends have the evening
     // free, a snack should not outrank a full outing just because it has a menu tip.
@@ -166,7 +170,7 @@ export function scoreCandidate(
     const broad = !ctx.categories?.length && !ctx.cuisines?.length && !ctx.diets?.length && !ctx.mood;
     const minutes = ctx.backBy ? Math.min(windowMinutes, minutesBetween(ctx.now, ctx.backBy)) : windowMinutes;
     const weight = quickStop && broad ? Math.max(0, Math.min(1, (150 - minutes) / 60)) : 1;
-    if (c.kind === "venue") appeal += APPEAL_WEIGHTS.outingIdea * weight;
+    if (c.kind === "venue" && !unsuitableForAge) appeal += APPEAL_WEIGHTS.outingIdea * weight;
   }
   if (c.hasLandmarkId) {
     appeal += 0.1;
@@ -178,7 +182,7 @@ export function scoreCandidate(
   // What people are going to now: a popular film's screening, a show in demand. Like taste, never a
   // lift or a claim for an adult place or an adult-limited event with a minor along.
   const popularity = c.kind === "occurrence" ? (c.facts.popularity?.value as { score?: unknown } | undefined)?.score : undefined;
-  if (typeof popularity === "number" && popularity >= POPULAR_FROM && !adultForMinor) {
+  if (typeof popularity === "number" && popularity >= POPULAR_FROM && !unsuitableForAge) {
     appeal += APPEAL_WEIGHTS.popularNow;
     extra.push("POPULAR_NOW");
   }
@@ -199,7 +203,7 @@ export function scoreCandidate(
   if (ctx.company && COMPANY_CATEGORY_BONUS[ctx.company].includes(c.category) && !suitable) appeal -= APPEAL_WEIGHTS.notForTheCompany;
   // Break close ties using the style the venue actually lists. This never
   // overrides an age doubt or turns a bare listing into a scheduled event.
-  if (c.kind === "venue" && c.category === "bar" && !adultForMinor) {
+  if (c.kind === "venue" && c.category === "bar" && !unsuitableForAge) {
     const style = subtypeOf(c);
     const forTwo = ctx.company === "date" && (style === "wine_bar" || style === "cocktail_bar");
     const forFriends = ctx.company === "friends" && (style === "arcade_bar" || style === "bowling_bar" || style === "sports_bar" || style === "pub");
@@ -232,9 +236,9 @@ export function scoreCandidate(
       extra.push("SUNSET_WINDOW");
     }
   }
-  // What the place offers at this hour: happy hour (never offered to a party with a minor), and tables
-  // outside when the weather suits them.
-  if (!minorInParty(ctx) && happyHourAt(c, t.arrival, t.latestFinish)) {
+  // Skip happy-hour promotions when anyone in the party is known to be under 21.
+  const youngest = partyYoungest(ctx);
+  if ((youngest === undefined || (youngest !== "minor" && youngest >= 21)) && happyHourAt(c, t.arrival, t.latestFinish)) {
     appeal += OFFERS.appeal;
     extra.push("HAPPY_HOUR");
   }
@@ -258,7 +262,6 @@ export function scoreCandidate(
   if (outdoor) appeal += (rainy ? WEATHER_APPEAL.rainOutdoor : 0) + (cold ? WEATHER_APPEAL.coldOutdoor : 0);
   else if (rainy) appeal += WEATHER_APPEAL.rainIndoor;
   appeal += c.boost;
-  appeal = Math.max(0, Math.min(1, appeal));
 
   // Novelty: recently shown on this device. Dismissals have already been excluded.
   let novelty = 1;
@@ -270,12 +273,22 @@ export function scoreCandidate(
   // not lift a poor idea for the hour: a park after dark is no better for someone who loves parks.
   const taste = weights ? tasteMatch(c, weights) : null;
   if (taste && part === "off") taste.score = Math.min(taste.score, 0.5);
-  // Nor is an adult place lifted, claimed as their taste, or kept on the first page for a party with a minor.
-  if (taste && adultForMinor) {
+  // Avoid promoting a place as a personal match when the party may not get in.
+  if (taste && unsuitableForAge) {
     taste.score = Math.min(taste.score, 0.5);
     taste.lead = null;
   }
   if (taste?.lead) extra.unshift("TASTE_MATCH");
+
+  // Prefer a family activity only for a matching interest and enough time
+  // to do the full activity. Short stops keep their normal ranking.
+  const rules = c.facts.entry_rules;
+  if (taste?.lead && c.category === "activity" && fullRecreation(c, t, extra) &&
+      ctx.company === "family" && minorInParty(ctx) && rules?.evidenceClass === "published" &&
+      !rules.conflict && (rules.value as { familyOnly?: boolean }).familyOnly) {
+    appeal += APPEAL_WEIGHTS.familyActivity;
+  }
+  appeal = Math.max(0, Math.min(1, appeal));
 
   void policy;
   const scores: Scores = { evidence: +f.evidenceConfidence.toFixed(3), fit: +fit.toFixed(3), appeal: +appeal.toFixed(3), novelty: +novelty.toFixed(3) };
@@ -315,7 +328,7 @@ export function standing(e: Evaluation): ResultClass {
  * with an age in the request (feasibility), and such a place ranks after every other option: nothing
  * that moves the rest (a dark lawn's demotion, a taste, an appeal) lifts it onto a family's first page.
  */
-const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN"]);
+const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN", "BAR_AGE_UNCONFIRMED"]);
 export function ageDoubtIn(unresolved: readonly string[]): boolean {
   return unresolved.some((c) => AGE_DOUBTS.has(c));
 }

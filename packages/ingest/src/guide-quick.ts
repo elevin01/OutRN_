@@ -19,13 +19,18 @@ export const QUICK_GUIDE: GuideVenue[] = [
     url: "https://www.crosscountycenter.com/hours",
     sources: [
       "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
-      "https://hoodline.com/2026/11/yonkers-mall-lights-40-foot-tree-tonight-with-santa-and-a-free-train/",
-      "https://www.foodyas.com/US/Yonkers/133486323338025/Cross-County-Center",
+      "https://meet-village.com/guides/christmas-lights-westchester",
+      "https://www.townplanner.com/edgemont/ny/event/local-events/cross-county-center-holiday-tree-lighting/20261113/893799/",
       "https://mapcarta.com/W527912581",
     ],
-    hours: "Mo-Sa 10:00-22:00; Su 09:00-21:00; 2026 Dec 21-23 09:00-22:00",
-    through: "2026-12-23", admission: "walk_in", suggestedMinimum: 10, typical: 20, price: { free: true },
-    tip: "Find the 40-foot tree beside the rink at Center Court. Walk inside and point your camera straight up through the lights.",
+    // Dec 22 check. The free display follows mall hours, independent of skating sessions.
+    hours: "Mo-Sa 10:00-21:00; Su 11:00-19:00; " +
+      "2026 Dec 22-23 09:00-22:00; 2026 Dec 24 08:00-17:00; 2026 Dec 25 off; 2026 Dec 31 10:00-19:00",
+    reviewed: "2026-12-22", through: "2027-01-03", admission: "walk_in", suggestedMinimum: 10, typical: 20, price: { free: true },
+    tip: "Find the 40-foot tree near Center Court. Walk inside and point your camera straight up through the lights.",
+    family: "Play I Spy near Center Court. Let the kids pick a decoration for you to find, then walk through the 40-foot tree.",
+    date: "Trade portraits at the 40-foot tree near Center Court. Use the opening as a frame, then switch places.",
+    friends: "Make a mock album cover near Center Court. Pose under the 40-foot tree and let everyone pitch a title.",
   },
   {
     key: "play_at_the_westchester", area: "white_plains", name: "PLAY at The Westchester", category: "activity", subtype: "indoor_play",
@@ -37,10 +42,10 @@ export const QUICK_GUIDE: GuideVenue[] = [
       "https://mommypoppins.com/westchester-kids/summer-activities/heat-wave-hot-list-24-cool-things-to-do-in-westchester-and-the",
       "https://maps.roadtrippers.com/us/white-plains-ny/shopping/savor-westchester",
     ],
-    // Dec 18 check. PLAY lists its own hours. Holiday shopping hours extend beyond them.
+    // Dec 20 check. PLAY lists its own hours. Holiday shopping hours extend beyond them.
     hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 12:00-18:00" +
-      ", 2026 Dec 19 09:00-10:00 unknown, 2026 Dec 20 10:00-12:00,18:00-19:00 unknown, 2026 Dec 21 09:00-10:00,20:00-21:00 unknown",
-    through: "2026-12-21", admission: "walk_in", familyOnly: true,
+      ", 2026 Dec 19 09:00-10:00 unknown, 2026 Dec 20 10:00-12:00,18:00-19:00 unknown, 2026 Dec 21-23 09:00-10:00,20:00-21:00 unknown",
+    through: "2026-12-23", admission: "walk_in", familyOnly: true,
     suggestedMinimum: 15, typical: 25, price: { free: true },
     tip: "Build a tower at the lighted tile table or try soft play for babies. Savor Food Hall, level 4. Garage parking is $5.",
   },

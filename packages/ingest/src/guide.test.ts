@@ -37,6 +37,12 @@ describe("time-limited venue guide", () => {
     }
   });
 
+  it("treats the public Pier 26 boardwalk as outdoors for weather checks", () => {
+    const pier = GUIDE.find(v => v.key === "hudson_river_pier_26")!;
+    const facts = guideFacts(pier, "pier", "test", fromLocal("2026-12-27", 720, zone));
+    expect(facts.find(f => f.attribute === "indoor_outdoor")?.value).toEqual({ value: "outdoor" });
+  });
+
   it("keeps the Yonkers sidewalk mural separate from the riverside park's access rules", () => {
     const at = (hour: number) => fromLocal("2026-12-20", hour * 60, zone);
     const art = GUIDE.find((v) => v.key === "yonkers_past_present")!;
@@ -52,6 +58,27 @@ describe("time-limited venue guide", () => {
     expect(evaluateHours(hours, at(7), zone, park).openNow).toBe(false);
     expect(evaluateHours(hours, at(10), zone, park).openNow).toBe(true);
     expect(evaluateHours(hours, at(18), zone, park).openNow).not.toBe(true);
+  });
+
+  it("applies White Plains library's earlier opening from December 7 and respects holiday closures", () => {
+    const library = GUIDE.find((v) => v.key === "white_plains_library")!;
+    const open = (day: string, hour: number) =>
+      evaluateHours({ osm: library.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, library).openNow;
+    expect(open("05", 9)).toBe(false);
+    expect(open("05", 10)).toBe(true);
+    for (const day of ["07", "21", "22", "23", "26", "30"]) expect(open(day, 9), day).toBe(true);
+    const morning = fromLocal("2026-12-22", 9 * 60, zone);
+    expect(evaluateHours({ osm: library.hours }, morning, zone, library).interval)
+      .toEqual({ open: morning, close: fromLocal("2026-12-22", 20 * 60, zone) });
+    expect(open("24", 9)).toBe(false);
+    expect(open("24", 10)).toBe(true);
+    expect(open("24", 13)).toBe(false);
+    expect(open("25", 12)).toBe(false);
+    expect(open("27", 12)).toBe(false);
+    expect(open("27", 13)).toBe(true);
+    const lastDay = guideFacts(library, "test", "run", fromLocal("2026-12-30", 720, zone));
+    expect(lastDay.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
+    expect(guideFacts(library, "test", "run", fromLocal("2026-12-31", 0, zone))).toEqual([]);
   });
 
   it("keeps a directory on the card without treating it as the bar's website", () => {
@@ -73,6 +100,24 @@ describe("time-limited venue guide", () => {
       expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
       expect(facts.find((f) => f.attribute === "outing_tip")?.value).toMatchObject({ family: expect.stringContaining("climbing net") });
     }
+  });
+
+  it("uses the holiday workshop hours, Christmas closure and final admission cutoff at Ridge Hill", () => {
+    const v = GUIDE.find((v) => v.key === "legoland_discovery_center_westchester")!;
+    const open = (day: number, hour: number) =>
+      evaluateHours({ osm: v.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, v).openNow;
+    expect(open(23, 10)).toBe(false);
+    expect(open(23, 11)).toBe(true);
+    expect(open(23, 17)).toBe(false);
+    for (const day of [24, 26, 28, 30]) {
+      expect(open(day, 10)).toBe(true);
+      expect(open(day, 18)).toBe(true);
+      expect(open(day, 19)).toBe(false);
+    }
+    expect(open(25, 12)).toBe(false);
+    const facts = guideFacts(v, v.key, "test", fromLocal("2026-12-28", 720, zone));
+    expect(facts.find((f) => f.attribute === "last_entry_offset")?.value).toEqual({ minutes: 90 });
+    expect(guideFacts(v, v.key, "test", fromLocal("2026-12-31", 0, zone))).toEqual([]);
   });
 
   it("uses open lanes, including the Tuesday league break and the later Thursday start", () => {
@@ -150,6 +195,20 @@ describe("time-limited venue guide", () => {
     expect(open(hall, "2026-12-27", 15 * 60)).toBe(true);
     expect(open(hall, "2026-12-27", 18 * 60)).toBe(false);
     expect(guideFacts(dia, "test", "run", now).find((f) => f.attribute === "wheelchair")?.value).toEqual({ value: "no" });
+  });
+
+  it("keeps Ridge Hill climbs ticketed with regular pass prices and no inferred holiday hours", () => {
+    const gym = GUIDE.find((v) => v.key === "hapik_yonkers")!;
+    const open = (day: string, hour: number) =>
+      evaluateHours({ osm: gym.hours }, fromLocal(day, hour * 60, zone), zone, gym).openNow;
+    for (const date of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]) expect(open(date, 15)).toBeNull();
+    expect(open("2026-12-26", 11)).toBe(true);
+    expect(open("2027-01-06", 13)).toBe(false);
+    expect(open("2027-01-06", 14)).toBe(true);
+    const facts = guideFacts(gym, "test", "run", fromLocal("2027-01-06", 900, zone));
+    expect(facts.find((f) => f.attribute === "price")?.value).toMatchObject({ min: 23.90, max: 29.90 });
+    expect(facts.find((f) => f.attribute === "admission")?.value).toMatchObject({ requirement: "ticket" });
+    expect(facts.find((f) => f.attribute === "min_useful_minutes")?.value).toEqual({ minutes: 110 });
   });
 
   it("uses Krause’s posted public hours and keeps holiday gallery visits unconfirmed", () => {
@@ -231,8 +290,12 @@ describe("restaurant details near Bronxville", () => {
       expect(evaluateHours(hours, at(1200), zone, v).openNow, key).toBe(true);
       expect(evaluateHours(hours, at(1405), zone, v).openNow, key).toBe(key === "whitebird_tavern");
       expect(evaluateHours(hours, at(1415), zone, v).openNow, key).toBe(false);
-      expect(facts.find((f) => f.attribute === "menu_preview")?.value).toMatchObject({ items: v.menu!.items });
-      expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: v.menu!.url });
+      if (key === "rosies_bistro") {
+        expect(facts.some(f => f.attribute === "menu_preview" || f.attribute === "links")).toBe(false);
+      } else {
+        expect(facts.find((f) => f.attribute === "menu_preview")?.value).toMatchObject({ items: v.menu!.items });
+        expect(facts.find((f) => f.attribute === "links")?.value).toEqual({ menu: v.menu!.url });
+      }
       expect(facts.some((f) => f.attribute === "price")).toBe(false);
     }
   });

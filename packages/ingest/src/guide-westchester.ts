@@ -2,6 +2,38 @@ import type { GuideVenue } from "./guide.js";
 
 export const WESTCHESTER: GuideVenue[] = [
   {
+    key: "lenoir_preserve", area: "yonkers", name: "Lenoir Preserve", category: "park",
+    lat: 40.9755654, lon: -73.8836146, pin: "Westchester Lenoir Preserve, OpenStreetMap way 486579395",
+    url: "https://aqueduct.org/venue/lenoir-preserve/",
+    sources: [
+      "https://www.hras.org/garden",
+      "https://www.markaroundtheworld.com/post/lenoir-nature-preserve-guide-what-to-see-and-do-at-yonkers-historic-westchester-park",
+      "https://www.openstreetmap.org/way/486579395",
+    ],
+    // Self-guided grounds only. No Nature Center access or winter wildlife sightings assumed.
+    reviewed: "2026-12-20", through: "2027-01-10", hours: "Mo-Su sunrise-sunset",
+    admission: "walk_in", price: { free: true }, suggestedMinimum: 25, typical: 45,
+    tip: "Start at 19 Dudley St. Follow the woodland trails toward the butterfly garden and retrace your steps before sunset.",
+    solo: "From 19 Dudley St, walk the woodland trails and look for a view of the Hudson through the trees. Return by sunset.",
+    family: "At 19 Dudley St, take the trail toward the butterfly garden. See who can spot an evergreen first.",
+    date: "Walk from 19 Dudley St toward the butterfly garden. Pick a favorite tree each on the way back before sunset.",
+  },
+  {
+    key: "bryant_mamaroneck_park", area: "white_plains", name: "Bryant-Mamaroneck Park", category: "park",
+    lat: 41.0197282, lon: -73.7556949, pin: "White Plains capture, OpenStreetMap way 297468266",
+    url: "https://www.cityofwhiteplains.com/facilities/facility/details/BryantMamaroneck-Park-44",
+    sources: [
+      "https://www.cityofwhiteplains.com/DocumentCenter/View/5905/Recreation-Leisure-and-Play-at-Home---7120-2?bidId=#page=3",
+      "https://www.openstreetmap.org/way/297468266",
+    ],
+    // The city describes a rugged, half-mile StoryWalk loop. No specific book or parking rate assumed.
+    reviewed: "2026-12-20", through: "2027-01-10", hours: "Mo-Su sunrise-sunset",
+    admission: "walk_in", price: { free: true }, suggestedMinimum: 25, typical: 35,
+    tip: "Enter on Mamaroneck Ave. Hike the rugged half-mile loop trail together. Skip it if the ground is icy.",
+    family: "Hike the rugged half-mile loop from Mamaroneck Ave. Take turns reading if a StoryWalk is up. Skip it if icy.",
+    solo: "Enter on Mamaroneck Ave and follow the rugged half-mile loop trail. Watch your footing and skip it if icy.",
+  },
+  {
     key: "ridge_hill_park_plaza", area: "yonkers", name: "Park Plaza at Ridge Hill", category: "park",
     lat: 40.9662, lon: -73.85694, pin: "Park Plaza near LEGOLAND, OpenStreetMap way 1350298668",
     url: "https://ridgehill.com/amenities/park-plaza/",
@@ -35,11 +67,12 @@ export const WESTCHESTER: GuideVenue[] = [
     lat: 40.9596789, lon: -73.8430018, pin: "Life4Cuts directions to H Mart, 1789 Central Park Ave, Yonkers",
     url: "https://life4cutsusa.com/",
     sources: ["https://www.hmart.jp/yonkers", "https://boothbeacon.org/booth/life4cuts-yonkers-h-mart-yonkers"],
-    // Walk-up booth. These are host hours. Neither uptime nor a price per strip is published.
-    hours: "Mo-Su 08:00-22:00", through: "2026-12-23", admission: "walk_in",
-    suggestedMinimum: 10, typical: 15,
-    tip: "Find the Korean photo booth inside H Mart. Tell a story in four poses and print the strip. Check the price on the booth.",
-    solo: "At the booth inside H Mart, shoot four frames like a flipbook and print the strip. Check the price on the booth.",
+    address: "1789 Central Park Ave, Yonkers, NY 10710", phone: "+1 914-500-6550",
+    // H Mart publishes store hours only. Confirm the walk-up machine is in service before heading over.
+    hours: "Mo-Su 08:00-22:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "unknown", suggestedMinimum: 10, typical: 15,
+    tip: "Act out a four-frame silent movie. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
+    solo: "Shoot four poses like a flipbook. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
   },
   {
     key: "lego_westchester", area: "white_plains", name: "LEGO Store at The Westchester",
@@ -60,28 +93,37 @@ export const WESTCHESTER: GuideVenue[] = [
     key: "new_kawaii_irvington", area: "white_plains", name: "New Kawaii",
     category: "activity", subtype: "board_games",
     lat: 41.041908, lon: -73.872798, pin: "1 Bridge St, Suite 105 opposite the train tracks, Irvington",
+    address: "1 Bridge St, Suite 105, Irvington, NY 10533", phone: "914-279-0001",
     url: "https://newkawaii.com/pages/board-game-cafe",
     sources: ["https://newkawaii.com/pages/visit-new-kawaii", "https://newkawaii.com/products/game-library-access",
-      "https://westchester.kidsoutandabout.com/content/new-kawaii"],
-    // The game pass ends 30 minutes before the shop closes, including weekends.
-    hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30",
-    through: "2026-12-23", admission: "walk_in", price: { min: 10 }, suggestedMinimum: 35, typical: 60,
+      "https://www.libib.com/u/newkawaii"],
+    // Play ends 30 minutes before closing. Tournaments can limit tables even during library hours.
+    hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-17", admission: "unknown",
+    price: { min: 10, max: 10 }, suggestedMinimum: 35, typical: 60,
     tip: "Pick a co-op game from 150+ titles. $10 each with tax. Call 914-279-0001 for table space, especially for 7+ players.",
     solo: "Ask for a solo game at the library in Suite 105 across from the tracks. $10 with tax. Call 914-279-0001 for a seat.",
+    date: "Pick a two-player game and swap sides for a rematch. $10 each with tax. Call 914-279-0001 to check for a table.",
+    friends: "Try a social deduction game and catch a bluff. $10 each with tax. Call 914-279-0001 for a table, especially for 7+.",
+    family: "Ask for a dexterity game the youngest can play. $10 each with tax. Call 914-279-0001 to check for a table.",
   },
   {
     key: "white_plains_golfcave", area: "white_plains", name: "GolfCave White Plains",
     category: "activity", subtype: "golf_simulator",
     lat: 41.03824, lon: -73.80695, pin: "93 Knollwood Road, White Plains",
+    address: "93 Knollwood Road, White Plains, NY 10607", phone: "+1 914-546-2283",
     url: "https://www.golfcave.com/locations/white-plains",
     sources: ["https://www.golfcave.com/driving-range-and-golf-course-play", "https://www.golfcave.com/blog/trackman-games",
       "https://maps.roadtrippers.com/us/white-plains-ny/sports/golfcave-white-plains-ny--0"],
-    // Guest hours only. The nonmember fee is hourly for the private room.
-    hours: "Mo-Su 09:00-21:15", through: "2026-12-23", admission: "reservation", minimum: 60, typical: 60,
+    // Staffed hours only. No posted Christmas schedule. The FAQ requests an adult for under-18s.
+    hours: "Mo-Su 09:00-21:15, 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "reservation", minimum: 60, typical: 60,
     price: { unknown: true, roomHour: 75 },
-    tip: "Book an hour of Capture the Flag on a private simulator. Guests pay by the room. Confirm rates and clubs.",
-    date: "Book an hour for two. Steal each other’s flags on the virtual range in Capture the Flag. Confirm the slot and clubs.",
-    solo: "Book an hour to play Closest to the Pin on a private simulator. Free parking. Confirm the slot and clubs.",
+    tip: "Play Capture the Flag in a private bay. Confirm the hourly room rate. GolfCave asks anyone under 18 to bring an adult.",
+    date: "Book an hour for two. Steal each other’s flags in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
+    family: "Take turns aiming at the nearest green in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
+    solo: "Book an hour of Closest to the Pin. Ask to borrow clubs. GolfCave asks anyone under 18 to bring an adult.",
   },
   {
     key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",
@@ -92,7 +134,7 @@ export const WESTCHESTER: GuideVenue[] = [
       "https://maps.roadtrippers.com/us/pleasantville-ny/sports/westchester-table-tennis-center"],
     // Regular drop-in only, before the holiday tournament and January price change.
     hours: "Mo-Su 10:00-22:00", through: "2026-12-23", admission: "walk_in",
-    price: { min: 15 }, suggestedMinimum: 30, typical: 60,
+    price: { min: 15, max: 15, youthRate: { under: 20, amount: 12 } }, suggestedMinimum: 30, typical: 60,
     tip: "Play a best-of-five at this 30-table club. Enter on Vermilyea St. $15 adults, $12 under 20. Paddles and balls included.",
     solo: "Call 914-741-0738 to check for a practice partner before going. $15 adults, $12 under 20. Borrow a paddle for free.",
   },

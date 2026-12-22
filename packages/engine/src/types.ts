@@ -1,7 +1,7 @@
 import type { Attribute, Category, EvidenceClass, Interest, LatLon, TravelEstimate, TravelMode } from "@outrn/core";
 
 export const ENGINE_VERSION = "0.7.0";
-export const WEIGHTS_VERSION = "2026-12-19.2";
+export const WEIGHTS_VERSION = "2026-12-20.1";
 
 export type Mood = "relaxed" | "active" | "food" | "culture";
 export type Company = "alone" | "date" | "friends" | "family";
@@ -156,6 +156,7 @@ export type ReasonCode =
   | "HOURS_DOUBTFUL"
   | "HOURS_APPROXIMATE"
   | "ADMISSION_UNCONFIRMED"
+  | "ADULT_BOOKER_REQUIRED"
   | "ADMISSION_UNKNOWN"
   | "TOUR_ONLY"
   | "PRICE_UNKNOWN"
@@ -168,6 +169,7 @@ export type ReasonCode =
   | "WAIT_MAY_NOT_FIT"
   /** A bar that serves food, with children in the party: no age limit is known, but it's a bar first. */
   | "KIDS_UNCERTAIN"
+  | "BAR_AGE_UNCONFIRMED"
   /** A cinema, theatre or music venue with nothing listed here: see what's on on its own site. */
   | "PROGRAMME_UNLISTED"
   /** Outdoors, and the forecast gives rain a 50% chance or more over the start of the plan. */
@@ -240,6 +242,8 @@ export interface Visit {
 export interface TimingBase {
   /** A delayed arrival starts in confirmed hours, but the actual opening is unknown. */
   openUnconfirmed?: boolean;
+  /** The journey ends before the doors open, but the planned entry allowance covers the gap. */
+  opensDuringEntry?: Date;
   travel: TravelEstimate;
   departAt: Date;
   /** Exclusive departure deadline under this plan's travel and admission estimate. */
@@ -261,7 +265,9 @@ export interface TimingBase {
    * Plans and copy say so; it is never shown as a confirmed closing time.
    */
   closesAtIsEstimate: boolean;
-  /** Time this party must leave when the venue changes to 21+ service. */
+  /** Evening guardian rule relevant to this party. */
+  guardianAfter?: { underAge: number; at: Date };
+  /** Time this party must leave under a published age restriction. */
   ageCutoff?: Date;
   deadline: Date;
   returnTravel: TravelEstimate | null;

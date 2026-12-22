@@ -44,6 +44,8 @@ describe("interests", () => {
   it("read a subtype when it says more than the category, and never a prototype key", () => {
     expect(interestsOf({ category: "viewpoint", subtype: "public_art" })).toEqual({ art: 1, outdoors: 1 });
     expect(interestsOf({ category: "viewpoint" })).toEqual({ outdoors: 1 });
+    expect(interestsOf({ category: "library", subtype: "art_collection" })).toEqual({ books: 1, art: 1 });
+    expect(interestsOf({ category: "library" })).toEqual({ books: 1 });
     expect(interestsOf({ category: "gallery", subtype: "installation_art" })).toEqual({ art: 1 });
     expect(interestsOf({ category: "activity", subtype: "climbing" })).toEqual({ sports: 1 });
     expect(interestsOf({ category: "attraction", subtype: "zoo" })).toEqual({ outdoors: 1, museums: 0.5 });
@@ -62,6 +64,14 @@ describe("interests", () => {
     expect(interestsOf({ category: "waterfront", title: "Fireworks over the river" })).toEqual({ festivals: 1, outdoors: 0.5 });
     // A title that says nothing is the place's outing.
     expect(interestsOf({ category: "museum", title: "The Tenement Follies" })).toEqual({ museums: 1, art: 0.5 });
+  });
+
+  it("separates DJ credits from independent evidence of live music", () => {
+    expect(interestsOfTitle("Dance to three decades of vinyl with DJ Vinnie Campisi")).toEqual({ nightlife: 1 });
+    expect(interestsOfTitle("Guest DJs at brunch")).toEqual({ nightlife: 1, food: 1 });
+    expect(interestsOfTitle("Jazz quartet followed by a DJ set")).toEqual({ nightlife: 1, live_music: 1 });
+    expect(interestsOf({ category: "event_site", title: "DJ and friends", kinds: ["live_music"] }).live_music).toBe(1);
+    expect(interestsOfTitle("Django tribute")).toEqual({});
   });
 
   it("distinguishes an invitation to dance from a dance performance", () => {

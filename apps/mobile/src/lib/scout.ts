@@ -85,6 +85,9 @@ export function scoutIdeas(
   const date = company === "date";
   const family = company === "family";
   const together = date || family || company === "friends";
+  // Never suggest ordering a drink to a family or to anyone under the drinking age.
+  const youngest = query?.youngestAge;
+  const underage = family || (typeof youngest === "number" && youngest < 21);
   const mood = query?.mood;
   const minutes = item.timing.usefulMinutes;
   const weather = item.conditions.find((c) => c.kind === "weather")?.level;
@@ -243,6 +246,30 @@ export function scoutIdeas(
       ["outdoors"],
     );
     add("Choose an animal and sketch it with one continuous line.", ["art"]);
+  } else if (category === "viewpoint" && kind === "public_art") {
+    add(
+      family
+        ? "Let the youngest pick a shape in the artwork. Who can spot it nearby?"
+        : date
+          ? "Pick a detail for each other to find in the artwork. Give just one clue."
+          : together
+            ? "Each frame a different part of the artwork. Compare your photos."
+            : "Frame just one detail, then the whole artwork. Which tells a better story?",
+      ["art"],
+      0.1,
+    );
+    add("Imagine this artwork on a book cover. What title would you put above it?", ["books"]);
+    add("Pick a song for the artwork. Which detail made you think of it?", ["live_music"]);
+  } else if (category === "viewpoint" && kind === "holiday_lights") {
+    add(
+      together
+        ? "Pick a pattern in the lights. Give one clue and see who spots it."
+        : "Frame a patch of lights so it looks like a constellation. Give it a name.",
+      ["games"],
+      0.1,
+    );
+    add("Try a close-up of one light, then fit the whole display in the frame.", ["art"]);
+    add("Which song would you sync these lights to?", ["live_music"]);
   } else if (
     ["park", "garden", "viewpoint", "waterfront"].includes(category) ||
     ["park", "nature", "garden", "beach", "waterfront", "viewpoint"].includes(String(destination))
@@ -573,7 +600,7 @@ export function scoutIdeas(
   } else if (category === "bar" || category === "nightclub") {
     if (item.caveats.some((c) => c.code === "ADMISSION_UNKNOWN"))
       add("Check the door policy and cover charge before making the trip.", ["nightlife"], 0.2);
-    else if (kind === "cocktail_bar")
+    else if (kind === "cocktail_bar" && !underage)
       add(
         date
           ? "Ask about two seats at the bar if there’s a wait for a table."

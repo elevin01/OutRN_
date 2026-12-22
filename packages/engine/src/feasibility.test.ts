@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromLocal, isDrinkTitle, validateFactValue, type Category } from "@outrn/core";
+import { estimateTravel, fromLocal, isDrinkTitle, validateFactValue, type Category } from "@outrn/core";
 import { conditionsFor, waitFloorMinutes } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { weatherCondition } from "./forecast.js";
@@ -64,6 +64,21 @@ function ctx(date: string, minutes: number, over: Partial<RequestContext> = {}):
 }
 
 const one = (c: Candidate, x: RequestContext) => evaluateAll([c], x, POLICIES)[0]!;
+
+it("offers an immediate venue before a long wait without overriding preferences or checks", () => {
+  const x = ctx("2026-12-21 08:30", 150);
+  const later = one(venue({ id: "later", boost: 0.25, hours: "Mo-Su 09:30-20:00" }), x);
+  const open = one(venue({ id: "open", hours: "24/7" }), x);
+  const first = (lead: Evaluation, other: Evaluation, request = x) =>
+    orderForDisplay([lead, other], request)[0]!.candidate.id;
+  const wait = (minutes: number) => ({ ...later, timing: { ...later.timing!, departAt: new Date(+x.now + minutes * 60_000) } });
+  expect(first(wait(19), open)).toBe("later");
+  expect(first(wait(20), open)).toBe("open");
+  expect(first(later, { ...open, class: "check_first", likelyOpen: true })).toBe("later");
+  expect(first(later, open, { ...x, seenIds: ["open"] })).toBe("later");
+  expect(first({ ...later, tasteLead: "cafes" }, open)).toBe("later");
+  expect(first({ ...later, tasteLead: "cafes" }, { ...open, tasteLead: "cafes" })).toBe("open");
+});
 
 describe("guide coverage at arrival", () => {
   const until = fromLocal("2026-12-24", 0, TZ);
@@ -456,6 +471,24 @@ describe("feasibility: last entry", () => {
   });
 });
 
+it("only uses a published, uncontested project minimum to exclude a studio", () => {
+  const c = venue({ category: "activity", hours: "24/7", admission: "walk_in" });
+  const value = { unknown: true, projectMinimum: 25, currency: "USD", basis: "per_person" };
+  expect(validateFactValue("price", value)).toBeNull();
+  for (const extra of [{ free: true }, { min: 25 }, { projectMinimum: -1 }, { unknown: false }, { basis: "per_group" }]) {
+    expect(validateFactValue("price", { ...value, ...extra })).toBeTruthy();
+  }
+  const x = ctx("2026-10-03 14:00", 180, { budget: 20 });
+  c.facts.outing_tip = { ...c.facts.name!, value: { text: "Paint one dish each." } };
+  const price = { ...c.facts.name!, evidenceClass: "published" as const, value };
+  c.facts.price = price;
+  expect(one(c, x).excludedBy).toBe("OVER_BUDGET");
+  c.facts.price = { ...price, evidenceClass: "estimate" };
+  expect(one(c, x).unresolved).toContain("PRICE_UNKNOWN");
+  c.facts.price = { ...price, conflict: true };
+  expect(one(c, x).unresolved).toContain("PRICE_UNKNOWN");
+});
+
 describe("feasibility: fixed-start occurrences", () => {
   const start = fromLocal("2026-10-03", 20 * 60, TZ);
   const end = fromLocal("2026-10-03", 22 * 60, TZ);
@@ -492,7 +525,7 @@ describe("feasibility: fixed-start occurrences", () => {
     expect(e.timing!.usefulMinutes).toBe(120);
   });
 
-  it("explains extra time before a show without moving departure or advising a missed cutoff", () => {
+  it("explains short waits and keeps long waits at home without missing a cutoff", () => {
     const entryCutoff = fromLocal("2026-10-03", 19 * 60 + 30, TZ);
     const x = ctx("2026-10-03 19:00", 240);
     const e = one(show({ entryCutoff }), x);
@@ -504,12 +537,35 @@ describe("feasibility: fixed-start occurrences", () => {
     expect(explain(e, TZ).sentence).toContain("Starts about 42 min after arrival");
     expect(one(show({ entryCutoff }), ctx("2026-10-03 19:20", 240)).excludedBy).toBe("EVENT_STARTED");
     const later = one(show(), ctx("2026-10-03 18:20", 240));
-    expect(explain(later, TZ).factLine).toContain("~1h22 from arrival to start");
+    expect(explain(later, TZ).factLine).toContain("~30 min from arrival to start");
+    expect(later.timing!.departAt).toEqual(fromLocal("2026-10-03", 19 * 60 + 12, TZ));
+    expect(later.timing!.usefulMinutes).toBe(120);
+    expect(later.reasons).not.toContain("EVENT_STARTS_SOON");
     const atThreshold = one(show(), ctx("2026-10-03 19:22", 240));
     expect(planSteps(atThreshold, x)[1]!.text).toContain("about 20 min before the start");
     const close = one(show(), ctx("2026-10-03 19:23", 240));
     expect(planSteps(close, x)[1]!.text).toBe("Arrive around 7:41pm");
     expect(explain(close, TZ).sentence).toContain("Starts soon");
+  });
+
+  it("projects a delayed drive into rush hour without extending the return deadline", () => {
+    const gig = { ...show(), point: FAR };
+    const early = ctx("2026-10-03 15:00", 480, { mode: "drive" });
+    const later = ctx("2026-10-03 18:00", 300, { mode: "drive" });
+    const trip = one(gig, early).timing!;
+    expect(trip.travel.minutes).toBe(one(gig, later).timing!.travel.minutes);
+    expect(trip.arrival).toEqual(fromLocal("2026-10-03", 19 * 60 + 30, TZ));
+    expect(+trip.arrival - +trip.departAt).toBe((trip.travel.minutes + 15) * 60_000);
+    expect(one(gig, { ...early, backBy: end }).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+  });
+
+  it.each([35, 45])("expires a drive when rush hour makes the 4:%i pm show unreachable", minute => {
+    const gig = { ...show({ start: fromLocal("2026-10-03", 16 * 60 + minute, TZ) }), point: FAR };
+    const request = ctx("2026-10-03 14:00", 540, { mode: "drive" });
+    const expires = one(gig, request).timing!.departureExpiresAt!;
+    expect(expires).toEqual(new Date(+fromLocal("2026-10-03", 16 * 60, TZ) + (minute === 35 ? 0 : 8 * 60_000 + 1)));
+    expect(one(gig, { ...request, now: new Date(+expires - 1) }).class).toBe("check_first");
+    expect(one(gig, { ...request, now: expires }).excludedBy).toBe("EVENT_STARTED");
   });
 
   it("breaks a tie between two sets at one venue by the shorter wait, before name or ID", () => {
@@ -747,6 +803,29 @@ describe("feasibility: travel, deadlines, budget, access", () => {
     expect(evening.timing!.travel.minutes).toBe(base.timing!.travel.minutes - 3);
   });
 
+  it.each([11, 20, 22])("reserves the drive home at departure speed before %i:00", hour => {
+    const backBy = fromLocal("2026-12-22", hour * 60, TZ);
+    const x = ctx(`2026-12-22 ${hour - 3}:00`, 180, { mode: "drive", backBy });
+    const t = one(venue({ point: FAR, hours: "24/7" }), x).timing!;
+    const drive = estimateTravel(FAR, ORIGIN, "drive", { hourLocal: hour - 1 });
+    expect(t.returnTravel).toEqual(drive);
+    expect(+t.latestFinish).toBe(+backBy - (drive.minutes + 5) * 60_000);
+  });
+
+  it("keeps a return starting at 8pm and rejects a show that needs the rush-hour buffer", () => {
+    const drive = estimateTravel(FAR, ORIGIN, "drive", { hourLocal: 20 });
+    const at = (minute: number) => fromLocal("2026-12-22", minute, TZ);
+    const leaving = at(20 * 60);
+    const request = (backBy: Date) => ctx("2026-12-22 17:00", 240, { mode: "drive", backBy });
+    const t = one(venue({ point: FAR, hours: "24/7" }), request(at(20 * 60 + drive.minutes + 5))).timing!;
+    expect(t.latestFinish).toEqual(leaving);
+    const show = venue({ point: FAR, category: "live_music", kind: "occurrence", hours: null, admission: "ticket",
+      occurrence: { id: "show", title: "Early set", start: at(18 * 60), end: at(20 * 60 - drive.minutes - 5),
+        entryCutoff: null, lateEntry: false, status: "scheduled" } });
+    expect(one(show, request(leaving)).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+    expect(one(show, request(at(21 * 60))).timing).toBeTruthy();
+  });
+
   it("a 'back by' deadline subtracts the return trip", () => {
     const c = venue({ category: "cafe", hours: "Mo-Su 07:00-23:00" });
     const x = ctx("2026-10-03 15:00", 240, { backBy: fromLocal("2026-10-03", 16 * 60, TZ) });
@@ -755,6 +834,19 @@ describe("feasibility: travel, deadlines, budget, access", () => {
     expect(e.timing!.returnTravel).not.toBeNull();
     expect(e.timing!.deadline.getTime()).toBeLessThan(fromLocal("2026-10-03", 16 * 60, TZ).getTime());
     expect(e.timing!.usefulMinutes).toBeLessThan(60);
+  });
+
+  it("does not promise a ticket budget that only covers one pass type", () => {
+    const price = { min: 23.90, max: 29.90, currency: "USD", basis: "per_person" };
+    const climb = venue({ category: "activity", admission: "ticket", price });
+    const quote = (budget: number) => one(climb, ctx("2026-12-20 14:00", 180, { budget, company: "family" }));
+    expect(quote(20).excludedBy).toBe("OVER_BUDGET");
+    expect(quote(25).unresolved).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+    expect(quote(25).reasons).not.toContain("FITS_BUDGET");
+    expect(quote(30).reasons).toContain("FITS_BUDGET");
+    expect(quote(30).class).toBe("check_first");
+    const meal = venue({ category: "restaurant", admission: "walk_in", price });
+    expect(one(meal, ctx("2026-12-20 14:00", 180, { budget: 25 })).reasons).toContain("FITS_BUDGET");
   });
 
   it("strict budget with unknown price cannot be Ready; known price over budget is excluded", () => {
@@ -801,6 +893,25 @@ describe("feasibility: travel, deadlines, budget, access", () => {
 });
 
 describe("selection: diversity and fewer than three", () => {
+  it("keeps budgeted food suggestions nearby and never upgrades a more uncertain order", () => {
+    const request = ctx("2026-12-21 17:30", 120, { mood: "food", budget: 10 });
+    const local = one(venue({ id: "local", category: "restaurant", admission: "walk_in", boost: 0.25 }), request);
+    const cafe = venue({ id: "order", category: "restaurant", admission: "walk_in" });
+    cafe.facts.outing_tip = { value: { text: "Ask for the $9 bowl.", budget: { perPerson: 9 } },
+      confidence: 0.6, evidenceClass: "estimate", validUntil: null, independentSources: 1 };
+    const priced = one(cafe, request);
+    const first = (extraMinutes: number, changes: Partial<Evaluation> = {}, filters: Partial<RequestContext> = {}) => {
+      const timing = { ...priced.timing!, travel: { ...priced.timing!.travel, minutes: local.timing!.travel.minutes + extraMinutes } };
+      return orderForDisplay([local, { ...priced, timing, ...changes }], { ...request, ...filters })[0]!.candidate.id;
+    };
+    expect(first(5)).toBe("order");
+    expect(first(6)).toBe("local");
+    expect(first(1, { unresolved: ["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"] })).toBe("local");
+    expect(first(1, {}, { budget: 8 })).toBe("local");
+    expect(first(1, {}, { categories: ["restaurant"] })).toBe("local");
+    expect(first(1, {}, { seenIds: ["order"] })).toBe("local");
+  });
+
   it("a broad request spans activity types and never repeats a venue", () => {
     const cands = [
       venue({ id: "r1", category: "restaurant", hours: "Mo-Su 11:00-23:00" }),
@@ -1129,6 +1240,34 @@ describe("selection: diversity and fewer than three", () => {
     const x = ctx("2026-10-02 19:00", 120, { categories: ["restaurant"] });
     const s = recommend([dinner({ id: "it1", cuisine: ["italian"] }), dinner({ id: "it2", cuisine: ["italian"] }), { ...dinner({ id: "thai", cuisine: ["thai"], hours: null }), hasLandmarkId: true }], x, POLICIES);
     expect(s.items.map((e) => [e.candidate.id, e.class])).toEqual([["it1", "ready"], ["it2", "ready"], ["thai", "check_first"]]);
+  });
+
+  it("varies games that need a booking without sending players on a long detour", () => {
+    const x = ctx("2026-12-26 19:30", 180, { company: "friends", youngestAge: 23, mode: "drive" });
+    function game(id: string, category: Category, subtype: string, appeal: number) {
+      const c = venue({ id, category, subtype, admission: "reservation", hours: "Mo-Su 09:00-23:00" });
+      c.facts.outing_tip = { ...c.facts.name!, value: { text: "Ask for the next opening.", typical: 60 } };
+      const e = one(c, x);
+      expect(e.class).toBe("check_first");
+      expect(e.reasons).toContain("OUTING_IDEA");
+      return { ...e, scores: { ...e.scores, appeal } };
+    }
+    const first = game("lanes", "bowling", "bowling", 0.9);
+    const second = game("more lanes", "bar", "bowling_bar", 0.8);
+    const golf = game("golf", "activity", "golf_simulator", 0.5);
+    const picks = () => orderForDisplay([first, second, golf], x).map(e => e.candidate.id);
+    expect(picks()).toEqual(["lanes", "golf", "more lanes"]);
+    // Keep the remote option, but a longer round trip than the game loses its variety slot.
+    golf.timing!.travel.minutes = Math.floor(golf.timing!.visit.typicalMinutes / 2) + 1;
+    expect(picks()).toEqual(["lanes", "more lanes", "golf"]);
+
+    // A liked short activity still has to justify the round trip.
+    const booth = game("booth", "activity", "photo_booth", 0.5);
+    booth.timing!.visit.typicalMinutes = 15;
+    booth.timing!.travel.minutes = 27;
+    for (const e of [first, second, booth]) e.scores.taste = 0.6;
+    expect(orderForDisplay([first, second, booth], x).map(e => e.candidate.id))
+      .toEqual(["lanes", "more lanes", "booth"]);
   });
 
   it("once a kind of place is shown, a different one comes before a near-equal repeat", () => {
@@ -1973,6 +2112,26 @@ describe("feasibility: who can go", () => {
     expect(e.excludedBy).toBe("MEMBERS_ONLY");
   });
 
+  it("flags unknown bar admission for young adults without inventing an age cutoff", () => {
+    const pub = venue({ category: "bar", hours: "Mo-Su 12:00-02:00", admission: "walk_in" });
+    const visit = (youngestAge?: number) => ctx("2026-10-04 19:00", 180, { company: "date", youngestAge, taste: new Map([["nightlife", 1]]) });
+    for (const age of [18, 19, 20]) {
+      const e = one(pub, visit(age));
+      expect(e).toMatchObject({ class: "check_first", unresolved: ["BAR_AGE_UNCONFIRMED"] });
+      expect(caveatNotes(e).map(n => n.text)).toEqual(["check the venue’s age policy before going"]);
+      expect(e.reasons).not.toContain("TASTE_MATCH");
+    }
+    expect(one(pub, visit(21)).class).toBe("ready");
+    expect(one(pub, visit()).class).toBe("ready");
+    expect(one({ ...pub, category: "restaurant" }, visit(19)).class).toBe("ready");
+    pub.facts.age_limit = { ...pub.facts.name!, value: { minAge: 21 }, evidenceClass: "estimate" };
+    expect(one(pub, visit(19))).toMatchObject({ class: "check_first", unresolved: ["AGE_LIMIT_LIKELY"], tasteLead: null });
+    for (const minAge of [0, 18, 21]) {
+      pub.facts.age_limit = { ...pub.facts.name!, value: { minAge } };
+      expect(one(pub, visit(19)).class).toBe(minAge === 21 ? "ineligible" : "ready");
+    }
+  });
+
   it("with children, a bar that serves food and names no age limit is shown, flagged, and ranked below family places", () => {
     const pub = venue({ id: "pub", category: "bar", hours: "Mo-Su 12:00-02:00" });
     const park = venue({ id: "park", category: "park", hours: "Mo-Su 06:00-22:00" });
@@ -2225,10 +2384,11 @@ describe("what a place offers at the hour: happy hour, tables outside", () => {
     expect(one(happy("uncertain", "Fr 16:00-19:00; Fr 19:00-21:00 unknown"), friday()).reasons).not.toContain("HAPPY_HOUR");
   });
 
-  it("happy hour is never a reason for a party with a child", () => {
+  it("happy hour is never a reason for a party with someone under 21", () => {
     expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 10 })).reasons).not.toContain("HAPPY_HOUR");
     expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ company: "family" })).reasons).not.toContain("HAPPY_HOUR");
-    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 25 })).reasons).toContain("HAPPY_HOUR");
+    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 20 })).reasons).not.toContain("HAPPY_HOUR");
+    expect(one(happy("h", "Mo-Fr 17:00-19:00"), friday({ youngestAge: 21 })).reasons).toContain("HAPPY_HOUR");
   });
 
   it("tables outside are a reason only when the forecast is dry and mild", () => {
@@ -2456,6 +2616,37 @@ describe("taste: what this person likes leads", () => {
     expect(skip.items.map((e) => e.candidate.id)).toEqual(["mural"]);
     expect(skip.items[0]!.scores.taste).toBeLessThan(0.5);
     expect(search("16:30", like([["art", 1]])).ordered.map((e) => e.candidate.id)).not.toContain("mural");
+  });
+
+  it("lets one mural carry a culture mood without burying a different outing or filtering the other mural", () => {
+    const art = ["mill", "main"].map((id) => venue({ id, category: "viewpoint", subtype: "public_art", hours: null, boost: 0.25 }));
+    const places = [...art, venue({ id: "gallery", category: "gallery" }), venue({ id: "museum", category: "museum" })];
+    const run = (options: Partial<RequestContext> = {}, pool = places) =>
+      recommend(pool, ctx("2026-12-20 12:30", 120, {
+        mood: "culture", sunset: fromLocal("2026-12-20", 16 * 60 + 32, TZ), ...options,
+      }), POLICIES);
+    const count = (items: Evaluation[]) => items.filter((e) => e.candidate.category === "viewpoint").length;
+    const results = run();
+    expect(results.items[0]!.candidate.category).toBe("viewpoint");
+    expect(count(results.items)).toBe(1);
+    expect(count(results.ordered)).toBe(2);
+    expect(count(run({ taste: like([["art", 1]]) }).items)).toBe(2);
+    expect(count(run({ categories: ["viewpoint", "museum", "gallery"] }).items)).toBe(2);
+    expect(count(run({ seenIds: ["gallery"] }).items)).toBe(2);
+    expect(count(run({}, places.slice(0, 3)).items)).toBe(2);
+    const closed = venue({ id: "closed", category: "gallery", hours: "Mo-Su 16:00-22:00" });
+    expect(count(run({}, [...art, places[3]!, closed]).items)).toBe(2);
+  });
+
+  it("keeps two different counter-service meals in a food search", () => {
+    const candidates = [
+      venue({ id: "pizza", category: "restaurant", subtype: "counter_service", cuisine: ["pizza"] }),
+      venue({ id: "deli", category: "restaurant", subtype: "counter_service", cuisine: ["sandwich"] }),
+      venue({ id: "cafe", category: "cafe" }), venue({ id: "books", category: "bookshop", point: { lat: 40.73, lon: -73.988 } }),
+    ];
+    const result = recommend(candidates, ctx("2026-12-20 12:40", 120, { mood: "food", company: "alone" }), POLICIES);
+    expect(result.items.map((e) => e.candidate.id)).toEqual(expect.arrayContaining(["pizza", "deli"]));
+    expect(result.ordered.map((e) => e.candidate.id)).not.toContain("books");
   });
 
   it("sinks what this person skips, and variety never brings it back", () => {
@@ -2756,6 +2947,60 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(gated, ctx("2026-10-24 15:01", 120)).excludedBy).toBe("EVENT_STARTED");
   });
 
+  it("skips published adult programs for parties with minors without changing admission", () => {
+    const c = show("Adult jam", ["live_music"]);
+    c.facts.audience = { value: { adults: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (party: Partial<RequestContext>) => recommend([c], ctx("2026-10-03 20:00", 180, party), POLICIES);
+    const family = results({ company: "family" });
+    expect(family.ordered).toHaveLength(0);
+    expect(family.all[0]!.excludedBy).toBeNull();
+    expect(results({ company: "family", youngestAge: 18 }).ordered).toHaveLength(1);
+    expect(results({ company: "friends", youngestAge: 17 }).ordered).toHaveLength(0);
+    c.facts.audience.conflict = true;
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+  });
+
+  it("reserves child-directed classes for a party with a minor but keeps general family-friendly shows", () => {
+    const c = show("Dance class", ["sports"]);
+    c.facts.audience = { value: { kids: true, childProgram: { supervisionUnder: 9 } }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (party: Partial<RequestContext>) => recommend([c], ctx("2026-10-03 20:00", 180, party), POLICIES);
+    const party = { company: "family" as const, youngestAge: 18 };
+    expect(results(party).ordered).toHaveLength(0);
+    expect(results(party).all[0]!.excludedBy).toBeNull();
+    expect(results({ company: "friends" }).ordered).toHaveLength(0);
+    expect(results({ company: "alone", youngestAge: 8 }).ordered).toHaveLength(0);
+    expect(results({ company: "alone", youngestAge: 9 }).ordered).toHaveLength(1);
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+    expect(results({ company: "friends", youngestAge: 17 }).ordered).toHaveLength(1);
+    c.facts.audience.conflict = true;
+    expect(results(party).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results(party).ordered).toHaveLength(1);
+    c.facts.audience.evidenceClass = "published";
+    c.facts.audience.value = { kids: true };
+    expect(results(party).ordered).toHaveLength(1);
+  });
+
+  it("uses a clear audience range to choose shows without changing admission or assuming ages", () => {
+    const c = show("Puppet songs", ["theatre"]);
+    c.facts.audience = { value: { kids: true, maxAge: 8 }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (youngestAge?: number) => recommend([c], ctx("2026-10-03 20:00", 180, { company: "family", youngestAge }), POLICIES);
+    expect(results().ordered).toHaveLength(1);
+    expect(results(8).ordered).toHaveLength(1);
+    const older = results(9);
+    expect(older.ordered).toHaveLength(0);
+    expect(older.all[0]!.excludedBy).toBeNull();
+    c.facts.audience.conflict = true;
+    expect(results(9).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results(9).ordered).toHaveLength(1);
+  });
+
   it("an event made for children leads for a family and sinks for grown-ups out on their own", () => {
     const at = (id: string, forKids: boolean) => {
       const c = venue({ kind: "occurrence", id, category: "event_site", hours: null, price: { currency: "USD", free: true }, occurrence: { id, title: id, start: fromLocal("2026-10-24", 14 * 60, TZ), end: fromLocal("2026-10-24", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
@@ -2775,7 +3020,7 @@ describe("pop-ups: an event site is nothing but its events", () => {
     for (const c of [site(), withSite]) expect(one(c, ctx("2026-10-03 20:00", 180)).excludedBy).toBe("NO_PROGRAMME");
   });
 
-  it("does not sell a DJ night as a match for someone who loves theatre", () => {
+  it("keeps DJ nights out of theatre and live music preferences without separate evidence", () => {
     const title = "Dance to three decades of vinyl with DJ Vinnie Campisi";
     const theatre = ctx("2026-10-03 20:00", 180, { taste: new Map([["theatre", 1]]) });
     const dj = show(title, ["nightlife"]);
@@ -2784,6 +3029,9 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(e.reasons).not.toContain("TASTE_MATCH");
     expect(one(dj, { ...theatre, taste: new Map([["nightlife", 1]]) }).tasteLead).toBe("nightlife");
     expect(one(show(title, ["theatre"]), theatre).tasteLead).toBe("theatre");
+    const music = ctx("2026-10-03 20:00", 180, { taste: new Map([["live_music", 1]]) });
+    expect(one(dj, music).reasons).not.toContain("TASTE_MATCH");
+    expect(one(show(title, ["live_music"]), music).tasteLead).toBe("live_music");
   });
 
   it("offers the event, and reads what it is from its source's kinds before its title", () => {
@@ -3136,6 +3384,30 @@ describe("entry requirements for planned outings", () => {
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
 
+  it("gives published family activities an edge over general stops for a family with a child", () => {
+    const at = afternoon(120, { company: "family", youngestAge: 7, taste: new Map([["art", 1]]) });
+    const craft = venue({ category: "activity", subtype: "plaster_painting", admission: "unknown", hours: "Mo-Su 10:00-19:00" });
+    craft.facts.outing_tip = { ...craft.facts.name!, value: { text: "Pick a plaster figure to paint." } };
+    const general = one(craft, at);
+    const neutral = afternoon(120, { company: "family", youngestAge: 7 });
+    const neutralAppeal = one(craft, neutral).scores.appeal;
+    rules(craft, { familyOnly: true });
+    const family = one(craft, at);
+    expect(one(craft, neutral).scores.appeal).toBe(neutralAppeal);
+    expect(family.class).toBe("check_first");
+    expect(family.scores.appeal - general.scores.appeal).toBeCloseTo(APPEAL_WEIGHTS.familyActivity);
+    expect(one(craft, afternoon(120, { company: "friends", youngestAge: 24 })).excludedBy).toBe("AGE_RESTRICTED");
+    craft.facts.entry_rules!.conflict = true;
+    expect(one(craft, at).scores.appeal).toBeCloseTo(general.scores.appeal);
+
+    const stop = venue({ category: "activity", subtype: "indoor_play", hours: "Mo-Su 10:00-19:00" });
+    stop.facts.outing_tip = { ...stop.facts.name!, value: { text: "Build a tower.", suggestedMinimum: 15, typical: 25 } };
+    const teens = afternoon(120, { company: "family", youngestAge: 17, taste: new Map([["games", 1]]) });
+    const baseline = one(stop, teens);
+    expect(baseline.tasteLead).toBe("games");
+    expect(one(rules(stop, { familyOnly: true }), teens).scores.appeal).toBe(baseline.scores.appeal);
+  });
+
   it("offers a weekly idea and its bonus only on an arrival day when it runs", () => {
     const store = venue({ category: "bookshop", hours: "Mo-Su 10:00-21:00" });
     const tip = { ...store.facts.name!, value: { text: "Trade a book.", weekdays: [2, 3] } };
@@ -3274,6 +3546,20 @@ describe("entry requirements for planned outings", () => {
     expect(one(age, afternoon(150, { company: "family", youngestAge: 5 })).excludedBy).toBe("AGE_RESTRICTED");
   });
 
+  it("checks who is coming even with tickets confirmed and only excludes on a clear published companion rule", () => {
+    const c = rules(venue({ category: "activity", admission: "ticket" }), { requiresAdultCompanion: true });
+    c.facts.admission_status = { ...c.facts.admission!, value: { status: "confirmed" } };
+    const solo = afternoon(180, { company: "alone", youngestAge: 17 });
+    expect(one(c, solo).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(c, afternoon(180, { company: "friends", youngestAge: 17 })).unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(one(c, afternoon(180, { company: "alone", youngestAge: 18 })).unresolved).not.toContain("ADMISSION_UNCONFIRMED");
+    c.facts.entry_rules!.conflict = true;
+    expect(one(c, solo).class).toBe("check_first");
+    c.facts.entry_rules!.conflict = false;
+    c.facts.entry_rules!.evidenceClass = "estimate";
+    expect(one(c, solo).class).toBe("check_first");
+  });
+
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
     const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
     expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");
@@ -3303,6 +3589,8 @@ describe("entry requirements for planned outings", () => {
       occurrence: { id: "countdown", title: "Countdown", start: fromLocal("2026-12-19", 14 * 60, TZ),
         end: fromLocal("2026-12-19", 16 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
     expect(one(c, afternoon(180, { budget: 25 })).excludedBy).toBe("OVER_BUDGET");
+    // A starting price alone does not imply a mandatory extra purchase.
+    expect(one(c, afternoon(180, { budget: 29.99 })).unresolved).toContain("PRICE_UNKNOWN");
     const option = one(c, afternoon(180, { budget: 30 }));
     expect(option.price.text).toBe("from $29.99");
     expect(option.reasons).not.toContain("FITS_BUDGET");
@@ -3312,9 +3600,26 @@ describe("entry requirements for planned outings", () => {
   it("allows an earlier visit to end at the age cutoff and rejects an evening or overnight visit", () => {
     const c = rules(venue({ category: "bar", hours: "Mo-Su 12:00-03:00" }), { adultsFromHour: 19 });
     const at = (time: string) => one(c, ctx("2026-12-19 " + time, 240, { youngestAge: 20 }));
+    expect(at("16:00").unresolved).not.toContain("BAR_AGE_UNCONFIRMED");
     expect(at("16:00").timing?.latestFinish).toEqual(fromLocal("2026-12-19", 19 * 60, TZ));
     expect(at("20:00").excludedBy).toBe("AGE_RESTRICTED");
     expect(at("01:00").excludedBy).toBe("AGE_RESTRICTED");
+  });
+
+  it("separates the guardian deadline from the later adults-only cutoff", () => {
+    const c = rules(venue({ category: "activity", hours: "Mo-Su 10:00-23:00" }),
+      { guardianAfter: { hour: 21, underAge: 17 }, adultsFromHour: 22 });
+    const visit = (youngestAge: number, company: "friends" | "alone", time = "19:30") =>
+      one(c, ctx("2026-12-26 " + time, 210, { youngestAge, company }));
+    expect(visit(16, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 21 * 60, TZ));
+    expect(visit(16, "friends").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 22 * 60, TZ));
+    expect(visit(16, "friends").unresolved).toContain("ADMISSION_UNCONFIRMED");
+    expect(visit(17, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 22 * 60, TZ));
+    expect(visit(21, "alone").timing?.latestFinish).toEqual(fromLocal("2026-12-26", 23 * 60, TZ));
+    expect(visit(16, "alone", "21:00").excludedBy).toBe("AGE_RESTRICTED");
+    expect(visit(20, "friends", "22:00").excludedBy).toBe("AGE_RESTRICTED");
+    c.facts.entry_rules!.conflict = true;
+    expect(visit(16, "alone", "20:30").unresolved).toContain("ADMISSION_UNCONFIRMED");
   });
 
   it("allows leaving public skate early without assuming walk-ins or permitting late arrivals", () => {
@@ -3369,6 +3674,29 @@ describe("variety and refresh on Now", () => {
     const search = (seenIds: string[]) => recommend(pool, afternoon({ taste: new Map([["food", 1], ["art", 1]]), seenIds }), POLICIES).items;
     expect(ids(search([]))).toContain("Gallery");
     expect(ids(search(["Gallery"]))).not.toContain("Gallery");
+  });
+
+  it("keeps a Ready lead and brings a checkable favorite forward for a short relaxed break", () => {
+    const request = ctx("2026-12-22 14:30", 60, { mood: "relaxed", budget: 10, taste: new Map([["cafes", 0.8]]) });
+    const ready = (["park", "library"] as const).map(category => one(venue({ category, price: { free: true } }), request));
+    const cafe = venue({ id: "Cafe", admission: "walk_in" });
+    cafe.facts.outing_tip = { ...cafe.facts.name!, value: { text: "Try the $5 cortado.", budget: { perPerson: 5 } } };
+    const match = one(cafe, request);
+    expect(match.unresolved).toEqual(["PRICE_UNKNOWN"]);
+    const order = (changes: Partial<Evaluation> = {}, over: Partial<RequestContext> = {}) =>
+      orderForDisplay([...ready, { ...match, ...changes }], { ...request, ...over });
+    expect(order().map(e => e.class)).toEqual(["ready", "check_first", "ready"]);
+    expect(order()[1]).toEqual(match);
+    const last = (changes: Partial<Evaluation> = {}, over: Partial<RequestContext> = {}) =>
+      expect(order(changes, over)[2]?.candidate.id).toBe("Cafe");
+    last({}, { windowMinutes: 91 });
+    last({}, { seenIds: ["Cafe"] });
+    last({ unresolved: ["HOURS_UNKNOWN"] });
+    last({ reasons: [...match.reasons, "CLOSES_SOON"] });
+    last({ timing: { ...match.timing!, travel: { ...match.timing!.travel, minutes: 30 } } });
+    const unpriced = venue({ id: "Cafe", admission: "walk_in" });
+    unpriced.facts.outing_tip = { ...cafe.facts.name!, value: { text: "Try a cortado." } };
+    last(one(unpriced, request));
   });
 
   describe("food under a per-person cap", () => {

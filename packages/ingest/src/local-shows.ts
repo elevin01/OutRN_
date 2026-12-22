@@ -1,3 +1,4 @@
+import { addEastVillageShows } from "./east-village-shows.js";
 import { winterPrograms } from "./winter-programs.js";
 import { neighborhoodGigs } from "./neighborhood-gigs.js";
 import { fromLocal } from "@outrn/core";
@@ -6,7 +7,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
-/** Dated programs checked Dec 15–19, 2026. No ticket inventory or late entry is implied. */
+/** Dated programs checked Dec 15–20, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
@@ -19,6 +20,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "bronxville") {
+    // 1 Library Plaza. Pin from https://www.latlong.net/poi/new-rochelle-public-library-510648
+    const nrpl = { name: "New Rochelle Public Library", lat: 40.9097454, lon: -73.7825150 };
+    show("nrpl-nutcracker", "2026-12-28", 660, 705, {
+      place: nrpl, title: "Sing in English and Spanish at Musiquita’s tap-dance Nutcracker",
+      kinds: ["live_music", "theatre"], forKids: true, audienceMaxAge: 11, lateEntry: false,
+      url: "https://www.newrochellelibrary.org/event/childrens-winter-vacation-nutcracker-tap-dance-special-80897",
+      tip: "Ages 3–11. Arrive early at Ossie Davis Theater. First come, limited space. Call 914-813-3716 to check cost.",
+      evidence: "Checked Dec 21. NRPL lists bilingual singing, tap, piano and violin Dec 28 from 11 to 11:45 am. No price stated.",
+    });
+    show("nrpl-turtle", "2026-12-30", 660, 705, {
+      place: nrpl, title: "Dance through bubbles with Mr. Matt at Turtle Dance Music",
+      kinds: ["live_music", "comedy"], forKids: true, lateEntry: false,
+      url: "https://www.newrochellelibrary.org/event/childrens-winter-vacation-turtle-dance-music-80922",
+      tip: "Ages 2+. Autism-friendly show at Ossie Davis Theater. First come, arrive early. Call 914-813-3716 to check cost.",
+      evidence: "Checked Dec 21. NRPL lists the music, dance and comedy performance Dec 30 from 11 to 11:45 am. No price stated.",
+    });
+  }
+
   if (area === undefined || area === "yonkers") {
     show("philipse-yoga", "2026-12-20", 630, 705, {
       place: { name: "Philipse Manor Hall", lat: 40.93556, lon: -73.89972 },
@@ -27,6 +47,24 @@ export function localShows(now: Date, area?: string): EventInput[] {
       url: "https://www.philipsemanorhall.com/programs-and-events/morning-hatha-yoga-12-20-2026",
       tip: "Register first for the beginner-friendly 75-minute class at 29 Warburton Ave. Check space and what to bring.",
       evidence: "Museum requires registration at $18 per person. Instructor lists 10:30–11:45 am ET at https://neem-dewji.offeringtree.com/schedule/66593560-8946-4042-ad73-5ce4a9898908_1797780600",
+    });
+
+    // Dec 21 check. 1500 Central Park Ave, Yonkers (Bronxville capture, OSM node 6670887082).
+    // YPL lists an adult audience without specifying a minimum age or entry terms.
+    const will = { name: "Grinton I. Will Library", lat: 40.9513524, lon: -73.8445525 };
+    show("will-guitar", "2026-12-21", 18 * 60, 19 * 60 + 30, {
+      place: will, title: "Bring your guitar to an adult jam at Will Library",
+      kinds: ["live_music"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/strings-attached-guitar-group-122334",
+      tip: "Your own guitar is required. Trade techniques in Will Auditorium. Call 914-771-9616 to check cost and entry.",
+      evidence: "Yonkers Public Library lists Strings Attached Guitar Group for adults from 6 to 7:30 pm. Bring your own instrument.",
+    });
+    show("will-ukulele", "2027-01-11", 12 * 60 + 45, 14 * 60 + 45, {
+      place: will, title: "Bring your ukulele to an adult jam at Will Library",
+      kinds: ["live_music"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/ukulele-monthly-meetup-122312",
+      tip: "Your own ukulele is required. Beginners welcome in the Will Teen Area. Call 914-771-9616 to check cost and entry.",
+      evidence: "Yonkers Public Library lists the adult Ukulele Monthly Meetup from 12:45 to 2:45 pm. Bring your own instrument.",
     });
 
     // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
@@ -110,6 +148,13 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Only 25 seats in the speakeasy. Check age limits before booking this 50-minute show.",
       evidence: "The venue lists a $25 ticket, $2.22 tax and $0.68 in fees.",
     });
+    show("latin-disco", "2027-01-10", 12 * 60, 16 * 60, {
+      place, atBar: true, title: "Catch Soul Minister’s Latin disco set over brunch",
+      kinds: ["food", "nightlife"], minAge: 0, admission: "reservation", selfPaced: true,
+      url: base + "latin-disco-brunch-with-dj-soul-minister",
+      tip: "Brunch starts at 11:30, DJ Soul Minister at noon. Check prices and book a table. All ages, 21+ to drink.",
+      evidence: "Dec 20 check. Yonkers Brewing invites guests of all ages to choose a table time. DJ plays noon to 4 pm. No price listed.",
+    });
     show("dowdy", "2027-01-15", 20 * 60 + 30, 23 * 60, {
       place, atBar: true, title: "Join Tray Dowdy for three comics and DJ JoJo",
       kinds: ["comedy", "nightlife"], admission: "ticket", price: { min: 25, max: 50, currency: "USD" },
@@ -128,6 +173,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: `The venue lists ${bands} student bands and an all-ages RSVP. No ticket price stated.`,
       });
     }
+
+    // Dec 22 check. Same pin as yonkers_riverfront_library at One Larkin Center.
+    // https://www.ypl.org/policies/policy-use-childrens-departments
+    show("riverfront-zumba", "2026-12-28", 18 * 60, 18 * 60 + 45, {
+      place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
+      title: "Try Zumba for Kids with Solyaris Ledesma",
+      kinds: ["sports"], forKids: true, childProgram: { supervisionUnder: 9 }, lateEntry: false,
+      url: "https://www.ypl.org/event/zumba-kids-122433",
+      tip: "2nd-floor Community Room. Under 9s need a caregiver aged 13+. Call 914-375-7940 to check ages, cost and space.",
+      evidence: "Yonkers Public Library lists a kids’ dance class on Dec 28 from 6 to 6:45 pm. No price or specific age range listed.",
+    });
 
     // Hastings-on-Hudson falls within the Yonkers driving area. Pin at 583 Warburton Ave:
     // https://maps.roadtrippers.com/us/hastings-on-hudson-ny/food-drink/uncle-lefty-s
@@ -175,6 +231,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "The museum lists four noon–4 pm holiday science workshops. Admission and materials at https://www.hrm.org/plan-your-visit/",
       });
     }
+    // Dec 20 calendar. A family audience and suggested age do not restrict entry.
+    for (const date of ["2026-12-26", "2026-12-28", "2026-12-30", "2027-01-02"]) {
+      show("holiday-lanterns", date, 720, 960, {
+        place: museum, title: "Make a holiday lantern from a mason jar and tissue paper",
+        kinds: ["art", "museums"], forKids: true, selfPaced: true, lateEntry: false,
+        admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/family-art-workshop-holiday-lanterns/",
+        tip: "Best for ages 4+. Find the Greene Education Center. Admission includes supplies. Adults $15, ages 3–18 $8.",
+        evidence: "Noon–4 pm on the four listed dates at https://www.hrm.org/calendar/ with fees and materials at https://www.hrm.org/plan-your-visit/",
+      });
+    }
     // Dec 16 check. The museum lists a different program and running time each night.
     for (const [date, slug, minutes, artist] of [
       ["2026-12-29", "gaga", 54, "Lady Gaga"],
@@ -193,7 +260,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
     for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
       show("little-skywatchers", date, 690, 720, {
         place: museum, title: "Sing about stars under the planetarium dome with kids ages 3–6",
-        kinds: ["museums", "theatre"], forKids: true, admission: "ticket", price: { min: 23, currency: "USD" },
+        kinds: ["museums", "theatre"], forKids: true, audienceMaxAge: 6, admission: "ticket", price: { min: 23, currency: "USD" },
         url: "https://www.hrm.org/events/little-skywatchers-a-cosmic-adventure/",
         tip: "Book Little Skywatchers before going. Museum entry and show together cost $23 per adult and $14 per child ages 3–18.",
         evidence: "Dated 11:30 am program at https://www.hrm.org/calendar/ and museum plus planetarium fees at https://www.hrm.org/plan-your-visit/",
@@ -211,6 +278,19 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 14 Memorial Hwy, https://maps.roadtrippers.com/us/new-rochelle-ny/food-drink/alvin-friends-new-rochelle
+    // A suggested reservation does not establish an entry requirement or a free meal.
+    for (const [day, artist] of [["20", "Charles Carrington"], ["27", "Lawrence Lamkin"]] as const) {
+      show("alvin-jazz", `2026-12-${day}`, 750, 930, {
+        place: { name: "Alvin & Friends", lat: 40.908796, lon: -73.782676 },
+        title: `Hear ${artist} at a New Rochelle jazz brunch`,
+        kinds: ["live_music"], lateEntry: false,
+        url: "https://www.alvinandfriendsrestaurant.com/events.html",
+        tip: "No music cover. Budget for brunch. Call 914-654-6549 to reserve a table and check minimums and age rules.",
+        evidence: "Checked Dec 19. Dec 20 and 27 jazz brunches run 12:30–3:30 pm. Reservations strongly suggested. https://www.alvinandfriendsrestaurant.com/12alvin.png",
+      });
+    }
+
     // 897 S Columbus Ave, Mount Vernon. Pin from https://www.topozone.com/new-york/westchester-ny/park/saint-pauls-church-national-historic-site/
     const stPauls = { name: "Saint Paul’s Church National Historic Site", lat: 40.8928351, lon: -73.8257728 };
     const schedule = "https://www.nps.gov/sapa/sapaprogsched.htm";
@@ -234,6 +314,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // Dec 20 check. The Picture House Pelham, 175 Wolfs Lane, OSM way 761493057.
+    show("holiday-ramble", "2026-12-30", 19 * 60, 22 * 60, {
+      place: { name: "The Picture House Pelham", lat: 40.90737, lon: -73.81161 },
+      title: "Hear Redtail Revival and The Wild Life at the Holiday Ramble",
+      kinds: ["live_music"], admission: "ticket", price: { min: 25, max: null, currency: "USD" },
+      url: "https://www.thepicturehouse.org/movie/holiday-ramble-2026/",
+      tip: "Listen for three-part harmonies in this Americana double bill. Check $25 general or $35 VIP tickets and fees.",
+      evidence: "Pelham lists 7pm and a three-hour runtime. Prices and 10pm finish at https://hearitthere.com/event/the-holiday-ramble-pelham-picture-house-pelham-ny/",
+    });
+
     // ChurchesList, Saint Joseph’s Church, 15 Cedar Street, Bronxville.
     const place = { name: "Church of St. Joseph, Bronxville", lat: 40.93831, lon: -73.834317 };
     const url = "https://www.saintjosephsbronxville.org/music-ministry";
@@ -249,9 +339,36 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Listen for the same hymn tune in both composers’ works. The free recital benefits the Friends of Music Fund.",
       evidence: "St. Joseph’s free public concert series lists the Jan 31 pipe organ benefit at 3 pm, with no end time.",
     });
+
+    // 14 Memorial Hwy, https://maps.roadtrippers.com/us/new-rochelle-ny/food-drink/alvin-friends-new-rochelle
+    // No music cover does not establish a free table. Reservations are suggested, with no late entry specified.
+    for (const [day, hour, title, source] of [
+      ["23", 18, "Hear Latin bandleader José “Juicy” Jusino in New Rochelle", ""],
+      ["26", 19, "Hear Joy F. Brown sing with the Wayne Henderson Group", " https://hearitthere.com/event/wayne-henderson-group-2/"],
+    ] as const) {
+      show("alvin-evening", "2026-12-" + day, hour * 60, (hour + 3) * 60, {
+        place: { name: "Alvin & Friends", lat: 40.908796, lon: -73.782676 },
+        title, kinds: ["live_music"], lateEntry: false,
+        url: "https://alvinandfriendsrestaurant.com/events.html",
+        tip: "No music cover. Call 914-654-6549 to reserve at 14 Memorial Hwy and check table minimums and age rules.",
+        evidence: "Checked Dec 20. Dinner music Dec 23, 6–9 pm and Dec 26, 7–10 pm. Reservations strongly suggested. " +
+          "https://alvinandfriendsrestaurant.com/12alvin.png" + source,
+      });
+    }
   }
 
   if (area === undefined || area === "white_plains") {
+    // Same entrance as the Pleasantville day-pass listing. A clinic is a separate booking.
+    for (const day of ["2026-12-29", "2026-12-30"]) {
+      show("wttc-clinic", day, 600, 900, {
+        place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+        title: "Train and play in a five-hour table tennis clinic",
+        kinds: ["sports"], lateEntry: false, price: { min: 95, currency: "USD" },
+        url: "https://portalpong.com/wttc/camps/2026-holiday-clinic",
+        tip: "Kids and adults. $95 a day, members $85. Sign up online or at the door. Text 845-269-5583 to check space.",
+        evidence: "Dec 29 and 30, 10 am–3 pm. Single days offered online or at the door. https://www.westchestertabletennis.com/",
+      });
+    }
     const childrensMuseum = { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }; // North Bathhouse on Playland Boardwalk
     show("wcm-solstice", "2026-12-21", 570, 1050, {
       place: childrensMuseum, title: "Make paper lanterns for the winter solstice in Rye",
@@ -259,6 +376,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       url: "https://www.discoverwcm.org/new-events/2026/winter-solstice",
       tip: "Adults and kids must enter together. Pay by card and find the Make Station. Park in Playland’s main lot.",
       evidence: "Dec 21 crafts from 9:30 am to 5:30 pm. Programs included and accompaniment required per https://www.discoverwcm.org/faqs. General admission at https://www.discoverwcm.org/tickets-admission",
+    });
+    // One regular Monday only. The next is the December Open and January has new rates.
+    show("wttc-group-lesson", "2026-12-21", 19 * 60 + 30, null, {
+      place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+      title: "Join Ben Nisbet’s group table tennis lesson",
+      kinds: ["sports"], lateEntry: false, price: { min: 15, currency: "USD", youthRate: { under: 20, amount: 12 } },
+      url: "https://www.westchestertabletennis.com/lessons.asp",
+      tip: "Unrated or USATT under 1600. Day pass includes lesson and paddle. $15 adults, $12 under 20. Check space at 914-741-0738.",
+      evidence: "Dec 20 check. Club lists Monday lessons at 7:30pm, no finish or availability. Day pass through Dec 31 at " +
+        "https://www.westchestertabletennis.com/membership.asp and tournament dates at https://www.westchestertabletennis.com/upcoming.asp",
     });
     // These ticket windows stand on their own after the venues' regular schedules expire.
     show("lego-noon", "2026-12-31", 11 * 60, 13 * 60, {
@@ -283,6 +410,23 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "Dec 31, 2026 nonmember registration, 2½ hours per session. Program at https://www.discoverwcm.org/kids-countdown and entry policy at https://www.discoverwcm.org/faqs",
       });
     }
+
+    // Dec 20 check. The auditorium listings give audience ages, but no price or entry policy.
+    const library = { name: "White Plains Public Library", lat: 41.0303466, lon: -73.769955 }; // OSM way 329212157
+    show("wppl-kurt", "2026-12-28", 660, 705, {
+      place: library, title: "Clap along to Mr. Kurt’s homemade gas can guitar",
+      kinds: ["live_music"], forKids: true, lateEntry: false,
+      url: "https://calendar.whiteplainslibrary.org/event/17398290",
+      tip: "Ages 2+ in the auditorium at 100 Martine Ave. Call 914-422-1400 to check cost and entry.",
+      evidence: "The library lists Songs for Playful Children with Mr. Kurt on Dec 28 from 11 to 11:45 am.",
+    });
+    show("wppl-turtle", "2026-12-29", 660, 720, {
+      place: library, title: "Sing and dance at Turtle Dance Music’s bubble show",
+      kinds: ["live_music", "comedy"], forKids: true, audienceMaxAge: 8, lateEntry: false,
+      url: "https://calendar.whiteplainslibrary.org/event/17691887",
+      tip: "Ages 1–8 in the auditorium at 100 Martine Ave. Call 914-422-1400 to check cost and entry.",
+      evidence: "The library lists Turtle Dance Music’s Bubble, Comedy and Music Show on Dec 29 from 11 am to noon.",
+    });
 
     // Grace Episcopal Church, OSM way 329210730. Use each event's published calendar block.
     function lunch(date: string, slug: string, title: string, tip: string) {
@@ -332,6 +476,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2027-01-03"], 16, 40, "Pick an early Sunday set.");
     sets("mathis-picard-trio", "Hear Mathis Picard’s piano trio",
       ["2027-01-08", "2027-01-09"], 19, 35, "Listen for classical runs in the jazz set.");
+    // Dec 20 check. ArtsWestchester lists both hour-long sets at https://artswestchester.org/events/?pno=23
+    for (const hour of [16, 18]) {
+      show("minnozzi", "2027-01-10", hour * 60, (hour + 1) * 60, {
+        place, title: "Hear Mafalda Minnozzi’s quartet celebrate Brazilian singers with bossa nova",
+        kinds: ["live_music"], admission: "ticket", minAge: 0,
+        price: { min: 35, max: null, currency: "USD" },
+        url: "https://artswestchester.org/events/mafalda-minnozzi-quartet-voci-di-donne-voci-di-dive-voices-of-women-voices-of-divas/",
+        tip: "$25 ticket plus a $10 food or drink minimum per person per set. Check fees. Child tickets require an adult.",
+        evidence: `Jazz Forum Arts lists 4–5 and 6–7 pm. All ages, bar seats 21+ only. Second set can run longer. ${policy}`,
+      });
+    }
     sets("gabrielle-cavassa", "Hear Gabrielle Cavassa sing from Diavola",
       ["2027-01-15", "2027-01-16"], 19, 40, "Try the KeyBank lot on Dixon Street.");
     sets("eileina-dennis", "Hear Eileina Dennis sing a Sunday jazz set",
@@ -348,6 +503,8 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    addEastVillageShows(show);
+
     // LES capture, OpenStreetMap node 6223203434. Early bird pricing ended Dec 2.
     show("30-30-30", "2026-12-30", 19 * 60, null, {
       place: { name: "Dixon Place", lat: 40.7205838, lon: -73.992773 },
@@ -357,9 +514,43 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Doors at 6:45. About two hours. $35 advance or $40 at the door. Check fees and student, senior or IDNYC discounts.",
       evidence: "Dixon Place lists a 7pm performance, estimated two hours with intermission. Discount tickets $25 advance or $30 at the door.",
     });
+    // 12 St. Marks Place, same building as https://findagym.org/new-york/new-york/st-marks-yoga/
+    show("kosher-chinese", "2026-12-25", 18 * 60 + 30, null, {
+      place: { name: "St. Marks Comedy Club", lat: 40.72901, lon: -73.98932 },
+      title: "Catch Kosher Chinese – A Christmas Comedy Show!",
+      kinds: ["comedy"], typicalMinutes: 90, admission: "ticket", minAge: 18,
+      price: { min: 15, max: null, currency: "USD" }, extraPurchaseRequired: true,
+      url: "https://www.stmarkscomedy.com/shows/kosher-chinese-a-christmas-comedy-show-2026-12-25-f0878f61",
+      tip: "Dumplings included. $15 with fees plus two drinks per person. Soda counts. Check seats and total. Doors at 6 pm.",
+      evidence: "Dec 22 check. https://www.stmarkscomedy.com/shows lists $15 with fees for the 6:30 pm show. https://www.stmarkscomedy.com/faq gives 18+, two-drink minimum and typical 75–90 minutes.",
+    });
+
+    // Dec 20 check. Same Centre Street entrance as the museum guide.
+    show("moca-texture", "2027-01-09", 14 * 60, 16 * 60, {
+      place: { name: "Museum of Chinese in America", lat: 40.71946, lon: -73.99916 },
+      title: "Use foil and bubble wrap to make prints with Yu Rong",
+      kinds: ["art", "museums"], forKids: true, admission: "ticket", lateEntry: false,
+      price: { min: 15, currency: "USD" }, url: "https://www.mocanyc.org/event/texturetexture/",
+      tip: "Hunt for textures in the galleries, then print your own. Included with admission. RSVP and check space. Under 12s free.",
+      evidence: "MOCA lists a 2–4 pm workshop, RSVP appreciated. Adult admission $15. NYC residents may pay what they wish with proof.",
+    });
 
     // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
     const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
+    show("persian-after-dark", "2026-12-26", 22 * 60, null, {
+      place: drom, title: "Dance to Persian remixes at Drom",
+      kinds: ["nightlife"], minAge: 21, admission: "ticket", price: { min: 44, max: null, currency: "USD" },
+      url: "https://dromnyc.com/event/vienna-entertainment-group-presents-persian-after-dark/",
+      tip: "DJ Aliaz, 21+. $44 standing or $55 seated. Check the $20 per-person table minimum before buying. Nonrefundable.",
+      evidence: "Drom lists a 10 pm DJ night. Both ticket prices include fees. No end time posted.",
+    });
+    show("mert-firat", "2027-01-09", 20 * 60, null, {
+      place: drom, title: "Hear Mert Fırat sing Turkish songs at Drom",
+      kinds: ["live_music"], minAge: 21, admission: "ticket",
+      url: "https://dromnyc.com/event/mert-firat-sevdigimiz-sarkilar/",
+      tip: "21+. Doors at 7, show at 8. Check the nonrefundable ticket price and $20 table minimum per person.",
+      evidence: "Drom lists Mert Firat in concert at 8 pm. The table minimum is not a ticket price. No finish posted.",
+    });
     for (const [slug, date, doors, title, advance, door] of [
       ["anatolian-folk-ensemble", "2026-12-17", 18 * 60, "Hear the Anatolian Folk Ensemble sing across eight languages", 20, 30],
       ["fantcha-cesaria-evora-15-year-anniversary", "2026-12-17", 21 * 60, "Hear Fantcha’s band honor Cesária Évora with Cape Verdean morna", 35, 45],
@@ -371,6 +562,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
         url: `https://dromnyc.com/event/${slug}/`,
         tip: `Time is doors. 21+. $${advance} advance or $${door} at the door plus a $20 table minimum per person. Check fees.`,
         evidence: "Drom lists nonrefundable tickets and a required $20 table spend per person. Doors per https://dromnyc.com/events/",
+      });
+    }
+
+    // Dec 20 check. 217 E Houston St, https://musicbrainz.org/place/d7cb3789-c62f-4f5c-a0e0-9e1ceb525114
+    // The venue gives doors, not set times. Use day-of prices for a trip starting now.
+    // Keep the calendar titles for cancellation matching, including short names like DJR.
+    for (const [slug, date, doors, age, dayOf, title, lineup] of [
+      ["dinho-dinho", "2026-12-22", 18, 21, 15, "DINHO DINHO", "Hear Oystermen too."],
+      ["kiss-me-under-the-streetlamp-the-streetlamp", "2026-12-22", 21, 21, 14, "Kiss Me Under The Streetlamp: The Streetlamp", "With Fodi and Julian Mikijaniec."],
+      ["big-shrimp-visions-album-release-party", "2026-12-26", 21, 21, 20, "Big Shrimp: Visions Album Release Party", "Catch the album launch."],
+      ["djr", "2026-12-30", 18, 16, 12, "DJR", "Hear Circle Drive and 2/14 too."],
+    ] as const) {
+      show(slug, date, doors * 60, null, {
+        place: { name: "Mercury Lounge", lat: 40.721998, lon: -73.986842 },
+        title, kinds: ["live_music"], admission: "ticket", minAge: age, lateEntry: false,
+        price: { min: dayOf, max: null, currency: "USD" },
+        url: `https://mercuryeastpresents.com/tm-event/${slug}/`,
+        tip: `${lineup} Doors at ${doors - 12} pm. ${age}+. Government-issued photo ID. Check tickets and fees. Day-of $${dayOf}.`,
+        evidence: "Mercury East lists doors, age and day-of admission. No finish posted. ID policy at https://mercuryeastpresents.com/mercurylounge/faq/",
       });
     }
 
@@ -419,7 +629,53 @@ export function localShows(now: Date, area?: string): EventInput[] {
       "Thursday’s Showroom ticket covers all three bands.");
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
+
+    // Dec 20 check. The two curtains have different dates, including a New Year's Day matinee.
+    // 155 First Ave, https://michaelminn.net/newyork/theatres/downtown/theatre-for-the-new-city/index.html
+    for (const [start, days] of [
+      [900, ["2026-12-26", "2026-12-27", "2026-12-30", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-10"]],
+      [1200, ["2026-12-26", "2026-12-30", "2027-01-02", "2027-01-07", "2027-01-08", "2027-01-09"]],
+    ] as const) {
+      for (const day of days) {
+        show("marionette-carol", day, start, start + 75, {
+          place: { name: "Theater for the New City", lat: 40.728629, lon: -73.984884 },
+          title: "Watch Scrooge and the ghosts in a marionette Christmas Carol",
+          kinds: ["theatre", "live_music"], forKids: true, lateEntry: false, admission: "ticket",
+          price: { min: 20, max: null, currency: "USD" },
+          url: "https://theaterforthenewcity.net/shows/czechoslovak-american-marionette-theatre-a-christmas-carol-oy-hanukkah-merry-kwanzaa-happy-ramadan/",
+          tip: "Hear a live choir in the Cabaret Theater. $20 regular, $15 for kids, students and seniors. Check seats and fees.",
+          evidence: "The theater lists seven matinees and six evenings, 75 minutes without intermission. Discount eligibility varies by person.",
+        });
+      }
+    }
+
+    // The gift age range is not an entry restriction. Pin at https://westchester.kidsoutandabout.com/content/teatro-sea
+    show("three-kings", "2027-01-06", 900, 1020, {
+      place: { name: "The Clemente", lat: 40.719155, lon: -73.986263 },
+      title: "See Teatro SEA’s giant Three Kings puppets and hear live Latin music",
+      kinds: ["festivals", "live_music"], forKids: true, lateEntry: false, price: { free: true },
+      url: "https://teatrosea.org/teatro-sea-presents-its-26th-annual-three-kings-day-celebration/",
+      tip: "The procession starts at 3 pm at 107 Suffolk St. Check space at 212-529-1545. Gifts are limited to the first 1,000 kids 2–12.",
+      evidence: "Teatro SEA lists a free community event on Jan 6, 3–5 pm, opening with the procession. Contact at https://teatrosea.org/",
+    });
   }
+
+  if (area === undefined || area === "les") {
+    // Dec 21 check. 167 Orchard St, OpenStreetMap node 4426900990. One ticket covers both performances.
+    for (const [date, start] of [["2026-12-26", 23 * 60], ["2026-12-27", 15]] as const) {
+      show("slipper-midnight", date, start, null, {
+        place: { name: "The Slipper Room", lat: 40.72141, lon: -73.98869 },
+        title: "Catch Stache Novak’s bawdy variety show",
+        kinds: ["theatre", "nightlife"], minAge: 21, admission: "ticket",
+        price: { min: 25.63, currency: "USD" },
+        url: "https://www.slipperroom.com/event-details/slipper-room-midnight-show-december-26",
+        tip: "Check the Dec 26 Midnight Show ticket ($25.63 with fee). Enter on Stanton St. Seating isn’t guaranteed.",
+        evidence: "Doors 10:45 pm. Shows at 11 pm and 12:15 am, finish unlisted. 21+, $25 + $0.63 service fee, no drink minimum. " +
+          "Arrival allowed for either performance per https://www.slipperroom.com/bookinginfo",
+      });
+    }
+  }
+
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }

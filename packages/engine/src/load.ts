@@ -1,5 +1,5 @@
 import SunCalc from "suncalc";
-import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, localClock, matchKey, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, withoutStatusLabel, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
+import { DEFAULT_MAX_TRAVEL_MINUTES, fromLocal, haversineMetres, localClock, matchKey, maxReachMetres, parkingBufferAt, PROGRAMME_CATEGORIES, VERIFIED_AT_SQL, withoutStatusLabel, type Attribute, type Category, type LatLon, type TravelMode } from "@outrn/core";
 import { loadCategoryPolicies, loadParkingRule, type Queryable } from "@outrn/db";
 import { identifiesVenue } from "@outrn/facts";
 import { loadNearbyParking } from "./parking.js";
@@ -61,6 +61,64 @@ function toFacts(raw: VenueRow["facts"], now: Date): Partial<Record<Attribute, F
   return out;
 }
 
+// A separately pinned event_site and a directory venue can host the same
+// performance. Keep their venue facts separate. Only share negative evidence
+// for one matching show, and never pass a warning through a chain of pins.
+function applyShowWarnings(rows: OccRow[], venues: Map<string, VenueRow>, checks: Map<string, string>): void {
+  type Warnings = Map<string, "cancelled" | "sold_out">;
+  const warnings = new Map<string, Warnings>();
+  // matchKey drops non-Latin letters. Preserve those names rather than
+  // treating unrelated titles (including mixed-script titles) as identical.
+  const identity = (value: string) => {
+    const plain = value.normalize("NFKD").replace(/\p{M}/gu, "");
+    return /[\p{L}\p{N}]/u.test(plain.replace(/[a-z0-9]/gi, "")) ? value : matchKey(value) || value;
+  };
+  const key = (o: OccRow) => Math.floor(+o.start_at / 60_000) + "|" + identity(withoutStatusLabel(o.title));
+  for (const o of rows) {
+    const check = checks.get(o.id);
+    const status = o.status === "cancelled" || check === "cancelled" ? "cancelled"
+      : o.status === "sold_out" || check === "sold_out" ? "sold_out" : null;
+    if (!status) continue;
+    const show = key(o);
+    const hosts = warnings.get(show) ?? new Map<string, "cancelled" | "sold_out">();
+    if (hosts.get(o.venue_id) !== "cancelled") hosts.set(o.venue_id, status);
+    warnings.set(show, hosts);
+  }
+  if (!warnings.size) return;
+
+  const groups = new Map<string, { hosts: Warnings; pins: Map<string, VenueRow> }>();
+  for (const o of rows) {
+    const show = key(o);
+    const hosts = warnings.get(show);
+    if (!hosts) continue;
+    const v = venues.get(o.venue_id)!;
+    const name = identity(v.canonical_name);
+    if (!name) continue;
+    const group = JSON.stringify([show, name]);
+    const entry = groups.get(group) ?? { hosts, pins: new Map<string, VenueRow>() };
+    entry.pins.set(v.id, v);
+    groups.set(group, entry);
+  }
+  for (const { hosts, pins } of groups.values()) {
+    if (pins.size < 2) continue;
+    const list = [...pins.values()];
+    // Use the same 75 m limit as eventSiteFor. Reject multiple nearby matches in either direction.
+    for (const site of list) {
+      if (site.category !== "event_site") continue;
+      const matches = list.filter(v => v.category !== "event_site" && haversineMetres(site, v) <= 75);
+      if (matches.length !== 1) continue;
+      const venue = matches[0]!;
+      if (list.some(v => v.id !== site.id && v.category === "event_site" && haversineMetres(v, venue) <= 75)) continue;
+      const left = hosts.get(site.id), right = hosts.get(venue.id);
+      const status = left === "cancelled" || right === "cancelled" ? "cancelled" : left ?? right;
+      if (status) hosts.set(site.id, status).set(venue.id, status);
+    }
+  }
+  for (const o of rows) {
+    if (o.status === "scheduled") o.status = warnings.get(key(o))?.get(o.venue_id) ?? o.status;
+  }
+}
+
 export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelMode, now: Date, windowEnd: Date, maxTravelMinutes?: number, parkingBufferMinutes?: number, destinationMaxTravelMinutes?: number): Promise<Candidate[]> {
   // Search exactly as far as the travel estimate could ever call reachable, plus 5%; for destinations
   // and potential longer outings, fetch a superset. maxTravelFor enforces the limit per candidate.
@@ -114,17 +172,6 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
       [venues.map((v) => v.id), now, windowEnd],
     )
   ).rows;
-  // The same show listed twice (a venue's own page and a town's calendar, at the same place, minute
-  // and title): a cancellation or sell-out in either listing holds for both, so a stale copy is
-  // never offered as available.
-  const showKey = (o: OccRow) => `${o.venue_id}|${Math.floor(o.start_at.getTime() / 60_000)}|${matchKey(withoutStatusLabel(o.title))}`;
-  const unavailable = new Map<string, OccRow["status"]>();
-  for (const o of occ) {
-    if (o.status !== "cancelled" && o.status !== "sold_out") continue;
-    const key = showKey(o);
-    if (unavailable.get(key) !== "cancelled") unavailable.set(key, o.status);
-  }
-  if (unavailable.size) for (const o of occ) if (o.status === "scheduled") o.status = unavailable.get(showKey(o)) ?? o.status;
   // A programme venue with occurrences in the window is represented by them, not by a venue row;
   // the venue row stays only when nothing is loaded, and the engine excludes it as NO_PROGRAMME.
   const withProgramme = new Set(occ.map((o) => o.venue_id));
@@ -141,6 +188,13 @@ export async function loadCandidates(q: Queryable, origin: LatLon, mode: TravelM
     : [];
   const factsByOccurrence = new Map<string, typeof occFactRows>();
   for (const f of occFactRows) factsByOccurrence.set(f.subject_id, [...(factsByOccurrence.get(f.subject_id) ?? []), f]);
+  const checks = new Map<string, string>();
+  for (const f of occFactRows) {
+    if (f.attribute !== "admission_status" || f.conflict || (f.valid_until && f.valid_until <= now)) continue;
+    const status = (f.value as { status?: string } | null)?.status;
+    if (status === "cancelled" || status === "sold_out") checks.set(f.subject_id, status);
+  }
+  applyShowWarnings(occ, byVenue, checks);
   for (const o of occ) {
     const v = byVenue.get(o.venue_id)!;
     const facts = toFacts(v.facts, now);

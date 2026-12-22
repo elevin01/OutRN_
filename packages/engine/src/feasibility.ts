@@ -1,6 +1,7 @@
+import type { BookingRates } from "@outrn/core";
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type RoomHourPeak } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { destinationOf, isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -8,8 +9,10 @@ import type { Candidate, CategoryPolicy, Evaluation, ExclusionCode, NearbyParkin
 import { conditionsFor, waitMayNotFit } from "./conditions.js";
 import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
+import type { YouthRate } from "@outrn/core";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
 import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import type { AgeOrHeight } from "@outrn/core";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -109,6 +112,14 @@ export function ageLimitOf(c: Candidate): { minAge: number; isEstimate: boolean 
   return isDrinkEvent(c) ? { minAge: 21, isEstimate: true } : null;
 }
 
+// A walk-in group can leave its meeting point. Do not infer a late start
+// from the absence of registration, or from broad interests like "outdoors".
+function leavesMeetingPoint(title: string): boolean {
+  const words = title.replace(/[-\s\u2010-\u2014]+/g, " ");
+  if (/\bself ?(?:guided|paced)\b/i.test(words)) return false;
+  return /\b(?:hiking club|(?:guided|group|ranger led) (?:nature )?(?:hike|walk|tour)|(?:bird(?:ing)?|nature) walk|walking tour)s?\b/i.test(words);
+}
+
 /** Drink is the event (a wine tasting, a beer garden, a bar crawl) by its kinds or its title, or it is a night out (a club night) by its kinds. */
 function isDrinkEvent(c: Candidate): boolean {
   if (c.kind !== "occurrence") return false;
@@ -131,7 +142,7 @@ function matchesCategory(c: Candidate, wanted: Category[]): boolean {
   if (!wanted.includes("activity")) return false;
   const title = c.occurrence?.title ?? c.name;
   if (/\b(?:watch|screening|spectator|vs\.?|exhibition|performance)\b/i.test(title)) return false;
-  if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|pickup|drop-in)\b/i.test(title)) return true;
+  if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|lessons?|pickup|drop-in)\b/i.test(title)) return true;
   return (tags.includes("games") || tags.includes("art")) &&
     /\b(?:workshop|make|mix paint|decorate|class|board game night|open studio|paint your own)\b/i.test(title);
 }
@@ -253,16 +264,34 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 
   // Age limits are admission rules, not preferences. A published limit the party cannot meet excludes;
   // an estimated one (a casino assumed 21+) only downgrades to Check first, with the limit named.
-  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; requiresAdultBooker?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
+  // A youngest age can rule out a solo visit, but cannot establish who is accompanying a child.
+  const companion = c.facts.entry_rules;
+  if ((companion?.value as { requiresAdultCompanion?: true } | undefined)?.requiresAdultCompanion &&
+      (ctx.youngestAge === undefined || ctx.youngestAge < 18)) {
+    if (ctx.company === "alone" && ctx.youngestAge !== undefined && companion?.evidenceClass === "published" && !companion.conflict) {
+      return out("AGE_RESTRICTED");
+    }
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   // A child's age alone doesn't imply a family party. For a restricted event require both
   // signals, and leave the adult accompaniment and ticket check with the visitor.
   if (entry?.familyOnly && c.kind === "occurrence" && (ctx.company !== "family" || ctx.youngestAge === undefined)) return out("AGE_RESTRICTED");
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
+  // A younger child can still qualify by height. Never turn this into a hard minimum age.
+  const alternative = (entry as { ageOrHeight?: AgeOrHeight } | undefined)?.ageOrHeight;
+  if (alternative && (youngest === "minor" || (youngest !== undefined && youngest < alternative.years))) {
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   // Knowing the youngest age rules out a solo visit, but cannot establish who else is coming.
+  if (entry?.requiresAdultBooker && minorInParty(ctx)) {
+    if (ctx.company === "alone") return out("AGE_RESTRICTED");
+    unresolved.push("ADULT_BOOKER_REQUIRED");
+  }
   if (entry?.requires21PlusGuest && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
     if (ctx.company === "alone") return out("AGE_RESTRICTED");
     unresolved.push("ADMISSION_UNCONFIRMED");
@@ -281,9 +310,10 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     } else if (youngest === "minor") {
       unresolved.push("AGE_LIMIT_UNCERTAIN"); // e.g. 16+ with children whose ages we do not know
     }
-  } else if (!limit && !entry?.requires21PlusGuest && minorInParty(ctx) && (c.category === "bar" || c.category === "nightclub")) {
-    // A bar that serves food has no age limit we know of, but children may not be welcome, least of all late.
-    unresolved.push("KIDS_UNCERTAIN");
+  } else if (!limit && !entry?.requires21PlusGuest && (c.category === "bar" || c.category === "nightclub")) {
+    // A walk-in policy says nothing about age. A published evening cutoff is handled at arrival below.
+    if (minorInParty(ctx)) unresolved.push("KIDS_UNCERTAIN");
+    else if (typeof youngest === "number" && youngest < 21 && !entry?.adultsFromHour) unresolved.push("BAR_AGE_UNCONFIRMED");
   }
 
   // How the food is had: a place that does not do takeout cannot serve a takeout request, and a
@@ -317,13 +347,19 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const buffer = Math.max(policy.admissionBufferMinutes, lead);
   let travel = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal: hour, ...parking });
   const session = c.kind === "occurrence" ? c.occurrence : undefined;
-  const delayed = session && (!session.entryCutoff || session.entryCutoff >= session.start) &&
-    fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in" &&
-    +session.start - +departAt >= (travel.minutes + buffer + 20) * 60_000;
+  // For scheduled shows, allow half an hour before the start or an earlier
+  // entry cutoff, on top of travel and admission. Keep short waits and
+  // walk-in openings as before. This is a planning buffer, not a door time.
+  const entryBy = session?.entryCutoff && session.entryCutoff < session.start ? session.entryCutoff : session?.start;
+  const walkIn = session && entryBy === session.start && fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in";
+  const target = entryBy && (walkIn ? entryBy : addMinutes(entryBy, -30));
+  // Move at least 30 minutes of a scheduled wait home. For walk-ins
+  // the existing 20-minute threshold still applies.
+  const delayed = target && +target - +departAt >= (travel.minutes + buffer + (walkIn ? 20 : 30)) * 60_000;
   if (delayed && ctx.mode === "drive") {
     // A deferred trip may enter rush hour. Avoid shortening the allowance
     // if moving departure earlier would cross back into a faster hour.
-    const later = addMinutes(session.start, -(travel.minutes + buffer));
+    const later = addMinutes(target, -(travel.minutes + buffer));
     const hourLocal = localClock(later, ctx.timezone).hour;
     const projected = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal, ...parking });
     if (projected.minutes > travel.minutes) travel = projected;
@@ -342,8 +378,17 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ctx.backBy) {
     const backHour = localClock(ctx.backBy, ctx.timezone).hour;
     returnTravel = estimateTravel(c.point, ctx.origin, ctx.mode, { hourLocal: backHour, ...parking });
+    const returnBuffer = 5;
+    // Getting home at 8pm can mean leaving during rush hour. Keep the slower
+    // estimate so moving departure earlier never gives the visit time back.
+    if (ctx.mode === "drive") {
+      const leave = addMinutes(ctx.backBy, -(returnTravel.minutes + returnBuffer));
+      const hourLocal = localClock(leave < deadline ? leave : deadline, ctx.timezone).hour;
+      const projected = estimateTravel(c.point, ctx.origin, ctx.mode, { hourLocal, ...parking });
+      if (projected.minutes > returnTravel.minutes) returnTravel = projected;
+    }
     if (returnTravel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
-    const mustLeaveBy = addMinutes(ctx.backBy, -(returnTravel.minutes + 5));
+    const mustLeaveBy = addMinutes(ctx.backBy, -(returnTravel.minutes + returnBuffer));
     if (mustLeaveBy < deadline) deadline = mustLeaveBy;
   }
   // Nothing counts after a scheduled closure: it bounds every visit like the user's own deadline
@@ -356,6 +401,21 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (at.hour < 6 || at.hour >= entry.adultsFromHour) return out("AGE_RESTRICTED");
     ageCutoff = fromLocal(at.date, entry.adultsFromHour * 60, c.timezone);
     if (ageCutoff < deadline) deadline = ageCutoff;
+  }
+  // Only a known solo child cannot meet the accompaniment rule. A family
+  // label alone doesn't establish that a parent or legal guardian is present.
+  const guardian = fact<{ guardianAfter?: { underAge: number; hour: number } }>(c, "entry_rules")?.value.guardianAfter;
+  let guardianAfter: TimingBase["guardianAfter"];
+  if (guardian && (typeof youngest !== "number" || youngest < guardian.underAge)) {
+    const local = localClock(arrival, c.timezone);
+    const at = fromLocal(local.date, guardian.hour * 60, c.timezone);
+    guardianAfter = { underAge: guardian.underAge, at };
+    if (ctx.company === "alone" && typeof youngest === "number" &&
+        c.facts.entry_rules?.evidenceClass === "published" && !c.facts.entry_rules.conflict) {
+      if (arrival >= at) return out("AGE_RESTRICTED");
+      if (!ageCutoff || at < ageCutoff) ageCutoff = at;
+      if (at < deadline) deadline = at;
+    }
   }
   const userDeadline = deadline;
   if (closureAt && closureAt < deadline) deadline = closureAt;
@@ -395,7 +455,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // A walk-in pop-up in the open (a band on the lawn, a street fair, fireworks, a festival in the
     // park) has no door: one can come after it starts and leave before it ends.
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
-    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false);
+    const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
+    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false
+      && (selfPaced || !leavesMeetingPoint(o.title)));
     if (arrival > cutoff) {
       if (!canJoinLate) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
@@ -405,7 +467,6 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (!o.end) unresolved.push("HOURS_APPROXIMATE");
     // Only a flexible window has grace. A return deadline is firm. A walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
-    const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
     if ((end > addMinutes(userDeadline, ctx.backBy ? 0 : 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
     // Arriving early is waiting, not useful time: useful time starts at the event.
     const effectiveStart = arrival < o.start ? o.start : arrival;
@@ -430,14 +491,26 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const lastArrival = lateAlreadyCovered || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
     // Equality is still reachable. Include every buffer in the original arrival estimate.
     const arrivalExpiresAt = new Date(+lastArrival + 1);
-    const departureExpiresAt = new Date(+arrivalExpiresAt - (+arrival - +departAt));
+    let departureExpiresAt = new Date(+arrivalExpiresAt - (+arrival - +departAt));
+    // A driver delaying until the very last minute may cross into rush hour.
+    // Refresh at the slower hour's start if even its first departure is too late.
+    if (ctx.mode === "drive") {
+      const lastTrip = new Date(+departureExpiresAt - 1);
+      const { hour: hourLocal, minutes } = localClock(lastTrip, ctx.timezone);
+      if (hourLocal !== hour) {
+        const lastDrive = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal, ...parking });
+        if (lastDrive.minutes > travel.minutes) {
+          const hourStart = (Math.floor(+lastTrip / 60_000) - minutes % 60) * 60_000;
+          const expires = +arrivalExpiresAt - (lastDrive.minutes + buffer) * 60_000;
+          departureExpiresAt = new Date(lastDrive.minutes > maxTravelFor(c, ctx) ? hourStart : Math.max(hourStart, expires));
+        }
+      }
+    }
     if (minutesBetween(ctx.now, o.start) <= 90 && o.start > ctx.now) reasons.push("EVENT_STARTS_SOON");
     hoursConfidence = 0.8; // dated occurrence from a source, status current
     closesAt = end;
-    // Don't send people to an unopened walk-in session. Arrival already
-    // includes parking and admission. Keep the trip duration and hard
-    // deadlines intact, including an earlier published entry cutoff.
-    if (delayed && arrival < o.start) arrival = o.start;
+    // Move only the planned trip. Expiry above uses the actual travel and entry allowance.
+    if (delayed && arrival < target) arrival = target;
     const timing: TimingBase = { travel, departAt: leaveFor(arrival), departureExpiresAt, arrivalExpiresAt, arrival, latestArrival, latestArrivalIsEstimate: false, latestArrivalKind: o.entryCutoff ? "event_entry" : null, latestFinish, usefulMinutes: useful, minUsefulMinutes: need, minUsefulIsEstimate: true, closesAt, closesAtIsEstimate: !o.end, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
     return finish(c, ctx, reasons, unresolved, timing, hoursConfidence);
   }
@@ -600,8 +673,36 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ageCutoff && closesAt && closesAt > ageCutoff) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+  // Travel ends at the door. Admission time can span an opening, but cannot
+  // establish access during an undocumented first hour.
+  const door = addMinutes(timing.departAt, travel.minutes);
+  if (timing.departAt <= ctx.now && ev.interval && door < ev.interval.open && ev.interval.open <= arrival) {
+    const atDoor = evaluateHours(hoursFact.value, door, c.timezone, c.point);
+    if (atDoor.openNow === null || atDoor.openUnconfirmed || atDoor.approximate) {
+      if (!unresolved.includes("HOURS_APPROXIMATE")) unresolved.push("HOURS_APPROXIMATE");
+    } else if (!atDoor.openNow && !ev.approximate && hours?.evidenceClass === "published" &&
+               !hours.conflict && (!hours.validUntil || ev.interval.open < hours.validUntil)) {
+      timing.opensDuringEntry = ev.interval.open;
+    }
+  }
   if (ageCutoff) timing.ageCutoff = ageCutoff;
+  if (guardianAfter && (latestFinish > guardianAfter.at || ageCutoff === guardianAfter.at)) {
+    timing.guardianAfter = guardianAfter;
+    if (latestFinish > guardianAfter.at && !unresolved.includes("ADMISSION_UNCONFIRMED")) {
+      unresolved.push("ADMISSION_UNCONFIRMED");
+    }
+  }
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
+}
+
+// Only a solo age establishes that everyone qualifies for a youth day pass.
+function soloYouthPrice(c: Candidate, ctx: RequestContext, t: TimingBase) {
+  if (ctx.company !== "alone" || typeof ctx.youngestAge !== "number") return;
+  const p = c.facts.price;
+  if (p?.evidenceClass !== "published" || p.conflict || (p.validUntil && t.latestFinish > p.validUntil)) return;
+  const rate = (p.value as { youthRate?: YouthRate }).youthRate;
+  if (!rate || ctx.youngestAge >= rate.under) return;
+  return { ...p, value: { currency: "USD", basis: "per_person", min: rate.amount, max: rate.amount } };
 }
 
 /** Evaluate the range of *start times*, not the clock when the search ran.
@@ -609,15 +710,30 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
     if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
-    const amount = v.roomHour / players;
+    let floor = v.roomHour;
+    if (v.roomHourPeak) {
+      // Every feasible start must be in peak time to exclude the cheaper rate.
+      const first = localClock(t.arrival, c.timezone);
+      const last = localClock(addMinutes(t.latestFinish, -60), c.timezone);
+      if (first.date === last.date && first.hour >= v.roomHourPeak.fromHourByDay[first.weekday]!) {
+        floor = v.roomHourPeak.amount;
+      }
+    }
+    const amount = floor / players;
+    // Use a starting rate only to exclude an unaffordable hour. Otherwise keep
+    // the unknown price on the card until the group can check the actual slot.
+    if (v.roomHourIsMinimum && (typeof ctx.budget !== "number" || amount <= ctx.budget)) return;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
-  if (!rates && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
+  const group = p.value as { forTwo?: BookingRates; min?: number };
+  const floor = group.forTwo?.groupPeakMinimum;
+  const schedule = rates ?? (floor !== undefined ? group.forTwo : undefined);
+  if (!schedule && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
@@ -650,38 +766,88 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
     const amounts = prices.map((day) => halfHourByDay[day]! / players + shoes);
     return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(...amounts), max: Math.max(...amounts) } };
   }
-  if (!rates) return;
-  const rate = (at: Date) => {
+  if (!schedule) return;
+  const isPeak = (at: Date) => {
     const when = localClock(at, c.timezone);
-    return rates.peakAfterHour.some(({ weekday, hour }) =>
-      weekday === when.weekday && at > fromLocal(when.date, hour * 60, c.timezone)) ? rates.peak : rates.standard;
+    return schedule.peakAfterHour.some(({ weekday, hour }) =>
+      weekday === when.weekday && at > fromLocal(when.date, hour * 60, c.timezone));
   };
-  const min = firstClock.date === lastClock.date ? rate(t.arrival) : rates.standard;
-  const max = firstClock.date === lastClock.date ? rate(last) : rates.peak;
+  const sameDay = firstClock.date === lastClock.date;
+  const peakOnly = sameDay && isPeak(t.arrival);
+  const max = !sameDay || isPeak(last) ? schedule.peak : schedule.standard;
+  // Only dates have a known party size. For other groups the lowest
+  // advertised tier may require more players than they have.
+  const min = rates ? (peakOnly ? rates.peak : rates.standard) : (peakOnly ? floor : group.min);
+  if (min === undefined) return;
   return { ...p, value: { currency: "USD", basis: "per_person", min, max } };
 }
 
 function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
-  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; currency: string }>(c, "price");
+  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; currency: string }>(c, "price");
   if (!p) return { price: { text: "price unknown", isEstimate: false, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
   const v = p.value;
   if (v.free) return { price: { text: "free", isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: true };
-  if (v.unknown || (v.min === undefined && v.max === undefined)) return { price: { text: "paid, amount unknown", isEstimate: p.isEstimate, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
+  if (v.unknown || (v.min === undefined && v.max === undefined)) {
+    // The visitor might not qualify for the lowest rate. Only use it to rule out an unaffordable visit.
+    const tooMuch = ctx.company === "alone" && typeof ctx.budget === "number" && v.soloMinimum !== undefined &&
+      ctx.budget < v.soloMinimum && c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
+    return { price: { text: "paid, amount unknown", isEstimate: p.isEstimate, unknown: true },
+      ok: tooMuch ? "no" : ctx.budget === undefined ? "yes" : "unknown", free: false };
+  }
   const min = v.min ?? v.max!;
   const max = v.max ?? v.min!;
   const usd = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
   // A starting price can rule out a ticket, but cannot guarantee a seat under the cap.
   const startingPrice = c.kind === "occurrence" && v.max === undefined;
+  // The ticket alone consumes the cap. A required purchase makes the
+  // outing unaffordable even when the venue does not post its menu.
+  if (startingPrice && ctx.budget === min && (v as { extraPurchaseRequired?: true }).extraPurchaseRequired) {
+    return { price: { text: `from ${usd(min)}`, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
+  }
   const text = startingPrice ? `from ${usd(min)}` : min === max ? usd(min) : `${usd(min)}–${usd(max)}`;
   if (ctx.budget === "free") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
-  if (typeof ctx.budget === "number") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min > ctx.budget ? "no" : startingPrice ? "unknown" : "yes", free: false };
+  if (typeof ctx.budget === "number") {
+    // A cheaper tier can sell out. Only promise a budget match if every listed event price fits.
+    const checkPrice = startingPrice || (c.kind === "occurrence" && max > ctx.budget);
+    return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min > ctx.budget ? "no" : checkPrice ? "unknown" : "yes", free: false };
+  }
   return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: false };
+}
+
+function venueDriveAt(c: Candidate, ctx: RequestContext, timing: TimingBase, at: Date) {
+  return estimateTravel(ctx.origin, c.point, "drive", {
+    hourLocal: localClock(at, ctx.timezone).hour,
+    parkingBufferMinutes: timing.parkingMinutes ?? DEFAULT_PARKING_BUFFER_MINUTES,
+  });
+}
+
+// A cached card must stay feasible continuously until expiry. Check each hour
+// in the remaining window, even when the final hour is back to normal traffic.
+function limitVenueDeparture(c: Candidate, ctx: RequestContext, timing: Timing) {
+  if (!timing.departureExpiresAt) return;
+  const { departAt, travel } = timing;
+  const { minutes } = localClock(departAt, ctx.timezone);
+  const nextHour = (Math.floor(+departAt / 60_000) + 60 - minutes % 60) * 60_000;
+  const limit = maxTravelFor(c, ctx);
+  for (let start = nextHour; start < +timing.departureExpiresAt; start += 3_600_000) {
+    const projected = venueDriveAt(c, ctx, timing, new Date(start));
+    const extra = projected.minutes - travel.minutes;
+    if (extra <= 0) continue;
+    // Crossing into a long drive requires a fresh check of the full session.
+    const longDrive = ctx.maxTravelMinutes === undefined && !destinationOf(c) &&
+      travel.minutes <= DEFAULT_MAX_TRAVEL_MINUTES.drive && projected.minutes > DEFAULT_MAX_TRAVEL_MINUTES.drive;
+    const expiry = projected.minutes > limit || longDrive ? start : +timing.departureExpiresAt - extra * 60_000;
+    if (expiry <= start + 3_600_000) {
+      timing.departureExpiresAt = new Date(Math.max(start, expiry));
+      return;
+    }
+  }
 }
 
 function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number, hadClosingTime = base.closesAt !== null): FeasibilityOutcome {
   // Clipping a visit to the guide's coverage must not make a previously
   // uncertain lane or admission quote appear valid for the original window.
-  const visitPrice = priceForParty(c, ctx, base);
+  const visitPrice = soloYouthPrice(c, ctx, base) ?? priceForParty(c, ctx, base);
   if (c.kind === "venue") {
     // Recurring hours can run past the last date we checked. The guide's
     // expiry bounds the plan but says nothing about when the doors close.
@@ -703,6 +869,17 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
       }
       if (base.latestArrival && base.latestArrival >= until) {
         base = { ...base, latestArrival: null, latestArrivalKind: null, latestArrivalIsEstimate: false };
+      }
+    }
+    // Waiting at home for opening or a kitchen can shift the planned drive
+    // into a slower hour. Leave earlier without moving the opening or check-in.
+    if (ctx.mode === "drive" && base.departAt > ctx.now) {
+      const travel = venueDriveAt(c, ctx, base, base.departAt);
+      const extra = travel.minutes - base.travel.minutes;
+      if (extra > 0) {
+        const departAt = addMinutes(base.departAt, -extra);
+        if (departAt >= ctx.now) base = { ...base, departAt, travel };
+        else base = { ...base, departAt: ctx.now };
       }
     }
     // A cached venue plan can stop fitting before the search expires. Reuse the
@@ -733,21 +910,41 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
     const expires = +base.latestFinish - required * 60_000 + 1;
     if (timing.arrivalExpiresAt && expires < +timing.arrivalExpiresAt) {
       timing.arrivalExpiresAt = new Date(expires);
-      timing.departureExpiresAt = new Date(expires - (+base.arrival - +base.departAt));
+      const departure = expires - (+base.arrival - +base.departAt);
+      if (!timing.departureExpiresAt || departure < +timing.departureExpiresAt) timing.departureExpiresAt = new Date(departure);
     }
   }
   // A programme venue with nothing listed is worth a look only arriving in its prime time: the same
   // instant the score reads the time of day at.
   if (c.kind === "venue" && PROGRAMME_CATEGORIES.has(c.category) && dayPart(c.category, base.arrival, c.timezone, null, subtypeOf(c)) !== "prime") return bail("NO_PROGRAMME");
 
+  // For a studio outing each painter needs a project. The least expensive
+  // one can rule this plan out, but says nothing about stock or the final bill.
+  const projectPrice = c.facts.price;
+  if (c.kind === "venue" && c.category === "activity" && typeof ctx.budget === "number" &&
+      projectPrice?.evidenceClass === "published" && !projectPrice.conflict &&
+      (!projectPrice.validUntil || base.latestFinish <= projectPrice.validUntil) && hasOutingTipAt(c, base.arrival)) {
+    const minimum = (projectPrice.value as { projectMinimum?: number }).projectMinimum;
+    if (minimum !== undefined && ctx.budget < minimum) return bail("OVER_BUDGET");
+  }
+
   // Budget
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
-  // Only some possible starts fit the cap. Get the actual slot price before sending anyone.
+  // A ticket range may depend on which passes the party qualifies for.
+  // Keep a more specific slot or group quote when available.
+  const adm = fact<{ requirement: string }>(c, "admission");
   if (typeof ctx.budget === "number" && pr.ok === "yes") {
     const missingPairRate = ctx.company === "date" && (c.facts.price?.value as { forTwo?: unknown })?.forTwo;
-    if (visitPrice ? visitPrice.value.max > ctx.budget : missingPairRate) pr.ok = "unknown";
+    const ticketMax = c.kind === "venue" && adm?.value.requirement === "ticket"
+      ? (c.facts.price?.value as { max?: number })?.max : undefined;
+    const maximum = visitPrice?.value.max ?? ticketMax;
+    if ((maximum !== undefined && maximum > ctx.budget) || (!visitPrice && missingPairRate)) pr.ok = "unknown";
   }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
+  // A published base rate can rule a booking out. It cannot confirm the
+  // total with tax, or a group discount on an older, pair-only schedule.
+  const booking = c.facts.price?.value as { forTwo?: BookingRates } | undefined;
+  if (typeof ctx.budget === "number" && booking?.forTwo && (booking.forTwo.plusTax || !visitPrice)) pr.ok = "unknown";
   if (pr.ok === "unknown") {
     if (ctx.budget === "free") return bail("NOT_FREE"); // strict: unknown cannot satisfy "free"
     unresolved.push("PRICE_UNKNOWN");
@@ -768,7 +965,6 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   }
 
   // Admission
-  const adm = fact<{ requirement: string }>(c, "admission");
   const admStatus = fact<{ status: string }>(c, "admission_status");
   const rules = fact<{ reviewAfter?: string; familyOnly?: true }>(c, "entry_rules");
   let cta: Evaluation["cta"] = "go";
@@ -803,6 +999,11 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   const open = c.facts.open_state;
   const openHolds = open !== undefined && open.evidenceClass === "observation" && open.validUntil !== null && open.validUntil > timing.arrival;
   if (openHolds || timing.conditions.some((x) => x.basis === "report")) reasons.push("FRESH_REPORT");
+
+  if (c.kind === "venue" && ctx.mode === "drive") {
+    if (timing.travel.minutes > maxTravelFor(c, ctx)) return bail("TOO_FAR");
+    limitVenueDeparture(c, ctx, timing);
+  }
 
   // Positive timing reasons
   const shortTravel = ctx.mode === "walk" ? timing.travel.minutes <= 10 : timing.travel.minutes <= 15;

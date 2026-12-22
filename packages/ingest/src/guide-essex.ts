@@ -5,6 +5,22 @@ import type { GuideVenue } from "./guide.js";
 // Autophoto admission covers the exhibition, never the optional recording or photo strips.
 export const ESSEX: GuideVenue[] = [
   {
+    key: "vanessas_eldridge", area: "les", name: "Vanessa's Dumpling House", category: "restaurant", subtype: "counter_service",
+    lat: 40.7182938, lon: -73.9917781, pin: "LES capture, OpenStreetMap node 1884473154",
+    address: "118A Eldridge Street, New York, NY 10002", phone: "+1 212-625-8008", cuisines: ["chinese"],
+    url: "https://www.vanessas.com/chinatown",
+    sources: ["https://www.vanessas.com/locations", "https://www.openstreetmap.org/node/1884473154",
+      "https://www.corner.inc/place/pqtvFYEQoBvf?listId=5b920e3f-6084-44b4-97a3-e645f2c8cd52",
+      "https://www.ubereats.com/store/vanessas-dumpling-house-chinatown/7NTX7f40XD2BZuFMHLulhw"],
+    // Use the narrower Chinatown page hours. The locations directory says 10:30–21:30.
+    hours: "Mo-Su 11:00-21:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "walk_in", tipBudget: { perPerson: 6.50 },
+    date: "Split two orders of eight, chive-pork and cabbage-pork ($13 on Uber Eats before tax). Call to check the counter price.",
+    friends: "Compare pork dumplings with chive or cabbage ($6.50 on Uber Eats before tax for eight). Check the counter price.",
+    family: "Try eight cabbage and pork dumplings ($6.50 on Uber Eats before tax). Call to check the wait and counter price.",
+    tip: "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.",
+  },
+  {
     key: "essex_market", area: "les", name: "Essex Market", category: "market",
     lat: 40.7179202, lon: -73.9880505, pin: "88 Essex Street, LES capture, OpenStreetMap way 690624940",
     url: "https://www.essexmarket.nyc/visit",
@@ -77,26 +93,30 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "holographic_studios", area: "les", name: "Holographic Studios NYC", category: "gallery",
     lat: 40.7226517, lon: -73.9846926, pin: "172 E 2nd St, LES capture, OpenStreetMap node 13527284801",
+    reviewed: "2026-12-22", address: "172 E 2nd St, New York, NY 10009",
     url: "https://www.holostudios.nyc/visit",
     sources: ["https://www.holostudios.nyc/event-details/opening-reception-fractured-memories",
       "https://www.artrabbit.com/events/fractured-memories?__cc=1", "https://www.openstreetmap.org/node/13527284801"],
     // Intersect the exhibition's public hours with the gallery's hours.
-    hours: "Tu 13:00-18:00; We-Th 12:00-18:00; Fr 13:00-18:00; Sa 12:00-18:00",
-    through: "2026-12-23", admission: "walk_in", suggestedMinimum: 20, typical: 30, price: { free: true },
+    hours: "Tu 13:00-18:00; We-Th 12:00-18:00; Fr 13:00-18:00; Sa 12:00-18:00" +
+      ", Tu 12:30-13:00 unknown, Fr-Sa 18:00-19:00 unknown, 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "walk_in", suggestedMinimum: 20, typical: 30, price: { free: true },
     tip: "Stand at opposite ends of a cracked-mirror hologram in Fractured Memories. Swap spots and watch the colors change.",
+    family: "Let the kids pick a cracked mirror in Fractured Memories. Step sideways together and call out the colors you see.",
     solo: "Walk slowly past Erik Werstler’s holograms of broken mirrors in Fractured Memories. Find the angle where a color vanishes.",
   },
   {
     key: "brooklyn_charm_orchard", area: "les", name: "Brooklyn Charm", category: "activity", subtype: "jewelry_design",
     lat: 40.720486, lon: -73.989083, pin: "Street pin at 145 Orchard St, LinkNYC kiosk LINK-012317",
+    address: "145 Orchard St, New York, NY 10002", phone: "+1 917-230-0643",
     url: "https://brooklyncharm.com/locations/",
     sources: ["https://lowereastside.com/shopping/brooklyn-charm/", "https://www.corner.inc/place/pLZznotU8HkD",
       "https://free-hotspot.com/ny-wifi/manhattan/145-orchard-st/"],
-    // The LES shop omits Friday. Quote component estimates, never a full piece at one charm's price.
+    // The LES listing omits Friday and has no price or turnaround time for a custom piece.
     hours: "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 35, typical: 50,
-    tip: "Design a bracelet at 145 Orchard. Pick a charm for each other. About $4–10 per charm plus the chain. Ask about pickup first.",
-    solo: "Build a necklace around a tiny souvenir of your day at 145 Orchard. Charms run about $4–10 plus chain. Check pickup time.",
+    tip: "Call for the full bracelet price and pickup time. At 145 Orchard, pick a charm that reminds you of each other.",
+    solo: "Call for the full necklace price and pickup time. At 145 Orchard, pick a charm that captures your day.",
   },
   {
     key: "ramen_ishida_ludlow", area: "les", name: "Ramen Ishida", category: "restaurant",
@@ -117,12 +137,14 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "minus_celsius_grand", area: "les", name: "Minus Celsius Ice Cream", category: "dessert",
     lat: 40.7175647, lon: -73.9915239, pin: "302 Grand St, LES capture, OpenStreetMap node 8268177131",
+    address: "302 Grand St, New York, NY 10002", phone: "+1 407-797-7174",
     url: "https://www.mcusa.net/",
-    sources: ["https://www.bobaplaces.com/new-york/new-york/minus-celsius-ice-cream",
-      "https://minus-celsius-ice-cream.hub.biz/app/online-menu", "https://www.openstreetmap.org/node/8268177131"],
+    // The shop lists flavors but no counter prices. Delivery prices do not establish walk-in costs.
+    sources: ["https://www.mcusa.net/contact", "https://www.bobaplaces.com/new-york/new-york/minus-celsius-ice-cream",
+      "https://www.openstreetmap.org/node/8268177131"],
     hours: "Su-Th 12:00-23:00; Fr-Sa 12:00-24:00", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 20, typical: 25,
-    tip: "Give each other a flavor and pick the toppings in secret. Watch them roll the ice cream at 302 Grand. About $7 each.",
-    solo: "At 302 Grand, watch them roll matcha and Oreos into Matcha Madness. Add strawberries. About $7 with unlimited toppings.",
+    tip: "Call for rolled ice cream prices. At 302 Grand, each pick a flavor and surprise each other with the toppings.",
+    solo: "Call for the price of Matcha Madness at 302 Grand. Watch them roll green tea and Oreos, then ask for strawberries.",
   },
 ];

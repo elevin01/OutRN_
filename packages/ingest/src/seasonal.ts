@@ -19,7 +19,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
       evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
     }];
-    return [...hike, ...crossCounty(now)];
+    return [...hike, ...crossCounty(now), ...foodTrucks(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -53,32 +53,33 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
-    // Dec 11 had a separate opening ceremony. The dated schedule explicitly excludes Christmas Day.
+    // Dec 11 had a separate opening ceremony. The dated schedule says closed Dec 25 despite conflicting general holiday copy.
     if (date >= "2026-12-12" && date <= "2027-01-03" && date !== "2026-12-25") {
       visit("untermyer-lights", 16 * 60 + 30, 20 * 60, {
-        title: "Walk the Walled Garden under 150,000 holiday lights",
+        title: "Take a Walled Garden walk under 150,000 holiday lights",
+        selfPaced: true,
         place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
         outdoors: true,
-        tip: "Try the free lot, then North Broadway if full. Walled Garden entry ends at 7:30pm. Check for weather closures.",
+        tip: "Follow the lit paths beside the waterways and retrace your steps. Last entry 7:30pm. Check for weather closures.",
         admission: "walk_in",
         price: { free: true },
-        evidence: "Grand Holiday Illumination 2026 calendar. Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
+        evidence: "Grand Holiday Illumination 2026 calendar checked Dec 20. Only the Walled Garden is accessible. https://www.untermyergardens.org/walled-garden.html Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
       });
     }
 
     // Use the cities' public skate calendars only, stopping before school holiday hours.
     if (date >= "2026-12-15" && date <= "2026-12-23") {
       const skate = (session: string, open: number) => visit(`murray-${session}`, open, open + 120, {
-        title: "Join a public ice skating session ($7 skate rentals)",
+        title: "Join a public ice skating session at Murray’s",
         place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
         url: "https://www.yonkersny.gov/463/Public-Skating",
         kinds: ["sports"],
         selfPaced: true,
-        tip: "Confirm the session with the rink. $21 each with rentals. Arrive early for skates and leave time to return them.",
-        price: { min: 14, currency: "USD" },
-        evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
+        tip: "Bring your own skates for $14 entry or pay $21 with rentals. Confirm the session and skate sizes before leaving.",
+        price: { min: 14, max: 21, currency: "USD" },
+        evidence: "Dec 22 check. City of Yonkers lists $14 general admission and $7 skate rental. No rental inventory confirmed.",
       });
       if (weekday >= 2 && weekday <= 5) skate("morning", 10 * 60);
       if (weekday === 6) skate("afternoon", 12 * 60);
@@ -101,11 +102,11 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
           url: "https://www.cityofwhiteplains.com/facilities/facility/details/Ebersole-Ice-Rink-40",
           kinds: ["sports"], selfPaced: true, outdoors: true,
           tip: discount
-            ? "Catch the one-hour Friday skate. Half-price adult entry is $6. Rentals are listed separately at $6. Confirm before leaving."
-            : "Covered outdoor rink. $12 adults, $10 youth, $7 seniors. Add $6 for skates ($36 for two adults renting). Confirm first.",
-          price: { min: discount ? 6 : 12, currency: "USD" },
-          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult rate on the rink page."
-            : "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
+            ? "Friday hour. Adults pay $6 with their own skates or $12 with the listed $6 rental. Confirm first."
+            : "Covered rink. $12 adult, $10 youth, $7 senior. Add $6 for skates ($18 per adult, $36 for two renting). Confirm first.",
+          price: { min: discount ? 6 : 12, max: discount ? 12 : 18, currency: "USD" },
+          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult admission plus optional $6 rental on the rink page."
+            : "City of White Plains public skating schedule, adult rate and $6 rental. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
         });
       };
       if (!holidaySkate && weekday === 5) {
@@ -124,6 +125,26 @@ export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
 }
 
+
+/** Dec 20 check. Only regular market dates fully within center hours.
+ * Skip the holiday exceptions and Sundays with conflicting closing times. */
+function foodTrucks(now: Date): EventInput[] {
+  const rows: EventInput[] = [];
+  for (const day of ["2026-12-23", "2026-12-26", "2026-12-30", "2027-01-02"]) {
+    const end = fromLocal(day, 20 * 60, ZONE);
+    if (now >= end) continue;
+    rows.push({
+      id: "cross-food-trucks:" + day, start: fromLocal(day, 12 * 60, ZONE).toISOString(), end: end.toISOString(),
+      title: "Try Cross County’s holiday food trucks on The Green",
+      place: { name: "Cross County Center, The Green", lat: 40.92689, lon: -73.85303 },
+      url: "https://www.crosscountycenter.com/event/44317-holiday-food-truck-market",
+      kinds: ["food", "markets"], outdoors: true, selfPaced: true, admission: "walk_in",
+      tip: "Look for El Patio’s Dominican food or Matrix on the Go’s Jamaican menu. Check trucks, prices and weather before leaving.",
+      evidence: "Wed–Sun noon–8 pm through Jan 3, weather permitting. No extended hours assumed. Center hours at https://www.crosscountycenter.com/hours",
+    });
+  }
+  return rows;
+}
 
 /** Published hours are a sequence of 50-minute starts, not a continuous late-entry window. */
 function crossCounty(now: Date): EventInput[] {
@@ -144,8 +165,9 @@ function crossCounty(now: Date): EventInput[] {
       place: { name: "Cross County Center, Center Court", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
       kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, admission: "walk_in", lateEntry: false,
+      ageOrHeight: { years: 5, inches: 42 },
       tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
-      evidence: "Venue lists 50-minute sessions starting on the hour by the tree. No reservations. Weather cancellations possible.",
+      evidence: "Ages 5+ or 42 inches tall. Hourly 50-minute walk-ins, weather permitting. https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
     });
   }
   return rows;

@@ -13,10 +13,19 @@ export interface GuideClosure {
   formerPin?: { lat: number; lon: number };
   /** Local date the source reported the closure, independent of the guide import. */
   reported: string;
+  reviewed?: string;
   evidence: string;
 }
 
 export const GUIDE_CLOSURES: readonly GuideClosure[] = [
+  {
+    // Same phone, different tenant. Never transfer the old menu, diet tags or schedule.
+    id: "node/7938969566", name: "full moon pizza", reported: "2026-05-13", reviewed: "2026-12-21",
+    formerPin: { lat: 40.9413492, lon: -73.8375695 },
+    evidence: "Full Moon at 26 Palmer replaced by Bronxville Pizza Station. May 13 report, September Overture capture and current operator. " +
+      "https://maps.roadtrippers.com/us/bronxville-ny/food-drink/bronxville-pizza-station-bronxville-ny--0 " +
+      "https://bronxvillepizzastation.com/",
+  },
   {
     id: "node/11515450682", name: "harkawik", reported: "2024-08-01",
     formerPin: { lat: 40.7156401, lon: -73.9913906 },
@@ -60,6 +69,8 @@ export async function applyGuideClosures(
   const touched = new Set<string>();
   const kept: { id: string; sourceRecord: string }[] = [];
   for (const entry of closures) {
+    const fetchedAt = entry.reviewed ? fromLocal(entry.reviewed, 0, ZONE) : readAt;
+    if (now < fetchedAt) continue;
     const { rows } = await tx.query<{ id: string }>(
       `select distinct v.id from source_entities s
          join entity_links l on l.source_entity_id = s.id and l.superseded_by is null and l.decision <> 'rejected'
@@ -79,7 +90,7 @@ export async function applyGuideClosures(
       subjectKind: "venue", subjectId: id, sourceId: "local_guide", sourceRecord,
       attribute: "business_status", value: { status: "closed_permanently" }, evidenceClass: "published",
       evidence: entry.evidence, sourceUpdatedAt: fromLocal(entry.reported, 0, ZONE),
-      fetchedAt: readAt, confidence: 0.9, ingestionRunId: runId,
+      fetchedAt, confidence: 0.9, ingestionRunId: runId,
     }]);
     if (result.rejected.length) throw new Error(result.rejected.map((r) => r.reason).join(", "));
     kept.push({ id, sourceRecord });
@@ -90,13 +101,13 @@ export async function applyGuideClosures(
   const retired = await tx.query<{ subject_id: string }>(
     `update facts f set superseded_at = now()
        where f.subject_kind = 'venue' and f.source_id = 'local_guide' and f.attribute = 'business_status'
-         and f.source_record like 'closure:osm:%' and f.evidence_class = 'published' and f.superseded_at is null
+         and f.fetched_at <= $3 and f.source_record like 'closure:osm:%' and f.evidence_class = 'published' and f.superseded_at is null
          and not exists (
            select 1 from unnest($1::uuid[], $2::text[]) as active(subject_id, source_record)
             where active.subject_id = f.subject_id and active.source_record = f.source_record
          )
        returning f.subject_id`,
-    [kept.map((k) => k.id), kept.map((k) => k.sourceRecord)],
+    [kept.map((k) => k.id), kept.map((k) => k.sourceRecord), now],
   );
   for (const row of retired.rows) touched.add(row.subject_id);
   return [...touched];
