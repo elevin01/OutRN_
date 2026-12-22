@@ -89,14 +89,15 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "brooklyn_charm_orchard", area: "les", name: "Brooklyn Charm", category: "activity", subtype: "jewelry_design",
     lat: 40.720486, lon: -73.989083, pin: "Street pin at 145 Orchard St, LinkNYC kiosk LINK-012317",
+    address: "145 Orchard St, New York, NY 10002", phone: "+1 917-230-0643",
     url: "https://brooklyncharm.com/locations/",
     sources: ["https://lowereastside.com/shopping/brooklyn-charm/", "https://www.corner.inc/place/pLZznotU8HkD",
       "https://free-hotspot.com/ny-wifi/manhattan/145-orchard-st/"],
-    // The LES shop omits Friday. Quote component estimates, never a full piece at one charm's price.
+    // The LES listing omits Friday and has no price or turnaround time for a custom piece.
     hours: "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 35, typical: 50,
-    tip: "Design a bracelet at 145 Orchard. Pick a charm for each other. About $4–10 per charm plus the chain. Ask about pickup first.",
-    solo: "Build a necklace around a tiny souvenir of your day at 145 Orchard. Charms run about $4–10 plus chain. Check pickup time.",
+    tip: "Call for the full bracelet price and pickup time. At 145 Orchard, pick a charm that reminds you of each other.",
+    solo: "Call for the full necklace price and pickup time. At 145 Orchard, pick a charm that captures your day.",
   },
   {
     key: "ramen_ishida_ludlow", area: "les", name: "Ramen Ishida", category: "restaurant",
@@ -117,12 +118,14 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "minus_celsius_grand", area: "les", name: "Minus Celsius Ice Cream", category: "dessert",
     lat: 40.7175647, lon: -73.9915239, pin: "302 Grand St, LES capture, OpenStreetMap node 8268177131",
+    address: "302 Grand St, New York, NY 10002", phone: "+1 407-797-7174",
     url: "https://www.mcusa.net/",
-    sources: ["https://www.bobaplaces.com/new-york/new-york/minus-celsius-ice-cream",
-      "https://minus-celsius-ice-cream.hub.biz/app/online-menu", "https://www.openstreetmap.org/node/8268177131"],
+    // The shop lists flavors but no counter prices. Delivery prices do not establish walk-in costs.
+    sources: ["https://www.mcusa.net/contact", "https://www.bobaplaces.com/new-york/new-york/minus-celsius-ice-cream",
+      "https://www.openstreetmap.org/node/8268177131"],
     hours: "Su-Th 12:00-23:00; Fr-Sa 12:00-24:00", through: "2026-12-23", admission: "walk_in",
     suggestedMinimum: 20, typical: 25,
-    tip: "Give each other a flavor and pick the toppings in secret. Watch them roll the ice cream at 302 Grand. About $7 each.",
-    solo: "At 302 Grand, watch them roll matcha and Oreos into Matcha Madness. Add strawberries. About $7 with unlimited toppings.",
+    tip: "Call for rolled ice cream prices. At 302 Grand, each pick a flavor and surprise each other with the toppings.",
+    solo: "Call for the price of Matcha Madness at 302 Grand. Watch them roll green tea and Oreos, then ask for strawberries.",
   },
 ];
