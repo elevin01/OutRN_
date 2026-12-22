@@ -75,6 +75,24 @@ describe("time-limited venue guide", () => {
     }
   });
 
+  it("uses the holiday workshop hours, Christmas closure and final admission cutoff at Ridge Hill", () => {
+    const v = GUIDE.find((v) => v.key === "legoland_discovery_center_westchester")!;
+    const open = (day: number, hour: number) =>
+      evaluateHours({ osm: v.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, v).openNow;
+    expect(open(23, 10)).toBe(false);
+    expect(open(23, 11)).toBe(true);
+    expect(open(23, 17)).toBe(false);
+    for (const day of [24, 26, 28, 30]) {
+      expect(open(day, 10)).toBe(true);
+      expect(open(day, 18)).toBe(true);
+      expect(open(day, 19)).toBe(false);
+    }
+    expect(open(25, 12)).toBe(false);
+    const facts = guideFacts(v, v.key, "test", fromLocal("2026-12-28", 720, zone));
+    expect(facts.find((f) => f.attribute === "last_entry_offset")?.value).toEqual({ minutes: 90 });
+    expect(guideFacts(v, v.key, "test", fromLocal("2026-12-31", 0, zone))).toEqual([]);
+  });
+
   it("uses open lanes, including the Tuesday league break and the later Thursday start", () => {
     const bowl = GUIDE.find((v) => v.key === "homefield_bowl")!;
     const open = (date: string, at: number) => evaluateHours({ osm: bowl.hours }, fromLocal(date, at, zone), zone, bowl).openNow;
