@@ -343,7 +343,9 @@ describe("guide ideas under a per-person cap", () => {
         status: "ready", timing: { closesAt: "2026-12-23T02:00:00.000Z" },
       });
     }
-    expect(walk("22T20:10")).toBeNull(); // open, but too little time remains for a worthwhile round trip
+    expect(walk("22T20:10")).toMatchObject({
+      status: "ready", timing: { closesAt: "2026-12-23T02:00:00.000Z", usefulMinutes: 38 },
+    });
     expect(walk("22T21:00")).toBeNull();
     expect(walk("23T09:00")).toBeNull();
     expect(walk("23T10:00")).toMatchObject({ status: "ready", timing: { closesAt: null } });
