@@ -212,7 +212,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
     for (const date of ["2026-12-19", "2026-12-20", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24", "2027-01-30"]) {
       show("little-skywatchers", date, 690, 720, {
         place: museum, title: "Sing about stars under the planetarium dome with kids ages 3–6",
-        kinds: ["museums", "theatre"], forKids: true, admission: "ticket", price: { min: 23, currency: "USD" },
+        kinds: ["museums", "theatre"], forKids: true, audienceMaxAge: 6, admission: "ticket", price: { min: 23, currency: "USD" },
         url: "https://www.hrm.org/events/little-skywatchers-a-cosmic-adventure/",
         tip: "Book Little Skywatchers before going. Museum entry and show together cost $23 per adult and $14 per child ages 3–18.",
         evidence: "Dated 11:30 am program at https://www.hrm.org/calendar/ and museum plus planetarium fees at https://www.hrm.org/plan-your-visit/",
@@ -362,6 +362,23 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "Dec 31, 2026 nonmember registration, 2½ hours per session. Program at https://www.discoverwcm.org/kids-countdown and entry policy at https://www.discoverwcm.org/faqs",
       });
     }
+
+    // Dec 20 check. The auditorium listings give audience ages, but no price or entry policy.
+    const library = { name: "White Plains Public Library", lat: 41.0303466, lon: -73.769955 }; // OSM way 329212157
+    show("wppl-kurt", "2026-12-28", 660, 705, {
+      place: library, title: "Clap along to Mr. Kurt’s homemade gas can guitar",
+      kinds: ["live_music"], forKids: true, lateEntry: false,
+      url: "https://calendar.whiteplainslibrary.org/event/17398290",
+      tip: "Ages 2+ in the auditorium at 100 Martine Ave. Call 914-422-1400 to check cost and entry.",
+      evidence: "The library lists Songs for Playful Children with Mr. Kurt on Dec 28 from 11 to 11:45 am.",
+    });
+    show("wppl-turtle", "2026-12-29", 660, 720, {
+      place: library, title: "Sing and dance at Turtle Dance Music’s bubble show",
+      kinds: ["live_music", "comedy"], forKids: true, audienceMaxAge: 8, lateEntry: false,
+      url: "https://calendar.whiteplainslibrary.org/event/17691887",
+      tip: "Ages 1–8 in the auditorium at 100 Martine Ave. Call 914-422-1400 to check cost and entry.",
+      evidence: "The library lists Turtle Dance Music’s Bubble, Comedy and Music Show on Dec 29 from 11 am to noon.",
+    });
 
     // Grace Episcopal Church, OSM way 329210730. Use each event's published calendar block.
     function lunch(date: string, slug: string, title: string, tip: string) {
