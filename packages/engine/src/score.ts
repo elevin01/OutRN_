@@ -25,7 +25,7 @@ export const isLateNightHour = (hour: number) => hour >= 21 || hour < 4;
  * An event is pushed: it happens now and not tomorrow, and it is what someone out tonight is looking
  * for. It competes with places on one list (a strong boost, not a lane); one starting soon a little more.
  */
-export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.08, outingIdea: 0.1, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
+export const APPEAL_WEIGHTS = { chainPenalty: 0.15, lateNight: 0.1, hoursConfirmed: 0.1, primeTime: 0.05, offHours: 0.25, event: 0.25, eventStartsSoon: 0.05, popularNow: 0.1, destination: 0.1, destinationLongWindow: 0.1, destinationNamed: 0.05, familyNatureCenter: 0.08, familyActivity: 0.08, outingIdea: 0.1, socialVenue: 0.05, kidsEventForAdults: 0.35, notForTheCompany: 0.15 } as const;
 /**
  * An event is popular right now from this score up, as its source measures demand (0 to 1): a film
  * among TMDB's ten most popular, a SeatGeek event in its top band. Ranking only, never a gate.
@@ -258,7 +258,6 @@ export function scoreCandidate(
   if (outdoor) appeal += (rainy ? WEATHER_APPEAL.rainOutdoor : 0) + (cold ? WEATHER_APPEAL.coldOutdoor : 0);
   else if (rainy) appeal += WEATHER_APPEAL.rainIndoor;
   appeal += c.boost;
-  appeal = Math.max(0, Math.min(1, appeal));
 
   // Novelty: recently shown on this device. Dismissals have already been excluded.
   let novelty = 1;
@@ -276,6 +275,16 @@ export function scoreCandidate(
     taste.lead = null;
   }
   if (taste?.lead) extra.unshift("TASTE_MATCH");
+
+  // Prefer a family activity only for a matching interest and enough time
+  // to do the full activity. Short stops keep their normal ranking.
+  const rules = c.facts.entry_rules;
+  if (taste?.lead && c.category === "activity" && fullRecreation(c, t, extra) &&
+      ctx.company === "family" && minorInParty(ctx) && rules?.evidenceClass === "published" &&
+      !rules.conflict && (rules.value as { familyOnly?: boolean }).familyOnly) {
+    appeal += APPEAL_WEIGHTS.familyActivity;
+  }
+  appeal = Math.max(0, Math.min(1, appeal));
 
   void policy;
   const scores: Scores = { evidence: +f.evidenceConfidence.toFixed(3), fit: +fit.toFixed(3), appeal: +appeal.toFixed(3), novelty: +novelty.toFixed(3) };
