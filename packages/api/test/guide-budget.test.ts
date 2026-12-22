@@ -35,6 +35,17 @@ function visit(c: Candidate & { asOf?: Date }, budget: RequestContext["budget"],
 }
 
 describe("guide ideas under a per-person cap", () => {
+  it("steps up Fan’s pickup order only at each posted price", () => {
+    const fan = venue("fan_szechuan", new Date("2026-12-30T18:00:00Z"));
+    expect(visit(fan, 4.99).e.reasons).not.toContain("OUTING_IDEA");
+    expect(visit(fan, 5).text).toContain("from $5");
+    expect(visit(fan, 9.94).text).toContain("soup");
+    expect(visit(fan, 9.95).text).toContain("scallion pancake");
+    expect(visit(fan, 10.94, "friends").text).toContain("$9.95");
+    expect(visit(fan, 10.95, "alone").text).toContain("dan dan noodles");
+    expect(visit(fan, 10.95, "date").text).toContain("chili-garlic wontons");
+  });
+
   it("offers pool and crêpes to White Plains friends without assuming a table or late orders", () => {
     const pool = venue("hard_luck_white_plains");
     const crepes = venue("t_swirl_white_plains");
@@ -108,7 +119,8 @@ describe("guide ideas under a per-person cap", () => {
   it.each([
     ["ramen_ishida_ludlow", 10, "chāshū rice", "$19"],
     ["ramen_ishida_ludlow", 15, "ramen salad", "$19"],
-    ["fan_szechuan", 10, "spring rolls", "dan dan"],
+    ["fan_szechuan", 5.95, "mushroom hot and sour soup", "spring rolls"],
+    ["fan_szechuan", 10, "scallion pancake", "dan dan"],
     ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
     ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
     ["t_swirl_white_plains", 12.49, "Mini Banana Chocolate", "Lychee"],
