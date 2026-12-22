@@ -7,7 +7,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
-/** Dated programs checked Dec 15–19, 2026. No ticket inventory or late entry is implied. */
+/** Dated programs checked Dec 15–20, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
@@ -110,6 +110,13 @@ export function localShows(now: Date, area?: string): EventInput[] {
       url: base + "the-magic-of-john-westford-1",
       tip: "Only 25 seats in the speakeasy. Check age limits before booking this 50-minute show.",
       evidence: "The venue lists a $25 ticket, $2.22 tax and $0.68 in fees.",
+    });
+    show("latin-disco", "2027-01-10", 12 * 60, 16 * 60, {
+      place, atBar: true, title: "Catch Soul Minister’s Latin disco set over brunch",
+      kinds: ["food", "nightlife"], minAge: 0, admission: "reservation", selfPaced: true,
+      url: base + "latin-disco-brunch-with-dj-soul-minister",
+      tip: "Brunch starts at 11:30, DJ Soul Minister at noon. Check prices and book a table. All ages, 21+ to drink.",
+      evidence: "Dec 20 check. Yonkers Brewing invites guests of all ages to choose a table time. DJ plays noon to 4 pm. No price listed.",
     });
     show("dowdy", "2027-01-15", 20 * 60 + 30, 23 * 60, {
       place, atBar: true, title: "Join Tray Dowdy for three comics and DJ JoJo",
