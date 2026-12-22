@@ -92,14 +92,20 @@ export const WESTCHESTER: GuideVenue[] = [
     key: "new_kawaii_irvington", area: "white_plains", name: "New Kawaii",
     category: "activity", subtype: "board_games",
     lat: 41.041908, lon: -73.872798, pin: "1 Bridge St, Suite 105 opposite the train tracks, Irvington",
+    address: "1 Bridge St, Suite 105, Irvington, NY 10533", phone: "914-279-0001",
     url: "https://newkawaii.com/pages/board-game-cafe",
     sources: ["https://newkawaii.com/pages/visit-new-kawaii", "https://newkawaii.com/products/game-library-access",
-      "https://westchester.kidsoutandabout.com/content/new-kawaii"],
-    // The game pass ends 30 minutes before the shop closes, including weekends.
-    hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30",
-    through: "2026-12-23", admission: "walk_in", price: { min: 10 }, suggestedMinimum: 35, typical: 60,
+      "https://www.libib.com/u/newkawaii"],
+    // Play ends 30 minutes before closing. Tournaments can limit tables even during library hours.
+    hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-17", admission: "unknown",
+    price: { min: 10, max: 10 }, suggestedMinimum: 35, typical: 60,
     tip: "Pick a co-op game from 150+ titles. $10 each with tax. Call 914-279-0001 for table space, especially for 7+ players.",
     solo: "Ask for a solo game at the library in Suite 105 across from the tracks. $10 with tax. Call 914-279-0001 for a seat.",
+    date: "Pick a two-player game and swap sides for a rematch. $10 each with tax. Call 914-279-0001 to check for a table.",
+    friends: "Try a social deduction game and catch a bluff. $10 each with tax. Call 914-279-0001 for a table, especially for 7+.",
+    family: "Ask for a dexterity game the youngest can play. $10 each with tax. Call 914-279-0001 to check for a table.",
   },
   {
     key: "white_plains_golfcave", area: "white_plains", name: "GolfCave White Plains",
