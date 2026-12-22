@@ -30,6 +30,7 @@ export function photoSubject(subject: PhotoSubject): string {
     if (is("film") || category.id === "cinema") return "cinema";
     if (is("art") && /\b(?:pottery|ceramics?|clay)\b/i.test(name)) return "pottery";
     if (is("art") && /\b(?:candle[- ]making|make candles?)\b/i.test(name)) return "candle_making";
+    if (is("sports") && /\b(?:skate|skating)\b.*\bsynthetic rink\b/i.test(name)) return "skating";
     if (is("sports") && /\b(?:ice[- ]skat(?:e|ing)|ice rink)\b/i.test(name)) return "ice_skating";
     if (/\b(?:holiday lights|Christmas lights|tree lighting|walk-through tree)\b/i.test(name)) return "holiday_lights";
     if (is("live_music")) return /\bjazz\b/i.test(name) ? "jazz" : "live_music";

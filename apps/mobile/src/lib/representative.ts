@@ -156,6 +156,7 @@ const BY_SUBJECT: Readonly<Record<string, readonly Representative[]>> = {
   billiards: [AI_BILLIARDS],
   candle_making: [AI_CANDLE_MAKING],
   ice_skating: [AI_ICE_SKATING, AI_ICE_SKATING_2],
+  skating: [{ ...AI_ICE_SKATING_2, of: "skating" }],
   virtual_reality: [AI_VIRTUAL_REALITY],
   painting: [AI_PAINTING],
   ice_cream: [AI_ICE_CREAM_CUP, AI_ICE_CREAM_CONE],

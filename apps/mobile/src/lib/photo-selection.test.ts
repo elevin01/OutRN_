@@ -10,6 +10,7 @@ describe("representative activity imagery", () => {
     expect(photoSubject(event("Zumba for Kids", "sports"))).toBe("kids_dance");
     expect(photoSubject(event("Clay jazz quartet", "live_music"))).toBe("jazz");
     expect(photoSubject(event("Stand-up showcase", "comedy"))).toBe("comedy");
+    expect(photoSubject(event("Skate on Cross County’s pop-up synthetic rink", "sports"))).toBe("skating");
     expect(photoSubject(event("Pickleball open play", "sports"))).toBe("pickleball");
     expect(preferIllustration(event("Holiday screening", "film"))).toBe(true);
     expect(preferIllustration({ category: { id: "park" } })).toBe(false);
