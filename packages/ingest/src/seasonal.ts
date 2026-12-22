@@ -72,14 +72,14 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
     // Use the cities' public skate calendars only, stopping before school holiday hours.
     if (date >= "2026-12-15" && date <= "2026-12-23") {
       const skate = (session: string, open: number) => visit(`murray-${session}`, open, open + 120, {
-        title: "Join a public ice skating session ($7 skate rentals)",
+        title: "Join a public ice skating session at Murray’s",
         place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
         url: "https://www.yonkersny.gov/463/Public-Skating",
         kinds: ["sports"],
         selfPaced: true,
-        tip: "Confirm the session with the rink. $21 each with rentals. Arrive early for skates and leave time to return them.",
-        price: { min: 14, currency: "USD" },
-        evidence: "City of Yonkers public ice sessions and general admission fee. Check with the rink for availability.",
+        tip: "Bring your own skates for $14 entry or pay $21 with rentals. Confirm the session and skate sizes before leaving.",
+        price: { min: 14, max: 21, currency: "USD" },
+        evidence: "Dec 22 check. City of Yonkers lists $14 general admission and $7 skate rental. No rental inventory confirmed.",
       });
       if (weekday >= 2 && weekday <= 5) skate("morning", 10 * 60);
       if (weekday === 6) skate("afternoon", 12 * 60);
@@ -102,11 +102,11 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
           url: "https://www.cityofwhiteplains.com/facilities/facility/details/Ebersole-Ice-Rink-40",
           kinds: ["sports"], selfPaced: true, outdoors: true,
           tip: discount
-            ? "Catch the one-hour Friday skate. Half-price adult entry is $6. Rentals are listed separately at $6. Confirm before leaving."
-            : "Covered outdoor rink. $12 adults, $10 youth, $7 seniors. Add $6 for skates ($36 for two adults renting). Confirm first.",
-          price: { min: discount ? 6 : 12, currency: "USD" },
-          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult rate on the rink page."
-            : "City of White Plains public skating schedule and adult rate. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
+            ? "Friday hour. Adults pay $6 with their own skates or $12 with the listed $6 rental. Confirm first."
+            : "Covered rink. $12 adult, $10 youth, $7 senior. Add $6 for skates ($18 per adult, $36 for two renting). Confirm first.",
+          price: { min: discount ? 6 : 12, max: discount ? 12 : 18, currency: "USD" },
+          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult admission plus optional $6 rental on the rink page."
+            : "City of White Plains public skating schedule, adult rate and $6 rental. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
         });
       };
       if (!holidaySkate && weekday === 5) {
