@@ -133,6 +133,24 @@ export const FOOD_GUIDE: GuideVenue[] = [
     friends: "Compare Lychee Romantic ($12.50) with Matcha Azuki Bean ($13.50) at 151 Mamaroneck. Prices before tax.",
   },
   {
+    key: "bronxville_pizza_station", area: "bronxville", name: "Bronxville Pizza Station", category: "restaurant", subtype: "counter_service",
+    lat: 40.941341, lon: -73.837551, pin: "Bronxville Overture capture 175d4a94-2bff-4e97-a470-9c4fa86bdcb7",
+    address: "26 Palmer Ave, Bronxville, NY 10708", phone: "+1 914-793-9224", cuisines: ["pizza", "italian"],
+    url: "https://bronxvillepizzastation.com/",
+    sources: ["https://storefront.slicelife.com/restaurants/ny/bronxville/10708/bronxville-pizza-station/menu"],
+    // The shop invites walk-ins. Slice stops taking orders half an hour before the posted close.
+    hours: "Mo-Su 10:00-23:00, Mo-Su 22:30-23:00 unknown; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 9.50, alternatives: [{
+      perPerson: 7, text: "Try a spinach pinwheel at 26 Palmer (Slice list price $7 before tax). Check the counter price and wait.",
+    }, {
+      perPerson: 1.75, text: "For a snack, ask about mini pepperoni rolls (Slice lists $1.75 before tax). Check the quantity and counter price.",
+    }] },
+    tip: "Ask for a Buffalo chicken roll at 26 Palmer (Slice list price $9.50 before tax). Check the counter price and wait.",
+    family: "Try a spinach and cheese roll (Slice list price $9.50 before tax). Ask what’s hot and check the counter price.",
+    date: "Swap bites of Buffalo chicken and spinach-cheese rolls (Slice lists $9.50 each before tax). Check the counter price.",
+  },
+  {
     key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
     lat: 40.935561, lon: -73.886514, pin: "Pizza Explorer map pin at 87 Yonkers Avenue",
     url: "https://www.ubereats.com/store/capis-pizza-corp/juwOCVWHQRK89OpMAm5_iA",
