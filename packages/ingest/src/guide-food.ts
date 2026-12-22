@@ -322,10 +322,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "nyce_gourmet", area: "yonkers", name: "NYCE Gourmet Deli", category: "restaurant", subtype: "counter_service",
     lat: 40.939225, lon: -73.888563, pin: "196 Ashburton Avenue, Yonkers",
+    address: "196 Ashburton Avenue, Yonkers, NY 10701", phone: "+1 914-410-4014",
     url: "https://www.ubereats.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
     sources: ["https://postmates.com/store/nyce-gourmet-deli/sxxAuGtDQvmp-k2yOr3aUA",
       "https://www.google.com/maps/search/?api=1&query=40.939225,-73.888563&query_place_id=ChIJAZS67rvtwokRdGikECssTU0"],
-    hours: "Mo-Su 06:00-24:00", through: "2026-12-23", admission: "walk_in",
+    // Rechecked store and pickup listings. Neither is a guarantee of grill service.
+    hours: "Mo-Su 06:00-24:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
     tipBudget: { perPerson: 11.99, alternatives: [{
       perPerson: 7.99, text: "Try The Bronx, a mango, kiwi, strawberry and banana smoothie ($7.99 on Uber Eats before tax). Check the counter price.",
     }] },

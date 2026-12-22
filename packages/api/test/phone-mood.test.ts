@@ -65,8 +65,8 @@ describe("phone mood priority near Tuckahoe Road", () => {
 
 describe("Saturday night in Yonkers", () => {
   const plan = { areaId: "yonkers", windowMinutes: 180, travelMode: "drive" };
-  async function picks(time: string, body: unknown) {
-    const at = new Date("2026-12-19T" + time + ":00-05:00");
+  async function picks(time: string, body: unknown, day = 19) {
+    const at = new Date("2026-12-" + day + "T" + time + ":00-05:00");
     const respond = handler(new Map(readPolicies()), async () => [], () => at);
     const r = await respond(new Request("https://example.org/v1/recommendations", {
       method: "POST", body: JSON.stringify(body),
@@ -75,7 +75,7 @@ describe("Saturday night in Yonkers", () => {
     return RecommendationResponse.parse(await r.json());
   }
 
-  it("shows three different full outings, preserving the counter stop and checks on later pages", async () => {
+  it("shows three different full outings, preserving checks on later pages", async () => {
     let result = await picks("21:52", plan);
     expect(result.items.map(i => i.name)).toEqual([
       "Homefield Bowl", "The Corner Pocket", "GOLFZON Social Scarsdale",
@@ -88,14 +88,44 @@ describe("Saturday night in Yonkers", () => {
       expect(items.length).toBeLessThanOrEqual(90);
     }
     expect(new Set(items.map(i => i.id)).size).toBe(items.length);
-    expect(items.some(i => i.name === "NYCE Gourmet Deli")).toBe(true);
+    expect(items.some(i => i.name === "NYCE Gourmet Deli")).toBe(false); // Before the current review.
     expect(items.find(i => i.name.includes("Pelham Manor"))).toMatchObject({ status: "check_first" });
+  });
+
+  it("keeps the refreshed counter stop on a later page on the following Saturday", async () => {
+    let result = await picks("21:52", plan, 26);
+    const items = [...result.items];
+    while (result.page.nextCursor) {
+      result = await picks("21:52", { cursor: result.page.nextCursor }, 26);
+      items.push(...result.items);
+      expect(items.length).toBeLessThanOrEqual(90);
+    }
+    expect(items.findIndex(i => i.name === "NYCE Gourmet Deli")).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([24, 25, 31])("avoids unverified deli hours on Dec %i", async day => {
+    const result = await picks("21:52", { ...plan, mood: "food" }, day);
+    expect(result.items.some(i => i.name === "NYCE Gourmet Deli")).toBe(false);
+  });
+
+  it("quotes the local online menu and gives a way to check the actual price", async () => {
+    for (const [maxCents, dish] of [[1000, "The Bronx"], [1500, "chicken over rice"]] as const) {
+      const result = await picks("17:30", {
+        ...plan, origin: { lat: 40.9347, lon: -73.8999 }, mood: "food", windowMinutes: 75, company: "alone",
+        taste: [{ interest: "food", weight: 1 }], budget: { kind: "max", maxCents, currency: "USD" },
+      }, 28);
+      const first = result.items[0]!;
+      expect(first).toMatchObject({ name: "NYCE Gourmet Deli", status: "check_first", actions: { phone: "+1 914-410-4014" } });
+      expect(first.copy.sentence).toContain(dish);
+      expect(first.copy.sentence).toMatch(/Uber Eats.*counter price/);
+      expect(first.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
+    }
   });
 
   it("preserves intent, saved preferences, brief breaks and dismissals", async () => {
     for (const extra of [{ mood: "food" }, { windowMinutes: 60 }, { categories: ["restaurant"] },
       { taste: [{ interest: "food", weight: 1 }] }]) {
-      expect((await picks("21:52", { ...plan, ...extra })).items[0]?.name).toBe("NYCE Gourmet Deli");
+      expect((await picks("21:52", { ...plan, ...extra }, 26)).items[0]?.name).toBe("NYCE Gourmet Deli");
     }
     const active = await picks("21:52", { ...plan, mood: "active", taste: [{ interest: "food", weight: 1 }] });
     expect(active.items.map(i => i.name)).toEqual(["Homefield Bowl", "GOLFZON Social Scarsdale", "Bowlero White Plains"]);
