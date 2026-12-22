@@ -420,6 +420,23 @@ export function localShows(now: Date, area?: string): EventInput[] {
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
   }
+
+  if (area === undefined || area === "les") {
+    // Dec 21 check. 167 Orchard St, OpenStreetMap node 4426900990. One ticket covers both performances.
+    for (const [date, start] of [["2026-12-26", 23 * 60], ["2026-12-27", 15]] as const) {
+      show("slipper-midnight", date, start, null, {
+        place: { name: "The Slipper Room", lat: 40.72141, lon: -73.98869 },
+        title: "Catch Stache Novak’s bawdy variety show",
+        kinds: ["theatre", "nightlife"], minAge: 21, admission: "ticket",
+        price: { min: 25.63, currency: "USD" },
+        url: "https://www.slipperroom.com/event-details/slipper-room-midnight-show-december-26",
+        tip: "Check the Dec 26 Midnight Show ticket ($25.63 with fee). Enter on Stanton St. Seating isn’t guaranteed.",
+        evidence: "Doors 10:45 pm. Shows at 11 pm and 12:15 am, finish unlisted. 21+, $25 + $0.63 service fee, no drink minimum. " +
+          "Arrival allowed for either performance per https://www.slipperroom.com/bookinginfo",
+      });
+    }
+  }
+
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
