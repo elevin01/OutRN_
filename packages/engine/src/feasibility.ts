@@ -648,6 +648,18 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ageCutoff && closesAt && closesAt > ageCutoff) closesAt = null;
   if (closesAt && minutesBetween(arrival, latestFinish) < minUsefulMinutes + 20 && latestFinish < userDeadline) reasons.push("CLOSES_SOON");
   const timing: TimingBase = { travel, openUnconfirmed, departAt: leaveFor(arrival), arrival, latestArrival, latestArrivalIsEstimate, latestArrivalKind, latestFinish, usefulMinutes: useful, minUsefulMinutes, minUsefulIsEstimate, closesAt, closesAtIsEstimate: duskBinds, deadline: userDeadline, returnTravel, parkingMinutes, parking: lot };
+  // Travel ends at the door. Admission time can span an opening, but cannot
+  // establish access during an undocumented first hour.
+  const door = addMinutes(timing.departAt, travel.minutes);
+  if (timing.departAt <= ctx.now && ev.interval && door < ev.interval.open && ev.interval.open <= arrival) {
+    const atDoor = evaluateHours(hoursFact.value, door, c.timezone, c.point);
+    if (atDoor.openNow === null || atDoor.openUnconfirmed || atDoor.approximate) {
+      if (!unresolved.includes("HOURS_APPROXIMATE")) unresolved.push("HOURS_APPROXIMATE");
+    } else if (!atDoor.openNow && !ev.approximate && hours?.evidenceClass === "published" &&
+               !hours.conflict && (!hours.validUntil || ev.interval.open < hours.validUntil)) {
+      timing.opensDuringEntry = ev.interval.open;
+    }
+  }
   if (ageCutoff) timing.ageCutoff = ageCutoff;
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
 }

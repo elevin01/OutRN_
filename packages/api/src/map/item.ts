@@ -1,6 +1,6 @@
 import type { Aerial, Photo, RecommendationItem } from "@outrn/contracts";
 import { CUISINE_CATEGORIES, DEFAULT_PARKING_BUFFER_MINUTES } from "@outrn/core";
-import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
+import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, fmtTime, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
 import { labelOf } from "../config.js";
 import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOptions, linksFrom, parkingFrom, priceOf, subtypeFrom, textFrom, websiteUrl } from "./values.js";
 
@@ -8,6 +8,13 @@ import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOption
 const REQUIRED_REASONS: ReadonlySet<string> = new Set(["DAWN_TO_DUSK"]);
 
 const VISIT_LABEL: Record<string, string> = { dine_in: "Sit-down meal", counter: "Counter service", takeout: "Takeout", visit: "Visit", event: "Event", walk: "A walk" };
+
+function departureAction(e: Evaluation, now: Date, action: string): string {
+  const { candidate: c, timing: t } = e;
+  if (action !== "Go now" || !t) return action;
+  if (t.departAt > now) return "Leave later";
+  return t.opensDuringEntry ? `Opens at ${fmtTime(t.opensDuringEntry, c.timezone)}` : action;
+}
 
 /**
  * Engine evaluation → public item. The engine's `Evaluation` never crosses the boundary: only what
@@ -78,7 +85,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
     ageLimit: ageLimitFrom(c.facts.age_limit),
     reasons: reasonNotes(e, ctx.timezone, ctx.company, ctx.budget).map((n) => ({ ...n, required: REQUIRED_REASONS.has(n.code) })),
     caveats: caveatNotes(e).map((n) => ({ ...n, required: true })),
-    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: o && t.departAt > ctx.now && copy.cta === "Go now" ? "Leave later" : copy.cta ?? "Check first" },
+    copy: { summary: copy.factLine, sentence: copy.sentence || null, caveat: copy.caveat, action: departureAction(e, ctx.now, copy.cta ?? "Check first") },
     actions: {
       directionsUrl: directionsUrl(c.point, t.travel.mode),
       websiteUrl: websiteUrl(textFrom(c.facts.website?.value)),
