@@ -7,7 +7,8 @@ import {ApiProblem, fromZod, invalid, isUuid} from '../../packages/api/src/error
 import {resolveAreaRequest} from '../../packages/api/src/service/context.ts';
 import {toItem} from '../../packages/api/src/map/item.ts';
 import {pageOf} from '../../packages/api/src/service/recommendations.ts';
-import {areas, catalogue, credits, details, lifetime, stableId, timezone} from './catalog.mjs';
+import {photoCredit} from './venue-photos.mjs';
+import {areas, catalogue, credits, details, lifetime, stableId, timezone, venuePhotos} from './catalog.mjs';
 
 const ttl = SNAPSHOT_TTL_MINUTES*60000;
 const response = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'}});
@@ -50,7 +51,7 @@ export function search(body, now, feeds, policies, includeIndex) {
   const candidates=catalogue(ctx.now,now,feeds).filter(c=>haversineMetres(c.point,ctx.origin)<=radius &&
     (!c.occurrence || +c.occurrence.start<end));
   const slate=recommend(candidates,ctx,policies,{size:PAGE_SIZE,offset:0});
-  const items=slate.ordered.slice(0,90).map(e=>toItem(e,ctx));
+  const items=slate.ordered.slice(0,90).map(e=>toItem(e,ctx,venuePhotos(e.candidate.venueId,now)));
   const stamp=stableId(JSON.stringify(items));
   if(fingerprint && (stamp!==fingerprint || offset>=items.length))
     throw new ApiProblem('CURSOR_EXPIRED','Plans changed. Refresh for the latest listings.',{restart:plan.request});
@@ -63,6 +64,7 @@ export function search(body, now, feeds, policies, includeIndex) {
   const result=pageOf({runId,request:plan.request,resolved,items,area:{id:area.slug,name:area.name,timezone},
     generatedAt,asOf:ctx.now,expiresAt:new Date(time+ttl),attributions,
     insufficient:slate.fewerThanThree ? {found:slate.items.length,wanted:PAGE_SIZE,relaxations:slate.relaxations}:null},offset);
+  if(result.items.some(item=>item.photos.length)) result.attributions.push(photoCredit);
   if(result.page.nextCursor) result.page.nextCursor=cursor(offset+PAGE_SIZE);
   if(result.page.prevCursor) result.page.prevCursor=cursor(offset-PAGE_SIZE);
   if(includeIndex && !('cursor' in body)) {

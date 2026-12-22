@@ -1,3 +1,4 @@
+import {photoCredit, photosByVenue} from './venue-photos.mjs';
 import {allowed, excluded} from './controls.mjs';
 import {createHash} from 'node:crypto';
 import {websiteUrl, haversineMetres, matchKey, isInterest} from '../../packages/core/src/index.ts';
@@ -27,6 +28,7 @@ export function stableId(key) {
   const s = createHash('sha256').update(key).digest('hex');
   return [s.slice(0,8),s.slice(8,12),'8'+s.slice(13,16),'a'+s.slice(17,20),s.slice(20,32)].join('-');
 }
+export const venuePhotos = photosByVenue(stableId);
 function values(rows) {
   return Object.fromEntries(rows.map(f=>[f.attribute,{
     value:f.value, confidence:f.confidence, evidenceClass:f.evidenceClass, validUntil:f.validUntil ?? null,
@@ -94,10 +96,11 @@ export function details(c, now) {
   const summary=schedule ? 'Published schedule · check exceptions with the venue' : 'Check the listing for admission times';
   const hoursNow=hours?.validUntil && hours.evidenceClass==='published' && !hours.conflict
     ? placeHours(hours.value,now,timezone,c.point,hours.validUntil) : null;
+  const photos=venuePhotos(c.venueId,now);
   return PlaceDetails.parse({
     id:c.venueId,name:c.venueName??c.name,category:{id:c.category,label:labelOf(c.category)},
     subtype:subtypeFrom(f.subtype?.value),timezone,location:c.point,address:textFrom(f.address?.value),
-    photos:[],aerial:null,status:'unknown',hoursNow:hoursNow && hoursNow.state!=='unknown' ? hoursNow : {state:'unknown',closesAt:null,opensAt:null,summary},
+    photos,aerial:null,status:'unknown',hoursNow:hoursNow && hoursNow.state!=='unknown' ? hoursNow : {state:'unknown',closesAt:null,opensAt:null,summary},
     price:priceOf(event ? undefined : f.price),ageLimit:ageLimitFrom(event ? undefined : f.age_limit),
     facts:[{attribute:'opening_hours',label:'Hours',value:schedule??'Not listed',detail:summary,
       provenance:{sources:schedule?[{id:'local_guide',label:'OutRN local guide'}]:[],evidence:schedule?'published':'missing',
@@ -105,6 +108,6 @@ export function details(c, now) {
         retrievedAt:null,dueForRecheck:false,conflict:false,freshness:null,summary}}],
     contact:{websiteUrl:event?null:website,phone:textFrom(f.phone?.value)},parkingNearby:null,
     actions:{directionsUrls:Object.fromEntries(['walk','transit','drive'].map(m=>[m,directionsUrl(c.point,m)])),
-      links:linksFrom(f.links?.value,website)},asOf:now.toISOString(),attributions:credits,
+      links:linksFrom(f.links?.value,website)},asOf:now.toISOString(),attributions:photos.length?[...credits,photoCredit]:credits,
   });
 }
