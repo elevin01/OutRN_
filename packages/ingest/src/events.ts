@@ -71,6 +71,8 @@ const EventInput = z
     typicalMinutes: z.number().int().min(1).max(480).optional(),
     /** Oldest intended child in a published audience range, distinct from admission. */
     audienceMaxAge: z.number().int().min(0).max(17).optional(),
+    /** The guide's source targets adults without necessarily restricting admission. */
+    forAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
     /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
@@ -154,6 +156,9 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (e.audienceMaxAge !== undefined && (!e.forKids || ctx.source !== "local_guide" || !url || !e.evidence)) {
     return fail("audienceMaxAge: expected a sourced guide program for kids");
   }
+  if (e.forAdults && (e.forKids || e.familyOnly || ctx.source !== "local_guide" || !url || !e.evidence)) {
+    return fail("forAdults: expected a sourced guide program for adults");
+  }
   const kinds = e.kinds ?? [];
   const unknown = kinds.filter((k) => !isInterest(k));
   if (unknown.length) return fail(`kinds: not interests: ${unknown.join(", ")}`);
@@ -196,7 +201,9 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
-  if (e.audienceMaxAge !== undefined) {
+  if (e.forAdults) {
+    out.push(pub("audience", { adults: true }, 0.8));
+  } else if (e.audienceMaxAge !== undefined) {
     out.push(pub("audience", { kids: true, maxAge: e.audienceMaxAge }, 0.8));
   } else
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));

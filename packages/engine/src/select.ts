@@ -494,14 +494,15 @@ function unverifiedOffHours(e: Evaluation): boolean {
   return !!sun && (at < sun.rise || at >= sun.set);
 }
 
-// A younger sibling may come too. Only skip a targeted kids’ show if everyone
-// is older than its published audience. This says nothing about admission.
+// Match the intended audience independently of admission. A younger sibling
+// could still enjoy a kids’ program unless everyone is older than its range.
 function outsideAudience(e: Evaluation, ctx: RequestContext): boolean {
-  if (e.candidate.kind !== "occurrence" || ctx.youngestAge === undefined) return false;
+  if (e.candidate.kind !== "occurrence") return false;
   const audience = e.candidate.facts.audience;
   if (audience?.evidenceClass !== "published" || audience.conflict) return false;
-  const { maxAge } = audience.value as { maxAge?: number };
-  return maxAge !== undefined && ctx.youngestAge > maxAge;
+  const { adults, maxAge } = audience.value as { adults?: boolean; maxAge?: number };
+  if (adults === true) return minorInParty(ctx);
+  return maxAge !== undefined && ctx.youngestAge !== undefined && ctx.youngestAge > maxAge;
 }
 
 /** Display order for all pages. Pages ("More options") are slices of this. */
@@ -673,7 +674,7 @@ export function selectShortlist(all: Evaluation[], ctx: RequestContext, opts: { 
   const size = opts.size ?? 3;
   const maxOffset = opts.maxOffset ?? MAX_OFFSET;
   const offset = Math.min(Math.max(0, Math.floor(opts.offset ?? 0)), maxOffset);
-  const relevant = ctx.youngestAge === undefined ? all : all.filter((e) => !outsideAudience(e, ctx));
+  const relevant = all.filter((e) => !outsideAudience(e, ctx));
   const ordered = orderForDisplay(relevant, ctx);
   const items = ordered.slice(offset, offset + size);
   const fewer = items.length < size && offset === 0;

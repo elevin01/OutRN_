@@ -2877,6 +2877,22 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(gated, ctx("2026-10-24 15:01", 120)).excludedBy).toBe("EVENT_STARTED");
   });
 
+  it("skips published adult programs for parties with minors without changing admission", () => {
+    const c = show("Adult jam", ["live_music"]);
+    c.facts.audience = { value: { adults: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (party: Partial<RequestContext>) => recommend([c], ctx("2026-10-03 20:00", 180, party), POLICIES);
+    const family = results({ company: "family" });
+    expect(family.ordered).toHaveLength(0);
+    expect(family.all[0]!.excludedBy).toBeNull();
+    expect(results({ company: "family", youngestAge: 18 }).ordered).toHaveLength(1);
+    expect(results({ company: "friends", youngestAge: 17 }).ordered).toHaveLength(0);
+    c.facts.audience.conflict = true;
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+  });
+
   it("uses a clear audience range to choose shows without changing admission or assuming ages", () => {
     const c = show("Puppet songs", ["theatre"]);
     c.facts.audience = { value: { kids: true, maxAge: 8 }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
