@@ -182,15 +182,19 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     }
   });
 
-  it("does not publish an exact opening after disputed early shopping hours at PLAY", async () => {
+  it("uses PLAY's own Dec 22 hours without extending the mall schedule to Dec 23", async () => {
     const { rows } = await db.query<{ id: string }>(`
       select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
        where se.source_id = 'local_guide' and se.external_id = 'play_at_the_westchester' and el.superseded_by is null`);
     expect(rows).toHaveLength(1);
-    const detail = (hour: string) => placeDetails(db, rows[0]!.id, { clock: () => new Date(`2026-12-19T${hour}:15:00-05:00`) });
-    expect((await detail("08")).hoursNow).toMatchObject({ state: "closed", opensAt: null, summary: "Closed now" });
-    expect((await detail("09")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
-    expect((await detail("10")).hoursNow.state).toBe("open");
+    const detail = (date: string, hour: string) =>
+      placeDetails(db, rows[0]!.id, { clock: () => new Date(`${date}T${hour}:15:00-05:00`) });
+    expect((await detail("2026-12-19", "08")).hoursNow)
+      .toMatchObject({ state: "closed", opensAt: null, summary: "Closed now" });
+    expect((await detail("2026-12-19", "09")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
+    expect((await detail("2026-12-19", "10")).hoursNow.state).toBe("open");
+    expect((await detail("2026-12-22", "20")).hoursNow.state).toBe("open");
+    expect((await detail("2026-12-23", "20")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
   });
 
   it("adds the free market walk and Dia stop to their existing LES map records", async () => {
