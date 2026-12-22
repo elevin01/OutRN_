@@ -10,7 +10,7 @@ type Listing = Omit<EventInput, "id" | "start" | "end">;
 
 /** Dated programs checked Dec 15–19, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
-  const events: EventInput[] = [];
+  const events: EventInput[] = [...westchesterFilms(now, area), ...metrographFilms(now, area)];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
     const start = fromLocal(date, open, ZONE);
     const end = close === null ? null : fromLocal(date, close, ZONE);
@@ -422,7 +422,6 @@ export function localShows(now: Date, area?: string): EventInput[] {
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
   }
-  events.push(...westchesterFilms(now, area), ...metrographFilms(now, area));
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
