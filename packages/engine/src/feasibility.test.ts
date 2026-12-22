@@ -2772,6 +2772,28 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(results({ company: "family" }).ordered).toHaveLength(1);
   });
 
+  it("reserves child-directed classes for a party with a minor but keeps general family-friendly shows", () => {
+    const c = show("Dance class", ["sports"]);
+    c.facts.audience = { value: { kids: true, childProgram: { supervisionUnder: 9 } }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (party: Partial<RequestContext>) => recommend([c], ctx("2026-10-03 20:00", 180, party), POLICIES);
+    const party = { company: "family" as const, youngestAge: 18 };
+    expect(results(party).ordered).toHaveLength(0);
+    expect(results(party).all[0]!.excludedBy).toBeNull();
+    expect(results({ company: "friends" }).ordered).toHaveLength(0);
+    expect(results({ company: "alone", youngestAge: 8 }).ordered).toHaveLength(0);
+    expect(results({ company: "alone", youngestAge: 9 }).ordered).toHaveLength(1);
+    expect(results({ company: "family" }).ordered).toHaveLength(1);
+    expect(results({ company: "friends", youngestAge: 17 }).ordered).toHaveLength(1);
+    c.facts.audience.conflict = true;
+    expect(results(party).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results(party).ordered).toHaveLength(1);
+    c.facts.audience.evidenceClass = "published";
+    c.facts.audience.value = { kids: true };
+    expect(results(party).ordered).toHaveLength(1);
+  });
+
   it("uses a clear audience range to choose shows without changing admission or assuming ages", () => {
     const c = show("Puppet songs", ["theatre"]);
     c.facts.audience = { value: { kids: true, maxAge: 8 }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };

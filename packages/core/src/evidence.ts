@@ -44,7 +44,8 @@ export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
  *  - event_kind         : { interests: Interest[] }  what an event is (1–4 interests), as its source classifies it
  *  - destination        : { kind: DestinationKind, note?: string }  a place worth going out of the way for (a
  *                         preserve, gardens, a beach, a lookout, an estate) and, in a line, why
- *  - audience           : { kids: true, maxAge?: number } | { adults: true }  intended audience, separate from admission
+ *  - audience           : { kids: true, maxAge?: number, childProgram?: { supervisionUnder?: number } } | { adults: true }  intended audience, separate from admission.
+ *                         childProgram means children are the intended participants. kids alone includes family-friendly events.
  *  - popularity         : { score: 0..1, source: string, rank?: number }  how much demand there is for an event, as a
  *                         source measures it (SeatGeek's score; a film's place among TMDB's most popular now playing)
  *  - crowd_level        : { value: "quiet"|"moderate"|"busy" }        (observation only)

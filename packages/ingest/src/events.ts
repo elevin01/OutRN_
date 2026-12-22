@@ -67,6 +67,8 @@ const EventInput = z
     typicalMinutes: z.number().int().min(1).max(480).optional(),
     /** Oldest intended child in a published audience range, distinct from admission. */
     audienceMaxAge: z.number().int().min(0).max(17).optional(),
+    /** The guide's source explicitly directs participation to children. */
+    childProgram: z.object({ supervisionUnder: z.number().int().min(1).max(18).optional() }).strict().optional(),
     /** The guide's source targets adults without necessarily restricting admission. */
     forAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
@@ -134,8 +136,8 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if ((end ?? new Date(start.getTime() + DEFAULT_EVENT_HOURS * 3_600_000)) < ctx.now) return fail("already over");
   const url = e.url === undefined ? null : websiteUrl(e.url);
   if (e.url !== undefined && (!url || !url.startsWith("https://"))) return fail("url: not an https link to a public site");
-  if (e.audienceMaxAge !== undefined && (!e.forKids || ctx.source !== "local_guide" || !url || !e.evidence)) {
-    return fail("audienceMaxAge: expected a sourced guide program for kids");
+  if ((e.audienceMaxAge !== undefined || e.childProgram) && (!e.forKids || ctx.source !== "local_guide" || !url || !e.evidence)) {
+    return fail("audienceMaxAge or childProgram: expected a sourced guide program for kids");
   }
   if (e.forAdults && (e.forKids || e.familyOnly || ctx.source !== "local_guide" || !url || !e.evidence)) {
     return fail("forAdults: expected a sourced guide program for adults");
@@ -184,8 +186,12 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forAdults) {
     out.push(pub("audience", { adults: true }, 0.8));
-  } else if (e.audienceMaxAge !== undefined) {
-    out.push(pub("audience", { kids: true, maxAge: e.audienceMaxAge }, 0.8));
+  } else if (e.childProgram || e.audienceMaxAge !== undefined) {
+    out.push(pub("audience", {
+      kids: true,
+      ...(e.childProgram && { childProgram: e.childProgram }),
+      ...(e.audienceMaxAge !== undefined && { maxAge: e.audienceMaxAge }),
+    }, 0.8));
   } else
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
   if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
