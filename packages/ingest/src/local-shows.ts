@@ -450,6 +450,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Dixon Place lists a 7pm performance, estimated two hours with intermission. Discount tickets $25 advance or $30 at the door.",
     });
 
+    // Dec 20 check. Same Centre Street entrance as the museum guide.
+    show("moca-texture", "2027-01-09", 14 * 60, 16 * 60, {
+      place: { name: "Museum of Chinese in America", lat: 40.71946, lon: -73.99916 },
+      title: "Use foil and bubble wrap to make prints with Yu Rong",
+      kinds: ["art", "museums"], forKids: true, admission: "ticket", lateEntry: false,
+      price: { min: 15, currency: "USD" }, url: "https://www.mocanyc.org/event/texturetexture/",
+      tip: "Hunt for textures in the galleries, then print your own. Included with admission. RSVP and check space. Under 12s free.",
+      evidence: "MOCA lists a 2–4 pm workshop, RSVP appreciated. Adult admission $15. NYC residents may pay what they wish with proof.",
+    });
+
     // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
     const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
     show("persian-after-dark", "2026-12-26", 22 * 60, null, {
