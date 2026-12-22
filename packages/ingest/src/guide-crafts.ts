@@ -38,17 +38,20 @@ export const CRAFT_GUIDE: GuideVenue[] = [
   },
   {
     key: "bees_yonkers", area: "yonkers", name: "Bee's Arts and Crafts Studio",
-    category: "activity", subtype: "plaster_painting",
+    category: "activity", subtype: "plaster_painting", reviewed: "2026-12-22",
+    address: "51 Cole Street, Yonkers, NY 10710", phone: "+1 914-501-1101",
     lat: 40.964972, lon: -73.856188, pin: "Ridge Hill, 51 Cole Street, Yonkers",
     url: "https://bee-s-arts-and-crafts-studio.webnode.page/yonkers-kids-activities/",
     sources: [
       "https://ridgehill.com/retail/bees-arts-and-crafts-studio/",
       "https://www.google.com/maps/search/?api=1&query=40.964972,-73.856188&query_place_id=ChIJi3Sdy2ftwokRiZoyHP39F1k",
     ],
-    hours: "Th 12:00-18:00; Fr 12:00-19:00; Sa-Su 10:00-19:00", through: "2026-12-23",
+    // The business listing says 10 on Sundays, Ridge Hill lists 11. Neither confirms Christmas hours.
+    hours: "Th 12:00-18:00; Fr 12:00-19:00; Sa-Su 10:00-19:00, Su 10:00-11:00 unknown, 2026 Dec 24-25 unknown",
+    through: "2026-12-27",
     // Walk-ins are advertised but the final start time isn't posted. Prompt families to check.
     admission: "unknown", familyOnly: true,
-    tip: "Kids can paint plaster at Ridge Hill and take it home today. Call 914-501-1101 for the last walk-in time.",
+    tip: "Paint plaster to take home today or mix two slimes with an instructor. Call 914-501-1101 for prices and the last start.",
   },
   {
     key: "happy_medium_market", area: "les", name: "Happy Medium",

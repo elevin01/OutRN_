@@ -3362,6 +3362,30 @@ describe("entry requirements for planned outings", () => {
   };
   const afternoon = (minutes: number, extra: Partial<RequestContext> = {}) => ctx("2026-12-19 13:00", minutes, extra);
 
+  it("gives published family activities an edge over general stops for a family with a child", () => {
+    const at = afternoon(120, { company: "family", youngestAge: 7, taste: new Map([["art", 1]]) });
+    const craft = venue({ category: "activity", subtype: "plaster_painting", admission: "unknown", hours: "Mo-Su 10:00-19:00" });
+    craft.facts.outing_tip = { ...craft.facts.name!, value: { text: "Pick a plaster figure to paint." } };
+    const general = one(craft, at);
+    const neutral = afternoon(120, { company: "family", youngestAge: 7 });
+    const neutralAppeal = one(craft, neutral).scores.appeal;
+    rules(craft, { familyOnly: true });
+    const family = one(craft, at);
+    expect(one(craft, neutral).scores.appeal).toBe(neutralAppeal);
+    expect(family.class).toBe("check_first");
+    expect(family.scores.appeal - general.scores.appeal).toBeCloseTo(APPEAL_WEIGHTS.familyActivity);
+    expect(one(craft, afternoon(120, { company: "friends", youngestAge: 24 })).excludedBy).toBe("AGE_RESTRICTED");
+    craft.facts.entry_rules!.conflict = true;
+    expect(one(craft, at).scores.appeal).toBeCloseTo(general.scores.appeal);
+
+    const stop = venue({ category: "activity", subtype: "indoor_play", hours: "Mo-Su 10:00-19:00" });
+    stop.facts.outing_tip = { ...stop.facts.name!, value: { text: "Build a tower.", suggestedMinimum: 15, typical: 25 } };
+    const teens = afternoon(120, { company: "family", youngestAge: 17, taste: new Map([["games", 1]]) });
+    const baseline = one(stop, teens);
+    expect(baseline.tasteLead).toBe("games");
+    expect(one(rules(stop, { familyOnly: true }), teens).scores.appeal).toBe(baseline.scores.appeal);
+  });
+
   it("offers a weekly idea and its bonus only on an arrival day when it runs", () => {
     const store = venue({ category: "bookshop", hours: "Mo-Su 10:00-21:00" });
     const tip = { ...store.facts.name!, value: { text: "Trade a book.", weekdays: [2, 3] } };
