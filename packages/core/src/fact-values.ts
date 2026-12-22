@@ -110,6 +110,8 @@ const price = z
         weekday: z.number().int().min(0).max(6), hour: z.number().int().min(0).max(23),
       }).strict()).min(1).max(7),
     }).strict().optional(),
+    /** A project for each participant, never an admission quote. */
+    projectMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
     /** priceRange "$$" → 2 (first-party JSON-LD). */
     tier: z.number().int().min(1).max(4).optional(),
   })
@@ -135,6 +137,9 @@ const price = z
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
     p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
     p.forTwo.peak <= p.max), "two-person rate must be within the published per-person range")
+  .refine((p) => !p.projectMinimum || (p.unknown && p.currency === "USD" && p.basis === "per_person" &&
+    Object.keys(p).every(k => ["projectMinimum", "unknown", "currency", "basis"].includes(k))),
+    "project minimum cannot supply a final price or a competing quote")
   .refine((p) => p.min === undefined || p.max === undefined || p.min <= p.max, "price min is above max")
   .refine((p) => p.free === true || p.unknown === true || p.min !== undefined || p.max !== undefined, "price needs free, unknown, or an amount");
 

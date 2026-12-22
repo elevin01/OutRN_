@@ -38,6 +38,8 @@ export interface GuideVenue {
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
+  /** Cheapest published project for a plan where each participant makes one. */
+  projectMinimum?: number;
   /** Local arrival weekdays for the idea only. Sunday = 0. */
   tipDays?: number[];
   solo?: string;
@@ -106,6 +108,10 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   if (v.menu) {
     add("menu_preview", { items: v.menu.items });
     add("links", { menu: v.menu.url });
+  }
+  if (v.projectMinimum !== undefined) {
+    if (v.price || v.category !== "activity") throw new Error("Invalid project minimum for " + v.key);
+    add("price", { currency: "USD", basis: "per_person", unknown: true, projectMinimum: v.projectMinimum });
   }
   if (v.hours) add("opening_hours", { osm: v.hours });
   else if (v.category !== "viewpoint" || v.subtype !== "public_art") throw new Error("Missing hours for " + v.key);

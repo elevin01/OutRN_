@@ -471,6 +471,24 @@ describe("feasibility: last entry", () => {
   });
 });
 
+it("only uses a published, uncontested project minimum to exclude a studio", () => {
+  const c = venue({ category: "activity", hours: "24/7", admission: "walk_in" });
+  const value = { unknown: true, projectMinimum: 25, currency: "USD", basis: "per_person" };
+  expect(validateFactValue("price", value)).toBeNull();
+  for (const extra of [{ free: true }, { min: 25 }, { projectMinimum: -1 }, { unknown: false }, { basis: "per_group" }]) {
+    expect(validateFactValue("price", { ...value, ...extra })).toBeTruthy();
+  }
+  const x = ctx("2026-10-03 14:00", 180, { budget: 20 });
+  c.facts.outing_tip = { ...c.facts.name!, value: { text: "Paint one dish each." } };
+  const price = { ...c.facts.name!, evidenceClass: "published" as const, value };
+  c.facts.price = price;
+  expect(one(c, x).excludedBy).toBe("OVER_BUDGET");
+  c.facts.price = { ...price, evidenceClass: "estimate" };
+  expect(one(c, x).unresolved).toContain("PRICE_UNKNOWN");
+  c.facts.price = { ...price, conflict: true };
+  expect(one(c, x).unresolved).toContain("PRICE_UNKNOWN");
+});
+
 describe("feasibility: fixed-start occurrences", () => {
   const start = fromLocal("2026-10-03", 20 * 60, TZ);
   const end = fromLocal("2026-10-03", 22 * 60, TZ);
