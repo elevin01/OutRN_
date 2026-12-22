@@ -129,9 +129,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     url: "https://gelateriasorella.com/",
     sources: ["https://gelateriasorella.com/order", "https://toast.app/r/gelateria-sorella-5-pondfield-rd/order",
       "https://www.openstreetmap.org/node/14083494479"],
-    // Dec 20. Keep the overlap with Toast hours. The shop’s own order page lists the gingersnap as sold out.
+    // Dec 22. Toast lists Wednesday closed. Do not assume regular hours on Dec 23.
     hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-22:00; Su 12:00-21:00",
-    through: "2026-12-23", admission: "walk_in",
+    through: "2026-12-22", admission: "walk_in",
     tipBudget: { perPerson: 7, alternatives: [{
       perPerson: 5, text: "Ask about the chocolate chip cookie with dark chocolate chunks at 5 Pondfield. $5 online before tax.",
     }, {
