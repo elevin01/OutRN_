@@ -3,7 +3,7 @@ import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { createApi } from "./api";
 import { happeningSoon } from "./happening";
-import { arrivalExpiresAt, departureExpiresAt, outingStatus } from "./outing";
+import { arrivalExpiresAt, departureExpiresAt, isDepartureDeferred, outingStatus } from "./outing";
 
 const sample = scenarios.find((s) => s.id === "events")!.pages[0]!;
 const show = sample.items.find((i) => i.kind === "event")!;
@@ -38,7 +38,11 @@ describe("the event's last reachable departure", () => {
   it("keeps a future event off Go Now even when an older plan says to leave immediately", () => {
     const gallery = { ...item, event: { ...event, startsAt: iso(99), entryCutoffAt: null, endsAt: iso(399) },
       timing: { ...item.timing, arriveAt: iso(17), finishBy: iso(180) } };
-    expect(outingStatus(gallery, response, venue)).toBe("Leave later");
+    const status = outingStatus(gallery, response, venue);
+    expect(status).toBe("Leave later");
+    expect(isDepartureDeferred(status)).toBe(true);
+    const later = { ...gallery, timing: { ...gallery.timing, leaveAt: iso(60), arriveAt: iso(77) } };
+    expect(isDepartureDeferred(outingStatus(later, response, venue))).toBe(true);
     expect(outingStatus({ ...gallery, callToAction: "book" }, response, venue)).toBe("Book first");
     expect(outingStatus({ ...gallery, event: { ...gallery.event, entryCutoffAt: iso(20) } }, response, venue)).toBe("Ready now");
   });

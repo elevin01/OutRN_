@@ -1,6 +1,6 @@
 import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
-import { outingStatus, outingTip, unavailable } from "./outing";
+import { isDepartureDeferred, outingStatus, outingTip, unavailable } from "./outing";
 import { clock, travelLabel } from "./presentation";
 
 const response = scenarios.find((s) => s.id === "afternoon")!.pages[0]!;
@@ -18,7 +18,9 @@ describe("Go Now", () => {
 
   it("waits for venue details and keeps the existing chip text", () => {
     expect(outingStatus(item, response)).toBeUndefined();
-    expect(outingStatus(item, response, place)).toBe("Ready now");
+    const status = outingStatus(item, response, place);
+    expect(status).toBe("Ready now");
+    expect(isDepartureDeferred(status)).toBe(false);
     expect(travelLabel(item)).toBe("~8 min walk");
     expect(clock(item.timing.closesAt!, response.area.timezone)).toBe("1:00 AM");
   });
@@ -33,14 +35,16 @@ describe("Go Now", () => {
     const planned = { ...response, request: { ...response.request, atIsExplicit: true } };
     expect(outingStatus(item, planned, place)).toBe("Planned");
     const later = { ...item, timing: { ...item.timing, leaveAt: item.timing.arriveAt } };
-    expect(outingStatus(later, response, place)).toBe("Leave later");
     const wait = { code: "WAIT_FOR_OPENING", required: false, text: "Opens later", params: {} };
     const delayed = {
       ...item, reasons: [wait],
       plan: [{ kind: "leave", at: item.timing.leaveAt, text: "Ready now", isEstimate: false }],
     };
-    expect(outingStatus({ ...item, reasons: [wait] }, response, place)).toBe("Leave later");
-    expect(outingStatus(delayed, response, place)).toBe("Leave later");
+    for (const venue of [later, { ...item, reasons: [wait] }, delayed]) {
+      const status = outingStatus(venue, response, place);
+      expect(status).toBe("Leave later");
+      expect(isDepartureDeferred(status)).toBe(true);
+    }
     expect(outingStatus(delayed, planned, place)).toBe("Planned");
   });
 
