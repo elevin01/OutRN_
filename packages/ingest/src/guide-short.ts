@@ -35,7 +35,8 @@ export const SHORT_GUIDE: GuideVenue[] = [
     tip: "Pick a book for each other at One Larkin Center. Read the first page, then swap by the Hudson River windows.",
   },
   {
-    key: "bronxville_library", area: "bronxville", name: "Bronxville Public Library", category: "library",
+    key: "bronxville_library", area: "bronxville", name: "Bronxville Public Library", category: "library", subtype: "art_collection",
+    address: "201 Pondfield Road, Bronxville, NY 10708", phone: "914-337-7680", lastEntryOffset: 5,
     lat: 40.9358914, lon: -73.8306626, pin: "Bronxville capture, OpenStreetMap way 469494034",
     url: "https://bronxvillelibrary.org/about/art-collection/",
     sources: [
@@ -46,6 +47,7 @@ export const SHORT_GUIDE: GuideVenue[] = [
     hours: "Mo,We,Fr 09:30-17:30; Tu,Th 13:00-21:00; Sa 09:30-17:00; Su 13:00-17:00; " +
       "2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off; 2027 Jan 18 off",
     through: "2027-01-31", admission: "walk_in", price: { free: true }, suggestedMinimum: 15, typical: 20,
+    family: "Pick a Currier & Ives print on the walk to the Yeager Community Room. Describe a detail and let the kids find it.",
     solo: "Walk the hallway to the Yeager Community Room. Pick a Currier & Ives print and sketch one detail in five minutes.",
     tip: "Follow the Currier & Ives prints to the Yeager Community Room. Each choose a scene you’d send as a postcard.",
   },
