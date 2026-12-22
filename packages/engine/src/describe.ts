@@ -211,6 +211,7 @@ export function formatFactValue(attribute: string, value: unknown, isEstimate = 
         alternative && `Ages ${alternative.years}+ or at least ${alternative.inches} inches tall`,
         v.familyOnly && "Families only", v.requiresGroup && "Group required",
         v.requires21PlusGuest && "Bring a guest aged 21+",
+        v.requiresAdultBooker && "An adult must book and attend",
         typeof v.ageFloor === "number" && ("Ages " + v.ageFloor + "+"),
         typeof v.adultsFromHour === "number" && ("21+ from " + hm(v.adultsFromHour * 60)),
         typeof v.leadMinutes === "number" && ("Allow " + v.leadMinutes + " min before entry"),

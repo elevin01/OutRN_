@@ -96,6 +96,11 @@ describe("Saturday night in Yonkers", () => {
     const active = await picks("21:52", { ...plan, mood: "active", taste: [{ interest: "food", weight: 1 }] });
     expect(active.items.map(i => i.name)).toEqual(["Homefield Bowl", "GOLFZON Social Scarsdale", "Bowlero White Plains"]);
     const dismissedIds = active.items.map(i => i.id);
+    const more = await picks("21:52", { ...plan, mood: "active", dismissedIds });
+    expect(more.items).toMatchObject([{ name: "Block Golf East Village", status: "check_first" }]);
+    expect(more.items[0]!.timing.usefulMinutes).toBeGreaterThanOrEqual(60);
+    expect((await picks("21:52", { ...plan, mood: "active", dismissedIds, backBy: "2026-12-19T23:42:00-05:00" })).items).toEqual([]);
+    dismissedIds.push(more.items[0]!.id);
     expect((await picks("21:52", { ...plan, mood: "active", dismissedIds })).items).toEqual([]);
   });
 
