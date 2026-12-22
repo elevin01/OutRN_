@@ -24,7 +24,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     price: { free: true }, suggestedMinimum: 15, typical: 25,
     solo: "Walk the 1,000-foot path from 100 Main St. Frame the Municipal Pier against the Palisades across the Hudson.",
     family: "Start at 100 Main St. Hunt for sculptures along the river and copy their shapes with your arms.",
-    tip: "Meet by the pier at 100 Main St. Walk the Hudson promenade and pick a sculpture to photograph against the cliffs.",
+    tip: "Follow the 1,000-foot walking path from 100 Main St. Head back toward the pier with the Hudson on your other side.",
   },
   {
     key: "van_der_donck", area: "yonkers", name: "Van der Donck Park", category: "park",

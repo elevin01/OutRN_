@@ -23,16 +23,16 @@ describe("phone mood priority near Tuckahoe Road", () => {
     expect((await page(plan)).items[0]?.name).toBe("East Harbor Seafood Restaurant");
     const first = await page({ ...plan, mood: "active" });
     expect(first.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "Skate on Cross County’s pop-up synthetic rink", "Monster Mini Golf Yonkers", "GOLFZON Social Scarsdale",
+      "Esplanade Park", "Skate on Cross County’s pop-up synthetic rink", "GOLFZON Social Scarsdale",
     ]));
     expect(first.page.nextCursor).toBeTruthy();
     const next = await page({ cursor: first.page.nextCursor });
     expect(next.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "The Rock Club", "Bowlero White Plains", "Westchester Table Tennis Center",
+      "Monster Mini Golf Yonkers", "The Rock Club", "Bowlero White Plains",
     ]));
     const third = await page({ cursor: next.page.nextCursor });
-    expect(third.items.length).toBeGreaterThan(0);
-    for (const item of third.items) expect(item.name).toMatch(/HAPIK|GolfCave|Archery/);
+    expect(third.items.map(i => i.name)).toContain("Westchester Table Tennis Center");
+    for (const item of third.items) expect(item.name).toMatch(/Table Tennis|HAPIK|GolfCave|Archery/);
     const ids = [...first.items, ...next.items, ...third.items].map(i => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     const events = await page({ ...plan, mood: "active", eventsOnly: true });

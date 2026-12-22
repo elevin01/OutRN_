@@ -2,6 +2,38 @@ import type { GuideVenue } from "./guide.js";
 
 export const WESTCHESTER: GuideVenue[] = [
   {
+    key: "lenoir_preserve", area: "yonkers", name: "Lenoir Preserve", category: "park",
+    lat: 40.9755654, lon: -73.8836146, pin: "Westchester Lenoir Preserve, OpenStreetMap way 486579395",
+    url: "https://aqueduct.org/venue/lenoir-preserve/",
+    sources: [
+      "https://www.hras.org/garden",
+      "https://www.markaroundtheworld.com/post/lenoir-nature-preserve-guide-what-to-see-and-do-at-yonkers-historic-westchester-park",
+      "https://www.openstreetmap.org/way/486579395",
+    ],
+    // Self-guided grounds only. No Nature Center access or winter wildlife sightings assumed.
+    reviewed: "2026-12-20", through: "2027-01-10", hours: "Mo-Su sunrise-sunset",
+    admission: "walk_in", price: { free: true }, suggestedMinimum: 25, typical: 45,
+    tip: "Start at 19 Dudley St. Follow the woodland trails toward the butterfly garden and retrace your steps before sunset.",
+    solo: "From 19 Dudley St, walk the woodland trails and look for a view of the Hudson through the trees. Return by sunset.",
+    family: "At 19 Dudley St, take the trail toward the butterfly garden. See who can spot an evergreen first.",
+    date: "Walk from 19 Dudley St toward the butterfly garden. Pick a favorite tree each on the way back before sunset.",
+  },
+  {
+    key: "bryant_mamaroneck_park", area: "white_plains", name: "Bryant-Mamaroneck Park", category: "park",
+    lat: 41.0197282, lon: -73.7556949, pin: "White Plains capture, OpenStreetMap way 297468266",
+    url: "https://www.cityofwhiteplains.com/facilities/facility/details/BryantMamaroneck-Park-44",
+    sources: [
+      "https://www.cityofwhiteplains.com/DocumentCenter/View/5905/Recreation-Leisure-and-Play-at-Home---7120-2?bidId=#page=3",
+      "https://www.openstreetmap.org/way/297468266",
+    ],
+    // The city describes a rugged, half-mile StoryWalk loop. No specific book or parking rate assumed.
+    reviewed: "2026-12-20", through: "2027-01-10", hours: "Mo-Su sunrise-sunset",
+    admission: "walk_in", price: { free: true }, suggestedMinimum: 25, typical: 35,
+    tip: "Enter on Mamaroneck Ave. Hike the rugged half-mile loop trail together. Skip it if the ground is icy.",
+    family: "Hike the rugged half-mile loop from Mamaroneck Ave. Take turns reading if a StoryWalk is up. Skip it if icy.",
+    solo: "Enter on Mamaroneck Ave and follow the rugged half-mile loop trail. Watch your footing and skip it if icy.",
+  },
+  {
     key: "ridge_hill_park_plaza", area: "yonkers", name: "Park Plaza at Ridge Hill", category: "park",
     lat: 40.9662, lon: -73.85694, pin: "Park Plaza near LEGOLAND, OpenStreetMap way 1350298668",
     url: "https://ridgehill.com/amenities/park-plaza/",
