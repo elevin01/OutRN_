@@ -77,13 +77,16 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "holographic_studios", area: "les", name: "Holographic Studios NYC", category: "gallery",
     lat: 40.7226517, lon: -73.9846926, pin: "172 E 2nd St, LES capture, OpenStreetMap node 13527284801",
+    reviewed: "2026-12-22", address: "172 E 2nd St, New York, NY 10009",
     url: "https://www.holostudios.nyc/visit",
     sources: ["https://www.holostudios.nyc/event-details/opening-reception-fractured-memories",
       "https://www.artrabbit.com/events/fractured-memories?__cc=1", "https://www.openstreetmap.org/node/13527284801"],
     // Intersect the exhibition's public hours with the gallery's hours.
-    hours: "Tu 13:00-18:00; We-Th 12:00-18:00; Fr 13:00-18:00; Sa 12:00-18:00",
-    through: "2026-12-23", admission: "walk_in", suggestedMinimum: 20, typical: 30, price: { free: true },
+    hours: "Tu 13:00-18:00; We-Th 12:00-18:00; Fr 13:00-18:00; Sa 12:00-18:00" +
+      ", Tu 12:30-13:00 unknown, Fr-Sa 18:00-19:00 unknown, 2026 Dec 24-25 unknown",
+    through: "2026-12-30", admission: "walk_in", suggestedMinimum: 20, typical: 30, price: { free: true },
     tip: "Stand at opposite ends of a cracked-mirror hologram in Fractured Memories. Swap spots and watch the colors change.",
+    family: "Let the kids pick a cracked mirror in Fractured Memories. Step sideways together and call out the colors you see.",
     solo: "Walk slowly past Erik Werstler’s holograms of broken mirrors in Fractured Memories. Find the angle where a color vanishes.",
   },
   {
