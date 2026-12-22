@@ -1,3 +1,4 @@
+import type { BookingRates } from "@outrn/core";
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
 import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom } from "@outrn/core";
@@ -617,7 +618,10 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
     const amount = v.roomHour / players;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
-  if (!rates && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
+  const group = p.value as { forTwo?: BookingRates; min?: number };
+  const floor = group.forTwo?.groupPeakMinimum;
+  const schedule = rates ?? (floor !== undefined ? group.forTwo : undefined);
+  if (!schedule && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
@@ -650,14 +654,19 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
     const amounts = prices.map((day) => halfHourByDay[day]! / players + shoes);
     return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(...amounts), max: Math.max(...amounts) } };
   }
-  if (!rates) return;
-  const rate = (at: Date) => {
+  if (!schedule) return;
+  const isPeak = (at: Date) => {
     const when = localClock(at, c.timezone);
-    return rates.peakAfterHour.some(({ weekday, hour }) =>
-      weekday === when.weekday && at > fromLocal(when.date, hour * 60, c.timezone)) ? rates.peak : rates.standard;
+    return schedule.peakAfterHour.some(({ weekday, hour }) =>
+      weekday === when.weekday && at > fromLocal(when.date, hour * 60, c.timezone));
   };
-  const min = firstClock.date === lastClock.date ? rate(t.arrival) : rates.standard;
-  const max = firstClock.date === lastClock.date ? rate(last) : rates.peak;
+  const sameDay = firstClock.date === lastClock.date;
+  const peakOnly = sameDay && isPeak(t.arrival);
+  const max = !sameDay || isPeak(last) ? schedule.peak : schedule.standard;
+  // Only dates have a known party size. For other groups the lowest
+  // advertised tier may require more players than they have.
+  const min = rates ? (peakOnly ? rates.peak : rates.standard) : (peakOnly ? floor : group.min);
+  if (min === undefined) return;
   return { ...p, value: { currency: "USD", basis: "per_person", min, max } };
 }
 
@@ -748,6 +757,10 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
     if (visitPrice ? visitPrice.value.max > ctx.budget : missingPairRate) pr.ok = "unknown";
   }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
+  // A published base rate can rule a booking out. It cannot confirm the
+  // total with tax, or a group discount on an older, pair-only schedule.
+  const booking = c.facts.price?.value as { forTwo?: BookingRates } | undefined;
+  if (typeof ctx.budget === "number" && booking?.forTwo && (booking.forTwo.plusTax || !visitPrice)) pr.ok = "unknown";
   if (pr.ok === "unknown") {
     if (ctx.budget === "free") return bail("NOT_FREE"); // strict: unknown cannot satisfy "free"
     unresolved.push("PRICE_UNKNOWN");

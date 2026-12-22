@@ -87,6 +87,9 @@ const price = z
     forTwo: z.object({
       standard: z.number().positive(),
       peak: z.number().positive(),
+      /** When two pay the highest rate, the group range starts at min or this peak floor. */
+      groupPeakMinimum: z.number().positive().optional(),
+      plusTax: z.literal(true).optional(),
       peakAfterHour: z.array(z.object({
         weekday: z.number().int().min(0).max(6), hour: z.number().int().min(0).max(23),
       }).strict()).min(1).max(7),
@@ -106,9 +109,13 @@ const price = z
     p.min === undefined && p.max === undefined), "lane rates need a party size before quoting per person")
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
     p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
+    (p.forTwo.groupPeakMinimum === undefined || (p.min <= p.forTwo.groupPeakMinimum &&
+      p.forTwo.groupPeakMinimum <= p.forTwo.peak && p.max === p.forTwo.peak)) &&
     p.forTwo.peak <= p.max), "two-person rate must be within the published per-person range")
   .refine((p) => p.min === undefined || p.max === undefined || p.min <= p.max, "price min is above max")
   .refine((p) => p.free === true || p.unknown === true || p.min !== undefined || p.max !== undefined, "price needs free, unknown, or an amount");
+
+export type BookingRates = NonNullable<z.infer<typeof price>["forTwo"]>;
 
 const dietLevel = z.enum(DIET_LEVELS).optional();
 const yesNo = z.enum(["yes", "no"]).optional();

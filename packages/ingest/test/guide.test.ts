@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import pg from "pg";
+import { localClock } from "@outrn/core";
 import { getArea, reset, testDatabaseAvailable, withTx } from "@outrn/db";
 import { materializeSubjects, retractSourceFacts, writeFacts } from "@outrn/facts";
 import { resolveOne } from "@outrn/identity";
@@ -34,7 +35,10 @@ describe.skipIf(!available)("local guide replay", () => {
   it("materializes venue facts and dated sessions once, preserves launch state and retires expired listings", async () => {
     const area = "white_plains";
     const before = await getArea(db, "yonkers");
-    const n = GUIDE.filter((v) => v.area === area).length;
+    // Replaying an earlier date must not import a later review, even if it is still in the file.
+    const day = localClock(now, "America/New_York").date;
+    const active = GUIDE.filter(v => v.area === area && (!v.reviewed || v.reviewed <= day) && day <= v.through);
+    const n = active.length;
     const listing = guideEvents(now);
     const initial = await ingestGuide(db, area, now);
     expect(initial).toMatchObject({ venues: n, events: listing.length });
@@ -53,7 +57,7 @@ describe.skipIf(!available)("local guide replay", () => {
     expect((await getArea(db, "yonkers")).launch_state).toBe(before.launch_state);
     // A server running past midnight must refresh the winners without another manual import.
     const cutover = new Date("2026-12-21T05:00:00Z");
-    const expired = GUIDE.filter((v) => v.area === area && v.through < "2026-12-21").length;
+    const expired = active.filter(v => v.through < "2026-12-21").length;
     expect(expired).toBeGreaterThan(0);
     expect(await expireGuideFacts(db, new Date(+cutover - 1))).toBe(0);
     expect(await expireGuideFacts(db, cutover)).toBe(expired);
@@ -65,8 +69,9 @@ describe.skipIf(!available)("local guide replay", () => {
   }, 30_000);
 
   it("guards a separately listed venue without restoring expired guide details or restricting a replacement tenant", async () => {
-    // Only the White Plains guide was replayed above. Other areas can require groups too.
     const v = GUIDE.find((g) => g.area === "white_plains" && g.requiresGroup)!;
+    // This review postdates the historical replay. Seed the venue before testing expiry.
+    await ingestGuide(db, v.area, new Date((v.reviewed ?? "2026-12-15") + "T19:00:00Z"));
     const after = new Date("2027-02-01T18:00:00Z");
     const { id } = (await db.query<{id: string}>(`select id from venues where canonical_name = $1`, [v.name])).rows[0]!;
     const publish = async (name: string) => {
@@ -79,6 +84,7 @@ describe.skipIf(!available)("local guide replay", () => {
     const attrs = async () => (await db.query(
       `select attribute, value from current_facts where subject_kind='venue' and subject_id=$1 and 'local_guide'=any(source_ids)`, [id],
     )).rows;
+    await ingestGuide(db, v.area, after);
     await publish(v.name);
     await ingestGuide(db, v.area, after);
     expect(await attrs()).toMatchObject([{ attribute: "entry_rules", value: { requiresGroup: true } }]);
