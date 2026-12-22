@@ -90,7 +90,7 @@ describe("guide ideas under a per-person cap", () => {
     ["t_swirl_white_plains", 12.50, "Lychee Romantic", "Matcha"],
     ["dumpling_plus_noodle", 10, "pork soup dumplings", "roast duck"],
     ["dumpling_plus_noodle", 8, "mushroom", "pork soup dumplings"],
-    ["gelateria_sorella", 6, "gingersnap", "Fronnoli"],
+    ["gelateria_sorella", 6, "chocolate chip cookie", "Fronnoli"],
     ["nyce_gourmet", 10, "The Bronx", "chicken over rice"],
   ] as const)("keeps %s specific without promising an all-in meal price", (key, budget, alternative, regular) => {
     for (const company of ["date", "alone", "friends"] as const) {
@@ -105,16 +105,30 @@ describe("guide ideas under a per-person cap", () => {
 
   it.each([
     ["dumpling_plus_noodle", 7.95, 14.95, "roast duck"],
-    ["gelateria_sorella", 5.50, 8, "Fronnoli"],
+    ["gelateria_sorella", 4, 7, "Fronnoli"],
     ["nyce_gourmet", 7.99, 11.99, "chicken over rice"],
   ] as const)("withholds %s orders below the cheapest checked option", (key, lowest, regular, dish) => {
     const c = venue(key);
-    const low = visit(c, 5, "family");
+    const low = visit(c, lowest - 0.01, "family");
     expect(low.e.reasons).not.toContain("OUTING_IDEA");
     expect(low.e.unresolved).toContain("PRICE_UNKNOWN");
     expect(visit(c, lowest - 0.01).e.reasons).not.toContain("OUTING_IDEA");
     expect(visit(c, lowest).e.reasons).toContain("OUTING_IDEA");
     expect(visit(c, regular).text).toContain(dish);
+  });
+
+  it("uses Sorella’s own menu prices and skips the sold-out gingersnap at every tier", () => {
+    const shop = venue("gelateria_sorella");
+    for (const [cap, name, price] of [
+      [4, "rainbow cookie", "$4"], [4.99, "rainbow cookie", "$4"],
+      [5, "chocolate chip cookie", "$5"], [6.99, "chocolate chip cookie", "$5"],
+      [7, "Fronnoli", "$7"], [undefined, "Fronnoli", "$7"],
+    ] as const) {
+      const { item, text } = visit(shop, cap);
+      expect(text).toContain(name);
+      expect(text).toContain(price + " online before tax");
+      expect(JSON.stringify(item)).not.toMatch(/gingersnap|\$5\.50|\$8/i);
+    }
   });
 
   it("steps up Katz’s order only when each person can cover the posted menu price", () => {
