@@ -3,7 +3,7 @@ import type { EventInput } from "./events.js";
 
 const zone = "America/New_York";
 
-/** Published sessions, Dec 18 review. Never extrapolate a recurring date or assume ticket stock. */
+/** Published sessions, Dec 18–19 review. Never extrapolate a recurring date or assume ticket stock. */
 export function winterPrograms(now: Date, area?: string): EventInput[] {
   const rows: EventInput[] = [];
   function add(key: string, day: string, start: number, minutes: number | null,
@@ -94,6 +94,28 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
   }
   if (!area || area === "white_plains") {
     const place = { name: "Emelin Theatre", lat: 40.9492597, lon: -73.7340167 };
+    // Only the five individual performance pages checked Dec 19. The season
+    // overview lists both times together and cannot verify a sixth session.
+    for (const day of ["19", "20", "23"]) {
+      for (const start of day === "23" ? [810] : [810, 1020]) {
+        const slot = start === 810 ? "130pm" : "5pm";
+        add("nutcracker-dream", "2026-12-" + day, start, 90, {
+          place, title: "Nutcracker Dream", kinds: ["theatre"], admission: "ticket",
+          price: { min: 30, max: 59, currency: "USD" },
+          url: `https://emelin.org/event/nutcracker-dream-dec-${day}-2026-${slot}/`,
+          tip: "See Ballet des Amériques perform the 90-minute ballet at 153 Library Lane. Check seats for this exact show before leaving.",
+          evidence: "Emelin performance page lists 90 minutes, $30–$59 and a low-ticket alert. No seat count confirmed.",
+        });
+      }
+    }
+    add("darlene-love", "2026-12-19", 1200, 120, {
+      place: { name: "Tarrytown Music Hall", lat: 41.07669, lon: -73.85879 },
+      title: "Darlene Love: Love For The Holidays", kinds: ["live_music"], admission: "ticket",
+      price: { min: 76, max: 116, currency: "USD" },
+      url: "https://tickets.tarrytownmusichall.org/eventperformances.asp?evt=3225",
+      tip: "Hear Darlene Love at 13 Main St. Check seats for everyone, including kids. The listed prices include fees.",
+      evidence: "Hall lists $76–$116 and tickets for all ages. OSM way 608735058. Promoter lists 8–10 pm at https://musicwb.squarespace.com/venues/2026/12/19/darlene-love-love-for-the-holidays-tarrytown-music-hall-121926",
+    });
     for (const day of ["2027-01-22", "2027-01-23"]) add("chorus", day, 1170, 90, {
       place, title: "Hear Mamaroneck Community Chorus with a live band", kinds: ["live_music"],
       price: { min: 35, currency: "USD" }, admission: "ticket",
