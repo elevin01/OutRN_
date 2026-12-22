@@ -43,6 +43,7 @@ describe("walking to a Grove Street jazz set", () => {
     });
     expect(gig?.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
     expect(gig?.copy.sentence).toContain("$15 minimum per person per set");
+    expect(gig?.copy.sentence).toContain("Cash only");
   });
 
   it("respects the minimum, reachable start and actual dates even for a no-cover room", () => {

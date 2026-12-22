@@ -193,8 +193,8 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       gig("arthurs", date, start, end, {
         place, title, url: "https://arthurstavern.nyc/events/" + listing,
         price: { min: 15, max: null, currency: "USD" }, lateEntry: false,
-        tip: "No cover. $15 minimum per person per set. Reserve on Resy or call 212-414-4314 to check seats and age rules.",
-        evidence: "Dated calendar lists start and end. Walk-ins welcome, seats unconfirmed. Per-set minimum at https://arthurstavern.nyc/",
+        tip: "No cover. $15 minimum per person per set. Cash only. Reserve on Resy or call 212-414-4314 to check seats and age rules.",
+        evidence: "Dated calendar lists start and end. Walk-ins welcome, seats unconfirmed. Per-set minimum at https://arthurstavern.nyc/ and cash-only policy at https://resy.com/cities/new-york-ny/venues/arthurs-tavern",
       });
     }
   }
