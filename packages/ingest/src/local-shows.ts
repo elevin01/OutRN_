@@ -280,6 +280,22 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Listen for the same hymn tune in both composers’ works. The free recital benefits the Friends of Music Fund.",
       evidence: "St. Joseph’s free public concert series lists the Jan 31 pipe organ benefit at 3 pm, with no end time.",
     });
+
+    // 14 Memorial Hwy, https://maps.roadtrippers.com/us/new-rochelle-ny/food-drink/alvin-friends-new-rochelle
+    // No music cover does not establish a free table. Reservations are suggested, with no late entry specified.
+    for (const [day, hour, title, source] of [
+      ["23", 18, "Hear Latin bandleader José “Juicy” Jusino in New Rochelle", ""],
+      ["26", 19, "Hear Joy F. Brown sing with the Wayne Henderson Group", " https://hearitthere.com/event/wayne-henderson-group-2/"],
+    ] as const) {
+      show("alvin-evening", "2026-12-" + day, hour * 60, (hour + 3) * 60, {
+        place: { name: "Alvin & Friends", lat: 40.908796, lon: -73.782676 },
+        title, kinds: ["live_music"], lateEntry: false,
+        url: "https://alvinandfriendsrestaurant.com/events.html",
+        tip: "No music cover. Call 914-654-6549 to reserve at 14 Memorial Hwy and check table minimums and age rules.",
+        evidence: "Checked Dec 20. Dinner music Dec 23, 6–9 pm and Dec 26, 7–10 pm. Reservations strongly suggested. " +
+          "https://alvinandfriendsrestaurant.com/12alvin.png" + source,
+      });
+    }
   }
 
   if (area === undefined || area === "white_plains") {
