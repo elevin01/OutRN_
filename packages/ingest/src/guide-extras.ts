@@ -218,6 +218,7 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     key: "made_art_studio_mamaroneck",
     area: "white_plains",
     name: "MADE – My Art + Design Experience",
+    address: "118 W Boston Post Road, Mamaroneck, NY 10543", phone: "+1 914-341-1922",
     category: "activity",
     subtype: "pottery_painting",
     lat: 40.948585,
@@ -229,11 +230,15 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.madeartstudio.com/what-we-offer",
       "https://westchester.kidsoutandabout.com/content/made-my-art-design-experience",
     ],
-    hours: "Tu-Su 13:00-18:00",
-    through: "2026-12-23",
+    // Dec 21 check for two guests on Dec 26, 27, 29 and 30 showed starts from 1 to 4:30.
+    // Allow 90 minutes before closing without claiming a walk-in cutoff or an available table.
+    hours: "Tu-Su 13:00-18:00; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30",
     admission: "reservation_available",
-    tip: "Paint a mug. Pieces average $36.50 + tax, pickup in a week. Reserve for everyone on weekends and school breaks.",
-    minimum: 60,
+    tip: "Paint a mug. Call for prices. Pieces average $36.50 + tax. Reserve for all on weekends and school breaks. Pickup in a week.",
+    date: "Paint mugs for each other. Call for prices. Pieces average $36.50 + tax. Reserve for two. Pick them up in a week.",
+    family: "Paint a family plate. Call for prices. Pieces average $36.50 + tax. Reserve for nonpainters too. Pickup in a week.",
+    suggestedMinimum: 90, typical: 90,
   },
   {
     key: "vash_church_street", area: "white_plains", name: "VASH mural on Hamilton Avenue",
