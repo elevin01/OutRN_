@@ -183,6 +183,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "The museum lists four noon–4 pm holiday science workshops. Admission and materials at https://www.hrm.org/plan-your-visit/",
       });
     }
+    // Dec 20 calendar. A family audience and suggested age do not restrict entry.
+    for (const date of ["2026-12-26", "2026-12-28", "2026-12-30", "2027-01-02"]) {
+      show("holiday-lanterns", date, 720, 960, {
+        place: museum, title: "Make a holiday lantern from a mason jar and tissue paper",
+        kinds: ["art", "museums"], forKids: true, selfPaced: true, lateEntry: false,
+        admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/family-art-workshop-holiday-lanterns/",
+        tip: "Best for ages 4+. Find the Greene Education Center. Admission includes supplies. Adults $15, ages 3–18 $8.",
+        evidence: "Noon–4 pm on the four listed dates at https://www.hrm.org/calendar/ with fees and materials at https://www.hrm.org/plan-your-visit/",
+      });
+    }
     // Dec 16 check. The museum lists a different program and running time each night.
     for (const [date, slug, minutes, artist] of [
       ["2026-12-29", "gaga", 54, "Lady Gaga"],
