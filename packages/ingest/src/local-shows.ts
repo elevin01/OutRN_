@@ -248,6 +248,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // Dec 20 check. The Picture House Pelham, 175 Wolfs Lane, OSM way 761493057.
+    show("holiday-ramble", "2026-12-30", 19 * 60, 22 * 60, {
+      place: { name: "The Picture House Pelham", lat: 40.90737, lon: -73.81161 },
+      title: "Hear Redtail Revival and The Wild Life at the Holiday Ramble",
+      kinds: ["live_music"], admission: "ticket", price: { min: 25, max: null, currency: "USD" },
+      url: "https://www.thepicturehouse.org/movie/holiday-ramble-2026/",
+      tip: "Listen for three-part harmonies in this Americana double bill. Check $25 general or $35 VIP tickets and fees.",
+      evidence: "Pelham lists 7pm and a three-hour runtime. Prices and 10pm finish at https://hearitthere.com/event/the-holiday-ramble-pelham-picture-house-pelham-ny/",
+    });
+
     // ChurchesList, Saint Joseph’s Church, 15 Cedar Street, Bronxville.
     const place = { name: "Church of St. Joseph, Bronxville", lat: 40.93831, lon: -73.834317 };
     const url = "https://www.saintjosephsbronxville.org/music-ministry";
