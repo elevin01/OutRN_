@@ -741,7 +741,11 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   const startingPrice = c.kind === "occurrence" && v.max === undefined;
   const text = startingPrice ? `from ${usd(min)}` : min === max ? usd(min) : `${usd(min)}–${usd(max)}`;
   if (ctx.budget === "free") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
-  if (typeof ctx.budget === "number") return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min > ctx.budget ? "no" : startingPrice ? "unknown" : "yes", free: false };
+  if (typeof ctx.budget === "number") {
+    // A cheaper tier can sell out. Only promise a budget match if every listed event price fits.
+    const checkPrice = startingPrice || (c.kind === "occurrence" && max > ctx.budget);
+    return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: min > ctx.budget ? "no" : checkPrice ? "unknown" : "yes", free: false };
+  }
   return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: false };
 }
 
