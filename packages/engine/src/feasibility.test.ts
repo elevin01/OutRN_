@@ -507,7 +507,7 @@ describe("feasibility: fixed-start occurrences", () => {
     expect(e.timing!.usefulMinutes).toBe(120);
   });
 
-  it("explains extra time before a show without moving departure or advising a missed cutoff", () => {
+  it("explains short waits and keeps long waits at home without missing a cutoff", () => {
     const entryCutoff = fromLocal("2026-10-03", 19 * 60 + 30, TZ);
     const x = ctx("2026-10-03 19:00", 240);
     const e = one(show({ entryCutoff }), x);
@@ -519,12 +519,35 @@ describe("feasibility: fixed-start occurrences", () => {
     expect(explain(e, TZ).sentence).toContain("Starts about 42 min after arrival");
     expect(one(show({ entryCutoff }), ctx("2026-10-03 19:20", 240)).excludedBy).toBe("EVENT_STARTED");
     const later = one(show(), ctx("2026-10-03 18:20", 240));
-    expect(explain(later, TZ).factLine).toContain("~1h22 from arrival to start");
+    expect(explain(later, TZ).factLine).toContain("~30 min from arrival to start");
+    expect(later.timing!.departAt).toEqual(fromLocal("2026-10-03", 19 * 60 + 12, TZ));
+    expect(later.timing!.usefulMinutes).toBe(120);
+    expect(later.reasons).not.toContain("EVENT_STARTS_SOON");
     const atThreshold = one(show(), ctx("2026-10-03 19:22", 240));
     expect(planSteps(atThreshold, x)[1]!.text).toContain("about 20 min before the start");
     const close = one(show(), ctx("2026-10-03 19:23", 240));
     expect(planSteps(close, x)[1]!.text).toBe("Arrive around 7:41pm");
     expect(explain(close, TZ).sentence).toContain("Starts soon");
+  });
+
+  it("projects a delayed drive into rush hour without extending the return deadline", () => {
+    const gig = { ...show(), point: FAR };
+    const early = ctx("2026-10-03 15:00", 480, { mode: "drive" });
+    const later = ctx("2026-10-03 18:00", 300, { mode: "drive" });
+    const trip = one(gig, early).timing!;
+    expect(trip.travel.minutes).toBe(one(gig, later).timing!.travel.minutes);
+    expect(trip.arrival).toEqual(fromLocal("2026-10-03", 19 * 60 + 30, TZ));
+    expect(+trip.arrival - +trip.departAt).toBe((trip.travel.minutes + 15) * 60_000);
+    expect(one(gig, { ...early, backBy: end }).excludedBy).toBe("EVENT_ENDS_AFTER_DEADLINE");
+  });
+
+  it.each([35, 45])("expires a drive when rush hour makes the 4:%i pm show unreachable", minute => {
+    const gig = { ...show({ start: fromLocal("2026-10-03", 16 * 60 + minute, TZ) }), point: FAR };
+    const request = ctx("2026-10-03 14:00", 540, { mode: "drive" });
+    const expires = one(gig, request).timing!.departureExpiresAt!;
+    expect(expires).toEqual(new Date(+fromLocal("2026-10-03", 16 * 60, TZ) + (minute === 35 ? 0 : 8 * 60_000 + 1)));
+    expect(one(gig, { ...request, now: new Date(+expires - 1) }).class).toBe("check_first");
+    expect(one(gig, { ...request, now: expires }).excludedBy).toBe("EVENT_STARTED");
   });
 
   it("breaks a tie between two sets at one venue by the shorter wait, before name or ID", () => {
