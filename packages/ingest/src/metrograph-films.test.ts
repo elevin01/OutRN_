@@ -1,0 +1,31 @@
+import { expect, it } from "vitest";
+import { eventInputSchema } from "./events.js";
+import { filmTitleKey } from "./films.js";
+import { metrographFilms } from "./metrograph-films.js";
+
+it("lists each checked showtime once, only in the LES, with an estimated runtime and no confirmed finish", () => {
+  const now = new Date("2026-12-22T19:00:00Z");
+  const films = metrographFilms(now, "les");
+  expect(films).toHaveLength(9);
+  expect(films).toEqual(metrographFilms(now));
+  expect(new Set(films.map(f => f.id)).size).toBe(9);
+  expect(metrographFilms(now, "yonkers")).toEqual([]);
+  expect(metrographFilms(new Date("2026-12-30T16:00:00Z"), "les")).toEqual([]);
+  for (const film of films) {
+    expect(() => eventInputSchema.parse(film)).not.toThrow();
+    expect(film).toMatchObject({
+      end: null, lateEntry: false, admission: "ticket", price: { min: 20, max: null },
+      kinds: ["film"], url: expect.stringMatching(/^https:\/\/metrograph\.com\/film\//),
+    });
+    expect(film.minAge).toBeUndefined();
+    expect(metrographFilms(new Date(film.start), "les").some(f => f.id === film.id)).toBe(false);
+  }
+  expect(films.filter(f => filmTitleKey(f.title) === "my neighbor totoro").map(f => ({
+    start: f.start, runtime: f.typicalMinutes,
+  }))).toEqual([
+    { start: "2026-12-25T17:50:00.000Z", runtime: 106 },
+    { start: "2026-12-27T16:00:00.000Z", runtime: 106 },
+    { start: "2026-12-30T16:00:00.000Z", runtime: 106 },
+  ]);
+  expect(films.some(f => filmTitleKey(f.title) === "beauty and the beast" && f.forKids)).toBe(true);
+});

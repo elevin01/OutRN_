@@ -1,0 +1,66 @@
+import { expect, it } from "vitest";
+import { RecommendationResponse } from "@outrn/contracts";
+import { search } from "../../../deploy/beta/api.mjs";
+import { readPolicies } from "../../../deploy/beta/policies.mjs";
+
+const policies = new Map(readPolicies());
+const metrograph = {
+  areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, travelMode: "walk",
+  company: "date", youngestAge: 24, mood: "culture", windowMinutes: 180,
+  taste: [{ interest: "film", weight: 0.8 }],
+  categories: ["cinema"], budget: { kind: "max", maxCents: 3000, currency: "USD" },
+};
+
+function movies(at: string, overrides: Record<string, unknown> = {}) {
+  return RecommendationResponse.parse(search({ ...metrograph, ...overrides },
+    new Date(at + ":00-05:00"), [], policies, false)).items.filter(i => i.placeName === "The Metrograph");
+}
+
+it("puts a dated screening in a movie search without claiming seats, final cost or exact finish", () => {
+  const screening = movies("2026-12-22T20:00")[0]!;
+  expect(screening).toMatchObject({
+    name: "Film: The Day She Returns", status: "check_first",
+    event: { startsAt: "2026-12-23T01:45:00.000Z", endsAt: null, lateEntry: false },
+    price: { kind: "paid", minCents: 2000, maxCents: null, currency: "USD" },
+    actions: { websiteUrl: "https://metrograph.com/film/9999005144-the-day-she-returns/" },
+  });
+  expect(screening.copy.sentence).toContain("84 min film");
+  expect(screening.copy.sentence).toContain("check final fees and seats");
+  expect(screening.caveats.map(c => c.code)).toEqual(expect.arrayContaining([
+    "ADMISSION_UNCONFIRMED", "HOURS_APPROXIMATE", "PRICE_UNKNOWN",
+  ]));
+  expect(screening.reasons.map(r => r.code)).toContain("TASTE_MATCH");
+  expect(screening.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+});
+
+it("respects affordability, reachable starts and the full runtime in a return-by search", () => {
+  const at = "2026-12-22T20:00";
+  expect(movies(at, { budget: { kind: "free" } })).toHaveLength(0);
+  expect(movies(at, { budget: { kind: "max", maxCents: 1999, currency: "USD" } })).toHaveLength(0);
+  expect(movies(at, { backBy: "2026-12-23T03:00:00.000Z" })).toHaveLength(0);
+  expect(movies(at, { windowMinutes: 60 })).toHaveLength(0);
+  expect(movies("2026-12-22T20:44")).toHaveLength(0);
+  expect(movies("2026-12-22T21:00")).toHaveLength(0);
+  expect(movies("2026-12-31T10:25")).toHaveLength(0);
+});
+
+it("offers the appropriate family screening language on the dates the cinema actually lists", () => {
+  const family = { company: "family", youngestAge: 7, windowMinutes: 150 };
+  const christ = movies("2026-12-25T12:15", family)[0]!;
+  expect(christ).toMatchObject({
+    name: "Film: My Neighbor Totoro", status: "check_first",
+    event: { startsAt: "2026-12-25T17:50:00.000Z", endsAt: null },
+    ageLimit: null,
+  });
+  expect(christ.copy.sentence).toContain("Japanese with subtitles");
+  const sunday = movies("2026-12-27T10:25", family)[0]!;
+  expect(sunday.event?.startsAt).toBe("2026-12-27T16:00:00.000Z");
+  expect(sunday.copy.sentence).toContain("English dubbed");
+  expect(sunday.copy.sentence).toContain("86 min film");
+});
+
+it("keeps one specific movie within the first three mixed culture suggestions when reachable", () => {
+  const items = movies("2026-12-22T20:00", { categories: undefined });
+  expect(items).toHaveLength(1);
+  expect(items[0]!.name).toBe("Film: The Day She Returns");
+});

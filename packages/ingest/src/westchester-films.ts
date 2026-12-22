@@ -1,0 +1,58 @@
+import { fromLocal } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+const ZONE = "America/New_York";
+type Listing = Omit<EventInput, "id" | "start" | "end" | "kinds" | "lateEntry">;
+
+/** Screenings on dated calendar or showtime-guide listings, checked Dec 22. Never infer recurring
+ * showtimes, ticket stock, or a screening finish from a film's running time. */
+export function westchesterFilms(now: Date, area?: string): EventInput[] {
+  const events: EventInput[] = [];
+  function screening(key: string, date: string, at: number, finish: number | null, listing: Listing) {
+    const start = fromLocal(date, at, ZONE);
+    const end = finish === null ? null : fromLocal(date, finish, ZONE);
+    if (now >= (end ?? start)) return;
+    events.push({
+      ...listing, kinds: ["film"], lateEntry: false,
+      id: `film:${key}:${date}:${at}`, start: start.toISOString(), end: end?.toISOString() ?? null,
+    });
+  }
+  if (area === undefined || area === "bronxville") {
+    // Bronxville capture, OpenStreetMap node 6952593996, 84 Kraft Avenue.
+    const place = { name: "The Picture House", lat: 40.9402626, lon: -73.8343812 };
+    const superhero = "https://www.thepicturehouse.org/bronxville/movie/avengers-doomsday/";
+    // The theater's own film page gives the longer 165-minute runtime.
+    // Reserve an additional 20 minutes for pre-show content; this is planning time, not a posted end.
+    for (const date of ["2026-12-22", "2026-12-23"]) {
+      screening("bronxville-avengers", date, 17 * 60 + 45, null, {
+        place, title: "Film: Avengers: Doomsday", admission: "ticket",
+        url: superhero, typicalMinutes: 185,
+        tip: "PG-13, listed runtime 165 min. Allow extra time for previews. Check seats, price and arrival instructions.",
+        evidence: "The Bronxville film page lists 5:45 pm on Dec 22 and 23, with PG-13 and PT2H45M. No show-specific price or exact finish confirmed.",
+      });
+    }
+    screening("bronxville-dune", "2026-12-22", 18 * 60 + 15, null, {
+      place, title: "Film: Dune: Part Three", admission: "ticket",
+      url: "https://www.thepicturehouse.org/bronxville/movie/dune-part-three/",
+      typicalMinutes: 170,
+      tip: "PG-13, listed runtime 150 min. Allow extra time for previews. Check today's seats, price and start on the cinema site.",
+      evidence: "https://www.thepicturehouse.org/bronxville/home/ lists Tuesday Dec 22 at 6:15 pm. The film page lists PG-13 and PT2H30M. No show-specific price or exact finish confirmed.",
+    });
+  }
+  if (area === undefined || area === "yonkers") {
+    // White Plains capture, OSM node 6914094137. 59 Fitzgerald Street, Ridge Hill.
+    // Both dated showtime guides agree for Dec 23. The cinema's own booking page
+    // confirms the film and runtime but did not expose location-specific times.
+    const place = { name: "Showcase Cinema de Lux Ridge Hill", lat: 40.9667975, lon: -73.8571328 };
+    for (const at of [15 * 60 + 40, 18 * 60 + 15]) {
+      screening("ridge-hill-angry-birds", "2026-12-23", at, null, {
+        place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true,
+        url: "https://www.showcasecinemas.com/theatre-info/x0l42-showcase-cinema-de-lux-ridge-hill/",
+        typicalMinutes: 118,
+        tip: "PG, 98 min film. Guides list this start; confirm showtime, price and seats. Allow time for previews.",
+        evidence: "Dec 22 review: BigScreen and Tribute list 3:40 and 6:15 pm on Dec 23 at Ridge Hill. Showcase lists 98 min, PG, release Dec 23: https://www.showcasecinemas.com/movies/1000004507-the-angry-birds-movie-3/. No live inventory or exact end. https://www.bigscreen.com/Marquee.php?showdate=2026-12-23&theater=27362 https://www.tributemovies.com/cinema/New-York/Yonkers/Showcase-Cinema-de-Lux-Ridge-Hill/9648/",
+      });
+    }
+  }
+  return events;
+}

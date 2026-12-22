@@ -3,13 +3,15 @@ import { winterPrograms } from "./winter-programs.js";
 import { neighborhoodGigs } from "./neighborhood-gigs.js";
 import { fromLocal } from "@outrn/core";
 import type { EventInput } from "./events.js";
+import { westchesterFilms } from "./westchester-films.js";
+import { metrographFilms } from "./metrograph-films.js";
 
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
 
 /** Dated programs checked Dec 15–20, 2026. No ticket inventory or late entry is implied. */
 export function localShows(now: Date, area?: string): EventInput[] {
-  const events: EventInput[] = [];
+  const events: EventInput[] = [...westchesterFilms(now, area), ...metrographFilms(now, area)];
   function show(key: string, date: string, open: number, close: number | null, listing: Listing) {
     const start = fromLocal(date, open, ZONE);
     const end = close === null ? null : fromLocal(date, close, ZONE);
