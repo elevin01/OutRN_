@@ -28,7 +28,10 @@ export const CRAFT_GUIDE: GuideVenue[] = [
     url: "https://www.honestart.com/ardsley-pottery",
     sources: ["https://www.honestart.com/ardsley"],
     // Friday closes earlier on the studio schedule than on the general school page.
-    hours: "Su-Fr 11:00-18:00; Sa 11:00-19:00", through: "2026-12-23",
+    address: "708 Saw Mill River Road, Ardsley, NY", phone: "+19149013388",
+    hours: "Su-Fr 11:00-18:00; Sa 11:00-19:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-19", through: "2027-01-17",
+    date: "Choose a scent and color for each other’s candles. Call 914-901-3388 to check project prices and pickup times.",
     admission: "walk_in",
     tip: "Walk into the Ardsley studio to pour a candle in your choice of scent and color, or lay out a tile mosaic.",
   },

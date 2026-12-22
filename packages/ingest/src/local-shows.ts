@@ -266,6 +266,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // Same entrance as the Pleasantville day-pass listing. A clinic is a separate booking.
+    for (const day of ["2026-12-29", "2026-12-30"]) {
+      show("wttc-clinic", day, 600, 900, {
+        place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+        title: "Train and play in a five-hour table tennis clinic",
+        kinds: ["sports"], lateEntry: false, price: { min: 95, currency: "USD" },
+        url: "https://portalpong.com/wttc/camps/2026-holiday-clinic",
+        tip: "Kids and adults. $95 a day, members $85. Sign up online or at the door. Text 845-269-5583 to check space.",
+        evidence: "Dec 29 and 30, 10 am–3 pm. Single days offered online or at the door. https://www.westchestertabletennis.com/",
+      });
+    }
     const childrensMuseum = { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }; // North Bathhouse on Playland Boardwalk
     show("wcm-solstice", "2026-12-21", 570, 1050, {
       place: childrensMuseum, title: "Make paper lanterns for the winter solstice in Rye",
@@ -376,6 +387,20 @@ export function localShows(now: Date, area?: string): EventInput[] {
 
     // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
     const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
+    show("persian-after-dark", "2026-12-26", 22 * 60, null, {
+      place: drom, title: "Dance to Persian remixes at Drom",
+      kinds: ["nightlife"], minAge: 21, admission: "ticket", price: { min: 44, max: null, currency: "USD" },
+      url: "https://dromnyc.com/event/vienna-entertainment-group-presents-persian-after-dark/",
+      tip: "DJ Aliaz, 21+. $44 standing or $55 seated. Check the $20 per-person table minimum before buying. Nonrefundable.",
+      evidence: "Drom lists a 10 pm DJ night. Both ticket prices include fees. No end time posted.",
+    });
+    show("mert-firat", "2027-01-09", 20 * 60, null, {
+      place: drom, title: "Hear Mert Fırat sing Turkish songs at Drom",
+      kinds: ["live_music"], minAge: 21, admission: "ticket",
+      url: "https://dromnyc.com/event/mert-firat-sevdigimiz-sarkilar/",
+      tip: "21+. Doors at 7, show at 8. Check the nonrefundable ticket price and $20 table minimum per person.",
+      evidence: "Drom lists Mert Firat in concert at 8 pm. The table minimum is not a ticket price. No finish posted.",
+    });
     for (const [slug, date, doors, title, advance, door] of [
       ["anatolian-folk-ensemble", "2026-12-17", 18 * 60, "Hear the Anatolian Folk Ensemble sing across eight languages", 20, 30],
       ["fantcha-cesaria-evora-15-year-anniversary", "2026-12-17", 21 * 60, "Hear Fantcha’s band honor Cesária Évora with Cape Verdean morna", 35, 45],
