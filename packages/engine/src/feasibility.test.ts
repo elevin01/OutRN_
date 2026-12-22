@@ -3371,6 +3371,29 @@ describe("variety and refresh on Now", () => {
     expect(ids(search(["Gallery"]))).not.toContain("Gallery");
   });
 
+  it("keeps a Ready lead and brings a checkable favorite forward for a short relaxed break", () => {
+    const request = ctx("2026-12-22 14:30", 60, { mood: "relaxed", budget: 10, taste: new Map([["cafes", 0.8]]) });
+    const ready = (["park", "library"] as const).map(category => one(venue({ category, price: { free: true } }), request));
+    const cafe = venue({ id: "Cafe", admission: "walk_in" });
+    cafe.facts.outing_tip = { ...cafe.facts.name!, value: { text: "Try the $5 cortado.", budget: { perPerson: 5 } } };
+    const match = one(cafe, request);
+    expect(match.unresolved).toEqual(["PRICE_UNKNOWN"]);
+    const order = (changes: Partial<Evaluation> = {}, over: Partial<RequestContext> = {}) =>
+      orderForDisplay([...ready, { ...match, ...changes }], { ...request, ...over });
+    expect(order().map(e => e.class)).toEqual(["ready", "check_first", "ready"]);
+    expect(order()[1]).toEqual(match);
+    const last = (changes: Partial<Evaluation> = {}, over: Partial<RequestContext> = {}) =>
+      expect(order(changes, over)[2]?.candidate.id).toBe("Cafe");
+    last({}, { windowMinutes: 91 });
+    last({}, { seenIds: ["Cafe"] });
+    last({ unresolved: ["HOURS_UNKNOWN"] });
+    last({ reasons: [...match.reasons, "CLOSES_SOON"] });
+    last({ timing: { ...match.timing!, travel: { ...match.timing!.travel, minutes: 30 } } });
+    const unpriced = venue({ id: "Cafe", admission: "walk_in" });
+    unpriced.facts.outing_tip = { ...cafe.facts.name!, value: { text: "Try a cortado." } };
+    last(one(unpriced, request));
+  });
+
   describe("food under a per-person cap", () => {
     const parksAndArt = () => (["park", "gallery", "museum"] as const).map((category) =>
       venue({ id: category, category, price: { free: true } }));

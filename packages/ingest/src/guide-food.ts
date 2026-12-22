@@ -66,7 +66,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "lost_borough_yonkers", area: "yonkers", name: "Lost Borough Ice Cream", category: "dessert",
     lat: 40.93572, lon: -73.900784, pin: "Restaurant.voyage and Atly storefront pins at One Larkin Plaza",
-    address: "One Larkin Plaza, Yonkers, NY 10701",
+    address: "One Larkin Plaza, Yonkers, NY 10701", phone: "+1 914-810-4604",
     url: "https://lostboroughicecream.com/contact",
     sources: ["https://lostboroughicecream.com/menu", "https://restaurant.voyage/business/lost-borough-ice-cream-yonkers",
       "https://www.atly.com/location/LostBoroughIceCream"],

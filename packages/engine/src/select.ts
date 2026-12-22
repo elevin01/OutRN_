@@ -1,4 +1,4 @@
-import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, type IdeaBudget, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, fullRecreation, hasAgeDoubt, isLateNightHour, merit, quickMeal, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
@@ -213,6 +213,28 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
   const displaced = ordered[slot]!;
   ordered[slot] = pick!;
   ordered.splice(FIRST_PAGE, 0, displaced);
+}
+
+// On a short break keep a Ready lead, then show the person's favorite
+// alongside it if the only uncertainty is a price they can check.
+function featureCafeBreak(ordered: Evaluation[], ctx: RequestContext): void {
+  if (ctx.mood !== "relaxed" || typeof ctx.budget !== "number" || +deadlineOf(ctx) - +ctx.now > 90 * 60_000) return;
+  const [lead, second, pick] = ordered;
+  if (!lead || !second || !pick || lead.class !== "ready" || second.class !== "ready" ||
+      second.candidate.kind !== "venue" || lead.tasteLead || second.tasteLead) return;
+  const { timing, candidate, unresolved, reasons } = pick;
+  if (candidate.kind !== "venue" || pick.tasteLead !== "cafes" || !loved(pick) || !goodFit(pick) || viewed(pick, ctx) ||
+      pick.class !== "check_first" || unresolved.length !== 1 || unresolved[0] !== "PRICE_UNKNOWN" ||
+      !timing || +timing.departAt !== +ctx.now || 2 * timing.travel.minutes > timing.visit.typicalMinutes ||
+      reasons.includes("CLOSES_SOON") || !reasons.includes("OUTING_IDEA")) return;
+  const { outing_tip: tip, phone } = candidate.facts;
+  if (!tip || tip.conflict) return;
+  const cost = (tip.value as { budget?: IdeaBudget }).budget?.perPerson;
+  // For caps below $10 require a listed order. A phone number alone
+  // can help check the price, but cannot establish a budget match.
+  if (cost !== undefined ? cost <= ctx.budget : ctx.budget >= 10 && phone && !phone.conflict) {
+    [ordered[1], ordered[2]] = [pick, second];
+  }
 }
 
 /**
@@ -615,6 +637,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   keepLovedOnFirstPage(ordered, ctx);
   if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
     keepActivityOnFirstPage(ordered, ctx);
+    featureCafeBreak(ordered, ctx);
     roundOutPage(ordered, ctx);
     featureOutings(ordered, eligible, ctx, (show) => {
       const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
