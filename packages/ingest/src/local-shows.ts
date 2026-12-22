@@ -174,6 +174,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // Dec 22 check. Same pin as yonkers_riverfront_library at One Larkin Center.
+    // https://www.ypl.org/policies/policy-use-childrens-departments
+    show("riverfront-zumba", "2026-12-28", 18 * 60, 18 * 60 + 45, {
+      place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
+      title: "Try Zumba for Kids with Solyaris Ledesma",
+      kinds: ["sports"], forKids: true, childProgram: { supervisionUnder: 9 }, lateEntry: false,
+      url: "https://www.ypl.org/event/zumba-kids-122433",
+      tip: "2nd-floor Community Room. Under 9s need a caregiver aged 13+. Call 914-375-7940 to check ages, cost and space.",
+      evidence: "Yonkers Public Library lists a kids’ dance class on Dec 28 from 6 to 6:45 pm. No price or specific age range listed.",
+    });
+
     // Hastings-on-Hudson falls within the Yonkers driving area. Pin at 583 Warburton Ave:
     // https://maps.roadtrippers.com/us/hastings-on-hudson-ny/food-drink/uncle-lefty-s
     show("leo-belsky", "2026-12-29", 19 * 60, 21 * 60, {

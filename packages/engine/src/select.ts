@@ -550,9 +550,15 @@ function outsideAudience(e: Evaluation, ctx: RequestContext): boolean {
   if (e.candidate.kind !== "occurrence") return false;
   const audience = e.candidate.facts.audience;
   if (audience?.evidenceClass !== "published" || audience.conflict) return false;
-  const { adults, maxAge } = audience.value as { adults?: boolean; maxAge?: number };
+  const { adults, maxAge, childProgram } = audience.value as {
+    adults?: boolean; maxAge?: number; childProgram?: { supervisionUnder?: number };
+  };
   if (adults === true) return minorInParty(ctx);
-  return maxAge !== undefined && ctx.youngestAge !== undefined && ctx.youngestAge > maxAge;
+  // A family-friendly label alone doesn't require a child participant.
+  if (childProgram && !minorInParty(ctx)) return true;
+  if (ctx.youngestAge === undefined) return false;
+  if (ctx.company === "alone" && childProgram?.supervisionUnder !== undefined && ctx.youngestAge < childProgram.supervisionUnder) return true;
+  return maxAge !== undefined && ctx.youngestAge > maxAge;
 }
 
 /** Display order for all pages. Pages ("More options") are slices of this. */

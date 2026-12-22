@@ -66,6 +66,10 @@ describe("fact value schemas", () => {
   it("keeps adult programs distinct from children's audience ranges", () => {
     expect(validateFactValue("audience", { adults: true })).toBeNull();
     expect(validateFactValue("audience", { kids: true, maxAge: 8 })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: 9 } })).toBeNull();
+    expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: -1 } })).not.toBeNull();
+    expect(validateFactValue("audience", { childProgram: { supervisionUnder: 9 } })).not.toBeNull();
+    expect(validateFactValue("audience", { adults: true, childProgram: { supervisionUnder: 9 } })).not.toBeNull();
     expect(validateFactValue("audience", { adults: true, kids: true })).not.toBeNull();
     expect(validateFactValue("audience", { adults: true, maxAge: 8 })).not.toBeNull();
   });
