@@ -10,6 +10,7 @@ import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
 import { timeBeforeEvent } from "./visit.js";
 import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
+import type { AgeOrHeight } from "@outrn/core";
 
 /**
  * Explanations are rendered from reason codes and timing facts, never free text. A sentence
@@ -241,9 +242,11 @@ export function caveatNotes(e: Evaluation): Note[] {
   // The forecast's own words for rain: "70% chance of rain between 3 and 5pm".
   const rain = e.timing?.conditions.find((x) => x.kind === "weather" && x.level === "rain");
   const entry = e.candidate.facts.entry_rules;
+  const alternative = entry?.evidenceClass === "published" && (entry.value as { ageOrHeight?: AgeOrHeight }).ageOrHeight;
   const needsAdult = entry?.evidenceClass === "published" && (entry.value as { requires21PlusGuest?: true }).requires21PlusGuest;
   const cutoff = e.timing?.ageCutoff;
   const own: Partial<Record<ReasonCode, string>> = {
+    ...(alternative ? { ADMISSION_UNCONFIRMED: `check that anyone under ${alternative.years} is at least ${alternative.inches} inches tall` } : {}),
     ...(needsAdult ? { ADMISSION_UNCONFIRMED: cutoff
       ? `one 21+ guest required, everyone must be 21+ from ${fmtTime(cutoff, e.candidate.timezone)}`
       : "check that your group includes a 21+ guest and confirm entry" } : {}),

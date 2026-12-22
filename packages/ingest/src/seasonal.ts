@@ -144,8 +144,9 @@ function crossCounty(now: Date): EventInput[] {
       place: { name: "Cross County Center, Center Court", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
       kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, admission: "walk_in", lateEntry: false,
+      ageOrHeight: { years: 5, inches: 42 },
       tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
-      evidence: "Venue lists 50-minute sessions starting on the hour by the tree. No reservations. Weather cancellations possible.",
+      evidence: "Ages 5+ or 42 inches tall. Hourly 50-minute walk-ins, weather permitting. https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
     });
   }
   return rows;

@@ -10,6 +10,7 @@ import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
 import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import type { AgeOrHeight } from "@outrn/core";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -270,6 +271,11 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
+  // A younger child can still qualify by height. Never turn this into a hard minimum age.
+  const alternative = (entry as { ageOrHeight?: AgeOrHeight } | undefined)?.ageOrHeight;
+  if (alternative && (youngest === "minor" || (youngest !== undefined && youngest < alternative.years))) {
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   // Knowing the youngest age rules out a solo visit, but cannot establish who else is coming.
   if (entry?.requires21PlusGuest && youngest !== undefined && (youngest === "minor" || youngest < 21)) {
     if (ctx.company === "alone") return out("AGE_RESTRICTED");

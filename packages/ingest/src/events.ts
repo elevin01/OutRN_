@@ -1,4 +1,4 @@
-import { contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
+import { ageOrHeight, contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
 import { assertSourceAllowed, audit, getArea, loadParkingRule, withTx, type Db, type Queryable } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { eventSiteFor, matchKey } from "@outrn/identity";
@@ -59,6 +59,7 @@ const EventInput = z
     forKids: z.literal(true).optional(),
     /** A ticketed guide event that requires an adult and a child to enter together. */
     familyOnly: z.literal(true).optional(),
+    ageOrHeight: ageOrHeight.optional(),
     /** An open session where a shorter visit is meaningful. No permission for late entry. */
     selfPaced: z.literal(true).optional(),
     outdoors: z.literal(true).optional(),
@@ -118,6 +119,10 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (!parsed.success) return fail(parsed.error.issues.map((i) => `${i.path.join(".") || "event"}: ${i.message}`).join("; "));
   const e = parsed.data;
   // A separate event site has no venue rules to inherit. Never overwrite a real venue's rules.
+  if (e.ageOrHeight && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "walk_in" ||
+    e.minAge !== undefined || TITLE_AGE.test(e.title) || !e.evidence || !e.tip)) {
+    return fail("ageOrHeight: expected a sourced walk-in guide site without a hard age limit");
+  }
   if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
     return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
   }
@@ -173,6 +178,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
+  if (e.ageOrHeight) out.push(pub("entry_rules", { ageOrHeight: e.ageOrHeight }, 0.9));
   if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
