@@ -65,6 +65,21 @@ function ctx(date: string, minutes: number, over: Partial<RequestContext> = {}):
 
 const one = (c: Candidate, x: RequestContext) => evaluateAll([c], x, POLICIES)[0]!;
 
+it("offers an immediate venue before a long wait without overriding preferences or checks", () => {
+  const x = ctx("2026-12-21 08:30", 150);
+  const later = one(venue({ id: "later", boost: 0.25, hours: "Mo-Su 09:30-20:00" }), x);
+  const open = one(venue({ id: "open", hours: "24/7" }), x);
+  const first = (lead: Evaluation, other: Evaluation, request = x) =>
+    orderForDisplay([lead, other], request)[0]!.candidate.id;
+  const wait = (minutes: number) => ({ ...later, timing: { ...later.timing!, departAt: new Date(+x.now + minutes * 60_000) } });
+  expect(first(wait(19), open)).toBe("later");
+  expect(first(wait(20), open)).toBe("open");
+  expect(first(later, { ...open, class: "check_first", likelyOpen: true })).toBe("later");
+  expect(first(later, open, { ...x, seenIds: ["open"] })).toBe("later");
+  expect(first({ ...later, tasteLead: "cafes" }, open)).toBe("later");
+  expect(first({ ...later, tasteLead: "cafes" }, { ...open, tasteLead: "cafes" })).toBe("open");
+});
+
 describe("guide coverage at arrival", () => {
   const until = fromLocal("2026-12-24", 0, TZ);
   const late = ctx("2026-12-23 23:40", 60);
