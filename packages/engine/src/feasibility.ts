@@ -377,8 +377,17 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (ctx.backBy) {
     const backHour = localClock(ctx.backBy, ctx.timezone).hour;
     returnTravel = estimateTravel(c.point, ctx.origin, ctx.mode, { hourLocal: backHour, ...parking });
+    const returnBuffer = 5;
+    // Getting home at 8pm can mean leaving during rush hour. Keep the slower
+    // estimate so moving departure earlier never gives the visit time back.
+    if (ctx.mode === "drive") {
+      const leave = addMinutes(ctx.backBy, -(returnTravel.minutes + returnBuffer));
+      const hourLocal = localClock(leave < deadline ? leave : deadline, ctx.timezone).hour;
+      const projected = estimateTravel(c.point, ctx.origin, ctx.mode, { hourLocal, ...parking });
+      if (projected.minutes > returnTravel.minutes) returnTravel = projected;
+    }
     if (returnTravel.minutes > maxTravelFor(c, ctx)) return out("TOO_FAR");
-    const mustLeaveBy = addMinutes(ctx.backBy, -(returnTravel.minutes + 5));
+    const mustLeaveBy = addMinutes(ctx.backBy, -(returnTravel.minutes + returnBuffer));
     if (mustLeaveBy < deadline) deadline = mustLeaveBy;
   }
   // Nothing counts after a scheduled closure: it bounds every visit like the user's own deadline
