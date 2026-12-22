@@ -173,6 +173,29 @@ describe.skipIf(!available)("local guide replay", () => {
     expect(await state(growlers)).toEqual(open);
   });
 
+  it("resolves the station café and bar to separate map listings despite the shared phone", async () => {
+    const areaSlug = "bronxville";
+    await ingestOsmArea(db, {
+      areaSlug, fromFile: resolve(__dirname, "../../../fixtures/live/bronxville.json"),
+      clock: () => new Date("2026-09-30T12:00:00Z"),
+    });
+    await ingestGuide(db, areaSlug, new Date("2026-12-21T13:00:00Z"));
+    const { rows } = await db.query(
+      `select g.external_id as guide, o.external_id as pin, v.facts_doc->'opening_hours'->'value'->>'osm' as hours
+       from source_entities g join entity_links gl on gl.source_entity_id=g.id and gl.superseded_by is null
+       join venues v on v.id=gl.venue_id
+       join entity_links ol on ol.venue_id=v.id and ol.superseded_by is null
+       join source_entities o on o.id=ol.source_entity_id
+       where g.source_id='local_guide' and g.external_id in ('bxvl_coffeehouse', 'whistling_rail')
+         and o.source_id='osm' and o.external_id in ('node/12179109031', 'node/12179324756')
+       order by g.external_id`,
+    );
+    expect(rows).toEqual([
+      { guide: "bxvl_coffeehouse", pin: "node/12179109031", hours: expect.stringContaining("06:00-14:00") },
+      { guide: "whistling_rail", pin: "node/12179324756", hours: expect.stringContaining("17:30") },
+    ]);
+  }, 30_000);
+
   it("keeps neighbouring restaurants separate when they link to the same ordering platform", async () => {
     const area = await getArea(db, "yonkers");
     const guide = GUIDE.find((g) => g.key === "capis_pizza")!;

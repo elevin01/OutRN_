@@ -236,14 +236,31 @@ export const FOOD_GUIDE: GuideVenue[] = [
     tip: "Order the Irish lamb stew and shepherd's pie for the table. Swap a few bites and pick your favorite.",
   },
   {
+    key: "bxvl_coffeehouse", area: "bronxville", name: "BXVL Coffeehouse", category: "cafe",
+    lat: 40.9413415, lon: -73.8351171, pin: "Bronxville capture, OpenStreetMap node 12179109031",
+    address: "2 Station Plaza, Bronxville, NY 10708", phone: "+1 914-600-8139",
+    url: "https://www.bxvlcoffeehouse.com/about.html",
+    sources: ["https://www.bxvlcoffeehouse.com/cafemenu.html", "https://www.openstreetmap.org/node/12179109031"],
+    // South side of the station. Whistling Rail shares the phone, but not the room or hours.
+    hours: "Mo-Fr 06:00-14:00; Sa 08:00-14:00; Su off; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-10", admission: "walk_in",
+    solo: "Look for the original waiting-room benches on the station’s south side. Ask about overnight oats and a chai.",
+    date: "Try a matcha and a chai at the station. Pick a dream train trip together by the old waiting-room benches.",
+    family: "Find the old station benches together. Let the kids pick a fruit topping to ask for on a yogurt parfait.",
+    tip: "Meet on the south side of Bronxville station. Ask about fresh scones and spot the original waiting-room benches.",
+  },
+  {
     key: "slave_to_the_grind", area: "bronxville", name: "Slave To the Grind", category: "cafe",
     lat: 40.9407569, lon: -73.8337657, pin: "Bronxville capture, OpenStreetMap node 7938966034",
     url: "https://www.slavetothegrindcoffeehouse.com/",
     sources: ["https://www.slavetothegrindcoffeehouse.com/contact-us"],
-    // The homepage lists an extra evening hour. Use only the hours both pages agree on.
-    hours: "Mo-Th 06:30-19:00; Fr-Sa 06:30-20:00; Su 07:00-20:00",
-    through: "2026-12-23", admission: "walk_in",
-    tip: "Try a frozen blended coffee or warm up with a chai. Take a pastry for a walk down Pondfield Road.",
+    address: "58 Pondfield Road, Bronxville, NY 10708", phone: "+1 914-961-7777",
+    // The contact page closes an hour earlier. The shop asks visitors to call on holidays.
+    hours: "Mo-Th 06:30-19:00; Fr-Sa 06:30-20:00; Su 07:00-20:00; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-20", through: "2027-01-10", admission: "walk_in",
+    solo: "Warm up with a chai at 58 Pondfield. Ask which beans are in the brew today.",
+    tip: "Try a frozen blended coffee or warm up with a chai. Compare your picks at 58 Pondfield Road.",
   },
   {
     key: "nyce_gourmet", area: "yonkers", name: "NYCE Gourmet Deli", category: "restaurant", subtype: "counter_service",
