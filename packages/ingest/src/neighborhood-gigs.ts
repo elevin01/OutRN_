@@ -171,6 +171,16 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
         evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms one hour and free admission through age one. https://therockandrollplayhouse.com/faq",
       });
     }
+
+    // Dec 22 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    gig("ron-blacks-radio-bingo", "2026-12-24", 20 * 60, 22 * 60, {
+      place: { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 },
+      title: "Sing along and play Radio Bingo on Christmas Eve", kinds: ["games", "nightlife"],
+      price: { free: true }, lateEntry: false,
+      url: "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials",
+      tip: "Play for free at 181 Mamaroneck Ave. Call 914-358-5811 to confirm Christmas Eve hours, age rules and space.",
+      evidence: "The venue lists free-to-play Radio Bingo on Dec 24 from 8 to 10 pm. Phone at https://ronblacks.com/",
+    });
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
