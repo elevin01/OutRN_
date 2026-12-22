@@ -239,11 +239,15 @@ export function caveatNotes(e: Evaluation): Note[] {
   const alternative = entry?.evidenceClass === "published" && (entry.value as { ageOrHeight?: AgeOrHeight }).ageOrHeight;
   const needsAdult = entry?.evidenceClass === "published" && (entry.value as { requires21PlusGuest?: true }).requires21PlusGuest;
   const cutoff = e.timing?.ageCutoff;
+  const guardian = e.timing?.guardianAfter;
+  const ticket = (e.candidate.facts.admission?.value as { requirement?: string })?.requirement === "ticket";
   const own: Partial<Record<ReasonCode, string>> = {
     ...(alternative ? { ADMISSION_UNCONFIRMED: `check that anyone under ${alternative.years} is at least ${alternative.inches} inches tall` } : {}),
     ...(needsAdult ? { ADMISSION_UNCONFIRMED: cutoff
       ? `one 21+ guest required, everyone must be 21+ from ${fmtTime(cutoff, e.candidate.timezone)}`
       : "check that your group includes a 21+ guest and confirm entry" } : {}),
+    ...(guardian && e.timing && e.timing.latestFinish > guardian.at ? { ADMISSION_UNCONFIRMED:
+      `anyone under ${guardian.underAge} needs a parent or legal guardian after ${fmtTime(guardian.at, e.candidate.timezone)}${ticket ? ". Check tickets" : ""}` } : {}),
     ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
@@ -364,7 +368,9 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const byDeadline = f.getTime() === t.deadline.getTime();
   const byAge = !byClose && t.ageCutoff?.getTime() === f.getTime();
   const forTripBack = !byAge && !byClose && byDeadline && Boolean(ctx.backBy && t.returnTravel) && f < ctx.backBy!;
-  const why = byAge ? ", when 21+ hours begin" : byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
+  const ageReason = t.guardianAfter?.at.getTime() === f.getTime()
+    ? ", when a parent or legal guardian is required" : ", when 21+ hours begin";
+  const why = byAge ? ageReason : byClose ? (o ? (o.end ? ", when it ends" : ", estimated finish") : t.closesAtIsEstimate ? ", around dusk" : ", when it closes") : forTripBack ? " to get back in time" : "";
   // Otherwise the finish is a guess, like a kitchen's usual last orders before a posted close.
   const isEstimate = byClose ? t.closesAtIsEstimate : forTripBack ? t.returnTravel!.isEstimate : !byDeadline;
   steps.push({ kind: "wrap_up", at: f, isEstimate, text: `Wrap up by ${at(f)}${why}` });

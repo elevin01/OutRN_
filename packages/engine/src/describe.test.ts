@@ -173,3 +173,8 @@ it("shows menu prices and entry rules without exposing the raw suggestion data",
   }, { tz: TZ, point: P, now: NOW });
   expect(rows.map((r) => r.value)).toEqual(["Not listed", "Dumplings · $6.75", "Group required · 21+ from 7pm"]);
 });
+
+it("shows both evening restrictions in the venue details", () => {
+  expect(formatFactValue("entry_rules", { guardianAfter: { underAge: 17, hour: 21 }, adultsFromHour: 22 }))
+    .toBe("Under 17 with a parent or legal guardian after 9pm · 21+ from 10pm");
+});

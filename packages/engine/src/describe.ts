@@ -95,6 +95,13 @@ function sentenceCase(s: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+function guardianLabel(value: object): string | undefined {
+  const { underAge, hour } = value as { underAge?: number; hour?: number };
+  if (typeof underAge === "number" && typeof hour === "number") {
+    return `Under ${underAge} with a parent or legal guardian after ${hm(hour * 60)}`;
+  }
+}
+
 function hm(min: number): string {
   const m = ((min % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
@@ -213,6 +220,7 @@ export function formatFactValue(attribute: string, value: unknown, isEstimate = 
         v.requires21PlusGuest && "Bring a guest aged 21+",
         v.requiresAdultBooker && "An adult must book and attend",
         typeof v.ageFloor === "number" && ("Ages " + v.ageFloor + "+"),
+        typeof v.guardianAfter === "object" && v.guardianAfter && guardianLabel(v.guardianAfter),
         typeof v.adultsFromHour === "number" && ("21+ from " + hm(v.adultsFromHour * 60)),
         typeof v.leadMinutes === "number" && ("Allow " + v.leadMinutes + " min before entry"),
       ].filter(Boolean).join(" · ") || "Check with the venue";
