@@ -367,6 +367,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2027-01-03"], 16, 40, "Pick an early Sunday set.");
     sets("mathis-picard-trio", "Hear Mathis Picard’s piano trio",
       ["2027-01-08", "2027-01-09"], 19, 35, "Listen for classical runs in the jazz set.");
+    // Dec 20 check. ArtsWestchester lists both hour-long sets at https://artswestchester.org/events/?pno=23
+    for (const hour of [16, 18]) {
+      show("minnozzi", "2027-01-10", hour * 60, (hour + 1) * 60, {
+        place, title: "Hear Mafalda Minnozzi’s quartet celebrate Brazilian singers with bossa nova",
+        kinds: ["live_music"], admission: "ticket", minAge: 0,
+        price: { min: 35, max: null, currency: "USD" },
+        url: "https://artswestchester.org/events/mafalda-minnozzi-quartet-voci-di-donne-voci-di-dive-voices-of-women-voices-of-divas/",
+        tip: "$25 ticket plus a $10 food or drink minimum per person per set. Check fees. Child tickets require an adult.",
+        evidence: `Jazz Forum Arts lists 4–5 and 6–7 pm. All ages, bar seats 21+ only. Second set can run longer. ${policy}`,
+      });
+    }
     sets("gabrielle-cavassa", "Hear Gabrielle Cavassa sing from Diavola",
       ["2027-01-15", "2027-01-16"], 19, 40, "Try the KeyBank lot on Dixon Street.");
     sets("eileina-dennis", "Hear Eileina Dennis sing a Sunday jazz set",
