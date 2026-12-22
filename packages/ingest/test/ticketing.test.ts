@@ -181,12 +181,18 @@ describe.skipIf(!available)("ticketed events", () => {
     const result = await read("ticketmaster", [show, { ...show, status: "cancelled" }]);
     expect(result.written).toBe(1);
     expect(await occurrence("ticketmaster:early")).toMatchObject({ status: "cancelled" });
-    // Even a cancellation marked 21+ must not withdraw the other feed's nearby sets.
-    await read("ticketmaster", [{ ...show, status: "cancelled", adultsOnly: true }]);
+    // A cancellation without an age leaves the other feed's nearby sets alone.
     expect(await occurrence("seatgeek:early")).toMatchObject({ status: "scheduled" });
     expect(await occurrence("seatgeek:late")).toMatchObject({ status: "scheduled" });
+    // A 21+ listing keeps its age rule after cancellation: age-less copies give way.
+    await read("ticketmaster", [{ ...show, status: "cancelled", adultsOnly: true }]);
+    expect(await occurrence("seatgeek:early")).toMatchObject({ status: "withdrawn" });
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "withdrawn" });
     await read("seatgeek", [later]);
-    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "scheduled" });
+    expect(await occurrence("seatgeek:late")).toMatchObject({ status: "withdrawn" });
+    // Nor can a new age-less ID bypass the cancelled listing's published age rule.
+    await read("seatgeek", [{ ...later, id: "later-still", start: "2026-10-03T23:20:00.000Z" }]);
+    expect(await occurrence("seatgeek:later-still")).toBeUndefined();
   });
 
   it("lets a later set through and retires only a corrected ID without reopening a 21+ show to minors", async () => {
@@ -206,6 +212,17 @@ describe.skipIf(!available)("ticketed events", () => {
     expect(await occurrence("seatgeek:second")).toMatchObject({ status: "cancelled" });
     expect(await occurrence("ticketmaster:trio")).toMatchObject({ status: "scheduled" });
     expect(await occurrence("ticketmaster:encore")).toMatchObject({ status: "scheduled" });
+  });
+
+  it("keeps an adult limit when overlapping pages cancel the same event ID without repeating the age", async () => {
+    const show = event({ id: "page-overlap", title: "Night Owls Comedy", kinds: ["comedy"] });
+    const nearby = { ...show, id: "doors-copy", start: "2026-10-03T22:45:00.000Z" };
+    await read("seatgeek", [nearby]);
+    await read("ticketmaster", [{ ...show, adultsOnly: true }, { ...show, status: "cancelled" }]);
+    expect(await occurrence("ticketmaster:page-overlap")).toMatchObject({ status: "cancelled" });
+    expect(await occurrence("seatgeek:doors-copy")).toMatchObject({ status: "withdrawn" });
+    await read("seatgeek", [{ ...nearby, id: "new-doors-copy" }]);
+    expect(await occurrence("seatgeek:new-doors-copy")).toBeUndefined();
   });
 
   it("a live read with a record it could not read is not the area's whole listing: it withdraws nothing", async () => {
