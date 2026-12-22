@@ -176,6 +176,13 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     // Checked Dec 21. 57 Grove Street, https://www.whereorg.com/arthurs-tavern-12032998
     const place = { name: "Arthur’s Tavern", lat: 40.733218, lon: -74.003471 };
     for (const [date, start, end, title, listing] of [
+      // Dec 22 check. Each set has its own dated listing, including both Monday starts.
+      ["2026-12-26", 1140, 1290, "Hear Axel Tosca mix Latin jazz and timba on piano",
+        "axel-tosca/?begin=19%3A00%3A00&date=2026-12-26&endtime=21%3A30%3A00&id=7077"],
+      ["2026-12-27", 930, 1080, "Catch guitarist Charlie Apicella & Iron City on Sunday afternoon",
+        "charlie-apicella-trio/?begin=15%3A30%3A00&date=2026-12-27&endtime=18%3A00%3A00&id=6935"],
+      ["2026-12-28", 1020, 1110, "Start the evening with the Anthony Bolden Trio on Grove Street",
+        "anthony-bolden-trio/?begin=17%3A00%3A00&date=2026-12-28&endtime=18%3A30%3A00&id=11448"],
       ["2026-12-28", 1140, 1290, "Hear the Grove Street Stompers play traditional jazz",
         "the-grove-street-stompers/?begin=19%3A00%3A00&date=2026-12-28&endtime=21%3A30%3A00&id=6924"],
       ["2026-12-29", 1020, 1110, "Catch drummer Tomohiro Mori’s early set",
