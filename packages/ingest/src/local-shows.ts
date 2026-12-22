@@ -357,6 +357,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Doors at 6:45. About two hours. $35 advance or $40 at the door. Check fees and student, senior or IDNYC discounts.",
       evidence: "Dixon Place lists a 7pm performance, estimated two hours with intermission. Discount tickets $25 advance or $30 at the door.",
     });
+    // 12 St. Marks Place, same building as https://findagym.org/new-york/new-york/st-marks-yoga/
+    show("kosher-chinese", "2026-12-25", 18 * 60 + 30, null, {
+      place: { name: "St. Marks Comedy Club", lat: 40.72901, lon: -73.98932 },
+      title: "Catch Kosher Chinese – A Christmas Comedy Show!",
+      kinds: ["comedy"], typicalMinutes: 90, admission: "ticket", minAge: 18,
+      price: { min: 15, max: null, currency: "USD" },
+      url: "https://www.stmarkscomedy.com/shows/kosher-chinese-a-christmas-comedy-show-2026-12-25-f0878f61",
+      tip: "Dumplings included. $15 with fees plus two drinks per person. Soda counts. Check seats and total. Doors at 6 pm.",
+      evidence: "Dec 22 check. https://www.stmarkscomedy.com/shows lists $15 with fees for the 6:30 pm show. https://www.stmarkscomedy.com/faq gives 18+, two-drink minimum and typical 75–90 minutes.",
+    });
 
     // Overture Places NYC, 941c6328-b28a-4b42-a4a8-18c67777f5b3 and d9043251-2961-4c8f-8950-c12d8b9f79ed.
     const drom = { name: "Drom, 85 Avenue A", lat: 40.725294, lon: -73.984249 };
