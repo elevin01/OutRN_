@@ -85,6 +85,9 @@ export function scoutIdeas(
   const date = company === "date";
   const family = company === "family";
   const together = date || family || company === "friends";
+  // Never suggest ordering a drink to a family or to anyone under the drinking age.
+  const youngest = query?.youngestAge;
+  const underage = family || (typeof youngest === "number" && youngest < 21);
   const mood = query?.mood;
   const minutes = item.timing.usefulMinutes;
   const weather = item.conditions.find((c) => c.kind === "weather")?.level;
@@ -573,7 +576,7 @@ export function scoutIdeas(
   } else if (category === "bar" || category === "nightclub") {
     if (item.caveats.some((c) => c.code === "ADMISSION_UNKNOWN"))
       add("Check the door policy and cover charge before making the trip.", ["nightlife"], 0.2);
-    else if (kind === "cocktail_bar")
+    else if (kind === "cocktail_bar" && !underage)
       add(
         date
           ? "Ask about two seats at the bar if there’s a wait for a table."
