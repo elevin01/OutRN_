@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import type { RecommendationItem } from "@outrn/contracts";
 import { creditLine, photosFor, photosToShow, type ShownPhoto } from "../lib/photos";
-import { representativePhotos } from "../lib/representative";
+import { representativeForItem } from "../lib/representative";
+import { preferIllustration } from "../lib/photo-selection";
 import { Copy, colors } from "./ui";
 import { PlaceArt } from "./PlaceArt";
 
@@ -12,15 +13,16 @@ import { PlaceArt } from "./PlaceArt";
  * gives way to the next; the category's artwork shows only when none loads.
  */
 export function useCardPhoto(item: RecommendationItem): { current: ShownPhoto<ImageSourcePropType> | undefined; fail: (key: string) => void } {
-  const representative = representativePhotos(item.category.id, item.cuisines);
-  const standIn = useMemo(() => ({ aerial: item.aerial, categoryId: item.category.id }), [item.aerial, item.category.id]);
+  const representative = representativeForItem(item);
+  const preferRepresentative = preferIllustration(item);
+  const standIn = useMemo(() => ({ aerial: item.aerial, categoryId: item.category.id, preferRepresentative }), [item.aerial, item.category.id, preferRepresentative]);
   const photos = useMemo(
-    () => photosFor(item.name, item.category.label, item.photos, representative, (uri) => ({ uri }), standIn),
-    [item.name, item.category.label, item.photos, representative, standIn],
+    () => photosFor(item.placeName, item.category.label, item.photos, representative, (uri) => ({ uri }), standIn),
+    [item.placeName, item.category.label, item.photos, representative, standIn],
   );
   const fallback = useMemo(
-    () => photosFor(item.name, item.category.label, undefined, representative, (uri) => ({ uri }), standIn),
-    [item.name, item.category.label, representative, standIn],
+    () => photosFor(item.placeName, item.category.label, undefined, representative, (uri) => ({ uri }), standIn),
+    [item.placeName, item.category.label, representative, standIn],
   );
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const fail = useCallback((key: string) => setFailed((f) => (f.has(key) ? f : new Set([...f, key]))), []);
@@ -42,7 +44,7 @@ export function CardPhoto({
   compact?: boolean;
 }) {
   if (!photo) return <PlaceArt category={item.category.id} compact={compact} />;
-  const badge = BADGE[photo.kind];
+  const badge = photo.generated ? "AI illustration" : BADGE[photo.kind];
   return (
     <View style={compact ? styles.compact : styles.featured} accessible accessibilityRole="image" accessibilityLabel={photo.alt}>
       <Image source={photo.source} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => onFail(photo.key)} />

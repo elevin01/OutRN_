@@ -31,6 +31,15 @@ describe("which photos a place shows", () => {
     expect(photosFor("Rex", "Cafe", undefined, [], remote)).toEqual([]);
   });
 
+  it("labels a synthetic illustration clearly and does not introduce a source link", () => {
+    const generated = [{ source: "pottery.jpg", url: null, key: "illustration:pottery", credit: "AI-generated illustration", of: "pottery painting" }];
+    const standIn = { categoryId: "event_site", preferRepresentative: true };
+    const [shown] = photosFor("Clay Night", "Event", [], generated, remote, standIn);
+    expect(shown).toMatchObject({ key: "illustration:pottery", kind: "representative", generated: true, creditUrl: null, alt: "A generated illustration of pottery painting, not Clay Night" });
+    expect(creditLine(shown)).toBe("AI illustration · not this place");
+    expect(photosFor("Clay Night", "Event", [photo()], generated, remote, standIn)[0]?.kind).toBe("place");
+  });
+
   it("loads only https photos on Wikimedia's image hosts, and links the credit only over https", () => {
     for (const url of ["http://thumb.wikimedia.org/wikipedia/commons/a.jpg", "https://tracker.example/pixel.gif", "file:///etc/hosts", "data:image/png;base64,AAAA", "https://user:pw@upload.wikimedia.org/wikipedia/commons/a.jpg", "https://upload.wikimedia.org.evil.example/a.jpg"]) {
       expect(photosFor("Rex", "Cafe", [photo({ url })], stock, remote).map((p) => p.kind), url).toEqual(["representative"]);

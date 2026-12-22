@@ -43,7 +43,8 @@ import {
 import { useApp } from "../state/app";
 import { activeGroup, groupsFor } from "../lib/categories";
 import { photosFor } from "../lib/photos";
-import { representativePhotos } from "../lib/representative";
+import { representativeForItem, representativePhotos } from "../lib/representative";
+import { preferIllustration } from "../lib/photo-selection";
 import { LiveMaps } from "./LiveMaps";
 import { ActivityProfile } from "./ActivityProfile";
 import { ScoutButton } from "./ScoutButton";
@@ -165,6 +166,7 @@ export function ActivityExperience({
   const place = current?.place;
   const error = current?.error;
   const name = item?.name || place?.name || "Activity";
+  const photoPlaceName = item?.placeName || name;
   const category = item?.category || place?.category;
   const zone = response?.area.timezone || place?.timezone || "America/New_York";
   // Keep the inline check: Metro removes this module, its fictional posts, and all four
@@ -182,32 +184,35 @@ export function ActivityExperience({
   const expired = cannotDepart && !(needsTimeCheck && response.request.atIsExplicit);
   // The place's own photos (the card's at once, the details' once loaded); else its stand-ins: an
   // aerial photo of its spot and representative ones, each labelled as what it is.
-  const representative = representativePhotos(category?.id || "", item?.cuisines);
+  const representative = useMemo(() => item
+    ? representativeForItem(item, response?.items)
+    : representativePhotos(place?.category.id ?? "", undefined, place), [item, response?.items, place]);
+  const preferRepresentative = item ? preferIllustration(item) : place ? preferIllustration(place) : false;
   const aerial = item?.aerial ?? place?.aerial ?? null;
   const photos = useMemo(
     () =>
       photosFor(
-        name,
+        photoPlaceName,
         category?.label || "place",
         item?.photos.length ? item.photos : place?.photos,
         representative,
         (uri) => ({ uri }),
-        { aerial, categoryId: category?.id },
+        { aerial, categoryId: category?.id, preferRepresentative },
       ),
-    [name, category?.label, category?.id, item?.photos, place?.photos, representative, aerial],
+    [photoPlaceName, category?.label, category?.id, item?.photos, place?.photos, representative, aerial, preferRepresentative],
   );
   // When none of the place's own photos loads: its stand-ins, labelled as such.
   const fallback = useMemo(
     () =>
       photosFor(
-        name,
+        photoPlaceName,
         category?.label || "place",
         undefined,
         representative,
         (uri) => ({ uri }),
-        { aerial, categoryId: category?.id },
+        { aerial, categoryId: category?.id, preferRepresentative },
       ),
-    [name, category?.label, category?.id, representative, aerial],
+    [photoPlaceName, category?.label, category?.id, representative, aerial, preferRepresentative],
   );
   // Only Now owns this search. Saved and Happening have their own responses.
   const groups = useMemo(
