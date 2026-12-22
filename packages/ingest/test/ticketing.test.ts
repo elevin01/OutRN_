@@ -195,10 +195,20 @@ describe.skipIf(!available)("ticketed events", () => {
     }
     expect((await occurrence("ticketmaster:tm-live"))!.status).toBe("scheduled");
     expect((await occurrence("seatgeek:991"))!.status).toBe("scheduled");
+    // These were first seen beside malformed rows. Neither partial page is
+    // authoritative about absences, but both events must be tracked.
+    expect((await occurrence("ticketmaster:tm-other"))!.status).toBe("scheduled");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("scheduled");
+    pages.next = [{ _embedded: { events: [tmOk] }, page: { number: 0, totalPages: 1 } }];
+    await ingestTicketedEvents(db, { source: "ticketmaster", areaSlug: "les", now: NOW, env: KEYS });
+    expect((await occurrence("ticketmaster:tm-other"))!.status).toBe("withdrawn");
+    expect((await occurrence("ticketmaster:tm-live"))!.status).toBe("scheduled");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("scheduled");
     // A genuinely empty answer still reconciles.
     pages.next = [{ events: [], meta: { total: 0 } }];
     expect((await ingestTicketedEvents(db, { source: "seatgeek", areaSlug: "les", now: NOW, env: KEYS })).withdrawn).toBeGreaterThanOrEqual(1);
     expect((await occurrence("seatgeek:991"))!.status).toBe("withdrawn");
+    expect((await occurrence("seatgeek:992"))!.status).toBe("withdrawn");
   });
 
   it("refuses to run while the source is switched off, or live without its key", async () => {
