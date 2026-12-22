@@ -93,10 +93,12 @@ export const RECREATION_GUIDE: GuideVenue[] = [
       "Th 12:00-17:30,22:00-24:00; Fr 09:00-18:00,21:30-01:00, Sa 11:00-14:00,19:00-01:00, Su 12:45-17:30,21:15-24:00" +
       holidayHours + ", 2026 Dec 26 00:00-01:00 unknown, 2027 Jan 02 00:00-01:00 unknown",
     reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", minimum: 60,
-    // The homepage and specials page disagree on per-lane vs per-person pricing.
+    // Even the senior and league rates cost $26 for a solo hour before shoes. The cheaper
+    // Saturday special requires at least two, and sources disagree on the split.
+    soloMinimum: 26,
     friends: "Four sharing an hour with shoes pay $21.25–22.50 each at regular cash rates. Call 914-969-5592 for lanes and specials.",
-    date: "One lane for an hour and two shoe rentals cost $69.50–74.50 cash. Card costs more. Check lanes at 914-969-5592.",
-    solo: "Call 914-969-5592 for an open lane. One hour with shoes costs $61.75–66.75 cash. Card costs more.",
+    date: "Regular cash rate for two is $69.50–74.50 with shoes for an hour. Ask 914-969-5592 about specials and card rates.",
+    solo: "Cash lanes $54–59/hr, $26 for seniors or Homefield league members. Shoes $7.75 extra. Call 914-969-5592 to check.",
     tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
   },
   {

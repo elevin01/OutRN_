@@ -705,11 +705,17 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
 }
 
 function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
-  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; currency: string }>(c, "price");
+  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; currency: string }>(c, "price");
   if (!p) return { price: { text: "price unknown", isEstimate: false, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
   const v = p.value;
   if (v.free) return { price: { text: "free", isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: true };
-  if (v.unknown || (v.min === undefined && v.max === undefined)) return { price: { text: "paid, amount unknown", isEstimate: p.isEstimate, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
+  if (v.unknown || (v.min === undefined && v.max === undefined)) {
+    // The visitor might not qualify for the lowest rate. Only use it to rule out an unaffordable visit.
+    const tooMuch = ctx.company === "alone" && typeof ctx.budget === "number" && v.soloMinimum !== undefined &&
+      ctx.budget < v.soloMinimum && c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
+    return { price: { text: "paid, amount unknown", isEstimate: p.isEstimate, unknown: true },
+      ok: tooMuch ? "no" : ctx.budget === undefined ? "yes" : "unknown", free: false };
+  }
   const min = v.min ?? v.max!;
   const max = v.max ?? v.min!;
   const usd = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
