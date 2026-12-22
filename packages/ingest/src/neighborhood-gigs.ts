@@ -250,10 +250,10 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     ] as const) {
       gig(id, "2027-01-" + day, 720, 780, {
         place, title: `Dance to ${artist} songs at a live show for kids`,
-        forKids: true, minAge: 0, admission: "ticket",
+        forKids: true, minAge: 0, admission: "ticket", requiresAdultCompanion: true,
         url: `${tickets}the-music-of-${slug}-for-port-chester-new-york-01-${day}-2027/event/${id}`,
-        tip: "Aim for 11:30 doors. The band plays for an hour with movement games. Ages 1 and under free. Check other tickets.",
-        evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms one hour and free admission through age one. https://therockandrollplayhouse.com/faq",
+        tip: "Doors at 11:30. Kids need a parent or adult caregiver for the show. Ages 1 and under free. Check other tickets.",
+        evidence: "Ticket page lists 11:30 doors and noon show. Organizer confirms a one-hour show, free through age one, and a parent or adult caregiver required for children. https://therockandrollplayhouse.com/faq",
       });
     }
   }

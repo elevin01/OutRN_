@@ -221,6 +221,7 @@ export const FACT_VALUE_SCHEMAS = {
     reviewAfter: z.string().datetime().optional(),
     ageFloor: z.number().int().min(1).max(25).optional(),
     leadMinutes: z.number().int().min(1).max(120).optional(),
+    requiresAdultCompanion: z.literal(true).optional(),
     familyOnly: z.literal(true).optional(),
     requiresGroup: z.literal(true).optional(),
     requires21PlusGuest: z.literal(true).optional(),

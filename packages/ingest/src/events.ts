@@ -58,6 +58,8 @@ const EventInput = z
     kinds: z.array(z.string()).min(1).max(4).optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
+    /** A child needs an adult, without restricting adult-only parties. */
+    requiresAdultCompanion: z.literal(true).optional(),
     /** A ticketed guide event that requires an adult and a child to enter together. */
     familyOnly: z.literal(true).optional(),
     ageOrHeight: ageOrHeight.optional(),
@@ -134,6 +136,10 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
     return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
   }
+  if (e.requiresAdultCompanion && (ctx.source !== "local_guide" || "venue" in e.place || e.familyOnly ||
+    e.admission !== "ticket" || !e.evidence || !e.tip)) {
+    return fail("requiresAdultCompanion: expected a ticketed guide site with a distinct sourced rule and instructions");
+  }
   if (ctx.source === "founder" && !e.evidence) return fail("evidence: say how you know about this event");
   const start = new Date(e.start);
   const end = e.end ? new Date(e.end) : null;
@@ -188,6 +194,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
   if (e.ageOrHeight) out.push(pub("entry_rules", { ageOrHeight: e.ageOrHeight }, 0.9));
   if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
+  if (e.requiresAdultCompanion) out.push(pub("entry_rules", { requiresAdultCompanion: true }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
   if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {

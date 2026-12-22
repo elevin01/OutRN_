@@ -266,6 +266,15 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const rules = fact<{ reviewAfter?: string; ageFloor?: number; familyOnly?: true; requiresGroup?: true; requires21PlusGuest?: true; requiresAdultBooker?: true; adultsFromHour?: number; leadMinutes?: number }>(c, "entry_rules");
   const entry = rules && !rules.isEstimate ? rules.value : undefined;
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
+  // A youngest age can rule out a solo visit, but cannot establish who is accompanying a child.
+  const companion = c.facts.entry_rules;
+  if ((companion?.value as { requiresAdultCompanion?: true } | undefined)?.requiresAdultCompanion &&
+      (ctx.youngestAge === undefined || ctx.youngestAge < 18)) {
+    if (ctx.company === "alone" && ctx.youngestAge !== undefined && companion?.evidenceClass === "published" && !companion.conflict) {
+      return out("AGE_RESTRICTED");
+    }
+    unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   // A child's age alone doesn't imply a family party. For a restricted event require both
   // signals, and leave the adult accompaniment and ticket check with the visitor.
   if (entry?.familyOnly && c.kind === "occurrence" && (ctx.company !== "family" || ctx.youngestAge === undefined)) return out("AGE_RESTRICTED");
