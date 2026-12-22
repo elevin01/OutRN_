@@ -1,4 +1,4 @@
-import { addMinutes, fromLocal, localClock, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
+import { addMinutes, DEFAULT_MAX_TRAVEL_MINUTES, DESTINATION_LABEL, INTERESTS } from "@outrn/core";
 import { destinationOf, isStreetArt } from "./destination.js";
 import { subtypeOf } from "./daypart.js";
 import { waitCeilingMinutes } from "./conditions.js";
@@ -8,7 +8,7 @@ import { ageLimitOf } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
-import { timeBeforeEvent } from "./visit.js";
+import { sessionForVisit, timeBeforeEvent } from "./visit.js";
 import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
 import type { AgeOrHeight } from "@outrn/core";
 
@@ -145,34 +145,26 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   if (has("TASTE_MATCH") && e.tasteLead) add("TASTE_MATCH", `matches your taste for ${INTERESTS[e.tasteLead].toLowerCase()}`, { interest: e.tasteLead });
   const idea = e.candidate.facts.outing_tip?.value as {
     text?: string; solo?: string; date?: string; family?: string; friends?: string;
-    session?: { dates: string[]; start: number; minutes: number; extraPerPerson?: number; text: string };
   } | undefined;
   let timingAdvice = "";
   if (has("OUTING_IDEA") && idea?.text) {
-    const session = idea.session;
-    const date = localClock(t.arrival, tz).date;
-    const start = session?.dates.includes(date) ? fromLocal(date, session.start, tz) : null;
-    // Leave time to enter and find the room. The regular visit remains the fallback.
-    const fitsTime = session && start && addMinutes(t.arrival, 15) <= start && addMinutes(start, session.minutes) <= t.latestFinish;
+    const session = sessionForVisit(e.candidate, t, tz, budget);
     const price = e.candidate.facts.price;
     const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
-    const extra = session?.extraPerPerson ?? 0;
-    const fits = fitsTime && (!extra || budget === undefined ||
-      (typeof budget === "number" && amount?.min !== undefined && amount.min + extra <= budget));
     // The budget is still per person. Price a pair only from an explicit
     // per-person rate, never a group price, inferred cost, or menu item.
     let pair = "";
     if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
         amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
-      const total = Math.round((amount.min + (fits ? extra : 0)) * 100) * 2;
+      const total = Math.round((amount.min + (session?.extra ?? 0)) * 100) * 2;
       const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
-      pair = fits && extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
+      pair = session?.extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
     }
     const tailored = company && idea[company === "alone" ? "solo" : company];
     const suggestion = tailored || idea.text;
-    if (!fits) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
+    if (!session) timingAdvice = startWindow(e, tz) || walkInCutoff(e, tz);
     const walk = e.walkMinutes ? ` About ${e.walkMinutes} min on foot from your start. Driving time includes parking.` : "";
-    add("OUTING_IDEA", (fits ? session.text : suggestion + timingAdvice) + pair + walk);
+    add("OUTING_IDEA", (session?.text ?? suggestion + timingAdvice) + pair + walk);
   }
   if (has("EVENT_STARTS_SOON")) {
     const gap = timeBeforeEvent(e);
