@@ -2458,6 +2458,37 @@ describe("taste: what this person likes leads", () => {
     expect(search("16:30", like([["art", 1]])).ordered.map((e) => e.candidate.id)).not.toContain("mural");
   });
 
+  it("lets one mural carry a culture mood without burying a different outing or filtering the other mural", () => {
+    const art = ["mill", "main"].map((id) => venue({ id, category: "viewpoint", subtype: "public_art", hours: null, boost: 0.25 }));
+    const places = [...art, venue({ id: "gallery", category: "gallery" }), venue({ id: "museum", category: "museum" })];
+    const run = (options: Partial<RequestContext> = {}, pool = places) =>
+      recommend(pool, ctx("2026-12-20 12:30", 120, {
+        mood: "culture", sunset: fromLocal("2026-12-20", 16 * 60 + 32, TZ), ...options,
+      }), POLICIES);
+    const count = (items: Evaluation[]) => items.filter((e) => e.candidate.category === "viewpoint").length;
+    const results = run();
+    expect(results.items[0]!.candidate.category).toBe("viewpoint");
+    expect(count(results.items)).toBe(1);
+    expect(count(results.ordered)).toBe(2);
+    expect(count(run({ taste: like([["art", 1]]) }).items)).toBe(2);
+    expect(count(run({ categories: ["viewpoint", "museum", "gallery"] }).items)).toBe(2);
+    expect(count(run({ seenIds: ["gallery"] }).items)).toBe(2);
+    expect(count(run({}, places.slice(0, 3)).items)).toBe(2);
+    const closed = venue({ id: "closed", category: "gallery", hours: "Mo-Su 16:00-22:00" });
+    expect(count(run({}, [...art, places[3]!, closed]).items)).toBe(2);
+  });
+
+  it("keeps two different counter-service meals in a food search", () => {
+    const candidates = [
+      venue({ id: "pizza", category: "restaurant", subtype: "counter_service", cuisine: ["pizza"] }),
+      venue({ id: "deli", category: "restaurant", subtype: "counter_service", cuisine: ["sandwich"] }),
+      venue({ id: "cafe", category: "cafe" }), venue({ id: "books", category: "bookshop", point: { lat: 40.73, lon: -73.988 } }),
+    ];
+    const result = recommend(candidates, ctx("2026-12-20 12:40", 120, { mood: "food", company: "alone" }), POLICIES);
+    expect(result.items.map((e) => e.candidate.id)).toEqual(expect.arrayContaining(["pizza", "deli"]));
+    expect(result.ordered.map((e) => e.candidate.id)).not.toContain("books");
+  });
+
   it("sinks what this person skips, and variety never brings it back", () => {
     const evening = () => [
       venue({ id: "r1", category: "restaurant", hours: "Mo-Su 11:00-23:30" }),

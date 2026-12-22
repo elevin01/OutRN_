@@ -2,7 +2,7 @@ import { ACTIVITY_OF_CATEGORY, cuisineGroups, haversineMetres, localClock, match
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, fullRecreation, hasAgeDoubt, isLateNightHour, merit, quickMeal, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
-import { recreationKind } from "./destination.js";
+import { isStreetArt, recreationKind } from "./destination.js";
 import { isOutdoor } from "./forecast.js";
 import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
 import { candidateInterests, TASTE } from "./taste.js";
@@ -497,6 +497,8 @@ function unverifiedOffHours(e: Evaluation): boolean {
 /** Display order for all pages. Pages ("More options") are slices of this. */
 export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluation[] {
   const narrowed = Boolean(ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length);
+  const broad = !narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length;
+  const cultureMoodOnly = broad && ctx.mood === "culture" && !ctx.taste?.size;
   // Age warnings wait for the last pass, when we know whether the other record is shown.
   const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || hasAgeDoubt(e) || !unverifiedOffHours(e))).sort(compareEvaluations);
   const ordered: Evaluation[] = [];
@@ -593,6 +595,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // Every place a page can show (MAX_OFFSET + a page) is ordered this way; the rest follow in merit order.
     while (ordered.length < MAX_OFFSET + 3) {
       const recent = ordered.slice(-VARIETY.window);
+      // Let the first street-art stop carry the culture bonus. A second one
+      // can still win on its own merits, or fill an otherwise sparse page.
+      const artShown = cultureMoodOnly && ordered.length < FIRST_PAGE && recent.some((r) => isStreetArt(r.candidate));
       for (const r of recent) kinds(r);
       let best: Evaluation | null = null;
       let bestScore = Number.NEGATIVE_INFINITY;
@@ -601,7 +606,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
         const m = merit(e);
         if (m <= bestScore) break;
         if (!admissible(e, pass)) continue;
-        const score = m - repeatPenalty(e, kinds(e), recent, kindCache);
+        const repeatedArtBonus = artShown && isStreetArt(e.candidate)
+          ? Math.max(0, (e.scores.taste ?? 0.5) - 0.5) * TASTE.merit.taste : 0;
+        const score = m - repeatPenalty(e, kinds(e), recent, kindCache) - repeatedArtBonus;
         if (score > bestScore) {
           best = e;
           bestScore = score;
@@ -613,7 +620,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
   keepLovedOnFirstPage(ordered, ctx);
-  if (!narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length) {
+  if (broad) {
     keepActivityOnFirstPage(ordered, ctx);
     roundOutPage(ordered, ctx);
     featureOutings(ordered, eligible, ctx, (show) => {
