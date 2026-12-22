@@ -38,11 +38,8 @@ it("shows the Christmas stand-up ticket floor and leaves the two-drink total to 
 
 it("respects the fee, age rule, walk to St. Marks and single advertised date", () => {
   expect(comedy("25T17:45", 1499)).toBeUndefined();
-  const atTicketPrice = comedy("25T17:45", 1500);
-  if (atTicketPrice) {
-    expect(atTicketPrice.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
-    expect(atTicketPrice.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
-  }
+  // The ticket alone would exhaust this cap before either required drink.
+  expect(comedy("25T17:45", 1500)).toBeUndefined();
   expect(comedy("25T17:45", 0)).toBeUndefined();
   expect(comedy("25T17:45", 3500, 17)).toBeUndefined();
   expect(comedy("25T18:20")).toBeUndefined();
