@@ -66,6 +66,14 @@ describe("interests", () => {
     expect(interestsOf({ category: "museum", title: "The Tenement Follies" })).toEqual({ museums: 1, art: 0.5 });
   });
 
+  it("separates DJ credits from independent evidence of live music", () => {
+    expect(interestsOfTitle("Dance to three decades of vinyl with DJ Vinnie Campisi")).toEqual({ nightlife: 1 });
+    expect(interestsOfTitle("Guest DJs at brunch")).toEqual({ nightlife: 1, food: 1 });
+    expect(interestsOfTitle("Jazz quartet followed by a DJ set")).toEqual({ nightlife: 1, live_music: 1 });
+    expect(interestsOf({ category: "event_site", title: "DJ and friends", kinds: ["live_music"] }).live_music).toBe(1);
+    expect(interestsOfTitle("Django tribute")).toEqual({});
+  });
+
   it("distinguishes an invitation to dance from a dance performance", () => {
     expect(interestsOfTitle("Dance to Balkan jazz")).toEqual({ live_music: 1 });
     expect(interestsOfTitle("Decorate a cupcake and dance to the kids’ confetti countdown").theatre).toBeUndefined();
