@@ -110,17 +110,22 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "fan_szechuan", area: "les", name: "Fan Szechuan", category: "restaurant",
     lat: 40.7190765, lon: -73.9881143, pin: "LES capture, OpenStreetMap node 13069249663",
-    url: "https://www.fanszechuan.com/",
-    sources: ["https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
+    address: "103 Essex St, New York, NY 10002", phone: "+1 212-252-8999",
+    url: "https://www.fanszechuanny.com/",
+    sources: ["https://www.fanszechuanny.com/contact-us", "https://lowereastside.com/restaurants/fan-szechuan/", "https://morel.app/restaurant/fan-szechuan-new-york",
       "https://pos.chowbus.com/online-ordering/store/restaurant/15570",
       "https://www.openstreetmap.org/node/13069249663"],
-    hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30",
-    through: "2026-12-23", admission: "walk_in",
+    cuisines: ["chinese", "szechuan"],
+    // Keep the earlier district closing time. Pickup runs later. No holiday hours confirmed.
+    hours: "Mo-Sa 11:30-21:30; Su 12:30-21:30; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-22", through: "2026-12-30", admission: "unknown",
     tipBudget: { perPerson: 10.95, alternatives: [{
-      perPerson: 5.95, text: "Stop for a snack at 103 Essex. Ask about two vegetable spring rolls, listed online at $5.95 before tax.",
+      perPerson: 9.95, text: "Ask for a scallion pancake at 103 Essex. The pickup menu lists it at $9.95 before tax.",
+    }, {
+      perPerson: 5, text: "Warm up with mushroom hot and sour soup, listed from $5 for pickup before tax. Ask about size and price.",
     }] },
-    solo: "Order the dan dan noodles with minced pork (about $11). Stir from the bottom to coat them in chili sauce.",
-    tip: "Split dan dan noodles with minced pork and chili-garlic wontons at 103 Essex. About $21–22 before tax and tip.",
+    solo: "Try the dan dan noodles with minced pork ($10.95 for pickup before tax). Stir from the bottom to coat the noodles.",
+    tip: "Share dan dan noodles with minced pork and chili-garlic wontons. The pickup menu lists each at $10.95 before tax.",
   },
   {
     key: "gelateria_sorella", area: "bronxville", name: "Gelateria Sorella", category: "dessert",

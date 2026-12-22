@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecommendationItem } from "@outrn/contracts";
-import { validateFactValue } from "@outrn/core";
+import { fromLocal, validateFactValue } from "@outrn/core";
 import { evaluateAll, type Candidate, type CategoryPolicy, type RequestContext } from "@outrn/engine";
 import { guideFacts } from "@outrn/ingest";
 import { GUIDE } from "../../ingest/src/guide-data.js";
@@ -9,19 +9,24 @@ import { toItem } from "../src/map/item.js";
 const now = new Date("2026-12-18T18:00:00Z");
 const timezone = "America/New_York";
 
-function venue(key: string) {
+function venue(key: string, asOf = now) {
   const v = GUIDE.find((entry) => entry.key === key)!;
+  // Exercise refreshed menus at lunch on the review date if the default fixture predates them.
+  if (asOf === now && v.reviewed) {
+    const reviewed = fromLocal(v.reviewed, 13 * 60, timezone);
+    if (reviewed > now) asOf = reviewed;
+  }
   const facts: Candidate["facts"] = {};
-  for (const f of guideFacts(v, key, "test", now)) {
+  for (const f of guideFacts(v, key, "test", asOf)) {
     facts[f.attribute] = { value: f.value, confidence: f.confidence, evidenceClass: f.evidenceClass,
       validUntil: f.validUntil ?? null, independentSources: 1, sources: [f.sourceId] };
   }
-  return { id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
-    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate;
+  return { asOf, id: key, venueId: key, kind: "venue", name: v.name, category: v.category, facts, timezone,
+    point: { lat: v.lat, lon: v.lon }, boost: 0, excluded: false, hasLandmarkId: false } satisfies Candidate & { asOf: Date };
 }
 
-function visit(c: Candidate, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
-  const ctx: RequestContext = { origin: c.point, now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
+function visit(c: Candidate & { asOf?: Date }, budget: RequestContext["budget"], company: RequestContext["company"] = "date", diets?: RequestContext["diets"]) {
+  const ctx: RequestContext = { origin: c.point, now: c.asOf ?? now, timezone, mode: "walk", company, budget, diets, windowMinutes: 150 };
   const policy: CategoryPolicy = { category: c.category, minUsefulMinutes: 60, admissionBufferMinutes: 10,
     kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "food" };
   const e = evaluateAll([c], ctx, new Map([[c.category, policy]]))[0]!;
@@ -30,6 +35,17 @@ function visit(c: Candidate, budget: RequestContext["budget"], company: RequestC
 }
 
 describe("guide ideas under a per-person cap", () => {
+  it("steps up Fan’s pickup order only at each posted price", () => {
+    const fan = venue("fan_szechuan", new Date("2026-12-30T18:00:00Z"));
+    expect(visit(fan, 4.99).e.reasons).not.toContain("OUTING_IDEA");
+    expect(visit(fan, 5).text).toContain("from $5");
+    expect(visit(fan, 9.94).text).toContain("soup");
+    expect(visit(fan, 9.95).text).toContain("scallion pancake");
+    expect(visit(fan, 10.94, "friends").text).toContain("$9.95");
+    expect(visit(fan, 10.95, "alone").text).toContain("dan dan noodles");
+    expect(visit(fan, 10.95, "date").text).toContain("chili-garlic wontons");
+  });
+
   it("offers pool and crêpes to White Plains friends without assuming a table or late orders", () => {
     const pool = venue("hard_luck_white_plains");
     const crepes = venue("t_swirl_white_plains");
@@ -83,7 +99,8 @@ describe("guide ideas under a per-person cap", () => {
   it.each([
     ["ramen_ishida_ludlow", 10, "chāshū rice", "$19"],
     ["ramen_ishida_ludlow", 15, "ramen salad", "$19"],
-    ["fan_szechuan", 10, "spring rolls", "dan dan"],
+    ["fan_szechuan", 5.95, "mushroom hot and sour soup", "spring rolls"],
+    ["fan_szechuan", 10, "scallion pancake", "dan dan"],
     ["katzs_delicatessen", 10, "frankfurter", "pastrami"],
     ["t_swirl_white_plains", 10, "Mini Banana Chocolate", "Lychee"],
     ["t_swirl_white_plains", 12.49, "Mini Banana Chocolate", "Lychee"],
