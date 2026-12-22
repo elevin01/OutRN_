@@ -1,3 +1,4 @@
+import type { BookingRates } from "@outrn/core";
 import type { GuideVenue } from "./guide.js";
 
 import { SMITHTOWN } from "./guide-smithtown.js";
@@ -9,6 +10,11 @@ import { QUICK_GUIDE } from "./guide-quick.js";
 import { SHORT_GUIDE } from "./guide-short.js";
 import { FOOD_GUIDE } from "./guide-food.js";
 import { EXTRA_GUIDE } from "./guide-extras.js";
+
+const puzzleRates: BookingRates = {
+  standard: 44.99, peak: 49.99, groupPeakMinimum: 32.99, plusTax: true,
+  peakAfterHour: [{ weekday: 5, hour: 17 }, { weekday: 6, hour: 12 }],
+};
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
@@ -140,6 +146,8 @@ export const GUIDE: GuideVenue[] = [
   },
   {
     key: "puzzle_parlour_white_plains",
+    reviewed: "2026-12-22",
+    address: "131 Court Street, White Plains, NY 10601", phone: "+1 914-368-8222",
     area: "white_plains",
     name: "The Puzzle Parlour",
     category: "activity",
@@ -149,14 +157,12 @@ export const GUIDE: GuideVenue[] = [
     pin: "131 Court St, between OpenStreetMap lots 724690168 and 724690072 (approx.)",
     url: "https://www.thepuzzleparlour.com/white-plains/contact/",
     sources: ["https://www.thepuzzleparlour.com/white-plains/faq/", "https://www.thepuzzleparlour.com/white-plains/book-now/"],
-    hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00",
-    through: "2026-12-23",
+    hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00; 2026 Dec 24-25 unknown",
+    through: "2026-12-30",
     admission: "reservation",
-    tip: "Book an hour-long escape for 2–8. Arrive 15 min early. Best for ages 10+. Kids 14 and under need a paying adult.",
+    tip: "Book for 2–8. Best for 10+. Ages 14 and under need a paying adult. Lowest rate for 6–8, plus tax. Arrive 15 min early.",
     date: "Book a private escape for two. Arrive 15 min early. Prices rise after 5pm Fri and noon Sat, plus tax.",
-    price: { min: 28.99, max: 49.99, forTwo: {
-      standard: 44.99, peak: 49.99, peakAfterHour: [{ weekday: 5, hour: 17 }, { weekday: 6, hour: 12 }],
-    } },
+    price: { min: 28.99, max: 49.99, forTwo: puzzleRates },
     minimum: 60, requiresGroup: true, leadMinutes: 15,
   },
   {
