@@ -109,6 +109,14 @@ export function ageLimitOf(c: Candidate): { minAge: number; isEstimate: boolean 
   return isDrinkEvent(c) ? { minAge: 21, isEstimate: true } : null;
 }
 
+// A walk-in group can leave its meeting point. Do not infer a late start
+// from the absence of registration, or from broad interests like "outdoors".
+function leavesMeetingPoint(title: string): boolean {
+  const words = title.replace(/[-\s\u2010-\u2014]+/g, " ");
+  if (/\bself ?(?:guided|paced)\b/i.test(words)) return false;
+  return /\b(?:hiking club|(?:guided|group|ranger led) (?:nature )?(?:hike|walk|tour)|(?:bird(?:ing)?|nature) walk|walking tour)s?\b/i.test(words);
+}
+
 /** Drink is the event (a wine tasting, a beer garden, a bar crawl) by its kinds or its title, or it is a night out (a club night) by its kinds. */
 function isDrinkEvent(c: Candidate): boolean {
   if (c.kind !== "occurrence") return false;
@@ -395,7 +403,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // A walk-in pop-up in the open (a band on the lawn, a street fair, fireworks, a festival in the
     // park) has no door: one can come after it starts and leave before it ends.
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
-    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false);
+    const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
+    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false
+      && (selfPaced || !leavesMeetingPoint(o.title)));
     if (arrival > cutoff) {
       if (!canJoinLate) return out("EVENT_STARTED");
       if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
@@ -405,7 +415,6 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (!o.end) unresolved.push("HOURS_APPROXIMATE");
     // Only a flexible window has grace. A return deadline is firm. A walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
-    const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
     if ((end > addMinutes(userDeadline, ctx.backBy ? 0 : 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
     // Arriving early is waiting, not useful time: useful time starts at the event.
     const effectiveStart = arrival < o.start ? o.start : arrival;

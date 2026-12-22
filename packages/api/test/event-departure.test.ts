@@ -63,6 +63,20 @@ describe("the last reachable departure for a live event", () => {
     boundary(event({ lateEntry: false }, true), at(40));
     boundary(event({ entryCutoff: at(50) }, true), at(50));
   });
+  it("does not send a walk-in visitor to a meeting point after a group has left", () => {
+    const hike = "Hiking Club Series: John Muir Trail";
+    for (const title of [hike, "Ranger-led Hike", "Bird Walk", "Guided Nature Walk", "History Walking Tour"]) {
+      boundary(event({ title }, true), at(40));
+    }
+    boundary(event({ title: hike, entryCutoff: at(35) }, true), at(35));
+    boundary(event({ title: hike, lateEntry: true }, true), at(130));
+    for (const title of ["Self-guided Walking Tour", "Hiking Gear Swap", "Walk-in Clinic"]) {
+      boundary(event({ title }, true), at(130));
+    }
+    const trail = event({ title: "Bird Walk" }, true);
+    trail.facts.event_kind = published({ interests: ["outdoors"], selfPaced: true });
+    boundary(trail, at(130));
+  });
   it("keeps source-permitted late entry and uses the estimated end if necessary", () => {
     const show = event({ lateEntry: true });
     show.facts.admission = published({ requirement: "walk_in" });
