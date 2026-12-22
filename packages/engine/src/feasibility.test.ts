@@ -1131,6 +1131,34 @@ describe("selection: diversity and fewer than three", () => {
     expect(s.items.map((e) => [e.candidate.id, e.class])).toEqual([["it1", "ready"], ["it2", "ready"], ["thai", "check_first"]]);
   });
 
+  it("varies games that need a booking without sending players on a long detour", () => {
+    const x = ctx("2026-12-26 19:30", 180, { company: "friends", youngestAge: 23, mode: "drive" });
+    function game(id: string, category: Category, subtype: string, appeal: number) {
+      const c = venue({ id, category, subtype, admission: "reservation", hours: "Mo-Su 09:00-23:00" });
+      c.facts.outing_tip = { ...c.facts.name!, value: { text: "Ask for the next opening.", typical: 60 } };
+      const e = one(c, x);
+      expect(e.class).toBe("check_first");
+      expect(e.reasons).toContain("OUTING_IDEA");
+      return { ...e, scores: { ...e.scores, appeal } };
+    }
+    const first = game("lanes", "bowling", "bowling", 0.9);
+    const second = game("more lanes", "bar", "bowling_bar", 0.8);
+    const golf = game("golf", "activity", "golf_simulator", 0.5);
+    const picks = () => orderForDisplay([first, second, golf], x).map(e => e.candidate.id);
+    expect(picks()).toEqual(["lanes", "golf", "more lanes"]);
+    // Keep the remote option, but a longer round trip than the game loses its variety slot.
+    golf.timing!.travel.minutes = Math.floor(golf.timing!.visit.typicalMinutes / 2) + 1;
+    expect(picks()).toEqual(["lanes", "more lanes", "golf"]);
+
+    // A liked short activity still has to justify the round trip.
+    const booth = game("booth", "activity", "photo_booth", 0.5);
+    booth.timing!.visit.typicalMinutes = 15;
+    booth.timing!.travel.minutes = 27;
+    for (const e of [first, second, booth]) e.scores.taste = 0.6;
+    expect(orderForDisplay([first, second, booth], x).map(e => e.candidate.id))
+      .toEqual(["lanes", "more lanes", "booth"]);
+  });
+
   it("once a kind of place is shown, a different one comes before a near-equal repeat", () => {
     // Friday 4pm is fair for both cafés and restaurants, so only the boost separates them.
     const x = ctx("2026-10-02 16:00", 180, { categories: ["restaurant", "cafe"] });

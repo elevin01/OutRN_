@@ -96,7 +96,7 @@ function activity(e: Evaluation): string {
 // the activity where we have a real idea and time to do it, so a second
 // bowling alley does not win a slot just because it is also a bar.
 function varietyKey(e: Evaluation): string {
-  const kind = e.class === "ready" && e.timing && fullRecreation(e.candidate, e.timing, e.reasons);
+  const kind = e.timing && fullRecreation(e.candidate, e.timing, e.reasons);
   return kind ? "play:" + kind : activity(e);
 }
 
@@ -107,6 +107,10 @@ function shortStop(e: Evaluation, ctx: RequestContext): boolean {
 }
 
 function incidental(e: Evaluation, ctx: RequestContext): boolean {
+  // A game that still needs confirmation can earn a place on merit. Don't
+  // give it a variety slot if getting there and back takes longer than playing.
+  if (e.class === "check_first" && e.timing && 2 * e.timing.travel.minutes > e.timing.visit.typicalMinutes &&
+      e.reasons.includes("OUTING_IDEA") && recreationKind(e.candidate)) return true;
   const c = e.candidate;
   if (c.kind === "occurrence" || likes(e) || ctx.budget === "free" || ctx.features?.includes("wifi")) return false;
   if (e.timing && quickMeal(c, e.timing, ctx)) return true;
