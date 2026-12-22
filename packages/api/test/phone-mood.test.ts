@@ -21,7 +21,11 @@ async function page(body: unknown) {
 describe("phone mood priority near Tuckahoe Road", () => {
   it("keeps saved food picks for Any, and restricts all Active pages to participation", async () => {
     expect((await page(plan)).items[0]?.name).toBe("East Harbor Seafood Restaurant");
-    const first = await page({ ...plan, mood: "active" });
+    // A person who already passed on the evening walk should still see other activities across pages.
+    const events = await page({ ...plan, mood: "active", eventsOnly: true });
+    const walk = events.items.find(i => i.name.includes("Walled Garden"))!;
+    const remaining = { ...plan, mood: "active", dismissedIds: [walk.id] };
+    const first = await page(remaining);
     expect(first.items.map(i => i.name)).toEqual(expect.arrayContaining([
       "Esplanade Park", "Skate on Cross County’s pop-up synthetic rink", "GOLFZON Social Scarsdale",
     ]));
@@ -35,8 +39,8 @@ describe("phone mood priority near Tuckahoe Road", () => {
     for (const item of third.items) expect(item.name).toMatch(/Table Tennis|HAPIK|GolfCave|Archery/);
     const ids = [...first.items, ...next.items, ...third.items].map(i => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const events = await page({ ...plan, mood: "active", eventsOnly: true });
-    expect(events.items.map(i => i.name)).toEqual(["Skate on Cross County’s pop-up synthetic rink"]);
+    const remainingEvents = await page({ ...remaining, eventsOnly: true });
+    expect(remainingEvents.items.map(i => i.name)).toEqual(["Skate on Cross County’s pop-up synthetic rink"]);
   });
 
   it("keeps time, mode, categories and availability caveats when few or no matches fit", async () => {
