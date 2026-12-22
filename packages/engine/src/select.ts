@@ -123,6 +123,30 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 /** Options on the first page. */
 export const FIRST_PAGE = 3;
 
+// A dish with a known price is useful when the meal total still needs checking.
+// Trade only the leading unpriced restaurant for a comparable nearby order.
+// Keep the other first-page activities and every candidate available on paging.
+function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
+  const cap = ctx.budget;
+  const lead = ordered[0];
+  if (ctx.mood !== "food" || typeof cap !== "number" || !lead?.timing ||
+      lead.class !== "check_first" || lead.candidate.category !== "restaurant" ||
+      lead.candidate.kind !== "venue" || !lead.unresolved.includes("PRICE_UNKNOWN")) return;
+  const priced = (e: Evaluation) => {
+    const tip = e.candidate.facts.outing_tip;
+    const cost = (tip?.value as { budget?: { perPerson: number } } | undefined)?.budget?.perPerson;
+    return e.reasons.includes("OUTING_IDEA") && tip && !tip.conflict && cost !== undefined && cost <= cap;
+  };
+  if (priced(lead)) return;
+  const nearby = lead.timing.travel.minutes + 5;
+  const index = ordered.findIndex(e => e.candidate.kind === "venue" && e.candidate.category === "restaurant" &&
+    e.class === lead.class && standing(e) === standing(lead) && !viewed(e, ctx) && goodFit(e) &&
+    (e.scores.taste ?? 0.5) >= (lead.scores.taste ?? 0.5) && (!lead.tasteLead || e.tasteLead === lead.tasteLead) &&
+    e.timing && +e.timing.departAt === +ctx.now && e.timing.travel.minutes <= nearby &&
+    !e.reasons.includes("CLOSES_SOON") && e.unresolved.every(code => code === "PRICE_UNKNOWN") && priced(e));
+  if (index > 0) [ordered[0], ordered[index]] = [ordered[index]!, lead];
+}
+
 /**
  * Keep the leader and cover distinct favorites with the remaining slots.
  * Preserve the original labels, caveats and the order of the rest of the deck.
@@ -634,6 +658,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   if (broad) {
     keepActivityOnFirstPage(ordered, ctx);
     roundOutPage(ordered, ctx);
+    preferPricedOrder(ordered, ctx);
     featureOutings(ordered, eligible, ctx, (show) => {
       const host = ordered.findIndex((e) => e.candidate.venueId === show.candidate.venueId);
       if (host >= 0 || show.candidate.parentVenueId || usedVenues.has(show.candidate.venueId)) return host;
