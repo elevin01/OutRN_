@@ -5,6 +5,22 @@ import type { GuideVenue } from "./guide.js";
 // Autophoto admission covers the exhibition, never the optional recording or photo strips.
 export const ESSEX: GuideVenue[] = [
   {
+    key: "vanessas_eldridge", area: "les", name: "Vanessa's Dumpling House", category: "restaurant", subtype: "counter_service",
+    lat: 40.7182938, lon: -73.9917781, pin: "LES capture, OpenStreetMap node 1884473154",
+    address: "118A Eldridge Street, New York, NY 10002", phone: "+1 212-625-8008", cuisines: ["chinese"],
+    url: "https://www.vanessas.com/chinatown",
+    sources: ["https://www.vanessas.com/locations", "https://www.openstreetmap.org/node/1884473154",
+      "https://www.corner.inc/place/pqtvFYEQoBvf?listId=5b920e3f-6084-44b4-97a3-e645f2c8cd52",
+      "https://www.ubereats.com/store/vanessas-dumpling-house-chinatown/7NTX7f40XD2BZuFMHLulhw"],
+    // Use the narrower Chinatown page hours. The locations directory says 10:30–21:30.
+    hours: "Mo-Su 11:00-21:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
+    admission: "walk_in", tipBudget: { perPerson: 6.50 },
+    date: "Split two orders of eight, chive-pork and cabbage-pork ($13 on Uber Eats before tax). Call to check the counter price.",
+    friends: "Compare pork dumplings with chive or cabbage ($6.50 on Uber Eats before tax for eight). Check the counter price.",
+    family: "Try eight cabbage and pork dumplings ($6.50 on Uber Eats before tax). Call to check the wait and counter price.",
+    tip: "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.",
+  },
+  {
     key: "essex_market", area: "les", name: "Essex Market", category: "market",
     lat: 40.7179202, lon: -73.9880505, pin: "88 Essex Street, LES capture, OpenStreetMap way 690624940",
     url: "https://www.essexmarket.nyc/visit",
