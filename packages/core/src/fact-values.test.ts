@@ -14,6 +14,16 @@ describe("fact value schemas", () => {
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
   });
 
+  it("requires a full week of local cutoffs and a higher peak floor", () => {
+    const peak = { amount: 79, fromHourByDay: [0, 16, 16, 16, 16, 16, 0] };
+    const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 65, roomHourIsMinimum: true, roomHourPeak: peak };
+    expect(validateFactValue("price", price)).toBeNull();
+    expect(validateFactValue("price", { ...price, roomHourIsMinimum: undefined })).not.toBeNull();
+    for (const invalid of [{ amount: 64 }, { amount: 79.01 }, { fromHourByDay: [16] }, { fromHourByDay: Array(7).fill(24) }]) {
+      expect(validateFactValue("price", { ...price, roomHourPeak: { ...peak, ...invalid } })).not.toBeNull();
+    }
+  });
+
   it("keeps room rentals separate from fixed prices and bowling rates", () => {
     const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
     expect(validateFactValue("price", { ...price, roomHourIsMinimum: true })).toBeNull();
