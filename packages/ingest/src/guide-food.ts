@@ -80,6 +80,40 @@ export const FOOD_GUIDE: GuideVenue[] = [
     family: "Let the kids pick a scoop to go or ask about seasonal hot chocolate. Call 914-810-4604 for hours and prices.",
   },
   {
+    key: "marios_white_plains", area: "white_plains", name: "Mario's Pizza & Restaurant", category: "restaurant", subtype: "counter_service",
+    lat: 41.0298099, lon: -73.7657192, pin: "White Plains capture, OpenStreetMap node 13744973880",
+    address: "118 Mamaroneck Avenue, White Plains, NY 10601", phone: "+1 914-761-7829", cuisines: ["pizza", "italian"],
+    url: "https://www.mariospizzawp.com/home", sources: ["https://www.openstreetmap.org/node/13744973880"],
+    menu: { url: "https://www.mariospizzawp.com/Menu/MenuPage", items: [
+      { name: "Regular slice", cents: 400 }, { name: "Sicilian slice", cents: 450 },
+    ] },
+    hours: "Mo-Su 11:00-23:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 8.50, alternatives: [{
+      perPerson: 4, text: "Ask for a regular slice at 118 Mamaroneck ($4 before tax on Mario’s menu). Check what’s hot first.",
+    }] },
+    tip: "Compare a regular slice with a Sicilian at 118 Mamaroneck ($8.50 before tax). Call to check what’s fresh.",
+    family: "Try a regular and a Sicilian slice ($8.50 for both before tax). Let the kids vote on the crust. Check what’s hot.",
+    date: "Split a Sicilian and a regular slice at 118 Mamaroneck ($8.50 together before tax). Check what’s fresh first.",
+  },
+  {
+    key: "pokemoto_white_plains", area: "white_plains", name: "Pokémoto", category: "restaurant", subtype: "counter_service",
+    lat: 41.0331985, lon: -73.764645, pin: "White Plains capture, OpenStreetMap node 8805934135",
+    address: "240 Main Street, White Plains, NY 10601", phone: "+1 914-821-2046", cuisines: ["poke"],
+    url: "https://www.pokemoto.com/locations",
+    sources: ["https://www.openstreetmap.org/node/8805934135", "https://www.restaurantji.com/ny/white-plains/pokemoto-white-plains-/",
+      "https://www.ubereats.com/store/pokemoto-white-plain/gxQrpDjhXf2yc1tgTIqtPw?diningMode=DELIVERY"],
+    // The chain lists 10pm. Local listings only support service until 9pm.
+    hours: "Mo-Su 11:00-22:00, Mo-Su 21:00-22:00 unknown; 2026 Dec 24-25 unknown",
+    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    tipBudget: { perPerson: 16.99, alternatives: [{
+      perPerson: 6.99, text: "Warm up with saimin, a Hawaiian noodle soup ($6.99 on Uber Eats before tax). Check the counter price.",
+    }, {
+      perPerson: 3.99, text: "Try Spam musubi, rice and Spam wrapped in seaweed ($3.99 on Uber Eats before tax). Check the counter price.",
+    }] },
+    tip: "Build a regular poké bowl at 240 Main ($16.99 on Uber Eats before tax). Check extras and the counter price.",
+    date: "Try a regular poké bowl and a poké burrito ($16.99 each on Uber Eats before tax). Check the counter price.",
+  },
+  {
     key: "t_swirl_white_plains", area: "white_plains", name: "T-swirl Crêpe", category: "dessert",
     lat: 41.0289985, lon: -73.7649754, pin: "North American Association listing for 151 Mamaroneck Avenue",
     url: "https://t-swirlcrepe.com/order/",
