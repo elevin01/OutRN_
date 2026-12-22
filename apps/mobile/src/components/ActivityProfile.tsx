@@ -214,7 +214,7 @@ export function ActivityProfile({
         {demoMode
           ? "Demo places · illustrative photos and posts"
           : current?.kind === "representative"
-            ? "Representative photo · not this place"
+            ? current.generated ? "AI illustration · not this place" : "Representative photo · not this place"
             : current?.kind === "aerial"
               ? "Aerial view of this spot"
               : ""}
@@ -357,7 +357,7 @@ export function ActivityProfile({
         >
           <Copy style={styles.credit} numberOfLines={2}>
             {current.kind === "representative"
-              ? "Representative photo"
+              ? current.generated ? "Illustration" : "Representative photo"
               : current.kind === "aerial"
                 ? "Aerial photo"
                 : "Photo"}

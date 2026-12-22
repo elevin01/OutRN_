@@ -229,7 +229,6 @@ function Summary({ outing, expired, arrivalOnly }: {
   const { timing } = item;
   const { current: photo, fail } = useCardPhoto({
     ...item,
-    name: item.placeName,
     photos: item.photos.length ? item.photos : place.photos,
   });
   const highlights = tagLabels(item);

@@ -1,10 +1,15 @@
 # Representative photos
 
 Shown only when a place has no photo of its own or none of its own loads, always labelled
-"Representative photo · not this place" with their credit (`src/lib/representative.ts`). They illustrate a kind of place, never a
+"Representative photo · not this place" with their credit or "AI illustration · not this place" (`src/lib/representative.ts`). They illustrate a kind of place, never a
 specific venue. A restaurant or a cafe whose cuisine has a photo here shows that first (a pizzeria,
-pizza). Demo mode (`EXPO_PUBLIC_DEMO_MODE=true`) also uses them beside its invented posts. The web
-app ships the same files in `packages/web/public/representative/`.
+pizza). Demo mode (`EXPO_PUBLIC_DEMO_MODE=true`) also uses them beside its invented posts. The separate legacy web client ships the existing stock files in `packages/web/public/representative/`.
+
+The 54 `illustration-*.jpg` images are original AI-generated, fictional scenes of activities and
+venue types, not photographs of actual venues, performers, or meals. They are bundled with Expo
+(including the phone web build), selected by subtype and event subject, and have plain-text credit.
+12 images use portrait crops for the full-height phone card; the others are landscape crops.
+No remotely hosted placeholder or source link is required.
 
 From Unsplash:
 

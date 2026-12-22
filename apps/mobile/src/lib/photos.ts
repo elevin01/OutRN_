@@ -12,6 +12,8 @@ export interface ShownPhoto<Source = unknown> {
   key: string;
   source: Source;
   kind: "place" | "aerial" | "representative";
+  /** Synthetic illustration, never a photo of the actual venue or performer. */
+  generated?: true;
   /** Credit to show with the photo ("Jane Doe, CC BY-SA 4.0", "Unsplash"). */
   credit: string;
   /** Where the credit links: the file's page on Commons, or the photo's page. */
@@ -20,13 +22,12 @@ export interface ShownPhoto<Source = unknown> {
   alt: string;
 }
 
-export interface RepresentativePhoto<Source = unknown> {
+export type RepresentativePhoto<Source = unknown> = {
   source: Source;
   credit: string;
-  url: string;
   /** What it shows, when that is not just the kind of place ("pizza", "tacos"). */
   of?: string;
-}
+} & ({ url: string; key?: never } | { url: null; key: string });
 
 /** Where the API's photos live: Wikimedia's image hosts, nowhere else. */
 const PHOTO_HOSTS = /^(upload|thumb)\.wikimedia\.org$/;
@@ -69,7 +70,7 @@ export function photosToShow<Source>(
  */
 export function creditLine(photo: ShownPhoto | undefined): string | null {
   if (!photo) return null;
-  if (photo.kind === "representative") return `Representative photo · not this place · ${photo.credit}`;
+  if (photo.kind === "representative") return photo.generated ? "AI illustration · not this place" : `Representative photo · not this place · ${photo.credit}`;
   return `${photo.kind === "aerial" ? "Aerial photo" : "Photo"}: ${photo.credit}`;
 }
 
@@ -82,7 +83,7 @@ export function photosFor<Source>(
   photos: readonly Photo[] | undefined,
   representative: readonly RepresentativePhoto<Source>[],
   remote: (url: string) => Source,
-  standIn: { aerial?: Aerial | null; categoryId?: string } = {},
+  standIn: { aerial?: Aerial | null; categoryId?: string; preferRepresentative?: boolean } = {},
 ): ShownPhoto<Source>[] {
   // The payload is not trusted: only https images on Wikimedia's hosts load, and a credit links only
   // over https. A photo that fails the check is dropped; a credit that does is shown as plain text.
@@ -104,15 +105,16 @@ export function photosFor<Source>(
   if (own.length) return own;
   const kind = categoryLabel.toLowerCase();
   const stock = representative.map((r): ShownPhoto<Source> => ({
-    key: r.url,
+    key: r.url ?? r.key,
     source: r.source,
     kind: "representative",
+    ...(r.url === null && { generated: true as const }),
     credit: r.credit,
     creditUrl: r.url,
-    alt: `A representative photo of ${r.of ?? withArticle(kind)}, not ${placeName}`,
+    alt: `A ${r.url === null ? "generated illustration" : "representative photo"} of ${r.of ?? withArticle(kind)}, not ${placeName}`,
   }));
   const air = aerialPhoto(placeName, standIn.aerial, remote);
-  return AERIAL_FIRST.has(standIn.categoryId ?? "") ? [...air, ...stock] : [...stock, ...air];
+  return !standIn.preferRepresentative && AERIAL_FIRST.has(standIn.categoryId ?? "") ? [...air, ...stock] : [...stock, ...air];
 }
 
 /** The aerial photo of a place's spot, when the API gives one on the state's server. */

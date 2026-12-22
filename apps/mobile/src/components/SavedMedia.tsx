@@ -10,6 +10,7 @@ import {
 import type { Aerial, Photo } from "@outrn/contracts";
 import { photosFor, photosToShow } from "../lib/photos";
 import { representativePhotos } from "../lib/representative";
+import { preferIllustration } from "../lib/photo-selection";
 import { Copy, colors } from "./ui";
 
 /** Uses the same vetted-photo and labelled-fallback policy as the Now screen. */
@@ -19,6 +20,7 @@ export function SavedMedia({
   cuisines,
   category,
   categoryLabel,
+  subtype,
   name,
   height = 124,
 }: {
@@ -27,6 +29,7 @@ export function SavedMedia({
   cuisines?: readonly { id: string }[];
   category: string;
   categoryLabel: string;
+  subtype?: { id: string } | null;
   name: string;
   height?: number;
 }) {
@@ -34,17 +37,18 @@ export function SavedMedia({
   const [linkError, setLinkError] = useState(false);
   const remote = (uri: string): ImageSourcePropType => ({ uri });
   const own = photosFor(name, categoryLabel, photos, [], remote);
+  const subject = { name, category: { id: category }, subtype };
   const fallback = photosFor(
     name,
     categoryLabel,
     undefined,
-    representativePhotos(category, cuisines),
+    representativePhotos(category, cuisines, subject),
     remote,
-    { aerial, categoryId: category },
+    { aerial, categoryId: category, preferRepresentative: preferIllustration(subject) },
   );
   const shown = photosToShow(own, fallback, failed)[0];
   const credit = shown
-    ? `${shown.kind === "representative" ? "Representative photo · not this place\n" : shown.kind === "aerial" ? "Aerial view of this spot\n" : ""}${shown.credit}`
+    ? `${shown.kind === "representative" ? shown.generated ? "AI illustration · not this place\n" : "Representative photo · not this place\n" : shown.kind === "aerial" ? "Aerial view of this spot\n" : ""}${shown.credit}`
     : "";
   return (
     <View>

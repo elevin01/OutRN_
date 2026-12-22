@@ -532,6 +532,7 @@ export default function SavedScreen() {
                           }
                           photos={byId(details, p.id)?.photos}
                           aerial={byId(details, p.id)?.aerial}
+                          subtype={byId(details, p.id)?.subtype}
                           height={165}
                         />
                       </View>
@@ -594,6 +595,7 @@ export default function SavedScreen() {
                       }
                       aerial={detail ? detail.aerial : match?.aerial}
                       cuisines={match?.cuisines}
+                      subtype={detail?.subtype ?? match?.subtype}
                       height={width < 360 ? 110 : 124}
                     />
                     <Copy style={styles.category}>
