@@ -469,6 +469,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // Dec 20 check. 217 E Houston St, https://musicbrainz.org/place/d7cb3789-c62f-4f5c-a0e0-9e1ceb525114
+    // The venue gives doors, not set times. Use day-of prices for a trip starting now.
+    // Keep the calendar titles for cancellation matching, including short names like DJR.
+    for (const [slug, date, doors, age, dayOf, title, lineup] of [
+      ["dinho-dinho", "2026-12-22", 18, 21, 15, "DINHO DINHO", "Hear Oystermen too."],
+      ["kiss-me-under-the-streetlamp-the-streetlamp", "2026-12-22", 21, 21, 14, "Kiss Me Under The Streetlamp: The Streetlamp", "With Fodi and Julian Mikijaniec."],
+      ["big-shrimp-visions-album-release-party", "2026-12-26", 21, 21, 20, "Big Shrimp: Visions Album Release Party", "Catch the album launch."],
+      ["djr", "2026-12-30", 18, 16, 12, "DJR", "Hear Circle Drive and 2/14 too."],
+    ] as const) {
+      show(slug, date, doors * 60, null, {
+        place: { name: "Mercury Lounge", lat: 40.721998, lon: -73.986842 },
+        title, kinds: ["live_music"], admission: "ticket", minAge: age, lateEntry: false,
+        price: { min: dayOf, max: null, currency: "USD" },
+        url: `https://mercuryeastpresents.com/tm-event/${slug}/`,
+        tip: `${lineup} Doors at ${doors - 12} pm. ${age}+. Government-issued photo ID. Check tickets and fees. Day-of $${dayOf}.`,
+        evidence: "Mercury East lists doors, age and day-of admission. No finish posted. ID policy at https://mercuryeastpresents.com/mercurylounge/faq/",
+      });
+    }
+
     function showroom(key: string, date: string, title: string, ticket: number, tip: string, kind = "live_music", hour = 19) {
       show(key, date, hour * 60, null, {
         place: { name: "Pianos, Showroom", lat: 40.721052, lon: -73.987751 },
