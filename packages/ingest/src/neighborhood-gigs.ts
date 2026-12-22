@@ -84,6 +84,27 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "les") {
+    // LES capture, OpenStreetMap node 9128276521. Time the visit from the first song, excluding the
+    // half hour between doors and music. No separate tickets or late entry inferred.
+    const place = { name: "The Delancey", lat: 40.717912, lon: -73.9853522 };
+    const url = "https://thedelancey.com/live-music.html";
+    gig("delancey", "2026-12-23", 18 * 60, 23 * 60 + 30, {
+      place, url, title: "Hear Lindsay B. Davis open downstairs at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 5:30, music at 6pm. Paige Lipsey follows at 7. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/kevinv-chosen-brotherbrandon-mikenunziante-paigel-lindsaydavis-tickets-2005155888239",
+    });
+    gig("delancey", "2026-12-26", 16 * 60 + 30, 22 * 60 + 30, {
+      place, url, title: "Catch Joseph Sevier opening at Georgie’s",
+      minAge: 21, admission: "reservation", selfPaced: true, lateEntry: false,
+      tip: "Doors at 4, music at 4:30. The Gilad Bloom Band follows at 5:30. RSVP, check the door price and bring ID to 168 Delancey St.",
+      evidence: "Dec 20 check. Venue lists the bill and 21+ ID rule. For The Love Of Music lists set times and payment at the door. " +
+        "https://www.eventbrite.com/e/charmiec-jaeedarapper-brownbuddha-setfire2thestage-giladb-josephs-tickets-2004773803413",
+    });
+  }
+
   if (area === undefined || area === "yonkers") {
     // Same room and pin as the December open mic, 445 W 238th St.
     const place = { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 };
