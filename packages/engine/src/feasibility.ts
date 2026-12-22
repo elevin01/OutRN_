@@ -678,6 +678,36 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   return { price: { text, isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: false };
 }
 
+function venueDriveAt(c: Candidate, ctx: RequestContext, timing: TimingBase, at: Date) {
+  return estimateTravel(ctx.origin, c.point, "drive", {
+    hourLocal: localClock(at, ctx.timezone).hour,
+    parkingBufferMinutes: timing.parkingMinutes ?? DEFAULT_PARKING_BUFFER_MINUTES,
+  });
+}
+
+// A cached card must stay feasible continuously until expiry. Check each hour
+// in the remaining window, even when the final hour is back to normal traffic.
+function limitVenueDeparture(c: Candidate, ctx: RequestContext, timing: Timing) {
+  if (!timing.departureExpiresAt) return;
+  const { departAt, travel } = timing;
+  const { minutes } = localClock(departAt, ctx.timezone);
+  const nextHour = (Math.floor(+departAt / 60_000) + 60 - minutes % 60) * 60_000;
+  const limit = maxTravelFor(c, ctx);
+  for (let start = nextHour; start < +timing.departureExpiresAt; start += 3_600_000) {
+    const projected = venueDriveAt(c, ctx, timing, new Date(start));
+    const extra = projected.minutes - travel.minutes;
+    if (extra <= 0) continue;
+    // Crossing into a long drive requires a fresh check of the full session.
+    const longDrive = ctx.maxTravelMinutes === undefined && !destinationOf(c) &&
+      travel.minutes <= DEFAULT_MAX_TRAVEL_MINUTES.drive && projected.minutes > DEFAULT_MAX_TRAVEL_MINUTES.drive;
+    const expiry = projected.minutes > limit || longDrive ? start : +timing.departureExpiresAt - extra * 60_000;
+    if (expiry <= start + 3_600_000) {
+      timing.departureExpiresAt = new Date(Math.max(start, expiry));
+      return;
+    }
+  }
+}
+
 function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unresolved: ReasonCode[], base: TimingBase, hoursConfidence: number, hadClosingTime = base.closesAt !== null): FeasibilityOutcome {
   // Clipping a visit to the guide's coverage must not make a previously
   // uncertain lane or admission quote appear valid for the original window.
@@ -703,6 +733,17 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
       }
       if (base.latestArrival && base.latestArrival >= until) {
         base = { ...base, latestArrival: null, latestArrivalKind: null, latestArrivalIsEstimate: false };
+      }
+    }
+    // Waiting at home for opening or a kitchen can shift the planned drive
+    // into a slower hour. Leave earlier without moving the opening or check-in.
+    if (ctx.mode === "drive" && base.departAt > ctx.now) {
+      const travel = venueDriveAt(c, ctx, base, base.departAt);
+      const extra = travel.minutes - base.travel.minutes;
+      if (extra > 0) {
+        const departAt = addMinutes(base.departAt, -extra);
+        if (departAt >= ctx.now) base = { ...base, departAt, travel };
+        else base = { ...base, departAt: ctx.now };
       }
     }
     // A cached venue plan can stop fitting before the search expires. Reuse the
@@ -803,6 +844,11 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   const open = c.facts.open_state;
   const openHolds = open !== undefined && open.evidenceClass === "observation" && open.validUntil !== null && open.validUntil > timing.arrival;
   if (openHolds || timing.conditions.some((x) => x.basis === "report")) reasons.push("FRESH_REPORT");
+
+  if (c.kind === "venue" && ctx.mode === "drive") {
+    if (timing.travel.minutes > maxTravelFor(c, ctx)) return bail("TOO_FAR");
+    limitVenueDeparture(c, ctx, timing);
+  }
 
   // Positive timing reasons
   const shortTravel = ctx.mode === "walk" ? timing.travel.minutes <= 10 : timing.travel.minutes <= 15;

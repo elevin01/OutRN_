@@ -127,3 +127,47 @@ describe("the last useful departure for a venue", () => {
     expect(refreshed.reasons.some((r) => r.code === "DAWN_TO_DUSK")).toBe(false);
   });
 });
+
+describe("holding a venue card across a traffic change", () => {
+  const c = { ...venue("24/7"), point: { lat: 40.978, lon: origin.lon } };
+  const drive = { mode: "drive" as const, parkingBufferMinutes: 7 };
+  const before = at(-2); // 3:58 pm local
+
+  it("matches a fresh rush-hour cutoff without moving check-in or losing the last millisecond", () => {
+    const stop = { ...c, facts: { ...c.facts, entry_rules: published({ leadMinutes: 10 }) } };
+    const trip = { ...drive, endAt: at(56) };
+    const cached = run(stop, before, trip).card!;
+    const fresh = run(stop, now, trip).card!;
+    expect(fresh.timing.travel.minutes).toBeGreaterThan(cached.timing.travel.minutes);
+    expect(cached.arrivalExpiresAt).toBe(fresh.arrivalExpiresAt);
+    expect(cached.departureExpiresAt).toBe(fresh.departureExpiresAt);
+    const expiry = Date.parse(cached.departureExpiresAt!);
+    expect(run(stop, new Date(expiry - 1), trip).card).not.toBeNull();
+    expect(run(stop, new Date(expiry), trip).card).toBeNull();
+  });
+
+  it("refreshes exactly at 4 if the slower drive no longer fits the time or travel cap", () => {
+    const minutes = run(c, before, drive).card!.timing.travel.minutes;
+    for (const trip of [{ ...drive, maxTravelMinutes: minutes }, { ...drive, endAt: at(minutes + 20) }]) {
+      expect(run(c, before, trip).card!.departureExpiresAt).toBe(now.toISOString());
+      expect(run(c, new Date(+now - 1), trip).card).not.toBeNull();
+      expect(run(c, now, trip).card).toBeNull();
+    }
+  });
+
+  it("retains an earlier cap even if traffic will ease again by the original deadline", () => {
+    const minutes = run(c, before, drive).card!.timing.travel.minutes;
+    const trip = { ...drive, maxTravelMinutes: minutes, endAt: at(300) };
+    expect(run(c, before, trip).card!.departureExpiresAt).toBe(now.toISOString());
+    expect(run(c, at(240), trip).card).not.toBeNull();
+  });
+
+  it("allows for the slower trip when the suggested departure itself is after four", () => {
+    const stop = { ...c, facts: { ...c.facts, opening_hours: published({ osm: "Mo-Su 16:40-18:00" }) } };
+    const cached = run(stop, before, drive).evaluation.timing!;
+    const fresh = run(stop, now, drive).evaluation.timing!;
+    expect(cached.arrival).toEqual(at(40));
+    expect(cached.departAt).toEqual(fresh.departAt);
+    expect(cached.travel).toEqual(fresh.travel);
+  });
+});
