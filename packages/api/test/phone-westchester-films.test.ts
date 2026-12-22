@@ -1,0 +1,93 @@
+import { expect, it } from "vitest";
+import { RecommendationResponse } from "@outrn/contracts";
+import { search } from "../../../deploy/beta/api.mjs";
+import { readPolicies } from "../../../deploy/beta/policies.mjs";
+
+const policies = new Map(readPolicies());
+const film = {
+  eventsOnly: true,
+  categories: ["cinema"],
+  taste: [{ interest: "film", weight: 0.8 }],
+  travelMode: "walk",
+};
+
+function pages(at: Date, body: Record<string, unknown>) {
+  let page = RecommendationResponse.parse(search({ ...film, ...body }, at, [], policies, false));
+  const items = [...page.items];
+  while (page.page.nextCursor) {
+    page = RecommendationResponse.parse(search({ cursor: page.page.nextCursor }, at, [], policies, false));
+    items.push(...page.items);
+  }
+  return items;
+}
+
+const bronxville = { areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, company: "date" };
+const ridgeHill = { areaId: "yonkers", origin: { lat: 40.9668, lon: -73.8571 }, company: "family", youngestAge: 7 };
+
+it("offers the named Bronxville movie at its published time without assuming a finish, price or seats", () => {
+  const at = new Date("2026-12-23T17:00:00-05:00");
+  const plan = { ...bronxville, windowMinutes: 300, budget: { kind: "max", maxCents: 3000, currency: "USD" } };
+  const picks = pages(at, plan);
+  const movie = picks.find(i => i.name.includes("Avengers: Doomsday"));
+  expect(picks.slice(0, 3)).toContain(movie);
+  expect(movie).toMatchObject({
+    placeName: "The Picture House", status: "check_first", price: { kind: "unknown" }, ageLimit: null,
+    event: { startsAt: "2026-12-23T22:45:00.000Z", endsAt: null, lateEntry: false },
+    actions: { websiteUrl: "https://www.thepicturehouse.org/bronxville/movie/avengers-doomsday/" },
+  });
+  expect(movie?.copy.sentence).toContain("PG-13");
+  expect(movie?.copy.sentence).toContain("165 min");
+  expect(movie?.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["HOURS_APPROXIMATE", "PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+  const fixedBackBy = new Date(+at + 210 * 60_000).toISOString();
+  expect(pages(at, { ...plan, backBy: fixedBackBy }).some(i => i.name.includes("Avengers: Doomsday"))).toBe(false);
+  expect(pages(at, { ...plan, budget: { kind: "free" } }).some(i => i.name.includes("Avengers: Doomsday"))).toBe(false);
+  expect(pages(new Date("2026-12-23T17:44:00-05:00"), plan).some(i => i.name.includes("Avengers: Doomsday"))).toBe(false);
+  expect(pages(new Date("2026-12-24T17:00:00-05:00"), plan).some(i => i.name.includes("Avengers: Doomsday"))).toBe(false);
+});
+
+it("offers a dated PG screening at Ridge Hill while keeping price, seats and finish unconfirmed", () => {
+  const plan = { ...ridgeHill, windowMinutes: 180, budget: { kind: "max", maxCents: 2500, currency: "USD" } };
+  const at = new Date("2026-12-23T15:15:00-05:00");
+  const picks = pages(at, plan);
+  const movie = picks.find(i => i.name.includes("The Angry Birds Movie 3"));
+  expect(picks.slice(0, 3)).toContain(movie);
+  expect(movie).toMatchObject({
+    placeName: "Showcase Cinema de Lux Ridge Hill", status: "check_first", price: { kind: "unknown" }, ageLimit: null,
+    event: { startsAt: "2026-12-23T20:40:00.000Z", endsAt: null, lateEntry: false },
+  });
+  expect(movie?.copy.sentence).toContain("confirm showtime, price and seats");
+  expect(movie?.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["HOURS_APPROXIMATE", "PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+  expect(pages(at, { ...plan, budget: { kind: "free" } }).some(i => i.name.includes("Angry Birds"))).toBe(false);
+  expect(pages(new Date("2026-12-23T15:41:00-05:00"), plan).some(i => i.name.includes("Angry Birds"))).toBe(false);
+  expect(pages(new Date("2026-12-24T15:15:00-05:00"), plan).some(i => i.name.includes("Angry Birds"))).toBe(false);
+});
+
+it("uses Dune's film runtime plus a planning allowance, with no inferred repeat", () => {
+  const plan = { ...bronxville, windowMinutes: 270, budget: { kind: "max", maxCents: 2500, currency: "USD" } };
+  const at = new Date("2026-12-22T17:50:00-05:00");
+  const film = pages(at, plan).find(i => i.name.includes("Dune: Part Three"));
+  expect(film).toMatchObject({
+    event: { startsAt: "2026-12-22T23:15:00.000Z", endsAt: null, lateEntry: false },
+    status: "check_first", ageLimit: null,
+  });
+  expect(film?.copy.sentence).toContain("150 min");
+  expect(pages(new Date("2026-12-23T17:50:00-05:00"), plan).some(i => i.name.includes("Dune: Part Three"))).toBe(false);
+});
+
+it("reserves room for a personal movie pick among diverse feasible outings without narrowing to cinemas", () => {
+  const taste = [{ interest: "film", weight: 0.8 }];
+  const budget = { kind: "max", maxCents: 2500, currency: "USD" };
+  const cases = [
+    { ...bronxville, at: "2026-12-22T17:10:00-05:00", windowMinutes: 300, youngestAge: 26, name: "Avengers: Doomsday" },
+    { ...ridgeHill, origin: { lat: 40.955, lon: -73.854 }, at: "2026-12-23T14:55:00-05:00", windowMinutes: 210, name: "Angry Birds" },
+    { ...ridgeHill, areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, at: "2026-12-23T14:30:00-05:00", windowMinutes: 240, name: "Angry Birds" },
+  ];
+  for (const { at, name, ...plan } of cases) {
+    const items = RecommendationResponse.parse(search({
+      ...plan, taste, budget, travelMode: "drive",
+    }, new Date(at), [], policies, false)).items;
+    expect(items).toHaveLength(3);
+    expect(items.find(i => i.name.includes(name))).toMatchObject({ status: "check_first" });
+    expect(items.some(i => i.status === "ready")).toBe(true);
+  }
+});

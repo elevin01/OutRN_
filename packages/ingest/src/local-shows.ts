@@ -2,6 +2,8 @@ import { winterPrograms } from "./winter-programs.js";
 import { neighborhoodGigs } from "./neighborhood-gigs.js";
 import { fromLocal } from "@outrn/core";
 import type { EventInput } from "./events.js";
+import { westchesterFilms } from "./westchester-films.js";
+import { metrographFilms } from "./metrograph-films.js";
 
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end">;
@@ -420,6 +422,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
     showroom("grey-oakes", "2027-01-15", "Hear Grey Oakes play an album release show", 17,
       "Look for the release gig on Friday’s Showroom calendar.");
   }
+  events.push(...westchesterFilms(now, area), ...metrographFilms(now, area));
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }

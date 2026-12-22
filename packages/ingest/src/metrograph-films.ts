@@ -1,0 +1,92 @@
+import { fromLocal } from "@outrn/core";
+import type { EventInput } from "./events.js";
+
+type Screening = { day: number; hour: number; minute: number; detail?: string };
+type Film = {
+  key: string;
+  title: string;
+  path: string;
+  runtime: number;
+  detail: string;
+  family?: true;
+  extraEvidence?: string;
+  screenings: Screening[];
+};
+
+/**
+ * Checked Dec 22, 2026 against each film's own Metrograph page and its
+ * clickable, dated showtimes. No seat inventory was verified. The theater's
+ * published general admission is $20; special event prices may differ:
+ * https://metrograph.com/tickets/
+ * The published runtime is useful for planning but does not establish when
+ * trailers, introductions or the screening itself will finish.
+ */
+const FILMS: Film[] = [
+  {
+    key: "day-she-returns", title: "Film: The Day She Returns",
+    path: "9999005144-the-day-she-returns", runtime: 84,
+    detail: "New Hong Sangsoo drama.",
+    screenings: [{ day: 22, hour: 20, minute: 45 }, { day: 23, hour: 17, minute: 45 }],
+  },
+  {
+    key: "beauty-beast", title: "Film: Beauty and the Beast (35mm)",
+    path: "9999005149-beauty-and-the-beast", runtime: 84,
+    detail: "1991 Disney animation (G).", family: true,
+    extraEvidence: "Disney lists this version as G-rated family animation: https://movies.disney.com/beauty-and-the-beast",
+    screenings: [{ day: 24, hour: 11, minute: 0 }],
+  },
+  {
+    key: "umbrellas", title: "Film: The Umbrellas of Cherbourg",
+    path: "9999000606-the-umbrellas-of-cherbourg", runtime: 92,
+    detail: "1964 French musical.",
+    screenings: [{ day: 24, hour: 17, minute: 15 }],
+  },
+  {
+    key: "land-before-time", title: "Film: The Land Before Time",
+    path: "9999000637-the-land-before-time", runtime: 69,
+    detail: "Animated dinosaur adventure.", family: true,
+    extraEvidence: "Cinema introduces the film to young viewers.",
+    screenings: [{ day: 25, hour: 11, minute: 0 }],
+  },
+  {
+    key: "totoro", title: "Film: My Neighbor Totoro",
+    path: "9999000143-my-neighbor-totoro", runtime: 86,
+    detail: "Miyazaki animation.", family: true,
+    extraEvidence: "GKIDS describes family/all-ages animation: https://gkids.com/films/my-neighbor-totoro/",
+    screenings: [
+      { day: 25, hour: 12, minute: 50, detail: "Japanese with subtitles." },
+      { day: 27, hour: 11, minute: 0, detail: "English dubbed." },
+      { day: 30, hour: 11, minute: 0, detail: "English dubbed." },
+    ],
+  },
+  {
+    key: "the-train", title: "Film: The Train (35mm)",
+    path: "9999005155-the-train", runtime: 133,
+    detail: "1964 WWII thriller.",
+    screenings: [{ day: 29, hour: 19, minute: 0 }],
+  },
+];
+
+// Existing LES OpenStreetMap capture, node 11087509305 (7 Ludlow Street).
+const METROGRAPH = { name: "The Metrograph", lat: 40.7150975, lon: -73.991025 };
+
+export function metrographFilms(now: Date, area?: string): EventInput[] {
+  if (area !== undefined && area !== "les") return [];
+  return FILMS.flatMap(film => film.screenings.flatMap(({ day, hour, minute, detail }) => {
+    const date = `2026-12-${day}`;
+    const start = fromLocal(date, hour * 60 + minute, "America/New_York");
+    if (start <= now) return [];
+    const lang = detail ?? film.detail;
+    return [{
+      id: `show:metrograph-${film.key}:${date}:${hour * 60 + minute}`,
+      place: METROGRAPH, title: film.title, start: start.toISOString(), end: null,
+      kinds: ["film"], admission: "ticket" as const, lateEntry: false as const,
+      price: { min: 20, max: null, currency: "USD" as const },
+      ...(film.family && { forKids: true as const }),
+      typicalMinutes: film.runtime + 20,
+      url: `https://metrograph.com/film/${film.path}/`,
+      tip: `${lang} ${film.runtime} min film; allow time for previews. $20 general admission; check final fees and seats.`,
+      evidence: `Dec 22 check: film page lists this dated start and ${film.runtime} min runtime, not a finish time. Planning allows 20 extra minutes for arrival and previews. General admission $20: https://metrograph.com/tickets/.${film.extraEvidence ? " " + film.extraEvidence : ""}`,
+    }];
+  }));
+}
