@@ -12,7 +12,7 @@ function games(at: string, { freeOnly = false, windowMinutes = 240 }: {
   return RecommendationResponse.parse(search({
     areaId: "yonkers", origin: { lat: 40.9514, lon: -73.8446 }, travelMode: "walk", windowMinutes,
     backBy: new Date(+now + windowMinutes * 60_000).toISOString(), company: "friends", youngestAge: 30,
-    taste: [{ interest: "games", weight: 1 }], eventsOnly: true,
+    taste: [{ interest: "games", weight: 1 }], eventsOnly: true, categories: ["bowling", "arcade", "activity"],
     budget: freeOnly ? { kind: "free" } : { kind: "max", maxCents: 2500, currency: "USD" },
   }, now, [], policies, false)).items;
 }
@@ -21,7 +21,7 @@ const trivia = expect.objectContaining({
   placeName: "Grinton I. Will Library", name: expect.stringContaining("Timeless Trivia"),
 });
 
-it("shows the exact dated Will Library adult trivia in a Dec 30 Yonkers phone search", () => {
+it("shows the exact dated Will Library adult trivia in a Dec 30 Yonkers Games & play search", () => {
   const items = games("2026-12-30T13:15");
   const pick = items.find(item => item.name.includes("Timeless Trivia"))!;
 
