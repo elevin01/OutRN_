@@ -336,12 +336,15 @@ export function hasAgeDoubt(e: Evaluation): boolean {
   return ageDoubtIn(e.unresolved);
 }
 
-/** Ordering within the eligible set: standing, then merit; an age doubt for the party last. */
+/** Ordering within the eligible set: standing, then merit; a film advisory sinks without becoming
+ * an admission doubt, while a doubt the party can get in stays last. */
 export function compareEvaluations(a: Evaluation, b: Evaluation): number {
   const rank = (e: Evaluation) => {
     const s = standing(e);
     const r = s === "ready" ? 0 : s === "check_first" ? 1 : 2;
-    return r <= 1 && hasAgeDoubt(e) ? 1.5 : r;
+    if (r <= 1 && hasAgeDoubt(e)) return 1.5;
+    if (r <= 1 && e.unresolved.includes("FILM_RATING_ADVISORY")) return 1.25;
+    return r;
   };
   if (rank(a) !== rank(b)) return rank(a) - rank(b);
   const wa = merit(a);

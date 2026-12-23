@@ -79,6 +79,8 @@ const EventInput = z
     forAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
+    /** A film's US content advisory. This is not an admission restriction. */
+    contentRating: z.enum(["G", "PG", "PG-13", "R", "NC-17", "NR"]).optional(),
     /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
      * with no age stated, it is probably 21+ for a party with a minor (an estimate, never an exclusion). */
     atBar: z.literal(true).optional(),
@@ -99,6 +101,8 @@ const EventInput = z
     evidence: text(500).optional(),
   })
   .strict()
+  .refine((e) => !e.contentRating || e.kinds?.includes("film"),
+    "contentRating: expected a film event")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
     "price: extra purchase needs a ticket floor with no known total");
 
@@ -205,6 +209,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   });
   const out: FactInput[] = [];
   if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
+  if (e.contentRating) out.push(pub("content_rating", { system: "MPA", rating: e.contentRating }, 0.9));
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forAdults) {

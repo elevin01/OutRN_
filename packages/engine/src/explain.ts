@@ -42,6 +42,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   WAIT_MAY_NOT_FIT: "a wait could leave too little time",
   BAR_AGE_UNCONFIRMED: "check the venue’s age policy before going",
   KIDS_UNCERTAIN: "a bar: check children are welcome",
+  FILM_RATING_ADVISORY: "check that the film’s rating suits the youngest person going",
   PROGRAMME_UNLISTED: "check what's on",
   RAIN_LIKELY: "rain likely",
   DIET_FROM_NAME: "only its name says it serves this diet: check with them",
