@@ -4060,6 +4060,53 @@ describe("variety and refresh on Now", () => {
   });
 });
 
+describe("film content guidance is separate from admission", () => {
+  function screening(rating: "G" | "PG" | "PG-13" | "R" | "NC-17") {
+    const start = fromLocal("2026-10-03", 17 * 60, TZ);
+    const c = venue({ id: rating, name: `Film: ${rating}`, category: "cinema", kind: "occurrence", hours: null,
+      admission: "ticket", occurrence: { id: rating, title: `Film: ${rating}`, start, end: null,
+        status: "scheduled", entryCutoff: null, lateEntry: false } });
+    c.facts.event_kind = { value: { interests: ["film"] }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    c.facts.content_rating = { value: { system: "MPA", rating }, confidence: 0.9, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    return c;
+  }
+
+  it("keeps a PG-13 screening available for a younger family with an advisory, not an age restriction", () => {
+    const query = ctx("2026-10-03 15:30", 300, { company: "family", youngestAge: 4, eventsOnly: true });
+    const rated = one(screening("PG-13"), query);
+    expect(rated).toMatchObject({ class: "check_first", excludedBy: null });
+    expect(rated.unresolved).toContain("FILM_RATING_ADVISORY");
+    expect(caveatNotes(rated)).toContainEqual(expect.objectContaining({
+      code: "FILM_RATING_ADVISORY", text: "check that the film’s rating suits the youngest person going",
+    }));
+    expect(one(screening("PG-13"), { ...query, youngestAge: 13 }).unresolved).not.toContain("FILM_RATING_ADVISORY");
+    expect(one(screening("PG"), query).unresolved).not.toContain("FILM_RATING_ADVISORY");
+  });
+
+  it("enforces MPA restricted admission without assuming an accompanying guardian", () => {
+    const child = ctx("2026-10-03 15:30", 300, { company: "family", youngestAge: 16, categories: ["cinema"] });
+    const restricted = one(screening("R"), child);
+    expect(restricted).toMatchObject({ class: "check_first", excludedBy: null });
+    expect(restricted.unresolved).toContain("FILM_GUARDIAN_REQUIRED");
+    expect(caveatNotes(restricted)).toContainEqual(expect.objectContaining({
+      code: "FILM_GUARDIAN_REQUIRED", text: "R-rated: anyone under 17 needs an accompanying parent or adult guardian",
+    }));
+    expect(one(screening("R"), { ...child, eventsOnly: true }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("R"), { ...child, company: "alone" }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("R"), { ...child, youngestAge: 17 }).unresolved).not.toContain("FILM_GUARDIAN_REQUIRED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: 17 }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: undefined }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: 18 }).excludedBy).toBeNull();
+  });
+
+  it("does not act on conflicted rating guidance", () => {
+    const c = screening("PG-13");
+    c.facts.content_rating!.conflict = true;
+    expect(one(c, ctx("2026-10-03 15:30", 300, { company: "family", youngestAge: 4 })).unresolved)
+      .not.toContain("FILM_RATING_ADVISORY");
+  });
+});
+
 describe("longer drives for sourced activities", () => {
   const far = { lat: ORIGIN.lat + 0.225, lon: ORIGIN.lon };
   const drive = ctx("2026-10-03 13:00", 180, { mode: "drive" });

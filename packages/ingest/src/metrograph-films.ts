@@ -8,6 +8,7 @@ type Film = {
   path: string;
   runtime: number;
   detail: string;
+  contentRating?: "G" | "PG" | "PG-13" | "R" | "NC-17" | "NR";
   family?: true;
   extraEvidence?: string;
   screenings: Screening[];
@@ -31,7 +32,7 @@ const FILMS: Film[] = [
   {
     key: "beauty-beast", title: "Film: Beauty and the Beast (35mm)",
     path: "9999005149-beauty-and-the-beast", runtime: 84,
-    detail: "1991 Disney animation (G).", family: true,
+    detail: "1991 Disney animation (G).", family: true, contentRating: "G",
     extraEvidence: "Disney lists this version as G-rated family animation: https://movies.disney.com/beauty-and-the-beast",
     screenings: [{ day: 24, hour: 11, minute: 0 }],
   },
@@ -83,6 +84,7 @@ export function metrographFilms(now: Date, area?: string): EventInput[] {
       kinds: ["film"], admission: "ticket" as const, lateEntry: false as const,
       price: { min: 20, max: null, currency: "USD" as const },
       ...(film.family && { forKids: true as const }),
+      ...(film.contentRating && { contentRating: film.contentRating }),
       typicalMinutes: film.runtime + 20,
       url: `https://metrograph.com/film/${film.path}/`,
       tip: `${lang} ${film.runtime} min film; allow time for previews. $20 general admission; check final fees and seats.`,

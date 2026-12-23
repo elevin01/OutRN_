@@ -41,6 +41,8 @@ export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
  *  - subtype            : { value: string }  the kind within a broad category ("casino", "miniature_golf", "zoo")
  *  - cuisine            : { values: string[] }  what a place serves, as OSM cuisine slugs ("italian", "pizza")
  *  - age_limit          : { minAge: number }  minimum admission age; 0 = no age limit; absent = unknown
+ *  - content_rating     : { system: "MPA", rating: "G"|"PG"|"PG-13"|"R"|"NC-17"|"NR" }
+ *                         a film advisory, never an admission age
  *  - event_kind         : { interests: Interest[] }  what an event is (1–4 interests), as its source classifies it
  *  - destination        : { kind: DestinationKind, note?: string }  a place worth going out of the way for (a
  *                         preserve, gardens, a beach, a lookout, an estate) and, in a line, why
@@ -82,6 +84,7 @@ export const ATTRIBUTES = [
   "subtype",
   "cuisine",
   "age_limit",
+  "content_rating",
   "event_kind",
   "destination",
   "outing_tip",

@@ -77,6 +77,9 @@ function selectionPasses(refresh: boolean): Pass[] {
 const likes = (e: Evaluation) => (e.scores.taste ?? 0.5) > 0.5;
 const loved = (e: Evaluation) => (e.scores.taste ?? 0) >= TASTE.loved;
 const goodFit = (e: Evaluation) => e.dayPart !== "off" && (e.scores.taste ?? 0.5) >= 0.5;
+/** A preference or variety rule must not promote something the party should check for age fit. */
+const filmRatingDoubt = (e: Evaluation) => e.unresolved.includes("FILM_RATING_ADVISORY");
+const partyFitDoubt = (e: Evaluation) => hasAgeDoubt(e) || filmRatingDoubt(e);
 // Seeing a venue slightly lowers its other sessions' merit. It does not mean
 // the user has seen a different performance at the same address.
 const viewed = (e: Evaluation, ctx: RequestContext) => ctx.seenIds?.includes(e.candidate.id) === true;
@@ -174,7 +177,7 @@ function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext, broad:
   });
   const eligibleLove = (e: Evaluation) => {
     // Nor one the party may not be let into (a 16+ arcade, children's ages unknown): a love does not lift that.
-    if (!loved(e) || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx)) return false;
+    if (!loved(e) || viewed(e, ctx) || !goodFit(e) || partyFitDoubt(e) || kidsOnly(e, ctx)) return false;
     if (e.candidate.category === "market" && e.unresolved.includes("HOURS_UNKNOWN")) {
       // A named weekly market isn't an everyday store. Don't pin it on another day.
       const days = e.candidate.name.toLowerCase().match(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g);
@@ -261,7 +264,7 @@ function keepActivityOnFirstPage(ordered: Evaluation[], ctx: RequestContext): vo
   const alreadyChecking = page.some((p) => p.class === "check_first");
   const social = ctx.company === "friends" || ctx.company === "date" || ctx.company === "family";
   const index = ordered.findIndex((e, i) => {
-    if (i < FIRST_PAGE || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || (ctx.mood && !likes(e))) return false;
+    if (i < FIRST_PAGE || viewed(e, ctx) || !goodFit(e) || partyFitDoubt(e) || (ctx.mood && !likes(e))) return false;
     if (e.class === "check_first" && alreadyChecking) return false;
     const c = e.candidate;
     const site = (c.facts.website?.value as { value?: unknown })?.value;
@@ -330,7 +333,7 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
   const snack = (e: Evaluation) => category(e) === "dessert" || category(e) === "cafe";
   const replace = (slot: number, fits: (e: Evaluation) => boolean) => {
     if (slot < 0 || likes(ordered[slot]!)) return;
-    const i = ordered.findIndex((e, i) => i >= FIRST_PAGE && !viewed(e, ctx) && !hasAgeDoubt(e) &&
+    const i = ordered.findIndex((e, i) => i >= FIRST_PAGE && !viewed(e, ctx) && !partyFitDoubt(e) &&
       goodFit(e) && specific(e) && e.timing && e.timing.travel.minutes <= 25 && fits(e));
     if (i < 0) return;
     const [pick] = ordered.splice(i, 1);
@@ -392,7 +395,7 @@ function roundOutPage(ordered: Evaluation[], ctx: RequestContext): void {
 function featuredShow(e: Evaluation, ctx: RequestContext): boolean {
   const c = e.candidate;
   if (c.kind !== "occurrence" || !c.occurrence || !e.timing || !e.reasons.includes("EVENT_STARTS_SOON") ||
-      !goodFit(e) || viewed(e, ctx) || hasAgeDoubt(e) || kidsOnly(e, ctx)) return false;
+      !goodFit(e) || viewed(e, ctx) || partyFitDoubt(e) || kidsOnly(e, ctx)) return false;
   // A bar is nightlife, but a lecture in that bar is still a lecture.
   const interests = candidateInterests({ ...c, category: "event_site", facts: c.facts.event_kind ? { event_kind: c.facts.event_kind } : {} });
   if (!(interests.live_music || interests.theatre || interests.comedy || interests.festivals || interests.nightlife ||
@@ -466,7 +469,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
     for (const show of eligible) {
       if (!featuredShow(show, ctx) || (ctx.mood && !likes(show))) continue;
       const host = hostIndex(show);
-      if (host < 0 || hasAgeDoubt(ordered[host]!) || (ordered[host] !== show && !available(ordered[host]!))) continue;
+      if (host < 0 || partyFitDoubt(ordered[host]!) || (ordered[host] !== show && !available(ordered[host]!))) continue;
       // Prefer a dated listing to an unconfirmed generic venue. Keep the
       // existing limit of one Check first card when promoting a show.
       const unverified = page().findIndex((p) => p.class === "check_first" && p.candidate.kind === "venue" &&
@@ -484,7 +487,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
     const checkable = !page().some((p, j) => i !== j && p.class !== "ready");
     const next = ordered.slice(FIRST_PAGE).find((e) => {
       const kind = hand(e);
-      if (!kind || kinds.has(kind) || (ctx.mood && !likes(e)) || !goodFit(e) || hasAgeDoubt(e) || viewed(e, ctx) || !e.timing ||
+      if (!kind || kinds.has(kind) || (ctx.mood && !likes(e)) || !goodFit(e) || partyFitDoubt(e) || viewed(e, ctx) || !e.timing ||
           e.timing.usefulMinutes < e.timing.visit.typicalMinutes || e.timing.travel.minutes > 25) return false;
       if (e.class === "ready") return true;
       const url = (e.candidate.facts.website?.value as { value?: string })?.value;
@@ -504,7 +507,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
       const kind = recreationKind(e.candidate);
       return kind && !first.some(p => recreationKind(p.candidate) === kind) &&
         e.class === "check_first" && e.unresolved.length === 1 && e.unresolved[0] === "ADMISSION_UNKNOWN" &&
-        !viewed(e, ctx) && !hasAgeDoubt(e) && goodFit(e) && e.timing && e.timing.travel.minutes <= 25 &&
+        !viewed(e, ctx) && !partyFitDoubt(e) && goodFit(e) && e.timing && e.timing.travel.minutes <= 25 &&
         e.timing.usefulMinutes >= e.timing.visit.typicalMinutes + 15 && fullRecreation(e.candidate, e.timing, e.reasons) &&
         e.candidate.facts.phone && !e.candidate.facts.phone.conflict;
     });
@@ -526,7 +529,7 @@ function featureOutings(ordered: Evaluation[], eligible: Evaluation[], ctx: Requ
     e.timing.usefulMinutes <= e.timing.visit.typicalMinutes;
   if (!likes(lead) && (available(lead) || lead.class !== "ready" || tight(lead))) {
     const options = page().filter((e) => e.class === "ready" && !viewed(e, ctx) && goodFit(e) &&
-      !hasAgeDoubt(e) && (!ctx.mood || likes(e)) && (hand(e) || featuredShow(e, ctx)));
+      !partyFitDoubt(e) && (!ctx.mood || likes(e)) && (hand(e) || featuredShow(e, ctx)));
     const best = options[0];
     const pick = best && tight(best) ? options.find((e) => e.timing &&
       e.timing.usefulMinutes >= e.timing.visit.typicalMinutes + 15) ?? best : best;
@@ -667,6 +670,9 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
     // variety, no class pass, no demotion of the rest puts it before what they can surely do.
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;
+    // A film advisory is not an entry restriction, so retain it for explicit searches and paging.
+    // Let age-suitable choices fill their normal class first even when the rated film matches taste.
+    if (pass.cls !== "any" && filmRatingDoubt(e)) return false;
     // A sparse page still shouldn't send a family to a timed event that will likely turn them away.
     // Keep the estimate available for checking on later pages and when inspecting a saved event.
     // Once a record of its name is listed (the host it is held in), the warning is what the party

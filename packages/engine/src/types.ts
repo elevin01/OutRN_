@@ -166,6 +166,10 @@ export type ReasonCode =
   | "HOURS_CONFIRMED"
   | "AGE_LIMIT_LIKELY"
   | "AGE_LIMIT_UNCERTAIN"
+  /** A film advisory recommends an older audience than the youngest person going. */
+  | "FILM_RATING_ADVISORY"
+  /** An R-rated screening requires a parent or adult guardian for children under 17. */
+  | "FILM_GUARDIAN_REQUIRED"
   | "WAIT_MAY_NOT_FIT"
   /** A bar that serves food, with children in the party: no age limit is known, but it's a bar first. */
   | "KIDS_UNCERTAIN"

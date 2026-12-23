@@ -328,7 +328,7 @@ export function standing(e: Evaluation): ResultClass {
  * with an age in the request (feasibility), and such a place ranks after every other option: nothing
  * that moves the rest (a dark lawn's demotion, a taste, an appeal) lifts it onto a family's first page.
  */
-const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN", "BAR_AGE_UNCONFIRMED"]);
+const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN", "BAR_AGE_UNCONFIRMED", "FILM_GUARDIAN_REQUIRED"]);
 export function ageDoubtIn(unresolved: readonly string[]): boolean {
   return unresolved.some((c) => AGE_DOUBTS.has(c));
 }
@@ -336,12 +336,15 @@ export function hasAgeDoubt(e: Evaluation): boolean {
   return ageDoubtIn(e.unresolved);
 }
 
-/** Ordering within the eligible set: standing, then merit; an age doubt for the party last. */
+/** Ordering within the eligible set: standing, then merit; a film advisory sinks without becoming
+ * an admission doubt, while a doubt the party can get in stays last. */
 export function compareEvaluations(a: Evaluation, b: Evaluation): number {
   const rank = (e: Evaluation) => {
     const s = standing(e);
     const r = s === "ready" ? 0 : s === "check_first" ? 1 : 2;
-    return r <= 1 && hasAgeDoubt(e) ? 1.5 : r;
+    if (r <= 1 && hasAgeDoubt(e)) return 1.5;
+    if (r <= 1 && e.unresolved.includes("FILM_RATING_ADVISORY")) return 1.25;
+    return r;
   };
   if (rank(a) !== rank(b)) return rank(a) - rank(b);
   const wa = merit(a);

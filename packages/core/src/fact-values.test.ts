@@ -93,6 +93,7 @@ describe("fact value schemas", () => {
       ["queue", { value: "short" }],
       ["age_limit", { minAge: 0 }],
       ["age_limit", { minAge: 21 }],
+      ["content_rating", { system: "MPA", rating: "PG-13" }],
       ["event_kind", { interests: ["live_music"] }],
       ["event_kind", { interests: ["festivals", "outdoors", "food", "markets"] }],
     ];
@@ -121,6 +122,8 @@ describe("fact value schemas", () => {
     expect(validateFactValue("age_limit", { value: "all_ages", minAge: 21 })).not.toBeNull(); // the old, contradiction-prone shape
     expect(validateFactValue("age_limit", { minAge: -1 })).not.toBeNull();
     expect(validateFactValue("age_limit", {})).not.toBeNull();
+    expect(validateFactValue("content_rating", { system: "MPA", rating: "TV-14" })).not.toBeNull();
+    expect(validateFactValue("content_rating", { system: "MPA", rating: "PG-13", minAge: 13 })).not.toBeNull();
   });
 
   it("restroom and kid facilities: what a record states, never a contradiction", () => {

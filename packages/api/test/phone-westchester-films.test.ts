@@ -91,3 +91,31 @@ it("reserves room for a personal movie pick among diverse feasible outings witho
     expect(items.some(i => i.status === "ready")).toBe(true);
   }
 });
+
+it("puts age-fitting ideas ahead of a PG-13 taste match for a young child without calling it an admission limit", () => {
+  const at = new Date("2026-12-23T16:30:00-05:00");
+  const request = {
+    areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, windowMinutes: 360,
+    travelMode: "drive", company: "family", budget: { kind: "max", maxCents: 5000, currency: "USD" },
+    mood: "culture", taste: [{ interest: "film", weight: 1 }],
+  };
+  const young = RecommendationResponse.parse(search({ ...request, youngestAge: 4 }, at, [], policies, false)).items;
+  expect(young.map(i => i.name)).toEqual([
+    "Bronxville Public Library", "Film: The Angry Birds Movie 3", "Gather Paper & Clay",
+  ]);
+
+  // An explicit movie search keeps the advisory film available, after the age-fitting PG option.
+  const films = pages(at, { ...request, youngestAge: 4 });
+  const movie = films.find(i => i.name.includes("Avengers: Doomsday"));
+  expect(films[0]?.name).toContain("The Angry Birds Movie 3");
+  expect(movie).toMatchObject({ status: "check_first", ageLimit: null });
+  expect(movie?.caveats).toContainEqual(expect.objectContaining({
+    code: "FILM_RATING_ADVISORY",
+    text: "check that the film’s rating suits the youngest person going",
+  }));
+
+  const teen = pages(at, { ...request, youngestAge: 13 });
+  const teenMovie = teen.find(i => i.name.includes("Avengers: Doomsday"));
+  expect(teenMovie).toBeDefined();
+  expect(teenMovie?.caveats.map(c => c.code)).not.toContain("FILM_RATING_ADVISORY");
+});

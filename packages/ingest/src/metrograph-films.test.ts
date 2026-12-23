@@ -28,4 +28,6 @@ it("lists each checked showtime once, only in the LES, with an estimated runtime
     { start: "2026-12-30T16:00:00.000Z", runtime: 106 },
   ]);
   expect(films.some(f => filmTitleKey(f.title) === "beauty and the beast" && f.forKids)).toBe(true);
+  expect(films.find(f => filmTitleKey(f.title) === "beauty and the beast")?.contentRating).toBe("G");
+  expect(eventInputSchema.safeParse({ ...films[0], kinds: ["art"], contentRating: "PG" }).success).toBe(false);
 });

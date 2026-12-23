@@ -25,14 +25,14 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
     // Reserve an additional 20 minutes for pre-show content; this is planning time, not a posted end.
     for (const date of ["2026-12-22", "2026-12-23"]) {
       screening("bronxville-avengers", date, 17 * 60 + 45, null, {
-        place, title: "Film: Avengers: Doomsday", admission: "ticket",
+        place, title: "Film: Avengers: Doomsday", admission: "ticket", contentRating: "PG-13",
         url: superhero, typicalMinutes: 185,
         tip: "PG-13, listed runtime 165 min. Allow extra time for previews. Check seats, price and arrival instructions.",
         evidence: "The Bronxville film page lists 5:45 pm on Dec 22 and 23, with PG-13 and PT2H45M. No show-specific price or exact finish confirmed.",
       });
     }
     screening("bronxville-dune", "2026-12-22", 18 * 60 + 15, null, {
-      place, title: "Film: Dune: Part Three", admission: "ticket",
+      place, title: "Film: Dune: Part Three", admission: "ticket", contentRating: "PG-13",
       url: "https://www.thepicturehouse.org/bronxville/movie/dune-part-three/",
       typicalMinutes: 170,
       tip: "PG-13, listed runtime 150 min. Allow extra time for previews. Check today's seats, price and start on the cinema site.",
@@ -46,7 +46,7 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
     const place = { name: "Showcase Cinema de Lux Ridge Hill", lat: 40.9667975, lon: -73.8571328 };
     for (const at of [15 * 60 + 40, 18 * 60 + 15]) {
       screening("ridge-hill-angry-birds", "2026-12-23", at, null, {
-        place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true,
+        place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true, contentRating: "PG",
         url: "https://www.showcasecinemas.com/theatre-info/x0l42-showcase-cinema-de-lux-ridge-hill/",
         typicalMinutes: 118,
         tip: "PG, 98 min film. Guides list this start; confirm showtime, price and seats. Allow time for previews.",

@@ -223,6 +223,10 @@ export const FACT_VALUE_SCHEMAS = {
     .refine((c) => new Set(c.values).size === c.values.length, "cuisines are listed once each"),
   // One number, so it cannot contradict itself: 0 = no age limit, 16 = 16+, 21 = 21+.
   age_limit: z.object({ minAge: z.number().int().min(0).max(25) }).strict(),
+  content_rating: z.object({
+    system: z.literal("MPA"),
+    rating: z.enum(["G", "PG", "PG-13", "R", "NC-17", "NR"]),
+  }).strict(),
   event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4), selfPaced: z.literal(true).optional() }).strict(),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
   entry_rules: z.object({
