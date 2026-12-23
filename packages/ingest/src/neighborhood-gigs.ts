@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–20, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–22, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -185,13 +185,21 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
-    // Dec 21 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    // Dec 22 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
+    const place = { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 };
+    const calendar = "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials";
     gig("ron-blacks-trivia", "2026-12-22", 20 * 60, 21 * 60 + 30, {
-      place: { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 },
+      place,
       title: "Play team trivia with Paddy Tubz", kinds: ["games", "nightlife"],
-      url: "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials",
+      url: calendar,
       tip: "Go for the creative team name prize. Call 914-358-5811 to check fees, age rules and space.",
       evidence: "Dec 22 trivia runs 8–9:30 pm. The venue lists a creative team name prize, no entry price or age policy. https://ronblacks.com/",
+    });
+    gig("ron-blacks-open-mic", "2026-12-23", 20 * 60 + 30, 24 * 60, {
+      place, url: calendar,
+      title: "Hear the house band at Ron Blacks’ Wednesday open mic",
+      tip: "Listen to the house band and musicians jam. Call 914-358-5811 for cover, age rules and space; ask how sign-up works.",
+      evidence: "Dec 22 check. Ron Blacks lists its Wednesday open mic with the house band on Dec 23 from 8:30 pm to midnight. The page does not state a cover, age policy or performer availability. https://ronblacks.com/",
     });
   }
 
