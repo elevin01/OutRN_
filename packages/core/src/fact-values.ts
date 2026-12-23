@@ -76,6 +76,25 @@ const reducedAdmission = z.object({
 }).strict();
 export type ReducedAdmission = z.infer<typeof reducedAdmission>;
 
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => {
+  const [year, month, day] = s.split("-").map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}, "must be a calendar date");
+
+/** A published lower bound for one party type in one dated local-time window. It can rule a plan
+ * out, but never supplies a quote or implies that the slot is available. */
+const partyMinimum = z.object({
+  company: z.literal("date"),
+  amount: z.number().positive().max(10000).multipleOf(0.01),
+  date: calendarDate,
+  startMin: z.number().int().min(0).max(1439),
+  endMin: z.number().int().min(1).max(1440),
+  minutes: z.number().int().positive().max(1440),
+}).strict().refine((p) => p.endMin > p.startMin && p.endMin - p.startMin >= p.minutes,
+  "party minimum window must fit the visit");
+export type PartyMinimum = z.infer<typeof partyMinimum>;
+
 export const youthRate = z.object({
   under: z.number().int().positive().max(120),
   amount: z.number().positive().max(10000).multipleOf(0.01),
@@ -92,6 +111,7 @@ const price = z
     paid: z.boolean().optional(),
     /** Lower bound for one visitor only. Neither a quote nor a group rate. */
     soloMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
+    partyMinimum: partyMinimum.optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
     youthRate: youthRate.optional(),
@@ -138,6 +158,9 @@ const price = z
   .refine((p) => !p.soloMinimum || (p.unknown && !p.free && !p.lane && !p.gameRates && !p.roomHour &&
     p.basis === "per_person" && p.currency === "USD" && p.min === undefined && p.max === undefined),
     "a solo minimum requires an otherwise unknown price")
+  .refine((p) => !p.partyMinimum || (p.unknown && p.currency === "USD" && p.basis === "per_person" &&
+    Object.keys(p).every(k => ["partyMinimum", "soloMinimum", "unknown", "currency", "basis"].includes(k))),
+    "a party minimum requires an otherwise unknown price")
   .refine((p) => !p.forTwo || (p.basis === "per_person" && !p.free && !p.unknown && p.currency === "USD" &&
     p.min !== undefined && p.max !== undefined && p.min <= p.forTwo.standard && p.forTwo.standard <= p.forTwo.peak &&
     (p.forTwo.groupPeakMinimum === undefined || (p.min <= p.forTwo.groupPeakMinimum &&

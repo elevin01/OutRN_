@@ -102,6 +102,9 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     // Even the senior and league rates cost $26 for a solo hour before shoes. The cheaper
     // Saturday special requires at least two, and sources disagree on the split.
     soloMinimum: 26,
+    // Dec 23 only: every feasible Wednesday-night start uses the published $59 regular lane rate.
+    // Split the required lane, but do not require optional shoe rental or extend a dated floor.
+    partyMinimum: { company: "date", amount: 29.50, date: "2026-12-23", startMin: 21 * 60 + 30, endMin: 24 * 60, minutes: 60 },
     friends: "Four sharing an hour with shoes pay $21.25–22.50 each at regular cash rates. Call 914-969-5592 for lanes and specials.",
     date: "Regular cash rate for two is $69.50–74.50 with shoes for an hour. Ask 914-969-5592 about specials and card rates.",
     solo: "Cash lanes $54–59/hr, $26 for seniors or Homefield league members. Shoes $7.75 extra. Call 914-969-5592 to check.",

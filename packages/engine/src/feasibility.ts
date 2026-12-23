@@ -1,7 +1,7 @@
 import type { BookingRates } from "@outrn/core";
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type RoomHourPeak } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type PartyMinimum, type ReducedAdmission, type Restroom, type RoomHourPeak } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { destinationOf, isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -710,7 +710,7 @@ function soloYouthPrice(c: Candidate, ctx: RequestContext, t: TimingBase) {
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; partyMinimum?: PartyMinimum; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
@@ -733,11 +733,18 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const group = p.value as { forTwo?: BookingRates; min?: number };
   const floor = group.forTwo?.groupPeakMinimum;
   const schedule = rates ?? (floor !== undefined ? group.forTwo : undefined);
-  if (!schedule && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
+  if (!schedule && !(v.lane && players) && !v.reducedAdmission && !v.gameRates && !v.partyMinimum) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
   const lastClock = localClock(last, c.timezone);
+  const partyFloor = v.partyMinimum;
+  if (partyFloor && ctx.company === partyFloor.company && t.minUsefulMinutes === partyFloor.minutes &&
+      firstClock.date === partyFloor.date && lastClock.date === partyFloor.date &&
+      firstClock.minutes >= partyFloor.startMin && lastClock.minutes + partyFloor.minutes <= partyFloor.endMin &&
+      (!p.validUntil || t.latestFinish <= p.validUntil) && typeof ctx.budget === "number" && ctx.budget < partyFloor.amount) {
+    return { ...p, value: { currency: "USD", basis: "per_person", min: partyFloor.amount, max: partyFloor.amount } };
+  }
   if (v.gameRates) {
     // After midnight the posted weekday may refer to the prior business day.
     if (firstClock.date !== lastClock.date || firstClock.hour < 6 || (p.validUntil && last >= p.validUntil)) return;

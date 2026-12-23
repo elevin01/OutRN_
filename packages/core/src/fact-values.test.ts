@@ -153,4 +153,21 @@ describe("fact value schemas", () => {
       { basis: "per_group" }, { roomHour: 26 }, { soloMinimum: 26.001 },
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
   });
+
+  it("accepts only a dated two-person floor on an otherwise unknown price", () => {
+    const partyMinimum = {
+      company: "date", amount: 29.50, date: "2026-12-23", startMin: 21 * 60 + 30, endMin: 24 * 60, minutes: 60,
+    };
+    const price = { currency: "USD", basis: "per_person", unknown: true, soloMinimum: 26, partyMinimum };
+    expect(validateFactValue("price", price)).toBeNull();
+    for (const change of [
+      { partyMinimum: { ...partyMinimum, amount: 0 } },
+      { partyMinimum: { ...partyMinimum, amount: 29.501 } },
+      { partyMinimum: { ...partyMinimum, company: "friends" } },
+      { partyMinimum: { ...partyMinimum, date: "2026-12-32" } },
+      { partyMinimum: { ...partyMinimum, startMin: 1440 } },
+      { partyMinimum: { ...partyMinimum, endMin: 1320 } },
+      { min: 29.50 }, { free: true }, { basis: "per_group" },
+    ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
+  });
 });
