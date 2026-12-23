@@ -6,11 +6,11 @@ import { metrographFilms } from "./metrograph-films.js";
 it("lists each checked showtime once, only in the LES, with an estimated runtime and no confirmed finish", () => {
   const now = new Date("2026-12-22T19:00:00Z");
   const films = metrographFilms(now, "les");
-  expect(films).toHaveLength(9);
+  expect(films).toHaveLength(12);
   expect(films).toEqual(metrographFilms(now));
-  expect(new Set(films.map(f => f.id)).size).toBe(9);
+  expect(new Set(films.map(f => f.id)).size).toBe(12);
   expect(metrographFilms(now, "yonkers")).toEqual([]);
-  expect(metrographFilms(new Date("2026-12-30T16:00:00Z"), "les")).toEqual([]);
+  expect(metrographFilms(new Date("2026-12-30T23:50:00Z"), "les")).toEqual([]);
   for (const film of films) {
     expect(() => eventInputSchema.parse(film)).not.toThrow();
     expect(film).toMatchObject({
@@ -29,5 +29,13 @@ it("lists each checked showtime once, only in the LES, with an estimated runtime
   ]);
   expect(films.some(f => filmTitleKey(f.title) === "beauty and the beast" && f.forKids)).toBe(true);
   expect(films.find(f => filmTitleKey(f.title) === "beauty and the beast")?.contentRating).toBe("G");
+  expect(films.filter(f => filmTitleKey(f.title) === "carol").map(f => ({
+    start: f.start, runtime: f.typicalMinutes, rating: f.contentRating, status: f.status,
+  }))).toEqual([
+    { start: "2026-12-27T00:15:00.000Z", runtime: 138, rating: "R", status: "sold_out" },
+    { start: "2026-12-28T17:45:00.000Z", runtime: 138, rating: "R" },
+    { start: "2026-12-30T23:50:00.000Z", runtime: 138, rating: "R" },
+  ]);
+  expect(films.find(f => f.status === "sold_out")?.evidence).toContain("sold out");
   expect(eventInputSchema.safeParse({ ...films[0], kinds: ["art"], contentRating: "PG" }).success).toBe(false);
 });

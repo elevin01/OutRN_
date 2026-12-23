@@ -1,7 +1,7 @@
 import { fromLocal } from "@outrn/core";
 import type { EventInput } from "./events.js";
 
-type Screening = { day: number; hour: number; minute: number; detail?: string };
+type Screening = { day: number; hour: number; minute: number; detail?: string; soldOut?: true };
 type Film = {
   key: string;
   title: string;
@@ -10,13 +10,15 @@ type Film = {
   detail: string;
   contentRating?: "G" | "PG" | "PG-13" | "R" | "NC-17" | "NR";
   family?: true;
+  checked?: string;
   extraEvidence?: string;
   screenings: Screening[];
 };
 
 /**
- * Checked Dec 22, 2026 against each film's own Metrograph page and its
- * clickable, dated showtimes. No seat inventory was verified. The theater's
+ * Checked Dec 22–23, 2026 against each film's own Metrograph page and its
+ * dated showtimes. Explicit sold-out listings are retained as tombstones;
+ * clickable times do not verify seat inventory. The theater's
  * published general admission is $20; special event prices may differ:
  * https://metrograph.com/tickets/
  * The published runtime is useful for planning but does not establish when
@@ -61,6 +63,18 @@ const FILMS: Film[] = [
     ],
   },
   {
+    key: "carol-dcp", title: "Film: Carol (DCP)",
+    path: "9999000605-carol-dcp", runtime: 118,
+    detail: "Holiday romance in DCP (R).", contentRating: "R",
+    checked: "Dec 23",
+    extraEvidence: "AFI lists Carol as R-rated: https://catalog.afi.com/Catalog/MovieDetails/70438",
+    screenings: [
+      { day: 26, hour: 19, minute: 15, soldOut: true }, // Venue marks this time Sold Out.
+      { day: 28, hour: 12, minute: 45 },
+      { day: 30, hour: 18, minute: 50 },
+    ],
+  },
+  {
     key: "the-train", title: "Film: The Train (35mm)",
     path: "9999005155-the-train", runtime: 133,
     detail: "1964 WWII thriller.",
@@ -73,7 +87,7 @@ const METROGRAPH = { name: "The Metrograph", lat: 40.7150975, lon: -73.991025 };
 
 export function metrographFilms(now: Date, area?: string): EventInput[] {
   if (area !== undefined && area !== "les") return [];
-  return FILMS.flatMap(film => film.screenings.flatMap(({ day, hour, minute, detail }) => {
+  return FILMS.flatMap(film => film.screenings.flatMap(({ day, hour, minute, detail, soldOut }) => {
     const date = `2026-12-${day}`;
     const start = fromLocal(date, hour * 60 + minute, "America/New_York");
     if (start <= now) return [];
@@ -81,6 +95,7 @@ export function metrographFilms(now: Date, area?: string): EventInput[] {
     return [{
       id: `show:metrograph-${film.key}:${date}:${hour * 60 + minute}`,
       place: METROGRAPH, title: film.title, start: start.toISOString(), end: null,
+      ...(soldOut && { status: "sold_out" as const }),
       kinds: ["film"], admission: "ticket" as const, lateEntry: false as const,
       price: { min: 20, max: null, currency: "USD" as const },
       ...(film.family && { forKids: true as const }),
@@ -88,7 +103,7 @@ export function metrographFilms(now: Date, area?: string): EventInput[] {
       typicalMinutes: film.runtime + 20,
       url: `https://metrograph.com/film/${film.path}/`,
       tip: `${lang} ${film.runtime} min film; allow time for previews. $20 general admission; check final fees and seats.`,
-      evidence: `Dec 22 check: film page lists this dated start and ${film.runtime} min runtime, not a finish time. Planning allows 20 extra minutes for arrival and previews. General admission $20: https://metrograph.com/tickets/.${film.extraEvidence ? " " + film.extraEvidence : ""}`,
+      evidence: `${film.checked ?? "Dec 22"} check: film page lists this dated start${soldOut ? " as sold out" : ""} and ${film.runtime} min runtime, not a finish time. Planning allows 20 extra minutes for arrival and previews. General admission $20: https://metrograph.com/tickets/.${film.extraEvidence ? " " + film.extraEvidence : ""}`,
     }];
   }));
 }

@@ -11,9 +11,9 @@ const metrograph = {
   categories: ["cinema"], budget: { kind: "max", maxCents: 3000, currency: "USD" },
 };
 
-function movies(at: string, overrides: Record<string, unknown> = {}) {
+function movies(at: string, overrides: Record<string, unknown> = {}, feeds: unknown[] = []) {
   return RecommendationResponse.parse(search({ ...metrograph, ...overrides },
-    new Date(at + ":00-05:00"), [], policies, false)).items.filter(i => i.placeName === "The Metrograph");
+    new Date(at + ":00-05:00"), feeds, policies, false)).items.filter(i => i.placeName === "The Metrograph");
 }
 
 it("puts a dated screening in a movie search without claiming seats, final cost or exact finish", () => {
@@ -63,4 +63,43 @@ it("keeps one specific movie within the first three mixed culture suggestions wh
   const items = movies("2026-12-22T20:00", { categories: undefined });
   expect(items).toHaveLength(1);
   expect(items[0]!.name).toBe("Film: The Day She Returns");
+});
+
+it("never recommends Carol's explicitly sold-out Dec 26 screening", () => {
+  const at = "2026-12-26T18:00";
+  expect(movies(at, { youngestAge: 23, windowMinutes: 240 })).toHaveLength(0);
+  expect(movies(at, { company: "family", youngestAge: 16, windowMinutes: 240 })).toHaveLength(0);
+  const stale = {
+    source: "calendars", time: Date.parse(at + ":00-05:00"),
+    events: [{
+      id: "other-carol", title: "Carol (DCP)", start: "2026-12-27T00:15:00.000Z", status: "scheduled",
+      place: { name: "The Metrograph", lat: 40.7150975, lon: -73.991025 },
+      url: "https://metrograph.com/film/9999000605-carol-dcp/", kinds: ["film"],
+    }],
+  };
+  expect(movies(at, { youngestAge: 23, windowMinutes: 240 }, [stale])).toHaveLength(0);
+});
+
+it("keeps Carol's later verified screenings dated and R-rated", () => {
+  const pick = movies("2026-12-28T12:00", { youngestAge: 23 })[0]!;
+  expect(pick).toMatchObject({
+    name: "Film: Carol (DCP)", ageLimit: null, status: "check_first",
+    event: { startsAt: "2026-12-28T17:45:00.000Z", endsAt: null, lateEntry: false },
+    price: { minCents: 2000, maxCents: null },
+  });
+  expect(pick.copy.sentence).toContain("Holiday romance");
+  expect(pick.copy.sentence).toContain("118 min film");
+  expect(JSON.stringify(pick)).not.toMatch(/seats? available|tickets? available|exact finish/i);
+  expect(movies("2026-12-30T18:00", { windowMinutes: 240 })[0]).toMatchObject({
+    name: "Film: Carol (DCP)", status: "check_first",
+    event: { startsAt: "2026-12-30T23:50:00.000Z", endsAt: null, lateEntry: false },
+  });
+});
+
+it("keeps Carol's R-rating admission check for a family with a 16-year-old", () => {
+  const pick = movies("2026-12-28T12:00", {
+    company: "family", youngestAge: 16, windowMinutes: 240,
+  })[0]!;
+  expect(pick.name).toBe("Film: Carol (DCP)");
+  expect(pick.caveats).toContainEqual(expect.objectContaining({ code: "FILM_GUARDIAN_REQUIRED" }));
 });
