@@ -34,4 +34,14 @@ export function addEastVillageShows(show: Show) {
       evidence: "Berlin lists ticket price, age and show time with no published finish. Dates at https://berlin.nyc/calendar/",
     });
   }
+
+  // East Village bookstore, 197 E 3rd St, OpenStreetMap node 7296799858.
+  show("book-club-greg-maryland", "2026-12-27", 20 * 60, 22 * 60, {
+    place: { name: "Book Club Bar", lat: 40.72293, lon: -73.98329 },
+    title: "Hear Greg Maryland play an acoustic set at Book Club Bar",
+    kinds: ["live_music"], atBar: true, admission: "walk_in", lateEntry: false,
+    price: { free: true }, url: "https://www.bookclubbar.com/events/6973020261227",
+    tip: "Head to the back of the East Village shop at 197 E 3rd St. Free, no ticket. Arrive early for a seat.",
+    evidence: "Checked Dec 23. Book Club Bar lists a free, non-ticketed acoustic show from 8 to 10 pm in the East Village shop. No event-specific age policy, seats or late entry confirmed.",
+  });
 }

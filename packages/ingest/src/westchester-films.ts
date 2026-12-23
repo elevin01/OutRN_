@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "kinds" | "lateEntry">;
 
-/** Screenings on dated calendar or showtime-guide listings, checked Dec 22. Never infer recurring
+/** Screenings on dated calendar or showtime-guide listings. Never infer recurring
  * showtimes, ticket stock, or a screening finish from a film's running time. */
 export function westchesterFilms(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -53,6 +53,15 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
         evidence: "Dec 22 review: BigScreen and Tribute list 3:40 and 6:15 pm on Dec 23 at Ridge Hill. Showcase lists 98 min, PG, release Dec 23: https://www.showcasecinemas.com/movies/1000004507-the-angry-birds-movie-3/. No live inventory or exact end. https://www.bigscreen.com/Marquee.php?showdate=2026-12-23&theater=27362 https://www.tributemovies.com/cinema/New-York/Yonkers/Showcase-Cinema-de-Lux-Ridge-Hill/9648/",
       });
     }
+
+    // One Larkin Center, same entrance as the Yonkers Riverfront Library guide.
+    screening("riverfront-best-man-holiday", "2026-12-27", 14 * 60, 16 * 60 + 30, {
+      place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
+      title: "Film: The Best Man Holiday", contentRating: "R",
+      url: "https://www.ypl.org/event/movies-your-library-best-man-holiday-122449",
+      tip: "R-rated holiday comedy in the first-floor auditorium. Call 914-375-7940 to check cost, seating and entry rules.",
+      evidence: "Checked Dec 23. YPL lists the R-rated film in Riverfront Auditorium, Dec 27 from 2 to 4:30 pm. No price or entry terms posted.",
+    });
   }
   return events;
 }

@@ -27,12 +27,13 @@ export const SHORT_GUIDE: GuideVenue[] = [
     sources: [
       "https://www.ypl.org/node/39149", "https://www.ypl.org/policies/privacy-policy",
       "https://www.ypl.org/policies/policy-use-childrens-departments", "https://mapcarta.com/W557410442",
-      "https://www.ypl.org/locations", "https://www.ypl.org/branch/riverfront-library",
+      "https://www.ypl.org/locations", "https://www.ypl.org/branch/riverfront-library", "https://www.ypl.org/",
     ],
     // Dec 18. On-site reading only. No borrowing, reserved room or gallery access required.
     // Branch listings differ on Thursday and Saturday mornings. Retain only the shared hours.
+    // The Dec 23 all-branches notice supersedes the older Christmas Eve 5 pm closure.
     hours: "Mo-Th 09:00-20:00; Fr 10:00-17:00; Sa 09:00-17:00, Sa 09:00-10:00 unknown; Su 12:00-17:00; " +
-      "2026 Dec 24 09:00-17:00; 2026 Dec 25 off; 2026 Dec 31 09:00-17:00, Th 09:00-10:00 unknown; 2027 Jan 01 off",
+      "2026 Dec 24 09:00-12:00; 2026 Dec 25 off; 2026 Dec 31 09:00-17:00, Th 09:00-10:00 unknown; 2027 Jan 01 off",
     through: "2026-12-31", admission: "walk_in", price: { free: true }, suggestedMinimum: 30, typical: 40,
     solo: "Look out toward the Palisades at One Larkin Center. Read a first chapter and write your own last line. No card needed.",
     family: "With kids, visit the second-floor Children’s Room together. Pick a picture book and guess the story from the cover.",

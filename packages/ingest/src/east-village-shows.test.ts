@@ -32,3 +32,15 @@ it("retires Berlin gigs at show time without guessing an end, and comedy at its 
   expect(shows(new Date("2026-12-30T23:30:00Z"))).toMatchObject([{ place: { name: "Club Cumming" } }]);
   expect(shows(new Date("2026-12-31T01:30:00Z"))).toEqual([]);
 });
+
+it("keeps the East Village bookstore concert on its published night and venue", () => {
+  const concert = (at: Date, area: string) => guideEvents(at, area)
+    .filter((event) => event.id.startsWith("show:book-club-greg-maryland:"));
+  expect(concert(now, "les")).toMatchObject([{
+    place: { name: "Book Club Bar", lat: 40.72293, lon: -73.98329 },
+    kinds: ["live_music"], admission: "walk_in", price: { free: true }, lateEntry: false,
+    atBar: true, start: "2026-12-28T01:00:00.000Z", end: "2026-12-28T03:00:00.000Z",
+  }]);
+  expect(concert(now, "white_plains")).toEqual([]);
+  expect(concert(new Date("2026-12-28T03:00:00Z"), "les")).toEqual([]);
+});
