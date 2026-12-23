@@ -79,7 +79,7 @@ const EventInput = z
     forAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
-    /** A film's US content advisory. This is not an admission restriction. */
+    /** A film's US MPA rating, separate from venue-specific admission rules. */
     contentRating: z.enum(["G", "PG", "PG-13", "R", "NC-17", "NR"]).optional(),
     /** Held in a bar, pub or brewery. Its site is only a name and a point, so nothing else says so:
      * with no age stated, it is probably 21+ for a party with a minor (an estimate, never an exclusion). */

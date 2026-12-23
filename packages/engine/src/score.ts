@@ -328,7 +328,7 @@ export function standing(e: Evaluation): ResultClass {
  * with an age in the request (feasibility), and such a place ranks after every other option: nothing
  * that moves the rest (a dark lawn's demotion, a taste, an appeal) lifts it onto a family's first page.
  */
-const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN", "BAR_AGE_UNCONFIRMED"]);
+const AGE_DOUBTS: ReadonlySet<string> = new Set(["AGE_LIMIT_LIKELY", "AGE_LIMIT_UNCERTAIN", "KIDS_UNCERTAIN", "BAR_AGE_UNCONFIRMED", "FILM_GUARDIAN_REQUIRED"]);
 export function ageDoubtIn(unresolved: readonly string[]): boolean {
   return unresolved.some((c) => AGE_DOUBTS.has(c));
 }

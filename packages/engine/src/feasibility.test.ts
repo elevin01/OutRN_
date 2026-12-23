@@ -924,6 +924,57 @@ describe("selection: diversity and fewer than three", () => {
     expect(s.fewerThanThree).toBe(false);
   });
 
+  it("keeps one nearby outdoor micro-stop on a broad first page without merging the places", () => {
+    const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
+    const micro = (id: string, category: Category, metres: number) => {
+      const c = venue({ id, name: id, category, point: north(metres), price: { free: true, currency: "USD" } });
+      c.facts.outing_tip = {
+        ...c.facts.name!, evidenceClass: "estimate",
+        value: { text: `Explore ${id}.`, suggestedMinimum: 15, typical: 25 },
+      };
+      if (category === "gallery") c.facts.indoor_outdoor = {
+        ...c.facts.name!, value: { value: "outdoor" },
+      };
+      return c;
+    };
+    const nearby = [micro("river park", "park", 0), micro("esplanade", "park", 200), micro("mural", "gallery", 350)];
+    const broad = ctx("2026-12-20 10:00", 120, { company: "family", youngestAge: 8, budget: "free" });
+
+    const clustered = recommend(nearby, broad, POLICIES);
+    expect(clustered.items.map((e) => e.candidate.id)).toEqual(["river park"]);
+    expect(clustered.fewerThanThree).toBe(true);
+    // The records and their individual rules remain available when someone asks for them directly.
+    expect(recommend(nearby, { ...broad, categories: ["park", "gallery"] }, POLICIES).items).toHaveLength(3);
+
+    const spread = [nearby[0]!, micro("far esplanade", "park", 401), micro("far mural", "gallery", 802)];
+    expect(recommend(spread, broad, POLICIES).items).toHaveLength(3);
+
+    const deck = [nearby[0]!, venue({ id: "cafe", category: "cafe", point: north(500) }),
+      venue({ id: "books", category: "bookshop", point: north(700) }), nearby[1]!];
+    const first = recommend(deck, { ...broad, budget: undefined }, POLICIES);
+    expect(first.items.filter((e) => nearby.includes(e.candidate))).toHaveLength(1);
+    expect(first.hasMore).toBe(true);
+    expect(recommend(deck, { ...broad, budget: undefined }, POLICIES, { offset: 3 }).items[0]?.candidate.id)
+      .toBe("esplanade");
+
+    const evaluated = evaluateAll(deck, { ...broad, budget: undefined }, POLICIES);
+    for (const e of evaluated) {
+      if (e.candidate.id === "river park") e.scores = { ...e.scores, taste: 0.84, appeal: 1, fit: 1, novelty: 1 };
+      if (e.candidate.id === "cafe") e.scores = { ...e.scores, taste: 0.83, appeal: 0.9, fit: 0.9, novelty: 0.9 };
+      if (e.candidate.id === "books") e.scores = { ...e.scores, taste: 0.82, appeal: 0.8, fit: 0.8, novelty: 0.8 };
+      if (e.candidate.id === "esplanade") {
+        e.scores = { ...e.scores, taste: 0.85, appeal: 0, fit: 0, novelty: 0 };
+        e.tasteLead = "art";
+      }
+    }
+    expect(orderForDisplay(evaluated, { ...broad, budget: undefined }).map((e) => e.candidate.id))
+      .toEqual(["esplanade", "cafe", "books", "river park"]);
+    // Narrowed results retain the normal favorite promotion, not the same-walk substitution.
+    expect(orderForDisplay(evaluated, {
+      ...broad, budget: undefined, categories: ["park", "cafe", "bookshop"],
+    }).map((e) => e.candidate.id)).toEqual(["river park", "cafe", "esplanade", "books"]);
+  });
+
   it("one place under two records shows once, whichever category each gives it; the same name farther off is another place", () => {
     const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
     const cands = [
@@ -4030,6 +4081,22 @@ describe("film content guidance is separate from admission", () => {
     }));
     expect(one(screening("PG-13"), { ...query, youngestAge: 13 }).unresolved).not.toContain("FILM_RATING_ADVISORY");
     expect(one(screening("PG"), query).unresolved).not.toContain("FILM_RATING_ADVISORY");
+  });
+
+  it("enforces MPA restricted admission without assuming an accompanying guardian", () => {
+    const child = ctx("2026-10-03 15:30", 300, { company: "family", youngestAge: 16, categories: ["cinema"] });
+    const restricted = one(screening("R"), child);
+    expect(restricted).toMatchObject({ class: "check_first", excludedBy: null });
+    expect(restricted.unresolved).toContain("FILM_GUARDIAN_REQUIRED");
+    expect(caveatNotes(restricted)).toContainEqual(expect.objectContaining({
+      code: "FILM_GUARDIAN_REQUIRED", text: "R-rated: anyone under 17 needs an accompanying parent or adult guardian",
+    }));
+    expect(one(screening("R"), { ...child, eventsOnly: true }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("R"), { ...child, company: "alone" }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("R"), { ...child, youngestAge: 17 }).unresolved).not.toContain("FILM_GUARDIAN_REQUIRED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: 17 }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: undefined }).excludedBy).toBe("AGE_RESTRICTED");
+    expect(one(screening("NC-17"), { ...child, youngestAge: 18 }).excludedBy).toBeNull();
   });
 
   it("does not act on conflicted rating guidance", () => {

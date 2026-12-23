@@ -282,14 +282,20 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (entry?.requiresGroup && ctx.company === "alone") return out("GROUP_REQUIRED");
   const limit = ageLimitOf(c);
   const youngest = partyYoungest(ctx);
-  // A content rating advises the family; it is not an admission rule. Keep the screening available
-  // as Check first, but let selection put it behind age-suitable ideas for this party.
+  // MPA's PG-13 is advisory; R and NC-17 also carry admission restrictions.
+  // A youngest age cannot establish an accompanying parent or adult guardian.
   const ratingFact = c.facts.content_rating;
-  const rating = ratingFact?.evidenceClass === "published" && !ratingFact.conflict
-    ? (ratingFact.value as { system?: unknown; rating?: unknown }).rating : undefined;
-  const advisoryAge = rating === "PG-13" ? 13 : rating === "R" ? 17 : rating === "NC-17" ? 18 : undefined;
-  if (advisoryAge !== undefined && youngest !== undefined &&
-      (youngest === "minor" || youngest < advisoryAge)) unresolved.push("FILM_RATING_ADVISORY");
+  const rating = ratingFact?.evidenceClass === "published" && !ratingFact.conflict &&
+      (ratingFact.value as { system?: unknown }).system === "MPA"
+    ? (ratingFact.value as { rating?: unknown }).rating : undefined;
+  if (youngest !== undefined) {
+    if (rating === "NC-17" && (youngest === "minor" || youngest < 18)) return out("AGE_RESTRICTED");
+    if (rating === "R" && (youngest === "minor" || youngest < 17)) {
+      if (ctx.company === "alone") return out("AGE_RESTRICTED");
+      unresolved.push("FILM_GUARDIAN_REQUIRED");
+    }
+    if (rating === "PG-13" && (youngest === "minor" || youngest < 13)) unresolved.push("FILM_RATING_ADVISORY");
+  }
   // A younger child can still qualify by height. Never turn this into a hard minimum age.
   const alternative = (entry as { ageOrHeight?: AgeOrHeight } | undefined)?.ageOrHeight;
   if (alternative && (youngest === "minor" || (youngest !== undefined && youngest < alternative.years))) {

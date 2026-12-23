@@ -43,6 +43,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   BAR_AGE_UNCONFIRMED: "check the venue’s age policy before going",
   KIDS_UNCERTAIN: "a bar: check children are welcome",
   FILM_RATING_ADVISORY: "check that the film’s rating suits the youngest person going",
+  FILM_GUARDIAN_REQUIRED: "R-rated: anyone under 17 needs an accompanying parent or adult guardian",
   PROGRAMME_UNLISTED: "check what's on",
   RAIN_LIKELY: "rain likely",
   DIET_FROM_NAME: "only its name says it serves this diet: check with them",
