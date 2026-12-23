@@ -64,7 +64,7 @@ const FILMS: Film[] = [
   {
     key: "carol-dcp", title: "Film: Carol (DCP)",
     path: "9999000605-carol-dcp", runtime: 118,
-    detail: "1950s romance in DCP (R).", contentRating: "R",
+    detail: "Holiday romance in DCP (R).", contentRating: "R",
     checked: "Dec 23",
     extraEvidence: "AFI lists Carol as R-rated: https://catalog.afi.com/Catalog/MovieDetails/70438",
     screenings: [

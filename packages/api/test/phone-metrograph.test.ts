@@ -72,7 +72,7 @@ it("offers a specific verified romance for a Dec 26 LES date instead of an empty
     event: { startsAt: "2026-12-27T00:15:00.000Z", endsAt: null },
     price: { minCents: 2000, maxCents: null }, ageLimit: null,
   }]);
-  expect(picks[0]!.copy.sentence).toContain("1950s romance");
+  expect(picks[0]!.copy.sentence).toContain("Holiday romance");
   expect(picks[0]!.copy.sentence).toContain("118 min film");
   expect(JSON.stringify(picks)).not.toMatch(/seats? available|tickets? available|exact finish/i);
 });
@@ -83,7 +83,7 @@ it("keeps Carol's later verified screenings dated and R-rated", () => {
     name: "Film: Carol (DCP)", ageLimit: null, status: "check_first",
     event: { startsAt: "2026-12-28T17:45:00.000Z", endsAt: null },
   });
-  expect(pick.copy.sentence).toContain("1950s romance");
+  expect(pick.copy.sentence).toContain("Holiday romance");
   expect(pick.copy.sentence).toContain("118 min film");
 });
 
