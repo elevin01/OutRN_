@@ -182,7 +182,7 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     }
   });
 
-  it("uses PLAY's own Dec 22 hours without extending the mall schedule to Dec 23", async () => {
+  it("uses PLAY's Dec 22–23 and public Sunday hours with the mall's Christmas closure", async () => {
     const { rows } = await db.query<{ id: string }>(`
       select el.venue_id as id from entity_links el join source_entities se on se.id = el.source_entity_id
        where se.source_id = 'local_guide' and se.external_id = 'play_at_the_westchester' and el.superseded_by is null`);
@@ -194,7 +194,11 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     expect((await detail("2026-12-19", "09")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
     expect((await detail("2026-12-19", "10")).hoursNow.state).toBe("open");
     expect((await detail("2026-12-22", "20")).hoursNow.state).toBe("open");
-    expect((await detail("2026-12-23", "20")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
+    expect((await detail("2026-12-23", "20")).hoursNow.state).toBe("open");
+    expect((await detail("2026-12-24", "13")).hoursNow).toMatchObject({ state: "unknown", opensAt: null });
+    expect((await detail("2026-12-25", "13")).hoursNow.state).toBe("closed");
+    expect((await detail("2026-12-27", "11")).hoursNow.state).toBe("closed");
+    expect((await detail("2026-12-27", "12")).hoursNow.state).toBe("open");
   });
 
   it("adds the free market walk and Dia stop to their existing LES map records", async () => {

@@ -188,13 +188,14 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     // Dec 22 check. 181 Mamaroneck Ave, map link at https://untappd.com/v/ron-blacks/27130
     const place = { name: "Ron Blacks Beer Hall", lat: 41.0284004, lon: -73.7647018 };
     const calendar = "https://ronblacks.com/white-plains-downtown-white-plains-ron-blacks-happy-hours-specials";
-    gig("ron-blacks-trivia", "2026-12-22", 20 * 60, 21 * 60 + 30, {
-      place,
-      title: "Play team trivia with Paddy Tubz", kinds: ["games", "nightlife"],
-      url: calendar,
-      tip: "Go for the creative team name prize. Call 914-358-5811 to check fees, age rules and space.",
-      evidence: "Dec 22 trivia runs 8–9:30 pm. The venue lists a creative team name prize, no entry price or age policy. https://ronblacks.com/",
-    });
+    for (const day of [22, 29]) {
+      gig("ron-blacks-trivia", `2026-12-${day}`, 20 * 60, 21 * 60 + 30, {
+        place, title: "Play team trivia with Paddy Tubz", kinds: ["games", "nightlife"], lateEntry: false,
+        url: calendar,
+        tip: "Go for the creative team name prize. Call 914-358-5811 to check fees, age rules and space.",
+        evidence: `Ron Blacks lists Dec ${day} trivia from 8 to 9:30 pm with a creative team name prize. No entry price or age policy posted.`,
+      });
+    }
     gig("ron-blacks-open-mic", "2026-12-23", 20 * 60 + 30, 24 * 60, {
       place, url: calendar,
       title: "Hear the house band at Ron Blacks’ Wednesday open mic",
