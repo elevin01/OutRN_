@@ -86,19 +86,16 @@ export const GUIDE: GuideVenue[] = [
     pin: "Bowlero directions destination, 47 Tarrytown Rd",
     url: "https://www.bowlero.com/location/bowlero-white-plains",
     sources: ["https://www.bowlero.com/location/bowlero-white-plains/pricing"],
-    // Special hours checked Dec 18. Stop before the New Year's Eve packages.
+    // Dec 23 recheck: the location's dated hours still apply. Stop before the New Year's Eve packages.
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00; " +
       "2026 Dec 21-24 11:00-24:00; 2026 Dec 25 14:00-24:00; 2026 Dec 26 11:00-01:00, 2026 Dec 27-30 11:00-24:00",
     through: "2026-12-30", admission: "reservation_available",
-    // $10.99, $12.99 or $15.99 plus $6.99 shoes. Walk-in rates only, not unlimited specials.
-    price: { unknown: true, gameRates: [
-      { cents: 1998, change: { hour: 18, cents: 1798 } },
-      { cents: 1798 }, { cents: 1798 }, { cents: 1798 }, { cents: 1798 },
-      { cents: 1798, change: { hour: 18, cents: 2298 } },
-      { cents: 1998, change: { hour: 16, cents: 2298 } },
-    ] },
-    solo: "Try for three spares in a row. One walk-in game with shoes. Call 914-948-2677 to check the wait and rate.",
-    tip: "Play one walk-in game with shoes. Best last frame wins. Call 914-948-2677 to check the wait and rate.",
+    // Dec 23 recheck: one walk-in game is listed at $15.99 at all times, plus $6.99 rental shoes.
+    // The location says rates can vary by date and arrival time. Confirm the rate and lane wait.
+    price: { unknown: true, gameRates: Array.from({ length: 7 }, () => ({ cents: 2298 })) },
+    solo: "Try for three spares in one game. Listed $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
+    family: "Let the kids choose a team name. Listed $22.98 each with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
+    tip: "Play one walk-in game. Best last frame wins. $22.98 listed with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
   },
   {
     key: "hudson_river_museum",
