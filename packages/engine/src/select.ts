@@ -164,7 +164,7 @@ function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
  * Preserve the original labels, caveats and the order of the rest of the deck.
  * On refresh, a favorite the person already saw can wait for its score.
  */
-function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void {
+function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext, broad: boolean): void {
   if (ordered.length <= FIRST_PAGE) return;
   const page = ordered.slice(0, FIRST_PAGE);
   // Protect the leader and the first example of each interest, not three copies of it.
@@ -187,7 +187,7 @@ function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void 
   const clusterPromoted = new Set<Evaluation>();
   const clusterDisplaced: Evaluation[] = [];
   // Resolve same-walk favorites first so a later normal promotion cannot reserve their slot.
-  for (const e of rest) {
+  for (const e of broad ? rest : []) {
     if (!eligibleLove(e) || shown.has(e.tasteLead) || !shortOutdoorStop(e)) continue;
     // A favorite on the same short walk replaces that walk's generic card; it must not consume
     // a different slot and turn one cluster back into two apparent outing choices.
@@ -212,7 +212,7 @@ function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void 
     if (promoted.length >= open.length) break;
     if (clusterPromoted.has(e) || !eligibleLove(e) || shown.has(e.tasteLead)) continue;
     // A second loved card from the same short walk cannot use another page slot.
-    if (shortOutdoorStop(e) && page.some((p) => shortOutdoorStop(p) &&
+    if (broad && shortOutdoorStop(e) && page.some((p) => shortOutdoorStop(p) &&
       haversineMetres(p.candidate.point, e.candidate.point) <= SHORT_OUTDOOR_CLUSTER_M)) continue;
     shown.add(e.tasteLead);
     promoted.push(e);
@@ -742,7 +742,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     }
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
-  keepLovedOnFirstPage(ordered, ctx);
+  keepLovedOnFirstPage(ordered, ctx, broad);
   if (broad) {
     keepActivityOnFirstPage(ordered, ctx);
     featureCafeBreak(ordered, ctx);

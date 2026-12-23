@@ -969,6 +969,10 @@ describe("selection: diversity and fewer than three", () => {
     }
     expect(orderForDisplay(evaluated, { ...broad, budget: undefined }).map((e) => e.candidate.id))
       .toEqual(["esplanade", "cafe", "books", "river park"]);
+    // Narrowed results retain the normal favorite promotion, not the same-walk substitution.
+    expect(orderForDisplay(evaluated, {
+      ...broad, budget: undefined, categories: ["park", "cafe", "bookshop"],
+    }).map((e) => e.candidate.id)).toEqual(["river park", "cafe", "esplanade", "books"]);
   });
 
   it("one place under two records shows once, whichever category each gives it; the same name farther off is another place", () => {
