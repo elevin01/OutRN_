@@ -406,6 +406,15 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "Dec 29 and 30, 10 am–3 pm. Single days offered online or at the door. https://www.westchestertabletennis.com/",
       });
     }
+    show("wttc-nye", "2026-12-31", 20 * 60, null, {
+      place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+      title: "Spend New Year’s Eve over food, music and games at Westchester TTC",
+      kinds: ["games", "food"], minAge: 0, lateEntry: false,
+      price: { min: 20, max: null, currency: "USD" },
+      url: "https://www.westchestertabletennis.com/events.asp?id=216",
+      tip: "Starts 8pm. Shah’s Halal food listed; call 914-741-0738 about registration, space, what $20 includes and end time.",
+      evidence: "Dec 23 check. The club lists Dec 31 at 8 pm, $20/person, food, music, games, BYOB and everyone welcome. End, capacity and inclusions unstated.",
+    });
     const childrensMuseum = { name: "Westchester Children's Museum", lat: 40.964538, lon: -73.6771867 }; // North Bathhouse on Playland Boardwalk
     show("wcm-solstice", "2026-12-21", 570, 1050, {
       place: childrensMuseum, title: "Make paper lanterns for the winter solstice in Rye",

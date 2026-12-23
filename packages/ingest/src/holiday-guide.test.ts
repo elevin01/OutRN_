@@ -32,6 +32,22 @@ it("prices single clinic days separately from drop-in play and requires time for
   }
 });
 
+it("keeps the all-ages Westchester table tennis party at its published start without inventing access or an end", () => {
+  const parties = guideEvents(now, "white_plains").filter(e => e.id.startsWith("show:wttc-nye:"));
+  expect(parties).toMatchObject([{
+    start: "2027-01-01T01:00:00.000Z", end: null, minAge: 0, lateEntry: false,
+    kinds: ["games", "food"], price: { min: 20, max: null },
+    url: "https://www.westchestertabletennis.com/events.asp?id=216",
+  }]);
+  const party = parties[0]!;
+  expect(party.admission).toBeUndefined();
+  expect(party.selfPaced).toBeUndefined();
+  expect(party.tip).toContain("registration, space");
+  expect(party.tip).toContain("what $20 includes and end time");
+  expect(guideEvents(new Date("2027-01-01T01:00:00.000Z"), "white_plains")
+    .some(e => e.id.startsWith("show:wttc-nye:"))).toBe(false);
+});
+
 it("separates a DJ night from a concert, retaining age limits and unverified ticket totals", () => {
   const shows = guideEvents(now, "les").filter(e => /^show:(persian-after-dark|mert-firat):/.test(e.id));
   expect(shows).toMatchObject([
