@@ -271,14 +271,22 @@ describe("time-limited venue guide", () => {
 });
 
 describe("restaurant details near Bronxville", () => {
-  it("separates late bar service from food at Loreley", () => {
+  it("uses Loreley's all-ages restaurant hours instead of its private lounge rule", () => {
     const v = GUIDE.find((row) => row.key === "loreley_beer_garden")!;
-    const at = fromLocal("2026-12-19", 60, zone);
-    const facts = guideFacts(v, v.key, "test", at);
+    const lateFriday = fromLocal("2026-12-19", 60, zone);
+    const sundayDinner = fromLocal("2026-12-20", 22 * 60 + 30, zone);
+    const facts = guideFacts(v, v.key, "test", lateFriday);
     const open = (key: string) =>
-      evaluateHours(facts.find((f) => f.attribute === key)!.value as { osm: string }, at, zone, v).openNow;
+      evaluateHours(facts.find((f) => f.attribute === key)!.value as { osm: string }, lateFriday, zone, v).openNow;
     expect(open("opening_hours")).toBe(true);
     expect(open("kitchen_hours")).toBe(false);
+    expect(evaluateHours({ osm: v.kitchenHours! }, sundayDinner, zone, v).openNow).toBe(true);
+    expect(v.minAge).toBe(0);
+    expect(v.tip).not.toMatch(/21\+|photo ID|lounge/i);
+    expect(v.sources).toEqual(expect.arrayContaining([
+      "https://www.loreleynyc.com/heated-winter-wonderland",
+      "https://www.loreleynyc.com/where-to-find-shareable-bites-lower-east-side",
+    ]));
   });
 
   it("rules out dinner at the three closed venues at 11:25 pm Friday and stops Whitebird at the kitchen cutoff", () => {
