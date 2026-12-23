@@ -30,11 +30,12 @@ it("lists each checked showtime once, only in the LES, with an estimated runtime
   expect(films.some(f => filmTitleKey(f.title) === "beauty and the beast" && f.forKids)).toBe(true);
   expect(films.find(f => filmTitleKey(f.title) === "beauty and the beast")?.contentRating).toBe("G");
   expect(films.filter(f => filmTitleKey(f.title) === "carol").map(f => ({
-    start: f.start, runtime: f.typicalMinutes, rating: f.contentRating,
+    start: f.start, runtime: f.typicalMinutes, rating: f.contentRating, status: f.status,
   }))).toEqual([
-    { start: "2026-12-27T00:15:00.000Z", runtime: 138, rating: "R" },
+    { start: "2026-12-27T00:15:00.000Z", runtime: 138, rating: "R", status: "sold_out" },
     { start: "2026-12-28T17:45:00.000Z", runtime: 138, rating: "R" },
     { start: "2026-12-30T23:50:00.000Z", runtime: 138, rating: "R" },
   ]);
+  expect(films.find(f => f.status === "sold_out")?.evidence).toContain("sold out");
   expect(eventInputSchema.safeParse({ ...films[0], kinds: ["art"], contentRating: "PG" }).success).toBe(false);
 });
