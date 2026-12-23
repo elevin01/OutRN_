@@ -224,7 +224,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     kitchenHours: "Mo-Th 12:00-23:00; Fr-Sa 12:00-24:00; Su 12:00-23:00; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "reservation_available",
     minAge: 0,
-    tip: "Walk through the heated Winter Wonderland, then try the $16 giant pretzel. Call about holiday seating.",
+    tip: "Walk through the heated Winter Wonderland, then try the $16 giant pretzel. Call about seating.",
   },
   {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
