@@ -39,6 +39,23 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Ages 2+. Autism-friendly show at Ossie Davis Theater. First come, arrive early. Call 914-813-3716 to check cost.",
       evidence: "Checked Dec 21. NRPL lists the music, dance and comedy performance Dec 30 from 11 to 11:45 am. No price stated.",
     });
+
+    // The library's pin for 530 Colonial Ave: https://www.pelhamlibrary.org/locations/pelham-library/
+    const pelhamLibrary = { name: "Town of Pelham Public Library", lat: 40.9023929, lon: -73.814167 };
+    show("pelham-winter-animals", "2026-12-30", 15 * 60, 16 * 60, {
+      place: pelhamLibrary, title: "Meet Animal Embassy’s animals and learn how they spend winter",
+      kinds: ["books"], lateEntry: false,
+      url: "https://www.pelhamlibrary.org/programs/preparing-for-winter-with-animal-embassy/",
+      tip: "Find out which animals hibernate or store food. Call 914-738-1234 to check cost, registration and space.",
+      evidence: "Checked Dec 23. Pelham Public Library lists Preparing for Winter with Animal Embassy Dec 30, 3–4 pm. No price, capacity, age limit or late-entry policy stated.",
+    });
+    show("pelham-noon-years-eve", "2026-12-31", 11 * 60, 12 * 60 + 30, {
+      place: pelhamLibrary, title: "Color and count down to noon at Pelham Library’s New Year’s Eve party",
+      kinds: ["festivals", "art"], forKids: true, lateEntry: false,
+      url: "https://www.pelhamlibrary.org/programs/noon-years-eve-2/",
+      tip: "Color a page, then count down at noon with hats and noisemakers. Call 914-738-1234 to check cost and entry.",
+      evidence: "Checked Dec 23. The library lists a family program Dec 31, 11 am–12:30 pm, with a noon countdown. No price, capacity or admission terms stated. https://www.pelhamlibrary.org/programs/2026-12-31/",
+    });
   }
 
   if (area === undefined || area === "yonkers") {
