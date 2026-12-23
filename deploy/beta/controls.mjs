@@ -1,8 +1,8 @@
 import {matchKey} from '../../packages/core/src/index.ts';
 
-// Independent beta deployment. Enabled in migrations 0025, 0027 and 0031.
+// Independent beta deployment. Enabled in migrations 0014, 0025, 0027 and 0031.
 // The beta has no database connection. Apply operator stops to cached rows too.
-const reviewed = new Set(['calendars','nyc_parks','local_guide']);
+const reviewed = new Set(['wikimedia','calendars','nyc_parks','local_guide']);
 const list = value => (value || '').split(',').map(x=>x.trim()).filter(Boolean);
 export function allowed(source, id) {
   const blocked=list(process.env.OUTRN_DISABLED_SOURCES);
