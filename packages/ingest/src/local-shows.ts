@@ -54,6 +54,34 @@ export function localShows(now: Date, area?: string): EventInput[] {
     // Dec 21 check. 1500 Central Park Ave, Yonkers (Bronxville capture, OSM node 6670887082).
     // YPL lists an adult audience without specifying a minimum age or entry terms.
     const will = { name: "Grinton I. Will Library", lat: 40.9513524, lon: -73.8445525 };
+    // Dec 23 check. Each school-break session has its own YPL calendar entry.
+    const willKids = {
+      place: will, forKids: true, childProgram: { supervisionUnder: 9 }, lateEntry: false,
+      evidence: "YPL lists a kids’ program from 2:30 to 3:30 pm. No registration. No price stated. " +
+        "Under 9s need a caregiver aged 13+ per https://www.ypl.org/policies/policy-use-childrens-departments",
+    } as const;
+    const storytime = "Children’s Storytime Rug";
+    const visit = (room: string) =>
+      `${room}. No registration. Under 9s need a caregiver aged 13+. Call 914-771-9616 to check cost and space.`;
+    for (const [day, id] of [
+      ["2026-12-26", "122297"], ["2026-12-29", "122298"], ["2027-01-02", "122299"],
+    ] as const) {
+      show("will-puzzles", day, 870, 930, {
+        ...willKids, title: "Team up on puzzles or pick a board game with the kids", kinds: ["games"],
+        url: "https://www.ypl.org/event/vacation-puzzle-palooza-board-games-puzzles-will-" + id,
+        tip: visit(storytime),
+      });
+    }
+    show("will-lego", "2026-12-30", 870, 930, {
+      ...willKids, title: "Build with the library’s LEGO bricks and put your creation on display", kinds: ["games"],
+      url: "https://www.ypl.org/event/vacation-lego-club-will-122301",
+      tip: visit(storytime),
+    });
+    show("will-crafts", "2026-12-31", 870, 930, {
+      ...willKids, title: "Make New Year’s Eve crafts with the kids", kinds: ["art"],
+      url: "https://www.ypl.org/event/new-years-eve-crafternoon-will-122302",
+      tip: visit("Children’s Room"),
+    });
     show("will-guitar", "2026-12-21", 18 * 60, 19 * 60 + 30, {
       place: will, title: "Bring your guitar to an adult jam at Will Library",
       kinds: ["live_music"], forAdults: true, lateEntry: false,
