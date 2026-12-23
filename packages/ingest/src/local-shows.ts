@@ -61,6 +61,13 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Your own guitar is required. Trade techniques in Will Auditorium. Call 914-771-9616 to check cost and entry.",
       evidence: "Yonkers Public Library lists Strings Attached Guitar Group for adults from 6 to 7:30 pm. Bring your own instrument.",
     });
+    show("will-timeless-trivia", "2026-12-30", 14 * 60 + 15, 16 * 60 + 30, {
+      place: will, title: "Join Timeless Trivia’s adult team tournament at Will Library",
+      kinds: ["games"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/timeless-trivia-122323",
+      tip: "Lower lobby: arrive 2:15 for the 2:30 start. Teams max four; bring one or join there. Call 914-771-9616 for cost/space.",
+      evidence: "Dec 23 check. YPL lists adults/55+, arrivals at 2:15 for a 2:30 tournament, teams up to four and no registration required.",
+    });
     show("will-ukulele", "2027-01-11", 12 * 60 + 45, 14 * 60 + 45, {
       place: will, title: "Bring your ukulele to an adult jam at Will Library",
       kinds: ["live_music"], forAdults: true, lateEntry: false,

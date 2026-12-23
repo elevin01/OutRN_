@@ -112,6 +112,23 @@ describe("dated local programs", () => {
     }]);
   });
 
+  it("lists the one dated Will Library adult trivia tournament without inventing a cost or recurrence", () => {
+    const trivia = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:will-timeless-trivia:"));
+    expect(trivia).toMatchObject([{
+      place: { name: "Grinton I. Will Library" },
+      start: "2026-12-30T19:15:00.000Z", end: "2026-12-30T21:30:00.000Z",
+      kinds: ["games"], forAdults: true, lateEntry: false,
+      url: "https://www.ypl.org/event/timeless-trivia-122323",
+    }]);
+    expect(trivia[0]!.tip).toContain("Teams max four");
+    expect(trivia[0]).not.toHaveProperty("admission");
+    expect(trivia[0]).not.toHaveProperty("price");
+    expect(trivia[0]).not.toHaveProperty("minAge");
+    expect(trivia[0]).not.toHaveProperty("selfPaced");
+    expect(localShows(new Date("2026-12-30T21:30:00.000Z"), "yonkers")
+      .some((e) => e.id.startsWith("show:will-timeless-trivia:"))).toBe(false);
+  });
+
   it("keeps the planetarium singalong on published weekends and flags the family audience", () => {
     const sky = localShows(now, "yonkers").filter((e) => e.id.startsWith("show:little-skywatchers:"));
     expect(sky.find((e) => e.start === "2026-12-20T16:30:00.000Z")).toMatchObject({
