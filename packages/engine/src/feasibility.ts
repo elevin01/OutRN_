@@ -143,8 +143,14 @@ function matchesCategory(c: Candidate, wanted: Category[]): boolean {
   const title = c.occurrence?.title ?? c.name;
   if (/\b(?:watch|screening|spectator|vs\.?|exhibition|performance)\b/i.test(title)) return false;
   if (tags.includes("sports") && /\b(?:skate|skating session|open gym|clinic|class|lessons?|pickup|drop-in)\b/i.test(title)) return true;
-  return (tags.includes("games") || tags.includes("art")) &&
-    /\b(?:workshop|make|mix paint|decorate|class|board game night|open studio|paint your own)\b/i.test(title);
+  if ((tags.includes("games") || tags.includes("art")) &&
+    /\b(?:workshop|make|mix paint|decorate|class|board game night|open studio|paint your own)\b/i.test(title)) return true;
+  // Games can describe a spectator event or an incidental part of a party.
+  // Require a named game and evidence that the attendee can take part.
+  return tags.includes("games") &&
+    !/\b(?:watching|audience|spectat(?:e|ing|ors)|screenings|versus|exhibitions|performances|film|movie|documentary|lectures?)\b/i.test(title) &&
+    /\b(?:play|join|pick|solve|build|team up)\b/i.test(title) &&
+    /\b(?:trivia|bingo|puzzles?|lego|chess|tabletop|mah[- ]?jongg?|board[- ]games?)\b/i.test(title);
 }
 
 export function deadlineOf(ctx: RequestContext): Date {

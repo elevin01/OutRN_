@@ -9,7 +9,7 @@ function will(day: string, { time = "14:00", minutes = 120, company = "family", 
   const now = new Date(`${day}T${time}:00-05:00`);
   const result = search({
     areaId: "yonkers", origin: { lat: 40.951, lon: -73.842 }, travelMode: "walk",
-    company, youngestAge, eventsOnly: true, windowMinutes: minutes,
+    company, youngestAge, eventsOnly: true, windowMinutes: minutes, categories: ["bowling", "arcade", "activity"],
     backBy: new Date(+now + minutes * 60_000).toISOString(),
     budget: free ? { kind: "free" } : { kind: "max", maxCents: 1500, currency: "USD" },
     taste: [{ interest: "games", weight: 1 }],
@@ -23,7 +23,7 @@ it.each([
   ["2026-12-30", "LEGO", "122301"],
   ["2026-12-31", "crafts", "122302"],
   ["2027-01-02", "puzzles", "122299"],
-])("offers the dated %s kids’ session without assuming free entry", (day, activity, id) => {
+])("offers the dated %s kids’ session under Games & play without assuming free entry", (day, activity, id) => {
   const cards = will(day);
   expect(cards).toHaveLength(1);
   const item = cards[0]!;

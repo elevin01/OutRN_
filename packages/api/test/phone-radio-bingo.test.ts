@@ -12,6 +12,7 @@ function bingo(slot: string, windowMinutes = 180, youngestAge = 24) {
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 },
     travelMode: "walk", eventsOnly: true, company: "friends", youngestAge, windowMinutes,
     budget: { kind: "free" }, taste: [{ interest: "games", weight: 1 }],
+    categories: ["bowling", "arcade", "activity"],
   });
   const items = [...page.items];
   while (page.page.nextCursor) {
@@ -23,7 +24,7 @@ function bingo(slot: string, windowMinutes = 180, youngestAge = 24) {
   return game;
 }
 
-it("shows Christmas Eve Radio Bingo as free to play, with entry and the holiday schedule to check", () => {
+it("shows Christmas Eve Radio Bingo under Games & play with entry and holiday hours to check", () => {
   const game = bingo("24T19:15")!;
   expect(game).toMatchObject({
     status: "check_first", price: { kind: "free" }, ageLimit: { evidence: "estimate" },

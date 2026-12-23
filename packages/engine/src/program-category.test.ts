@@ -32,3 +32,27 @@ it("distinguishes a participatory session from a spectator event",()=>{
   expect(check("Watch the skating exhibition",["sports"],"activity").excludedBy).toBe("NOT_REQUESTED");
   expect(check("Jazz trio",["live_music"],"activity").excludedBy).toBe("NOT_REQUESTED");
 });
+
+it.each([
+  "Team up on puzzles or pick a board game with the kids",
+  "Build with the library’s LEGO bricks",
+  "Join Timeless Trivia’s adult team tournament",
+  "Sing along and play Radio Bingo on Christmas Eve",
+  "Join a table at Long Island Tabletop",
+])("matches participatory games under Activity: %s", (title) => {
+  expect(check(title, ["games"], "activity").class).not.toBe("ineligible");
+  expect(check(title, [], "activity").excludedBy).toBe("NOT_REQUESTED");
+  expect(check(title, ["games"], "activity", "sold_out").class).toBe("ineligible");
+});
+
+it.each([
+  "Watch chess players compete",
+  "Watching the pros play chess",
+  "Join the audience for the chess finals",
+  "Join a chess lecture",
+  "Join us for a film about trivia",
+  "New Year’s Eve party with food, music and games",
+  "Play the band’s new single",
+])("does not infer a game to join: %s", (title) => {
+  expect(check(title, ["games"], "activity").excludedBy).toBe("NOT_REQUESTED");
+});
