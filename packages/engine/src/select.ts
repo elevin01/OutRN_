@@ -106,6 +106,14 @@ function shortStop(e: Evaluation, ctx: RequestContext): boolean {
     +deadlineOf(ctx) - +ctx.now >= 90 * 60_000;
 }
 
+/** Nearby short outdoor cards can describe one walk split across several pins. Keep one on a
+ * broad first page; direct category searches still expose every independently sourced place. */
+export const SHORT_OUTDOOR_CLUSTER_M = 400;
+function shortOutdoorStop(e: Evaluation): boolean {
+  return e.candidate.kind === "venue" && isOutdoor(e.candidate) && e.reasons.includes("OUTING_IDEA") &&
+    !!e.timing && e.timing.visit.typicalMinutes <= 30;
+}
+
 function incidental(e: Evaluation, ctx: RequestContext): boolean {
   // A game that still needs confirmation can earn a place on merit. Don't
   // give it a variety slot if getting there and back takes longer than playing.
@@ -156,39 +164,82 @@ function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
  * Preserve the original labels, caveats and the order of the rest of the deck.
  * On refresh, a favorite the person already saw can wait for its score.
  */
-function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext): void {
+function keepLovedOnFirstPage(ordered: Evaluation[], ctx: RequestContext, broad: boolean): void {
   if (ordered.length <= FIRST_PAGE) return;
   const page = ordered.slice(0, FIRST_PAGE);
   // Protect the leader and the first example of each interest, not three copies of it.
   const shown = new Set<Evaluation["tasteLead"]>();
+  page.forEach((e) => {
+    if (loved(e) && !shown.has(e.tasteLead)) shown.add(e.tasteLead);
+  });
+  const eligibleLove = (e: Evaluation) => {
+    // Nor one the party may not be let into (a 16+ arcade, children's ages unknown): a love does not lift that.
+    if (!loved(e) || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx)) return false;
+    if (e.candidate.category === "market" && e.unresolved.includes("HOURS_UNKNOWN")) {
+      // A named weekly market isn't an everyday store. Don't pin it on another day.
+      const days = e.candidate.name.toLowerCase().match(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g);
+      const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][localClock(e.timing!.arrival, ctx.timezone).weekday]!;
+      if (days && !days.includes(day)) return false;
+    }
+    return e.unresolved.length <= 1 || !!e.candidate.facts.website || !!e.candidate.facts.phone;
+  };
+  const rest = ordered.slice(FIRST_PAGE);
+  const clusterPromoted = new Set<Evaluation>();
+  const clusterDisplaced: Evaluation[] = [];
+  // Resolve same-walk favorites first so a later normal promotion cannot reserve their slot.
+  for (const e of broad ? rest : []) {
+    if (!eligibleLove(e) || shown.has(e.tasteLead) || !shortOutdoorStop(e)) continue;
+    // A favorite on the same short walk replaces that walk's generic card; it must not consume
+    // a different slot and turn one cluster back into two apparent outing choices.
+    const cluster = page.findIndex((p) => shortOutdoorStop(p) &&
+      haversineMetres(p.candidate.point, e.candidate.point) <= SHORT_OUTDOOR_CLUSTER_M);
+    if (cluster >= 0) {
+      if (loved(page[cluster]!)) continue;
+      clusterDisplaced.push(page[cluster]!);
+      page[cluster] = e;
+      clusterPromoted.add(e);
+      shown.add(e.tasteLead);
+    }
+  }
   const open: number[] = [];
+  shown.clear();
   page.forEach((e, i) => {
     if (loved(e) && !shown.has(e.tasteLead)) shown.add(e.tasteLead);
     else if (i > 0) open.push(i);
   });
   const promoted: Evaluation[] = [];
-  for (const e of ordered.slice(FIRST_PAGE)) {
+  for (const e of rest) {
     if (promoted.length >= open.length) break;
-    // Nor one the party may not be let into (a 16+ arcade, children's ages unknown): a love does not lift that.
-    if (!loved(e) || viewed(e, ctx) || !goodFit(e) || hasAgeDoubt(e) || kidsOnly(e, ctx) || shown.has(e.tasteLead)) continue;
-    if (e.candidate.category === "market" && e.unresolved.includes("HOURS_UNKNOWN")) {
-      // A named weekly market isn't an everyday store. Don't pin it on another day.
-      const days = e.candidate.name.toLowerCase().match(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g);
-      const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][localClock(e.timing!.arrival, ctx.timezone).weekday]!;
-      if (days && !days.includes(day)) continue;
-    }
-    if (e.unresolved.length > 1 && !e.candidate.facts.website && !e.candidate.facts.phone) continue;
+    if (clusterPromoted.has(e) || !eligibleLove(e) || shown.has(e.tasteLead)) continue;
+    // A second loved card from the same short walk cannot use another page slot.
+    if (broad && shortOutdoorStop(e) && page.some((p) => shortOutdoorStop(p) &&
+      haversineMetres(p.candidate.point, e.candidate.point) <= SHORT_OUTDOOR_CLUSTER_M)) continue;
     shown.add(e.tasteLead);
     promoted.push(e);
   }
-  if (!promoted.length) return;
+  if (!promoted.length && !clusterPromoted.size) return;
   // The lowest open slots, so a single love takes the last one as it always has.
   const slots = open.slice(open.length - promoted.length);
   const displaced = slots.map((i) => page[i]!);
   slots.forEach((i, k) => (page[i] = promoted[k]!));
-  const moved = new Set(promoted);
-  const rest = ordered.slice(FIRST_PAGE).filter((e) => !moved.has(e));
-  ordered.splice(0, ordered.length, ...page, ...displaced, ...rest);
+  const moved = new Set([...promoted, ...clusterPromoted]);
+  const remaining = rest.filter((e) => !moved.has(e));
+  ordered.splice(0, ordered.length, ...page, ...clusterDisplaced, ...displaced, ...remaining);
+}
+
+/** Promotions run after initial selection. Recheck the composed page so none can make two nearby
+ * short outdoor stops look like two different plans. The initial pass guarantees that a deck with
+ * fewer than three distinct choices is already sparse; this pass only moves a deferred twin back. */
+function keepOutdoorClustersOffFirstPage(ordered: Evaluation[]): void {
+  const page: Evaluation[] = [];
+  const deferred: Evaluation[] = [];
+  for (const e of ordered) {
+    const repeats = shortOutdoorStop(e) && page.some((shown) => shortOutdoorStop(shown) &&
+      haversineMetres(shown.candidate.point, e.candidate.point) <= SHORT_OUTDOOR_CLUSTER_M);
+    if (page.length < FIRST_PAGE && !repeats) page.push(e);
+    else deferred.push(e);
+  }
+  ordered.splice(0, ordered.length, ...page, ...deferred);
 }
 
 /**
@@ -632,6 +683,11 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     // Preserve the warning for a displayed twin without recommending an unverified stop on its own.
     if (!narrowed && hasAgeDoubt(e) && unverifiedOffHours(e) && !shownAlready(e, false)) return false;
     if (parent && (usedVenues.has(parent) || (!pass.releaseChildren && eligibleVenueIds.has(parent)))) return false;
+    // Three adjacent lawns, riverfront segments or sidewalk-art pins are not three outing ideas.
+    // Apply this only while composing a broad first page. Once three distinct choices exist, the
+    // skipped records remain eligible for later pages; a narrowed search is never clustered.
+    if (broad && ordered.length < FIRST_PAGE && shortOutdoorStop(e) && ordered.some((shown) =>
+      shortOutdoorStop(shown) && haversineMetres(shown.candidate.point, e.candidate.point) <= SHORT_OUTDOOR_CLUSTER_M)) return false;
     if ((pass.freshOnly || pass.diverse) && (!goodFit(e) || kidsOnly(e, ctx))) return false;
     if (pass.freshOnly && viewed(e, ctx)) return false;
     if (pass.diverse && (incidental(e, ctx) || usedActivities.has(varietyKey(e)))) return false;
@@ -686,7 +742,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
     }
     for (const e of eligible) if (admissible(e, pass)) take(e);
   }
-  keepLovedOnFirstPage(ordered, ctx);
+  keepLovedOnFirstPage(ordered, ctx, broad);
   if (broad) {
     keepActivityOnFirstPage(ordered, ctx);
     featureCafeBreak(ordered, ctx);
@@ -718,6 +774,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
       if (ready > 0) ordered.unshift(...ordered.splice(ready, 1));
     }
   }
+  if (broad) keepOutdoorClustersOffFirstPage(ordered);
   return ordered;
 }
 
