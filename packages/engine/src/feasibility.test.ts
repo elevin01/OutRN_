@@ -924,6 +924,53 @@ describe("selection: diversity and fewer than three", () => {
     expect(s.fewerThanThree).toBe(false);
   });
 
+  it("keeps one nearby outdoor micro-stop on a broad first page without merging the places", () => {
+    const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
+    const micro = (id: string, category: Category, metres: number) => {
+      const c = venue({ id, name: id, category, point: north(metres), price: { free: true, currency: "USD" } });
+      c.facts.outing_tip = {
+        ...c.facts.name!, evidenceClass: "estimate",
+        value: { text: `Explore ${id}.`, suggestedMinimum: 15, typical: 25 },
+      };
+      if (category === "gallery") c.facts.indoor_outdoor = {
+        ...c.facts.name!, value: { value: "outdoor" },
+      };
+      return c;
+    };
+    const nearby = [micro("river park", "park", 0), micro("esplanade", "park", 200), micro("mural", "gallery", 350)];
+    const broad = ctx("2026-12-20 10:00", 120, { company: "family", youngestAge: 8, budget: "free" });
+
+    const clustered = recommend(nearby, broad, POLICIES);
+    expect(clustered.items.map((e) => e.candidate.id)).toEqual(["river park"]);
+    expect(clustered.fewerThanThree).toBe(true);
+    // The records and their individual rules remain available when someone asks for them directly.
+    expect(recommend(nearby, { ...broad, categories: ["park", "gallery"] }, POLICIES).items).toHaveLength(3);
+
+    const spread = [nearby[0]!, micro("far esplanade", "park", 401), micro("far mural", "gallery", 802)];
+    expect(recommend(spread, broad, POLICIES).items).toHaveLength(3);
+
+    const deck = [nearby[0]!, venue({ id: "cafe", category: "cafe", point: north(500) }),
+      venue({ id: "books", category: "bookshop", point: north(700) }), nearby[1]!];
+    const first = recommend(deck, { ...broad, budget: undefined }, POLICIES);
+    expect(first.items.filter((e) => nearby.includes(e.candidate))).toHaveLength(1);
+    expect(first.hasMore).toBe(true);
+    expect(recommend(deck, { ...broad, budget: undefined }, POLICIES, { offset: 3 }).items[0]?.candidate.id)
+      .toBe("esplanade");
+
+    const evaluated = evaluateAll(deck, { ...broad, budget: undefined }, POLICIES);
+    for (const e of evaluated) {
+      if (e.candidate.id === "river park") e.scores = { ...e.scores, taste: 0.84, appeal: 1, fit: 1, novelty: 1 };
+      if (e.candidate.id === "cafe") e.scores = { ...e.scores, taste: 0.83, appeal: 0.9, fit: 0.9, novelty: 0.9 };
+      if (e.candidate.id === "books") e.scores = { ...e.scores, taste: 0.82, appeal: 0.8, fit: 0.8, novelty: 0.8 };
+      if (e.candidate.id === "esplanade") {
+        e.scores = { ...e.scores, taste: 0.85, appeal: 0, fit: 0, novelty: 0 };
+        e.tasteLead = "art";
+      }
+    }
+    expect(orderForDisplay(evaluated, { ...broad, budget: undefined }).map((e) => e.candidate.id))
+      .toEqual(["esplanade", "cafe", "books", "river park"]);
+  });
+
   it("one place under two records shows once, whichever category each gives it; the same name farther off is another place", () => {
     const north = (m: number) => ({ lat: NEAR.lat + m / 111_000, lon: NEAR.lon });
     const cands = [

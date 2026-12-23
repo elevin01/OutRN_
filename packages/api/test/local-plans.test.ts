@@ -339,14 +339,23 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
       const now = new Date(`2026-12-${start}:00-05:00`);
       const backBy = new Date(now.getTime() + input.windowMinutes * 60_000).toISOString();
       const request = RecommendationRequest.parse({ ...input, backBy, travelMode: input.travelMode ?? (input.areaId === "les" ? "walk" : "drive") });
-      const { items } = RecommendationResponse.parse(await search(db, request, { clock: () => now }));
+      const result = RecommendationResponse.parse(await search(db, request, { clock: () => now }));
+      const { items } = result;
       console.log(label, items.map((item) => {
         const reason = item.reasons.find((r) => ["OUTING_IDEA", "DESTINATION"].includes(r.code)) ?? item.reasons[0];
         return `${item.name} [${item.status}, ${item.timing.travel.minutes}m] ${reason?.text ?? item.placeName}`;
       }).join(" | "));
 
-      expect(items).toHaveLength(3);
-      expect(new Set(items.map((item) => item.placeId)).size).toBe(3);
+      const clusteredYonkersWalk = input.areaId === "yonkers" && start === "20T10:00" &&
+        input.company === "family" && input.youngestAge === 8 && input.windowMinutes === 120 &&
+        input.travelMode === "walk" && input.budget?.kind === "free";
+      expect(items).toHaveLength(clusteredYonkersWalk ? 1 : 3);
+      expect(new Set(items.map((item) => item.placeId)).size).toBe(items.length);
+      if (clusteredYonkersWalk) {
+        expect(["Van der Donck Park", "Esplanade Park", "Yonkers Past & Present mural"]).toContain(items[0]!.name);
+        expect(result.insufficient).toMatchObject({ found: 1, wanted: 3 });
+        expect(result.page.nextCursor).toBeNull();
+      }
       expect(items.some((item) => item.actions.websiteUrl && (item.kind === "event" || item.reasons.some((r) => r.code === "OUTING_IDEA" && r.text.trim())))).toBe(true);
       for (const item of items) {
         const name = `${item.name} ${item.placeName}`;
