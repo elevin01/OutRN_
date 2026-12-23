@@ -182,27 +182,36 @@ describe("one walk-in game with rental shoes at Bowlero White Plains", () => {
 
   it("allows holiday matinees and keeps Christmas morning and New Year’s Eve out", () => {
     for (const day of [21, 22, 23, 24, 28, 29, 30]) {
-      expect(bowl(day + "T11:30", 17.98).item?.price).toMatchObject({ minCents: 1798, maxCents: 1798, per: "person" });
+      expect(bowl(day + "T11:30", 25).item?.price).toMatchObject({ minCents: 2298, maxCents: 2298, per: "person" });
     }
     expect(bowl("25T11:00", 25).item).toBeNull();
     expect(bowl("26T00:10", 25).item).toBeNull();
-    expect(bowl("25T14:00", 18).item?.price.minCents).toBe(1798);
+    expect(bowl("25T14:00", 25).item?.price.minCents).toBe(2298);
+    expect(bowl("25T14:00", 25).item?.timing.closesAt).toBe("2026-12-26T05:00:00.000Z");
     expect(guideFacts(venue, venue.key, "replay", new Date("2026-12-31T05:00:00Z"))).toEqual([]);
   });
 
-  it("uses feasible start times, including the Sunday price drop, without promising the cheaper tier", () => {
-    expect(bowl("26T12:30", 20).item?.price.minCents).toBe(1998);
-    const saturday = bowl("26T15:40", 20);
-    expect(saturday.item?.price).toMatchObject({ minCents: 1998, maxCents: 2298 });
-    expect(saturday.e.unresolved).toContain("PRICE_UNKNOWN");
-    expect(bowl("26T15:55", 20).e.excludedBy).toBe("OVER_BUDGET");
-    expect(bowl("26T18:30", 22.98).item?.price.minCents).toBe(2298);
-    expect(bowl("25T18:05", 20).e.excludedBy).toBe("OVER_BUDGET");
-    expect(bowl("27T18:05", 18).item?.price.minCents).toBe(1798);
-    const crossing = bowl("27T17:40", 18);
-    expect(crossing.item?.price).toMatchObject({ minCents: 1798, maxCents: 1998 });
+  it("uses the same posted rate at every start and excludes budgets below it", () => {
+    for (const at of ["25T14:00", "25T18:05", "26T12:30", "26T15:40", "26T18:30", "27T17:40", "27T18:05"]) {
+      expect(bowl(at, 22.97).e.excludedBy, at).toBe("OVER_BUDGET");
+      const item = bowl(at, 25).item;
+      expect(item?.price, at).toMatchObject({ minCents: 2298, maxCents: 2298, per: "person" });
+      expect(item?.copy.sentence, at).toContain("confirm the rate and lane wait");
+    }
+    expect(bowl("26T18:30", 20, true).e.unresolved).toContain("PRICE_UNKNOWN");
+  });
+
+  it("keeps the engine’s feasible start time range for venues with changing walk-in rates", () => {
+    const changingRates = {
+      ...venue,
+      price: { unknown: true as const, gameRates: Array.from({ length: 7 }, () => ({
+        cents: 1998, change: { hour: 16, cents: 2298 },
+      })) },
+    };
+    const crossing = visit("26T15:40", "friends", 20, { venue: changingRates });
+    expect(crossing.item?.price).toMatchObject({ minCents: 1998, maxCents: 2298 });
     expect(crossing.e.unresolved).toContain("PRICE_UNKNOWN");
     expect(crossing.e.reasons).not.toContain("FITS_BUDGET");
-    expect(bowl("26T18:30", 20, true).e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(visit("26T15:55", "friends", 20, { venue: changingRates }).e.excludedBy).toBe("OVER_BUDGET");
   });
 });
