@@ -4,7 +4,7 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-const now = new Date("2026-12-21T17:30:00-05:00");
+const now = new Date("2026-12-23T17:30:00-05:00");
 
 function nearEssex(company: "alone" | "date", maxCents: number, category: "dessert" | "activity") {
   return RecommendationResponse.parse(search({
@@ -22,6 +22,7 @@ it.each(["alone", "date"] as const)("keeps Essex purchases unpriced and checkabl
     expect(jewelry.actions.phone).toBe("+1 917-230-0643");
     expect(rolls.copy.sentence).toContain(company === "alone" ? "Matcha Madness" : "toppings");
     expect(jewelry.copy.sentence).toContain("pickup");
+    expect(jewelry.caveats.map(note => note.code)).toContain("ADMISSION_UNKNOWN");
     for (const item of [rolls, jewelry]) {
       expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
       expect(item.caveats.some(note => note.code === "PRICE_UNKNOWN")).toBe(true);

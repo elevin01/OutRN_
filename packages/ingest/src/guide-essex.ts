@@ -112,8 +112,10 @@ export const ESSEX: GuideVenue[] = [
     url: "https://brooklyncharm.com/locations/",
     sources: ["https://lowereastside.com/shopping/brooklyn-charm/", "https://www.corner.inc/place/pLZznotU8HkD",
       "https://free-hotspot.com/ny-wifi/manhattan/145-orchard-st/"],
-    // The LES listing omits Friday and has no price or turnaround time for a custom piece.
-    hours: "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30", through: "2026-12-23", admission: "walk_in",
+    // The store's LES listing omits Friday. Greenpoint's custom-order rules do not establish LES availability.
+    hours: "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30, Fr unknown" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
+    reviewed: "2026-12-23", through: "2027-01-03", admission: "unknown",
     suggestedMinimum: 35, typical: 50,
     tip: "Call for the full bracelet price and pickup time. At 145 Orchard, pick a charm that reminds you of each other.",
     solo: "Call for the full necklace price and pickup time. At 145 Orchard, pick a charm that captures your day.",

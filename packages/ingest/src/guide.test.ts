@@ -9,6 +9,18 @@ const zone = "America/New_York";
 const now = fromLocal("2026-12-15", 12 * 60, zone);
 
 describe("time-limited venue guide", () => {
+  it("keeps LES charm-making hours separate from unconfirmed holiday and Friday hours", () => {
+    const charm = GUIDE.find((v) => v.key === "brooklyn_charm_orchard")!;
+    const at = (date: string) => fromLocal(date, 13 * 60, zone);
+    const open = (date: string) => evaluateHours({ osm: charm.hours }, at(date), zone, charm).openNow;
+    expect(open("2026-12-27")).toBe(true);
+    for (const date of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]) expect(open(date)).toBeNull();
+    const facts = guideFacts(charm, "charm", "test", at("2026-12-27"));
+    expect(facts.find((fact) => fact.attribute === "admission")?.value).toEqual({ requirement: "unknown" });
+    expect(facts.find((fact) => fact.attribute === "price")).toBeUndefined();
+    expect(guideFacts(charm, "charm", "test", at("2027-01-04"))).toEqual([]);
+  });
+
   it("makes every recommendation traceable, parses its hours and expires without a new check", () => {
     expect(new Set(GUIDE.map((v) => v.key)).size).toBe(GUIDE.length);
     for (const v of GUIDE) {

@@ -284,11 +284,14 @@ describe("guide ideas under a per-person cap", () => {
     expect(walk(26, "09:15")?.timing.arriveAt).toBe("2026-12-26T15:00:00.000Z");
     expect(walk(26, "10:00", "family")?.copy.sentence).toContain("With kids");
     expect(walk(30, "18:30", "date")?.copy.sentence).toContain("first page");
-    for (const day of [24, 31]) {
-      expect(walk(day, "09:15")?.timing.arriveAt).toBe(`2026-12-${day}T15:00:00.000Z`);
-      expect(walk(day, "16:00")?.timing.closesAt).toBe(`2026-12-${day}T22:00:00.000Z`);
-      expect(walk(day, "16:45")).toBeNull();
-    }
+    const christmasEve = walk(24, "09:15");
+    expect(christmasEve?.timing.arriveAt).toBe("2026-12-24T15:00:00.000Z");
+    expect(christmasEve?.timing.closesAt).toBe("2026-12-24T17:00:00.000Z");
+    expect(walk(24, "11:30")).toBeNull();
+    expect(walk(24, "12:05")).toBeNull();
+    expect(walk(31, "09:15")?.timing.arriveAt).toBe("2026-12-31T15:00:00.000Z");
+    expect(walk(31, "16:00")?.timing.closesAt).toBe("2026-12-31T22:00:00.000Z");
+    expect(walk(31, "16:45")).toBeNull();
     expect(walk(25, "12:00")).toBeNull();
     expect(walk(27, "10:00")).toBeNull();
   });
