@@ -61,6 +61,16 @@ describe("Westchester seasonal visits", () => {
     expect(seasonalEvents(new Date("2027-12-15T12:00:00Z"))).toEqual([]);
   });
 
+  it("marks all four Christmas Eve Cross County skate sessions cancelled without dropping later dates", () => {
+    const rink = seasonalEvents(new Date("2026-12-23T23:30:00Z"), "yonkers")
+      .filter(e => e.id.startsWith("cross-rink:"));
+    expect(rink.filter(e => e.id.includes("2026-12-24"))).toMatchObject([12, 13, 14, 15].map(hour => ({
+      id: `cross-rink:2026-12-24:${hour}`, status: "cancelled",
+    })));
+    expect(rink.some(e => e.id === "cross-rink:2026-12-26:13" && e.status !== "cancelled")).toBe(true);
+    expect(rink.some(e => e.id === "cross-rink:2026-12-30:12" && e.status !== "cancelled")).toBe(true);
+  });
+
   it("splits the rink's day and night sessions and makes no claim that skaters can walk in", () => {
     const skating = visits.filter((e) => e.id.startsWith("murray-"));
     expect(skating).toHaveLength(10);

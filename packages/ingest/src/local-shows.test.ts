@@ -46,6 +46,24 @@ describe("dated local programs", () => {
     expect(gigs[0]!.minAge).toBeUndefined();
   });
 
+  it("uses Pelham Library's dated animal program and family countdown with no price or entry assumptions", () => {
+    const shows = guideEvents(now, "bronxville").filter((e) => e.id.startsWith("show:pelham-"));
+    expect(shows).toMatchObject([
+      { id: "show:pelham-winter-animals:2026-12-30:900", kinds: ["books"],
+        start: "2026-12-30T20:00:00.000Z", end: "2026-12-30T21:00:00.000Z" },
+      { id: "show:pelham-noon-years-eve:2026-12-31:660", kinds: ["festivals", "art"], forKids: true,
+        start: "2026-12-31T16:00:00.000Z", end: "2026-12-31T17:30:00.000Z" },
+    ]);
+    for (const event of shows) {
+      expect(event.place).toEqual({ name: "Town of Pelham Public Library", lat: 40.9023929, lon: -73.814167 });
+      expect(event.lateEntry).toBe(false);
+      expect(event.price).toBeUndefined();
+      expect(event.admission).toBeUndefined();
+      expect(event.minAge).toBeUndefined();
+    }
+    expect(guideEvents(now, "white_plains").some((e) => e.id.startsWith("show:pelham-"))).toBe(false);
+  });
+
   it("keeps the two New Rochelle jazz brunches timed and avoids promising free meals or tables", () => {
     const brunches = guideEvents(now, "bronxville").filter((e) => e.id.startsWith("show:alvin-jazz:"));
     expect(brunches.map((e) => e.title)).toEqual([expect.stringContaining("Charles Carrington"), expect.stringContaining("Lawrence Lamkin")]);

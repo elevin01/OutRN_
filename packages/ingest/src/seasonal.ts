@@ -159,15 +159,20 @@ function crossCounty(now: Date): EventInput[] {
     const start = fromLocal(day, hour * 60, ZONE);
     const end = new Date(+start + 50 * 60_000);
     if (now >= end) continue;
+    // Keep the original session IDs so older listings cannot revive the cancelled date.
+    const cancelled = day === "2026-12-24";
     rows.push({
       id: "cross-rink:" + day + ":" + hour, start: start.toISOString(), end: end.toISOString(),
+      ...(cancelled && { status: "cancelled" }),
       title: "Skate on Cross County’s pop-up synthetic rink",
       place: { name: "Cross County Center, Center Court", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
       kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, admission: "walk_in", lateEntry: false,
       ageOrHeight: { years: 5, inches: 42 },
       tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
-      evidence: "Ages 5+ or 42 inches tall. Hourly 50-minute walk-ins, weather permitting. https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
+      evidence: (cancelled ? "Dec 23 check. Cross County Center marks its Dec 24 noon–4 pm skating schedule cancelled. "
+        : "Ages 5+ or 42 inches tall. Hourly 50-minute walk-ins, weather permitting. ") +
+        "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
     });
   }
   return rows;
