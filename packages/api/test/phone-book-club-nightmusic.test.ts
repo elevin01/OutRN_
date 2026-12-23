@@ -19,9 +19,10 @@ function music(at: string, company: "alone" | "date" | "family", youngestAge: nu
 it.each(["alone", "date"] as const)("surfaces the free Sunday acoustic set for %s", (company) => {
   const item = music("2026-12-27T19:15", company, 24)[0];
   expect(item).toMatchObject({
-    name, placeName: "Book Club Bar", price: { kind: "free" }, ageLimit: { evidence: "estimate" },
+    name, placeName: "Book Club Bar", status: "check_first", price: { kind: "free" }, ageLimit: { evidence: "estimate" },
     event: { startsAt: "2026-12-28T01:00:00.000Z", endsAt: "2026-12-28T03:00:00.000Z", lateEntry: false },
   });
+  expect(item.caveats.map((caveat) => caveat.code)).toContain("ADMISSION_UNKNOWN");
   expect(item.copy.sentence).toContain("Arrive early for a seat.");
 });
 
