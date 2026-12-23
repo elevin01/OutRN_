@@ -10,12 +10,13 @@ type Film = {
   detail: string;
   contentRating?: "G" | "PG" | "PG-13" | "R" | "NC-17" | "NR";
   family?: true;
+  checked?: string;
   extraEvidence?: string;
   screenings: Screening[];
 };
 
 /**
- * Checked Dec 22, 2026 against each film's own Metrograph page and its
+ * Checked Dec 22–23, 2026 against each film's own Metrograph page and its
  * clickable, dated showtimes. No seat inventory was verified. The theater's
  * published general admission is $20; special event prices may differ:
  * https://metrograph.com/tickets/
@@ -61,6 +62,18 @@ const FILMS: Film[] = [
     ],
   },
   {
+    key: "carol-dcp", title: "Film: Carol (DCP)",
+    path: "9999000605-carol-dcp", runtime: 118,
+    detail: "1950s romance in DCP (R).", contentRating: "R",
+    checked: "Dec 23",
+    extraEvidence: "AFI lists Carol as R-rated: https://catalog.afi.com/Catalog/MovieDetails/70438",
+    screenings: [
+      { day: 26, hour: 19, minute: 15 },
+      { day: 28, hour: 12, minute: 45 },
+      { day: 30, hour: 18, minute: 50 },
+    ],
+  },
+  {
     key: "the-train", title: "Film: The Train (35mm)",
     path: "9999005155-the-train", runtime: 133,
     detail: "1964 WWII thriller.",
@@ -88,7 +101,7 @@ export function metrographFilms(now: Date, area?: string): EventInput[] {
       typicalMinutes: film.runtime + 20,
       url: `https://metrograph.com/film/${film.path}/`,
       tip: `${lang} ${film.runtime} min film; allow time for previews. $20 general admission; check final fees and seats.`,
-      evidence: `Dec 22 check: film page lists this dated start and ${film.runtime} min runtime, not a finish time. Planning allows 20 extra minutes for arrival and previews. General admission $20: https://metrograph.com/tickets/.${film.extraEvidence ? " " + film.extraEvidence : ""}`,
+      evidence: `${film.checked ?? "Dec 22"} check: film page lists this dated start and ${film.runtime} min runtime, not a finish time. Planning allows 20 extra minutes for arrival and previews. General admission $20: https://metrograph.com/tickets/.${film.extraEvidence ? " " + film.extraEvidence : ""}`,
     }];
   }));
 }
