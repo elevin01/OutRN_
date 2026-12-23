@@ -9,6 +9,7 @@ function trivia(slot: string, free = false) {
   const request = {
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 },
     company: "friends", youngestAge: 24, windowMinutes: 180, eventsOnly: true,
+    categories: ["bowling", "arcade", "activity"],
     budget: free ? { kind: "free" } : { kind: "max", maxCents: 1500, currency: "USD" },
     taste: [{ interest: "games", weight: 1 }],
   };
@@ -29,11 +30,11 @@ function openMic(slot: string, free = false) {
   return page.items.slice(0, 3).find(i => i.placeName === "Ron Blacks Beer Hall");
 }
 
-it("offers Tuesday team trivia as a game with unconfirmed admission", () => {
-  const item = trivia("22T19:15")!;
+it.each([22, 29])("offers the Dec %i team trivia with unconfirmed admission under Games & play", (day) => {
+  const item = trivia(`${day}T19:15`)!;
   expect(item).toMatchObject({
     name: expect.stringContaining("Paddy Tubz"), status: "check_first", price: { kind: "unknown" },
-    event: { startsAt: "2026-12-23T01:00:00.000Z", endsAt: "2026-12-23T02:30:00.000Z" },
+    event: { startsAt: `2026-12-${day + 1}T01:00:00.000Z`, endsAt: `2026-12-${day + 1}T02:30:00.000Z`, lateEntry: false },
   });
   expect(item.interests).toContain("games");
   expect(item.interests).not.toContain("live_music");
@@ -41,10 +42,11 @@ it("offers Tuesday team trivia as a game with unconfirmed admission", () => {
   expect(item.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
 });
 
-it("does not treat trivia as free, keep it after the final round or repeat it next week", () => {
-  expect(trivia("22T19:15", true)).toBeUndefined();
-  expect(trivia("22T21:30")).toBeUndefined();
-  expect(trivia("29T19:15")).toBeUndefined();
+it("omits trivia from Free, unreachable and unlisted-date searches", () => {
+  expect(trivia("29T19:15", true)).toBeUndefined();
+  expect(trivia("29T19:59")).toBeUndefined();
+  expect(trivia("29T21:30")).toBeUndefined();
+  expect(trivia("30T19:15")).toBeUndefined();
 });
 
 it("offers the dated Wednesday open mic without inventing admission or performer space", () => {

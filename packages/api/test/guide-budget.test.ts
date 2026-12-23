@@ -350,10 +350,16 @@ describe("guide ideas under a per-person cap", () => {
       status: "ready", timing: { closesAt: "2026-12-23T02:00:00.000Z", usefulMinutes: 38 },
     });
     expect(walk("22T21:00")).toBeNull();
-    expect(walk("23T09:00")).toBeNull();
-    expect(walk("23T10:00")).toMatchObject({ status: "ready", timing: { closesAt: null } });
-    expect(walk("23T20:10")).toBeNull();
+    expect(walk("23T09:00")).toMatchObject({ status: "ready", timing: { closesAt: "2026-12-24T02:00:00.000Z" } });
+    expect(walk("23T20:10")).toMatchObject({ status: "ready", timing: { closesAt: "2026-12-24T02:00:00.000Z" } });
     expect(walk("24T13:00")).toBeNull();
+    expect(walk("25T13:00")).toBeNull();
+    expect(walk("27T11:05")).toBeNull();
+    for (const time of ["26T13:00", "27T13:00", "30T13:00"]) {
+      expect(walk(time), time).toMatchObject({ status: "ready", price: { kind: "free" } });
+    }
+    expect(walk("27T13:00", false)).toBeNull();
+    expect(walk("31T13:00")).toBeNull();
   });
 
   it("offers a short Ridge Hill family stop without claiming free admission or holiday access", () => {
