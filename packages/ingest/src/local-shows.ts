@@ -789,6 +789,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
           "Arrival allowed for either performance per https://www.slipperroom.com/bookinginfo",
       });
     }
+    show("slipper-sundays", "2026-12-27", 20 * 60 + 30, null, {
+      place: { name: "The Slipper Room", lat: 40.72141, lon: -73.98869 },
+      title: "Catch Bastard Keith and Andrea Flow at Slippery Sundays",
+      kinds: ["theatre", "nightlife"], minAge: 21, admission: "ticket",
+      price: { min: 30.75, max: null, currency: "USD" },
+      url: "https://www.slipperroom.com/event-details/slippery-sundays-december-27",
+      tip: "Doors at 8pm. $30.75 general admission with fee. Enter on Stanton St. No drink minimum. Check tickets and seating.",
+      evidence: "Dec 24 check. The dated venue page lists the 8:30 pm performance, 21+ entry, and $30 plus a $0.75 fee " +
+        "for general admission. End and general admission inventory are unconfirmed.",
+    });
   }
 
   events.push(...neighborhoodGigs(now, area), ...winterPrograms(now, area));
