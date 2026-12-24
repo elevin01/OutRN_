@@ -56,6 +56,21 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
       }
     }
 
+    // White Plains capture, OpenStreetMap way 232194703. 2548 Central Park Avenue.
+    const alamo = { name: "Alamo Drafthouse Yonkers", lat: 40.9825843, lon: -73.8244718 };
+    for (const [key, title, at, runtime] of [
+      ["dune-part-three", "Dune: Part Three", 16 * 60 + 45, 150],
+      ["jumanji-open-world", "Jumanji: Open World", 18 * 60 + 45, 121],
+    ] as const) {
+      screening(`alamo-${key}`, "2026-12-25", at, null, {
+        place: alamo, title: `Film: ${title}`, admission: "ticket", contentRating: "PG-13",
+        minAge: 6, requiresAdultCompanion: true,
+        url: `https://drafthouse.com/yonkers/show/${key}`, typicalMinutes: runtime + 20,
+        tip: `PG-13, ${runtime} min. Ages 6+; under 18 with an adult. Arrive before showtime. Check holiday price and reserved seats.`,
+        evidence: "Alamo's Yonkers calendar and Tribute agree on the Dec 25 standard screening. Tribute lists the runtime and PG-13 rating. Age, reserved seat and no-late-entry rules: https://drafthouse.com/theater/yonkers. https://tix.drafthouse.com/yonkers?showCalendar=true https://www.tributemovies.com/cinema/New-York/Yonkers/Alamo-Drafthouse-Yonkers/9646/?date=12%2F25%2F2026",
+      });
+    }
+
     // One Larkin Center, same entrance as the Yonkers Riverfront Library guide.
     screening("riverfront-best-man-holiday", "2026-12-27", 14 * 60, 16 * 60 + 30, {
       place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
