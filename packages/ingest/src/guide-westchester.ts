@@ -96,10 +96,11 @@ export const WESTCHESTER: GuideVenue[] = [
     address: "1 Bridge St, Suite 105, Irvington, NY 10533", phone: "914-279-0001",
     url: "https://newkawaii.com/pages/board-game-cafe",
     sources: ["https://newkawaii.com/pages/visit-new-kawaii", "https://newkawaii.com/products/game-library-access",
-      "https://www.libib.com/u/newkawaii"],
+      "https://www.libib.com/u/newkawaii", "https://newkawaii.com/"],
     // Play ends 30 minutes before closing. Tournaments can limit tables even during library hours.
+    // The venue's Dec 24 notice confirms both holiday pairs are closed.
     hours: "Mo,We-Th 14:00-21:00; Tu 14:00-17:30; Fr 14:00-22:00; Sa 11:00-18:30; Su 11:00-17:30; " +
-      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+      "2026 Dec 24-25 off; 2026 Dec 31 off; 2027 Jan 01 off",
     reviewed: "2026-12-20", through: "2027-01-17", admission: "unknown",
     price: { min: 10, max: 10 }, suggestedMinimum: 35, typical: 60,
     tip: "Pick a co-op game from 150+ titles. $10 each with tax. Call 914-279-0001 for table space, especially for 7+ players.",
