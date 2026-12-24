@@ -66,9 +66,11 @@ export const GUIDE: GuideVenue[] = [
     pin: "Ridge Hill tenant directory map pin, 221 Market St, level 2",
     url: "https://monsterminigolf.com/locations/us/ny/yonkers/",
     sources: ["https://monsterminigolf.com/locations/us/ny/yonkers/mini-golf/", "https://ridgehill.com/retail/monster-mini-golf/"],
-    // Dec 18 check. Ridge Hill lists tenant hours. Allow an hour for the 45–60 minute round, without assuming a discount.
-    hours: "Mo-Th 11:00-21:00; Fr-Sa 11:00-22:00; Su 11:00-20:00; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown",
-    through: "2026-12-30",
+    // Dec 24 recheck: the operator and tenant directory agree on regular hours.
+    // The operator lists 45–60 minute rounds, without a dated holiday schedule.
+    hours: "Mo-Th 11:00-21:00; Fr-Sa 11:00-22:00; Su 11:00-20:00; " +
+      "2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-10",
     admission: "walk_in",
     solo: "Try to finish the 18 glow-in-the-dark holes with no more than three shots each. Find the course upstairs at Ridge Hill.",
     family: "Let the kids name the glowing monsters as you play 18 holes upstairs at Ridge Hill. Call 914-346-5072 about the wait.",
