@@ -59,7 +59,34 @@ it("offers a dated PG screening at Ridge Hill while keeping price, seats and fin
   expect(movie?.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["HOURS_APPROXIMATE", "PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
   expect(pages(at, { ...plan, budget: { kind: "free" } }).some(i => i.name.includes("Angry Birds"))).toBe(false);
   expect(pages(new Date("2026-12-23T15:41:00-05:00"), plan).some(i => i.name.includes("Angry Birds"))).toBe(false);
-  expect(pages(new Date("2026-12-24T15:15:00-05:00"), plan).some(i => i.name.includes("Angry Birds"))).toBe(false);
+  expect(pages(new Date("2026-12-26T15:15:00-05:00"), plan).some(i => i.name.includes("Angry Birds"))).toBe(false);
+});
+
+it.each([
+  ["2026-12-24T15:15:00-05:00", "2026-12-24T20:40:00.000Z", "family", 7, 2500],
+  ["2026-12-25T17:45:00-05:00", "2026-12-25T23:15:00.000Z", "friends", 23, 3000],
+])("finds a reachable holiday movie at %s without implying ticket availability", (at, startsAt, company, youngestAge, maxCents) => {
+  const now = new Date(at);
+  const plan = {
+    ...ridgeHill, company, youngestAge, travelMode: "drive", mood: "culture", windowMinutes: 180,
+    origin: company === "family" ? ridgeHill.origin : { lat: 40.944, lon: -73.853 },
+    backBy: new Date(+now + 180 * 60_000).toISOString(),
+    budget: { kind: "max", maxCents, currency: "USD" },
+  };
+  const [movie] = pages(now, plan);
+  expect(movie).toMatchObject({
+    name: "Film: The Angry Birds Movie 3", status: "check_first", placeName: "Showcase Cinema de Lux Ridge Hill",
+    price: { kind: "unknown" }, ageLimit: null,
+    event: { startsAt, endsAt: null, lateEntry: false },
+  });
+  expect(movie?.copy.sentence).toContain("PG, 98 min film");
+  expect(movie?.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+  expect(movie?.caveats.map(c => c.code)).toEqual(expect.arrayContaining([
+    "ADMISSION_UNCONFIRMED", "PRICE_UNKNOWN", "HOURS_APPROXIMATE",
+  ]));
+  expect(pages(now, { ...plan, budget: { kind: "free" } })).toEqual([]);
+  expect(pages(now, { ...plan, backBy: new Date(Date.parse(startsAt) + 120 * 60_000).toISOString() })).toEqual([]);
+  expect(pages(new Date(Date.parse(startsAt) - 60_000), plan)).toEqual([]);
 });
 
 it("uses Dune's film runtime plus a planning allowance, with no inferred repeat", () => {

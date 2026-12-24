@@ -2,6 +2,21 @@ import { expect, it } from "vitest";
 import { eventInputSchema } from "./events.js";
 import { westchesterFilms } from "./westchester-films.js";
 
+it("keeps only the checked standard Ridge Hill starts on Christmas Eve and Christmas Day", () => {
+  const films = westchesterFilms(new Date("2026-12-24T00:00:00-05:00"), "yonkers")
+    .filter(film => film.id.startsWith("film:ridge-hill-angry-birds:"))
+    .map(film => eventInputSchema.parse(film));
+  expect(films.map(film => film.start)).toEqual([
+    "2026-12-24T20:40:00.000Z", "2026-12-24T23:15:00.000Z",
+    "2026-12-25T20:40:00.000Z", "2026-12-25T23:15:00.000Z",
+  ]);
+  for (const film of films) {
+    expect(film).toMatchObject({ contentRating: "PG", admission: "ticket", end: null, lateEntry: false, typicalMinutes: 118 });
+    expect(film.price).toBeUndefined();
+    expect(film.minAge).toBeUndefined();
+  }
+});
+
 it("keeps the Riverfront library screening on its published date with price and entry unconfirmed", () => {
   const before = new Date("2026-12-27T18:25:00Z");
   const screenings = westchesterFilms(before, "yonkers");
