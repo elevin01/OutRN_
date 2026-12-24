@@ -33,6 +33,27 @@ export const ESSEX: GuideVenue[] = [
     family: "Walk the aisles at 88 Essex. Let the kids spot a food for every color of the rainbow. Food costs extra.",
   },
   {
+    key: "nom_wah_doyers", area: "les", name: "Nom Wah Tea Parlor", category: "restaurant",
+    lat: 40.7144593, lon: -73.9981968, pin: "LES capture, OpenStreetMap node 4284811306",
+    address: "13 Doyers St, New York, NY 10013", phone: "+1 212-962-6047", cuisines: ["chinese"],
+    url: "https://www.nomwah.com/chinatown", sources: ["https://www.openstreetmap.org/node/4284811306"],
+    // The Doyers FAQ includes major holidays. Pairs walk in, and bookings for 3–5 are Mon–Thu only.
+    // No current table, holiday wait time or all-in price is confirmed.
+    hours: "Mo-Su 11:00-21:00", reviewed: "2026-12-23", through: "2027-01-03", admission: "unknown",
+    minimum: 45, typical: 60,
+    menu: { url: "https://www.nomwah.com/s/NYC-Menu-Legal-8_1.pdf", items: [
+      { name: "Shanghainese Soup Dumplings", cents: 635 },
+      { name: "Shrimp Dumplings", cents: 685 },
+      { name: "Scallion Pancakes", cents: 550 },
+    ] },
+    tipBudget: { perPerson: 13.50, alternatives: [{ perPerson: 6.35,
+      text: "For a snack, try $6.35 pork soup dumplings before tax and tip. Call about the wait. Cash or AmEx.",
+    }] },
+    tip: "Try $13.50 soy-sauce noodles before tax and tip at 13 Doyers. Call about the wait and table rules. Cash or AmEx.",
+    date: "Split pork soup dumplings, shrimp dumplings & scallion pancakes. $18.70 pre-tax/tip. Pairs walk in. Cash/AmEx. Check wait.",
+    family: "Share egg-fried rice and scallion pancakes. $18.50 before tax and tip. Call about the wait and table rules. Cash or AmEx.",
+  },
+  {
     key: "broken_kilometer", area: "les", name: "The Broken Kilometer (DIA)", category: "gallery", subtype: "installation_art",
     lat: 40.7240871, lon: -74.0021462, pin: "393 West Broadway, LES capture, OpenStreetMap node 2547223676",
     url: "https://www.diaart.org/visit/visit-our-locations-sites/walter-de-maria-the-broken-kilometer-new-york-united-states",
