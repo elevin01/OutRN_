@@ -95,6 +95,18 @@ describe("dated local programs", () => {
     }
   });
 
+  it("uses the Rockwood Hall trailhead and dated ticketed hike without extending its schedule", () => {
+    const hike = (at: Date, area: string) => guideEvents(at, area).filter((event) => event.id.startsWith("show:rockwood-hall-history:"));
+    expect(hike(now, "white_plains")).toMatchObject([{
+      id: "show:rockwood-hall-history:2027-01-02:600",
+      place: { name: "Rockwood Hall trailhead", lat: 41.111248, lon: -73.861897 },
+      start: "2027-01-02T15:00:00.000Z", end: "2027-01-02T17:00:00.000Z",
+      outdoors: true, admission: "ticket", lateEntry: false, price: { min: 4, max: null, currency: "USD" },
+    }]);
+    expect(hike(now, "yonkers")).toEqual([]);
+    expect(hike(new Date("2027-01-02T17:00:00.000Z"), "white_plains")).toEqual([]);
+  });
+
   it("lists only the dated museum workshops with admission and audience rules intact", () => {
     const yonkers = localShows(now, "yonkers");
     expect(yonkers.filter((e) => e.id.startsWith("show:creature-cabinet:"))).toMatchObject(

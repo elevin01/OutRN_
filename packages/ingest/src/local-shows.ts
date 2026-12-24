@@ -412,6 +412,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // The organizer links this Kendal Way trailhead pin, not the preserve's main entrance.
+    show("rockwood-hall-history", "2027-01-02", 600, 720, {
+      place: { name: "Rockwood Hall trailhead", lat: 41.111248, lon: -73.861897 },
+      title: "Hike to Rockwood Hall’s mansion ruins with a park historian",
+      kinds: ["outdoors", "museums"], outdoors: true, admission: "ticket", lateEntry: false,
+      price: { min: 4, max: null, currency: "USD" },
+      url: "https://www.eventbrite.com/e/history-of-rockwood-hall-tickets-2006448947815",
+      tip: "Book from $4; check fees and spots. Walk 2+ miles. Meet at the kiosk uphill from Kendal Way, not the main preserve entrance.",
+      evidence: "Checked Dec 23. The preserve’s ticket page lists Jan 2, 10 am–noon, $4, a two-mile minimum and the kiosk meeting point. Trailhead pin at https://secure.nynjtc.org/hike/rockwood-hall-sleepy-hollow",
+    });
+
     // Same entrance as the Pleasantville day-pass listing. A clinic is a separate booking.
     for (const day of ["2026-12-29", "2026-12-30"]) {
       show("wttc-clinic", day, 600, 900, {
