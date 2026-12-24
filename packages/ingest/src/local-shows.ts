@@ -80,6 +80,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
     const storytime = "Children’s Storytime Rug";
     const visit = (room: string) =>
       `${room}. No registration. Under 9s need a caregiver aged 13+. Call 914-771-9616 to check cost and space.`;
+    // Registration for the entire series ends at the first session's start.
+    show("will-wind-car", "2026-12-28", 840, 930, {
+      place: will, title: "Build a wind-powered car with iCamp",
+      kinds: ["games"], forKids: true, minAge: 7, audienceMaxAge: 12, childProgram: { supervisionUnder: 9 },
+      admission: "reservation",
+      url: "https://www.ypl.org/event/stem-workshops-kids-icamp-123003",
+      tip: "Ages 7–12. Register for the series by 2pm. Will Conference Room. Under 9s need a caregiver aged 13+. Check price and space.",
+      evidence: "YPL lists the first session Dec 28, 2–3:30 pm, with series registration ending at 2 pm. No price stated. " +
+        "Supervision: https://www.ypl.org/policies/policy-use-childrens-departments",
+    });
     for (const [day, id] of [
       ["2026-12-26", "122297"], ["2026-12-29", "122298"], ["2027-01-02", "122299"],
     ] as const) {
