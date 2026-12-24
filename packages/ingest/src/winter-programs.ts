@@ -62,10 +62,10 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
     const laser = (day: string, start: number, slug: string, artist: string, minutes: number) =>
       add(slug, day, start, minutes, {
         place: museum, title: "Watch a planetarium laser show set to " + artist,
-        kinds: ["museums", "art"], admission: "ticket", price: { min: 25, currency: "USD" },
+        kinds: ["museums", "art"], admission: "ticket", lateEntry: false, price: { min: 25, currency: "USD" },
         url: "https://www.hrm.org/events/planetarium-laser-show-" + slug + "/",
-        tip: "Book the right time. Includes museum entry. Members and ages 3–18 pay $16. Read the laser sensitivity notice.",
-        evidence: "Museum program page and https://www.hrm.org/events/planetarium-laser-show-festival-2026-2027/",
+        tip: "Arrive before showtime. Museum entry included until 5pm. Ages 3–18 and members $16. Check seats and laser sensitivity notice.",
+        evidence: "Festival schedule at https://www.hrm.org/events/planetarium-laser-show-festival-2026-2027/. No late entry per https://www.hrm.org/planetarium/.",
       });
     for (const day of ["2026-12-24", "2026-12-26"]) {
       // Dec 19 check. Holiday Magic alternates with the longer Nutcracker program.
