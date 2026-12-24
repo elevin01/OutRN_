@@ -19,7 +19,19 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Follow the river’s old course on a hilly 2.5-mile loop. Call 914-965-4027 to preregister and check the weather.",
       evidence: "First Day Hike. Free, preregistration strongly recommended. Departs at 10:30 am sharp. Storms can cancel it.",
     }];
-    return [...hike, ...crossCounty(now), ...foodTrucks(now)];
+    const christmasEve = "2026-12-24";
+    const santaEnd = fromLocal(christmasEve, 15 * 60, ZONE);
+    const santa: EventInput[] = now >= santaEnd ? [] : [{
+      id: `stew-leonards-santa:${christmasEve}`,
+      title: "Take a free Santa photo at Stew Leonard’s",
+      place: { name: "Stew Leonard’s, 1 Stew Leonard Drive", lat: 40.9737483, lon: -73.8645107 },
+      start: fromLocal(christmasEve, 10 * 60, ZONE).toISOString(), end: santaEnd.toISOString(),
+      kinds: ["festivals"], forKids: true, childProgram: {}, selfPaced: true,
+      price: { free: true }, url: "https://stewleonards.com/press-releases/visual-composer-39733/",
+      tip: "Look for the light-up brick castle. Call 914-375-4700 to confirm the session and when the line closes.",
+      evidence: "Dec 24 check. The Yonkers store lists free Santa photos from 10 am to 3 pm on Dec 24, 2026. Store holiday hours and map pin at https://stewleonards.com/stew-leonards-locations/yonkers-store/",
+    }];
+    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
