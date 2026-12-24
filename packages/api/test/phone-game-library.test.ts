@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { RecommendationResponse } from "@outrn/contracts";
-import { search } from "../../../deploy/beta/api.mjs";
+import { PlaceDetails, RecommendationResponse } from "@outrn/contracts";
+import { handler, search } from "../../../deploy/beta/api.mjs";
+import { stableId } from "../../../deploy/beta/catalog.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
@@ -24,12 +25,29 @@ it.each([
   expect(item?.copy.sentence).toContain("914-279-0001");
 });
 
-it("respects the game pass cutoff, budget, unconfirmed holidays and review expiry", () => {
+it("respects the game pass cutoff, budget and review expiry", () => {
   // Sunday play ends at 5:30pm, half an hour before the store closes.
   expect(library("date")?.timing.closesAt).toBe("2027-01-03T22:30:00.000Z");
   expect(library("date", "2027-01-03T17:00")).toBeUndefined();
   expect(library("date", "2027-01-03T14:00", 999)).toBeUndefined();
-  for (const day of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-01-18"]) {
-    expect(library("date", day + "T14:00")).toBeUndefined();
+  expect(library("date", "2027-01-18T14:00")).toBeUndefined();
+});
+
+it("shows Closed on the published holidays and keeps the surrounding game pass hours", async () => {
+  const place = stableId("guide/new_kawaii_irvington");
+  const request = () => new Request(`https://example.org/v1/places/${place}`);
+  async function hours(at: string) {
+    const serve = handler(policies, async () => [], () => new Date(at + ":00-05:00"));
+    return PlaceDetails.parse(await (await serve(request())).json()).hoursNow;
+  }
+
+  for (const day of ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]) {
+    const at = day + "T14:00";
+    expect(await hours(at)).toMatchObject({ state: "closed" });
+    expect(library("date", at)).toBeUndefined();
+  }
+  for (const at of ["2026-12-26T14:00", "2027-01-02T14:00"]) {
+    expect(await hours(at)).toMatchObject({ state: "open" });
+    expect(library("family", at)?.status).toBe("check_first");
   }
 });
