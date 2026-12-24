@@ -167,10 +167,11 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     key: "rock_club_new_rochelle", area: "bronxville", name: "The Rock Club", category: "activity", subtype: "bouldering",
     lat: 40.917669, lon: -73.776573, pin: "130 Rhodes St, New Rochelle. Yelp pWB-wgRXLVev0M6jhBYN9w",
     url: "https://pinebrookfitness.com/the-rock-club/first-visit/",
-    sources: ["https://pinebrookfitness.com/the-rock-club/"],
-    // Regular schedule rechecked Dec 19. Do not infer holiday opening or a class slot.
+    sources: ["https://pinebrookfitness.com/the-rock-club/",
+      "https://myemail.constantcontact.com/Happy-Holidays.html?aid=NxEP2LG8__M&soid=1102759616566"],
+    // Dec 24 weather closure supersedes the gym's earlier holiday newsletter for that date only.
     address: "130 Rhodes St, New Rochelle, NY", phone: "+19146337625",
-    hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00; 2026 Dec 24-25 off; 2026 Dec 31 09:30-17:00; 2027 Jan 01 14:00-20:00",
     through: "2027-01-17", admission: "walk_in", minAge: 14, price: { min: 22 },
     date: "Start on the short walls after an intro. Sign waivers first. Both renting shoes adds $12. Ages 14+ unguided.",
     tip: "Try the short bouldering walls after a quick intro at the desk. Ages 14+ unguided. Sign the waiver first. Shoe rental is $6.",
