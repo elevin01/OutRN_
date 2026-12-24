@@ -41,17 +41,19 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
   }
   if (area === undefined || area === "yonkers") {
     // White Plains capture, OSM node 6914094137. 59 Fitzgerald Street, Ridge Hill.
-    // Both dated showtime guides agree for Dec 23. The cinema's own booking page
-    // confirms the film and runtime but did not expose location-specific times.
+    // Both dated showtime guides agree for these holiday starts. Showcase confirms
+    // the title, rating and runtime but advance inventory is not verified.
     const place = { name: "Showcase Cinema de Lux Ridge Hill", lat: 40.9667975, lon: -73.8571328 };
-    for (const at of [15 * 60 + 40, 18 * 60 + 15]) {
-      screening("ridge-hill-angry-birds", "2026-12-23", at, null, {
-        place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true, contentRating: "PG",
-        url: "https://www.showcasecinemas.com/theatre-info/x0l42-showcase-cinema-de-lux-ridge-hill/",
-        typicalMinutes: 118,
-        tip: "PG, 98 min film. Guides list this start; confirm showtime, price and seats. Allow time for previews.",
-        evidence: "Dec 22 review: BigScreen and Tribute list 3:40 and 6:15 pm on Dec 23 at Ridge Hill. Showcase lists 98 min, PG, release Dec 23: https://www.showcasecinemas.com/movies/1000004507-the-angry-birds-movie-3/. No live inventory or exact end. https://www.bigscreen.com/Marquee.php?showdate=2026-12-23&theater=27362 https://www.tributemovies.com/cinema/New-York/Yonkers/Showcase-Cinema-de-Lux-Ridge-Hill/9648/",
-      });
+    for (const date of ["2026-12-23", "2026-12-24", "2026-12-25"]) {
+      for (const at of [15 * 60 + 40, 18 * 60 + 15]) {
+        screening("ridge-hill-angry-birds", date, at, null, {
+          place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true, contentRating: "PG",
+          url: "https://www.showcasecinemas.com/theatre-info/x0l42-showcase-cinema-de-lux-ridge-hill/",
+          typicalMinutes: 118,
+          tip: "PG, 98 min film. Guides list this start; confirm showtime, price and seats. Allow time for previews.",
+          evidence: `BigScreen and Tribute list standard 3:40 and 6:15 pm shows at Ridge Hill on ${date}. Showcase lists 98 min and PG: https://www.showcasecinemas.com/movies/1000004507-the-angry-birds-movie-3/. No live inventory or exact end. https://www.bigscreen.com/Marquee.php?showdate=${date}&theater=27362 https://www.tributemovies.com/cinema/New-York/Yonkers/Showcase-Cinema-de-Lux-Ridge-Hill/9648/`,
+        });
+      }
     }
 
     // One Larkin Center, same entrance as the Yonkers Riverfront Library guide.
