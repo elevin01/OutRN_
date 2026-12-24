@@ -101,6 +101,38 @@ it("uses Dune's film runtime plus a planning allowance, with no inferred repeat"
   expect(pages(new Date("2026-12-23T17:50:00-05:00"), plan).some(i => i.name.includes("Dune: Part Three"))).toBe(false);
 });
 
+it("offers a reachable Christmas Day screening near Alamo with the theater's separate age rules", () => {
+  const at = new Date("2026-12-25T16:10:00-05:00");
+  const plan = {
+    areaId: "yonkers", origin: { lat: 40.959, lon: -73.845 }, company: "family", youngestAge: 8,
+    travelMode: "drive", windowMinutes: 235, budget: { kind: "max", maxCents: 2500, currency: "USD" },
+  };
+  const dune = (when: Date, overrides: Record<string, unknown> = {}) =>
+    pages(when, { ...plan, ...overrides }).find(item => item.name === "Film: Dune: Part Three");
+  const movie = dune(at);
+  expect(movie).toMatchObject({
+    placeName: "Alamo Drafthouse Yonkers", status: "check_first", price: { kind: "unknown" },
+    ageLimit: { minAge: 6 },
+    event: { startsAt: "2026-12-25T21:45:00.000Z", endsAt: null, lateEntry: false },
+  });
+  expect(movie?.copy.sentence).toContain("under 18 with an adult");
+  expect(movie?.caveats.map(c => c.code)).toEqual(expect.arrayContaining([
+    "HOURS_APPROXIMATE", "PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED", "FILM_RATING_ADVISORY",
+  ]));
+  const broad = RecommendationResponse.parse(search({ ...plan, mood: "culture", taste: film.taste }, at, [], policies, false));
+  expect(broad.items.map(item => item.name)).toEqual(["Film: The Angry Birds Movie 3", movie?.name]);
+  expect(dune(at, { youngestAge: 5 })).toBeUndefined();
+  expect(dune(at, { company: "alone", youngestAge: 17 })).toBeUndefined();
+  expect(dune(at, { budget: { kind: "free" } })).toBeUndefined();
+  expect(dune(at, { backBy: "2026-12-26T00:19:00.000Z" })).toBeUndefined();
+  expect(dune(new Date("2026-12-25T16:44:00-05:00"))).toBeUndefined();
+  const evening = new Date("2026-12-25T18:10:00-05:00");
+  expect(pages(evening, { ...plan, company: "date", youngestAge: 21, windowMinutes: 215 })[0]).toMatchObject({
+    name: "Film: Jumanji: Open World", status: "check_first", price: { kind: "unknown" },
+    event: { startsAt: "2026-12-25T23:45:00.000Z", endsAt: null },
+  });
+});
+
 it("reserves room for a personal movie pick among diverse feasible outings without narrowing to cinemas", () => {
   const taste = [{ interest: "film", weight: 0.8 }];
   const budget = { kind: "max", maxCents: 2500, currency: "USD" };
