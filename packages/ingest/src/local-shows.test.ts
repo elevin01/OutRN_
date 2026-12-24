@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { haversineMetres, interestsOf, isInterest, websiteUrl } from "@outrn/core";
 import { ingestExtentFor } from "./pipeline.js";
 import { localShows } from "./local-shows.js";
+import { eventInputSchema } from "./events.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
 import { guideReview } from "./guide-review.js";
 
@@ -127,6 +128,18 @@ describe("dated local programs", () => {
       selfPaced: true, familyOnly: true, admission: "ticket", price: { min: 16 },
       tip: expect.stringContaining("Adults and kids must enter together"),
     }]);
+  });
+
+  it("requires the facts needed to ingest a documented drop-in window", () => {
+    const dropIns = localShows(now, "yonkers").filter(e => e.lateEntry === true);
+    expect(dropIns).toHaveLength(2);
+    for (const event of dropIns) {
+      expect(eventInputSchema.safeParse(event).success).toBe(true);
+      for (const missing of [{ kinds: undefined }, { selfPaced: undefined }, { end: undefined },
+        { end: event.start }, { url: undefined }, { evidence: undefined }]) {
+        expect(eventInputSchema.safeParse({ ...event, ...missing }).success).toBe(false);
+      }
+    }
   });
 
   it("keeps the three laser shows timed and the adults-only Pilates class ticketed", () => {

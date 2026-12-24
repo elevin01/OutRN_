@@ -101,8 +101,8 @@ const EventInput = z
     evidence: text(500).optional(),
   })
   .strict()
-  .refine((e) => e.lateEntry !== true || (e.selfPaced && e.end && Date.parse(e.end) > Date.parse(e.start) && e.url && e.evidence),
-    "lateEntry: a drop-in window needs a published end, source link and evidence")
+  .refine((e) => e.lateEntry !== true || (e.selfPaced && e.kinds?.length && e.end && Date.parse(e.end) > Date.parse(e.start) && e.url && e.evidence),
+    "lateEntry: a drop-in window needs a self-paced event kind, published end, source link and evidence")
   .refine((e) => !e.contentRating || e.kinds?.includes("film"),
     "contentRating: expected a film event")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
