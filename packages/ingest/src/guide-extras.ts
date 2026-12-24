@@ -270,6 +270,6 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     through: "2026-12-30", admission: "walk_in",
     tip: "At 47 Orchard, find a used book with a great first line. Book or record donations for pickles are Tue–Wed only.",
     solo: "At 47 Orchard, look for a used book with a handwritten dedication. Book or record donations for pickles are Tue–Wed only.",
-    date: "At 47 Orchard, pick a used book for each other and read the first line. Book or record donations for pickles are Tue–Wed only.",
+    date: "At 47 Orchard, pick a used book for each other. Book or record donations for pickles are Tue–Wed only.",
   },
 ];
