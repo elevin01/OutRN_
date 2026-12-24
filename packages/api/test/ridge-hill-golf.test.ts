@@ -43,16 +43,18 @@ describe("Ridge Hill family mini golf", () => {
   });
 
   it("uses the tenant's closing times and leaves holidays unconfirmed", () => {
-    const open = (day: number, hour: number) =>
-      evaluateHours({ osm: golf.hours }, fromLocal(`2026-12-${day}`, hour * 60, timezone), timezone, golf).openNow;
-    for (const [day, close] of [[26, 22], [27, 20], [30, 21]] as const) {
+    const open = (day: string, hour: number) =>
+      evaluateHours({ osm: golf.hours }, fromLocal(day, hour * 60, timezone), timezone, golf).openNow;
+    for (const [day, close] of [["2026-12-26", 22], ["2026-12-27", 20], ["2026-12-30", 21],
+      ["2027-01-02", 22], ["2027-01-03", 20], ["2027-01-04", 21]] as const) {
       expect(open(day, close - 1)).toBe(true);
       expect(open(day, close)).toBe(false);
     }
     for (const day of [24, 25, 31]) {
-      expect(open(day, 12)).toBeNull();
+      expect(open(`2026-12-${day}`, 12)).toBeNull();
       expect(walk(day).item).toBeNull();
     }
-    expect(guideFacts(golf, golf.key, "test", fromLocal("2026-12-31", 0, timezone))).toEqual([]);
+    expect(open("2027-01-01", 12)).toBeNull();
+    expect(guideFacts(golf, golf.key, "test", fromLocal("2027-01-11", 0, timezone))).toEqual([]);
   });
 });

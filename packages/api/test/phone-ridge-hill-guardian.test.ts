@@ -4,14 +4,27 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-function golf(time: string, youngestAge?: number, company = "alone", windowMinutes = 90) {
-  const now = new Date("2026-12-26T" + time + ":00-05:00");
+function golf(time: string, youngestAge?: number, company = "alone", windowMinutes = 90, date = "2026-12-26") {
+  const now = new Date(`${date}T${time}:00-05:00`);
   const page = RecommendationResponse.parse(search({
     areaId: "yonkers", origin: { lat: 40.965, lon: -73.856 }, travelMode: "walk",
     company, youngestAge, mood: "active", windowMinutes, budget: { kind: "max", maxCents: 3000, currency: "USD" },
   }, now, [], policies, false));
   return page.items.find(i => i.name === "Monster Mini Golf Yonkers");
 }
+
+it("offers the January course on regular days without filling the holiday gap", () => {
+  const family = (date: string) => golf("14:00", 8, "family", 90, date);
+  expect(family("2027-01-02")).toMatchObject({
+    status: "ready",
+    price: { kind: "paid", minCents: 1600 },
+    timing: { closesAt: "2027-01-03T03:00:00.000Z", visit: { typicalMinutes: 60 } },
+  });
+  expect(family("2027-01-10")?.timing.closesAt).toBe("2027-01-11T01:00:00.000Z");
+  for (const day of ["2026-12-31", "2027-01-01", "2027-01-11"]) {
+    expect(family(day)).toBeUndefined();
+  }
+});
 
 it("does not send a solo teen for a round that needs a guardian before it can finish", () => {
   expect(golf("20:40", 16)).toBeUndefined();
