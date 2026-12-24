@@ -51,7 +51,7 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
-    // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16, 18 and 19.
+    // LES capture, OpenStreetMap node 6991451741. Dated listings checked Dec 16, 18, 19 and 24.
     const place = { name: "11th St. Bar", lat: 40.7280803, lon: -73.9812286 };
     const url = "https://11thstbar.com/new-york-east-village-11th-st-bar-events";
     for (const [date, start, end, title, tip] of [
@@ -63,6 +63,8 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       ["2026-12-21", 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
       ["2026-12-22", 1230, 1380, "Catch Chris Campion’s originals and covers", "Stay for the stories between songs."],
       ["2026-12-23", 1230, 1380, "Hear the Mark McKay Band play roots rock", "McKay plays with a rotating lineup."],
+      ["2026-12-27", 1320, 1560, "Hear Tony DeMarco’s traditional Irish session", "Guest players join in as the night goes on."],
+      ["2026-12-28", 1200, 1380, "Hear the 11th St. Bar Quintet play Monday night jazz", "Listen for the tenor sax and trumpet."],
       ["2026-12-30", 1230, 1380, "Hear James Maddock play folk and Americana", "Catch the former Wood member in a small room."],
       ["2027-01-06", 1230, 1380, "Catch Greg Humphreys & Friends in the East Village", "The Dillon Fence frontman joins local musicians."],
       ["2027-01-07", 1230, 1380, "Hear Jay Sanford play songs spanning decades", "Look for “Sanford:” on the Thursday calendar."],
@@ -77,10 +79,11 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       });
     }
     gig("11th-st", "2026-12-29", 1230, 1380, {
-      place, url, title: "Hear Tarantinos NYC play surf guitar and soundtrack themes",
-      price: { free: true },
-      tip: "Two sets from 8:30pm. No cover. Call 212-982-3929 about age rules, seating and any drink minimum.",
-      evidence: "The Dec 29 listing specifically states no cover for Tarantinos NYC. Contact details at https://11thstbar.com/",
+      place, title: "Hear Tarantinos NYC play surf guitar and soundtrack themes",
+      url: "https://www.eventbrite.com/e/tarantinosnyc-the-11th-street-bar-tickets-2006729963340",
+      minAge: 21, price: { free: true },
+      tip: "Two sets from 8:30pm. Ages 21+. No cover. Call 212-982-3929 about seating and any drink minimum.",
+      evidence: "The band's Dec 29 listing specifies ages 21+ and no cover. The venue calendar confirms the two sets: " + url,
     });
 
     // Checked Dec 21. Five Spot Jazz, 231 E 9th St, LES capture OSM node 13003153501.

@@ -217,17 +217,24 @@ describe("dated local programs", () => {
     expect(parties[1]!.forKids).toBeUndefined();
   });
 
-  it("keeps the East Village bar calendar dated and applies no cover only to Tarantinos NYC", () => {
+  it("keeps the venue calendar dated and applies the band's 21+ and no-cover rules only to its show", () => {
     const sets = localShows(now, "les").filter((e) => e.id.startsWith("gig:11th-st:"));
-    expect(sets).toHaveLength(14);
-    expect(sets.every((e) => e.atBar && e.minAge === undefined)).toBe(true);
+    expect(sets).toHaveLength(16);
+    expect(sets.every((e) => e.atBar)).toBe(true);
+    expect(sets.filter((e) => e.minAge !== undefined).map((e) => e.id)).toEqual(["gig:11th-st:2026-12-29:1230"]);
     for (const { title, kinds } of sets) expect(interestsOf({ category: "event_site", title, kinds }).film).toBeUndefined();
     expect(sets.filter((e) => e.price)).toMatchObject([{
-      title: expect.stringContaining("Tarantinos NYC"), price: { free: true },
+      title: expect.stringContaining("Tarantinos NYC"), minAge: 21, price: { free: true },
+      url: "https://www.eventbrite.com/e/tarantinosnyc-the-11th-street-bar-tickets-2006729963340",
       start: "2026-12-30T01:30:00.000Z", end: "2026-12-30T04:00:00.000Z",
     }]);
-    expect(sets.filter((e) => e.title.includes("Quintet"))).toMatchObject([{
-      start: "2026-12-22T01:00:00.000Z", end: "2026-12-22T04:00:00.000Z",
+    expect(sets.filter((e) => e.title.includes("Quintet"))).toMatchObject([
+      { start: "2026-12-22T01:00:00.000Z", end: "2026-12-22T04:00:00.000Z" },
+      { start: "2026-12-29T01:00:00.000Z", end: "2026-12-29T04:00:00.000Z" },
+    ]);
+    expect(sets.filter((e) => e.id.startsWith("gig:11th-st:2026-12-27:"))).toMatchObject([{
+      title: expect.stringContaining("Tony DeMarco"),
+      start: "2026-12-28T03:00:00.000Z", end: "2026-12-28T07:00:00.000Z",
     }]);
   });
 
