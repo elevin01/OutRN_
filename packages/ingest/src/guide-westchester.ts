@@ -80,12 +80,14 @@ export const WESTCHESTER: GuideVenue[] = [
     lat: 41.031501, lon: -73.758582, pin: "Mall pin, 125 Westchester Ave, White Plains. Level 3, unit 3220.",
     url: "https://www.lego.com/en-us/stores/store/the-westchester",
     sources: ["https://www.simon.com/mall/the-westchester/stores/lego-store",
-      "https://westchester.kidsoutandabout.com/content/the-westchester"],
-    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 11:00-18:00; " +
+      "https://www.simon.com/mall/the-westchester/hours"],
+    // LEGO lists 11 a.m. Sundays, but Simon lists noon for both the store and mall.
+    // Both publish the 11 a.m. holiday opening on Dec 27.
+    hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 12:00-18:00, Su 11:00-12:00 unknown; " +
       "2026 Dec 15-18 10:00-21:00; 2026 Dec 19 09:00-21:00; 2026 Dec 20 10:00-19:00; " +
       "2026 Dec 21-23 09:00-21:00; 2026 Dec 24 08:00-18:00; 2026 Dec 25 off; " +
-      "2026 Dec 31 10:00-18:00; 2027 Jan 01 11:00-18:00",
-    through: "2027-01-02", admission: "walk_in", suggestedMinimum: 15, typical: 25,
+      "2026 Dec 27 11:00-18:00; 2026 Dec 31 10:00-18:00; 2027 Jan 01 11:00-18:00",
+    reviewed: "2026-12-24", through: "2027-01-10", admission: "walk_in", suggestedMinimum: 15, typical: 25,
     tip: "Build LEGO versions of each other at the minifigure tower. Reveal them together. Level 3, unit 3220. Ask for current prices.",
     solo: "Build a LEGO version of yourself at the minifigure tower. Start with the hair. Level 3, unit 3220. Ask for current prices.",
   },
