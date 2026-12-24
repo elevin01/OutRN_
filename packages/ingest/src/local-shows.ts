@@ -332,6 +332,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 1940 Palmer Avenue, Larchmont. Pin from the organizer's Eventbrite directions link.
+    show("larchmont-standup", "2026-12-26", 20 * 60, 21 * 60 + 30, {
+      place: { name: "The Idea Kitchen", lat: 40.9315212, lon: -73.759783 },
+      title: "See Joanna Briley and Boris Khaykin at Comedy From Scratch",
+      kinds: ["comedy"], forAdults: true, admission: "ticket",
+      price: { min: 30, max: null, currency: "USD" },
+      url: "https://www.eventbrite.com/e/stand-up-westchester-comedy-club-presents-comedy-from-scratch-1226-byob-tickets-2003852756537",
+      tip: "Day-of tickets $30 before fees. BYOB. Adult material. Under 16s should come with a parent or guardian. Check seats.",
+      evidence: "Checked Dec 24. The organizer lists Dec 26, 8–9:30 pm, $25 advance or $30 day of the show, BYOB with no drink minimum, and adult material. Under 16s should have a parent or guardian. Under 11s are discouraged. Same-day ticket fees and seats unconfirmed. https://standupwestchester.com/faq.html",
+    });
+
     // 14 Memorial Hwy, https://maps.roadtrippers.com/us/new-rochelle-ny/food-drink/alvin-friends-new-rochelle
     // A suggested reservation does not establish an entry requirement or a free meal.
     for (const [day, artist] of [["20", "Charles Carrington"], ["27", "Lawrence Lamkin"]] as const) {
