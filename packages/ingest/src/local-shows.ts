@@ -681,9 +681,19 @@ export function localShows(now: Date, area?: string): EventInput[] {
       "Look for the holiday karaoke ticket on the Tuesday calendar.", "nightlife");
     showroom("nothing-happens", "2026-12-23", "Catch the Nothing Happens Film Fest", 0,
       "Check the venue calendar for a free ticket to Wednesday’s screening.", "film");
-    for (const [date, night] of [["2026-12-24", "Christmas Eve"], ["2026-12-25", "Christmas Day"]] as const) {
-      showroom("holiday-screening", date, `Catch a free ${night} movie at Pianos`, 0,
-        "Check the film and free tickets on the Showroom calendar before heading out.", "film", 20);
+    for (const [date, title, slug, runtime, afi] of [
+      ["2026-12-24", "Die Hard", "die-hard-xmas-screening-free", 132, 55749],
+      ["2026-12-25", "Die Hard 2", "die-hard-xmas-day-movie-screening-free", 124, 67916],
+    ] as const) {
+      // The advertised block includes the party. Use film runtime plus a buffer, not a posted finish.
+      show("holiday-screening", date, 20 * 60, null, {
+        place: { name: "Pianos, Showroom", lat: 40.721052, lon: -73.987751 },
+        title: `Watch ${title} at Pianos`, kinds: ["film"], minAge: 21, contentRating: "R",
+        admission: "reservation", price: { free: true }, lateEntry: false, typicalMinutes: runtime + 15,
+        url: `https://posh.vip/e/${slug}`,
+        tip: `${runtime} min film. Check free RSVP, space and screening time. Bring physical ID, 21+.`,
+        evidence: `Pianos lists this 8 pm Showroom event and names ${title} on Posh. No film-only end or stock confirmed. Runtime and R rating: https://catalog.afi.com/Catalog/moviedetails/${afi}. ID: https://pianosnyc.com/faq`,
+      });
     }
     showroom("santos", "2026-12-26", "Hear Santos in the Pianos Showroom", 17,
       "Look for the Saturday show at Pianos and check ticket fees.");

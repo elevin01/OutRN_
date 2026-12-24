@@ -267,6 +267,12 @@ describe("dated local programs", () => {
       expect(e).toMatchObject({ minAge: 21, end: null, admission: e.price && "free" in e.price ? "reservation" : "ticket" });
       expect(e.tip).toContain("physical ID");
     }
+    expect(shows.filter(e => e.id.startsWith("show:holiday-screening:"))).toMatchObject([
+      { title: "Watch Die Hard at Pianos", url: "https://posh.vip/e/die-hard-xmas-screening-free",
+        typicalMinutes: 147, contentRating: "R", lateEntry: false },
+      { title: "Watch Die Hard 2 at Pianos", url: "https://posh.vip/e/die-hard-xmas-day-movie-screening-free",
+        typicalMinutes: 139, contentRating: "R", lateEntry: false },
+    ]);
   });
 
   it("keeps the December and January sets on their published New York evenings without assuming admission", () => {
