@@ -227,17 +227,20 @@ describe("guide ideas under a per-person cap", () => {
       ["bookshop", { category: "bookshop", minUsefulMinutes: 30, admissionBufferMinutes: 5,
         kitchenCloseOffsetMinutes: null, lastEntryDefaultMinutes: null, activityType: "browse" }],
     ]);
-    function walk(c: Candidate, day: number, budget: number | "free" = 25, time = "20:00") {
+    function walk(c: Candidate, day: number, budget: number | "free" = 25, time = "20:00", company: "alone" | "date" = "alone") {
       const at = new Date(`2026-12-${day}T${time}:00-05:00`);
-      const ctx: RequestContext = { origin: { lat: 40.719, lon: -73.988 }, timezone, mode: "walk", company: "alone",
+      const ctx: RequestContext = { origin: { lat: 40.719, lon: -73.988 }, timezone, mode: "walk", company,
         now: at, windowMinutes: 90, backBy: new Date(+at + 90 * 60_000), budget };
       const e = evaluateAll([c], ctx, policies)[0]!;
       return { e, item: e.class === "ineligible" ? null : RecommendationItem.parse(toItem(e, ctx)) };
     }
     expect(walk(gallery, 30).item?.copy.sentence).toContain("up to two minutes");
     expect(walk(gallery, 30, "free").item?.copy.sentence).toContain("album cover");
-    expect(walk(books, 30).item?.copy.sentence).toContain("pickles");
-    expect(walk(books, 26).e.reasons).not.toContain("OUTING_IDEA");
+    expect(walk(books, 30).item?.copy.sentence).toContain("donations for pickles are Tue–Wed only");
+    expect(walk(books, 26).e.reasons).toContain("OUTING_IDEA");
+    expect(walk(books, 26).item?.copy.sentence).toContain("handwritten dedication");
+    expect(walk(books, 26, 25, "20:00", "date").item?.copy.sentence).toContain("pick a used book for each other");
+    expect(walk(books, 26, 25, "20:00", "date").item?.copy.sentence).toContain("donations for pickles are Tue–Wed only");
     expect(walk(books, 27).item).toBeNull();
     expect(walk(gallery, 28).item).toBeNull();
     for (const c of [books, gallery]) {
