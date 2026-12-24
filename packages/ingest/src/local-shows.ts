@@ -619,6 +619,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Dumplings included. $15 with fees plus two drinks per person. Soda counts. Check seats and total. Doors at 6 pm.",
       evidence: "Dec 22 check. https://www.stmarkscomedy.com/shows lists $15 with fees for the 6:30 pm show. https://www.stmarkscomedy.com/faq gives 18+, two-drink minimum and typical 75–90 minutes.",
     });
+    show("st-marks-monday", "2026-12-28", 19 * 60 + 30, 21 * 60, {
+      place: { name: "St. Marks Comedy Club", lat: 40.72901, lon: -73.98932 },
+      title: "Catch Monday night stand-up at St. Marks Comedy Club",
+      kinds: ["comedy"], admission: "ticket", minAge: 18,
+      price: { min: 3, max: null, currency: "USD" }, extraPurchaseRequired: true,
+      url: "https://www.stmarkscomedy.com/shows/3-monday-night-standup-show-2026-12-28-4863ff9e",
+      tip: "Doors at 7pm. $3 ticket with fees plus two drinks per person. Nonalcoholic options count. Check seats and total.",
+      evidence: "Dec 24 check. The dated venue page lists 7:30 to 9 pm, ages 18+, a $1 ticket plus $2 fee, and a two-drink minimum. " +
+        "Nonalcoholic options count per https://www.stmarkscomedy.com/faq.",
+    });
 
     // Dec 20 check. Same Centre Street entrance as the museum guide.
     show("moca-texture", "2027-01-09", 14 * 60, 16 * 60, {
