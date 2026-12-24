@@ -2978,6 +2978,24 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(lawn("ticket"), ctx("2026-10-10 18:20", 150)).excludedBy).toBe("EVENT_STARTED");
   });
 
+  it("uses the remaining drop-in window without a fictional start-time entry deadline", () => {
+    const start = fromLocal("2026-10-24", 12 * 60, TZ);
+    const end = fromLocal("2026-10-24", 16 * 60, TZ);
+    const c = venue({ kind: "occurrence", category: "museum", hours: null, admission: "ticket",
+      occurrence: { id: "drop-in", title: "Art workshop", start, end, entryCutoff: null, lateEntry: true, status: "scheduled" } });
+    c.facts.event_kind = { value: { interests: ["art"], selfPaced: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const request = ctx("2026-10-24 13:00", 150);
+    const e = one(c, request);
+    expect(e.excludedBy).toBeNull();
+    expect(e.unresolved).not.toContain("LATE_ENTRY_UNCERTAIN");
+    expect(e.timing!.latestArrival).toBeNull();
+    expect(+e.timing!.arrivalExpiresAt!).toBe(+e.timing!.latestFinish - e.timing!.minUsefulMinutes * 60_000 + 1);
+    expect(e.timing!.visit).toMatchObject({ typicalMinutes: e.timing!.minUsefulMinutes, isEstimate: true });
+    expect(one(c, ctx("2026-10-24 15:55", 120)).excludedBy).toBe("NOT_ENOUGH_TIME");
+    c.occurrence!.lateEntry = false;
+    expect(one(c, request).excludedBy).toBe("EVENT_STARTED");
+  });
+
   it("lets you leave a walk-in pop-up when it's time to go, a festival afternoon in the park, but not a ticketed one", () => {
     const fair = (admission: string) => {
       const c = venue({ kind: "occurrence", id: `fair-${admission}`, category: "event_site", hours: null, admission, occurrence: { id: `fair-${admission}`, title: "Harvest Festival", start: fromLocal("2026-10-24", 14 * 60, TZ), end: fromLocal("2026-10-24", 18 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });

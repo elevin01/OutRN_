@@ -8,7 +8,7 @@ import { ageLimitOf } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
-import { sessionForVisit, timeBeforeEvent } from "./visit.js";
+import { hasDropInWindow, sessionForVisit, timeBeforeEvent } from "./visit.js";
 import type { Evaluation, ReasonCode, RequestContext, Timing } from "./types.js";
 import type { AgeOrHeight } from "@outrn/core";
 
@@ -276,7 +276,9 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   const parts: string[] = [...(cuisine ? [cuisine] : []), t.travel.basis];
   if (e.candidate.kind === "occurrence" && e.candidate.occurrence) {
     const o = e.candidate.occurrence;
-    parts.push(`starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
+    parts.push(o.end && hasDropInWindow(e.candidate)
+      ? `drop in ${fmtTime(o.start, tz)}–${fmtTime(o.end, tz)}`
+      : `starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
     // Later events have no starts-soon reason to carry the estimate.
     const gap = timeBeforeEvent(e);
     if (gap && !e.reasons.includes("EVENT_STARTS_SOON")) parts.push(`~${fmtDuration(gap)} from arrival to start`);
@@ -348,7 +350,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const gap = timeBeforeEvent(e);
   let note = "";
-  if (startedBefore) note = ` (it started at ${at(o!.start)}; joining late)`;
+  if (startedBefore && !hasDropInWindow(e.candidate)) note = ` (it started at ${at(o!.start)}; joining late)`;
   else if (missed === "last_entry") note = " (last entry may have passed)";
   else if (missed === "event_entry") note = " (the entry cutoff may have passed)";
   else if (gap) note = `, about ${fmtDuration(gap)} before the start`;

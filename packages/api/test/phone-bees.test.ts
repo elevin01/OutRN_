@@ -4,8 +4,9 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
+const studioName = "Bee's Arts and Crafts Studio";
 
-function studio(slot: string, options: Record<string, unknown> = {}) {
+function activities(slot: string, options: Record<string, unknown> = {}) {
   const now = new Date(`2026-12-${slot}:00-05:00`);
   const read = (body: unknown) => RecommendationResponse.parse(search(body, now, [], policies, false));
   let page = read({
@@ -19,14 +20,21 @@ function studio(slot: string, options: Record<string, unknown> = {}) {
     page = read({ cursor: page.page.nextCursor });
     items.push(...page.items);
   }
-  const match = items.find(item => item.name === "Bee's Arts and Crafts Studio");
-  if (match) expect(items.slice(0, 3)).toContain(match);
-  return match;
+  return items;
+}
+
+function studio(slot: string, options?: Record<string, unknown>) {
+  return activities(slot, options).find(item => item.name === studioName);
 }
 
 it("offers a Ridge Hill craft to families without promising a walk-in or a price", () => {
   for (const slot of ["26T14:00", "27T14:00"]) {
-    const item = studio(slot)!;
+    const items = activities(slot);
+    expect(items.slice(0, 3)).toContainEqual(expect.objectContaining({
+      name: "Fold a gift box from paper at a family origami workshop",
+      status: "check_first", price: expect.objectContaining({ minCents: 1500 }),
+    }));
+    const item = items.find(item => item.name === studioName)!;
     expect(item.status).toBe("check_first");
     expect(item.copy.sentence).toContain("plaster");
     expect(item.copy.sentence).toContain("slime");
@@ -40,7 +48,8 @@ it("offers a Ridge Hill craft to families without promising a walk-in or a price
 
 it("skips unverified holiday hours, short visits before closing, and dates outside the review", () => {
   // Do not send a family through the gap between the studio and center opening times.
-  expect(studio("27T10:33")?.timing.arriveAt).toBe("2026-12-27T16:00:00.000Z");
+  expect(activities("27T10:33").slice(0, 3).find(item => item.name === studioName)?.timing.arriveAt)
+    .toBe("2026-12-27T16:00:00.000Z");
   for (const time of ["19T14:00", "24T14:00", "25T14:00", "26T18:30", "27T09:50", "31T14:00"]) {
     expect(studio(time), time).toBeUndefined();
   }
