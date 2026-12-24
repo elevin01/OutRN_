@@ -304,10 +304,10 @@ export function localShows(now: Date, area?: string): EventInput[] {
     ] as const) {
       show("laser-" + slug, date, 1020, 1020 + minutes, {
         place: museum, title: "Watch a planetarium laser show set to " + artist,
-        kinds: ["museums", "art"], admission: "ticket", price: { min: 25, currency: "USD" },
+        kinds: ["museums", "art"], admission: "ticket", lateEntry: false, price: { min: 25, currency: "USD" },
         url: "https://www.hrm.org/events/planetarium-laser-show-laser-" + slug + "/",
-        tip: "Book ahead. Museum entry included. Members and ages 3–18 pay $16. Check the museum’s laser sensitivity warning.",
-        evidence: "Hudson River Museum lists a 5 pm start, running time and $25 general ticket. Additional-show discounts excluded.",
+        tip: "Arrive before showtime. Museum entry included until 5pm. Ages 3–18 and members $16. Check seats and laser sensitivity notice.",
+        evidence: "Festival lists 5 pm shows, $25 general tickets and museum access until 5 pm. No late entry per https://www.hrm.org/planetarium/.",
       });
     }
     // The museum's dated calendar skips the two holiday weekends.
