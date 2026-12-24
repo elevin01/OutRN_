@@ -17,6 +17,13 @@ export const FOOD_CATEGORIES: ReadonlySet<Category> = new Set(["restaurant", "ca
 export const TAKEOUT_MINUTES = 15;
 const TAKEOUT_TYPICAL_MINUTES = 20;
 
+/** The listing specifically permits joining a self-paced event throughout its published window. */
+export function hasDropInWindow(c: Candidate): boolean {
+  const occurrence = c.occurrence;
+  return !!occurrence?.end && occurrence.lateEntry === true && !occurrence.entryCutoff &&
+    (c.facts.event_kind?.value as { selfPaced?: boolean } | undefined)?.selfPaced === true;
+}
+
 /** Arrival already includes travel and the entry buffer. Flag an additional
  * 20 minutes or more before a scheduled start, distinct from a queue estimate.
  * An earlier entry cutoff may require that time, so never imply it is safe to leave later. */
@@ -127,6 +134,7 @@ export function sessionForVisit(c: Candidate, t: TimingBase, tz: string, budget:
 export function visitFor(c: Candidate, ctx: RequestContext, t: TimingBase): Visit {
   const min = t.minUsefulMinutes;
   if (c.kind === "occurrence" && c.occurrence) {
+    if (hasDropInWindow(c)) return { style: "event", minMinutes: min, typicalMinutes: min, isEstimate: true };
     const o = c.occurrence;
     const length = t.closesAt ? minutesBetween(o.start, t.closesAt) : TYPICAL_MINUTES[c.category];
     return { style: "event", minMinutes: min, typicalMinutes: Math.max(min, length), isEstimate: !o.end };

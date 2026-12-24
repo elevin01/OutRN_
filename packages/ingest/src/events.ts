@@ -52,8 +52,8 @@ const EventInput = z
     status: z.enum(["scheduled", "cancelled", "sold_out"]).optional(),
     /** A mandatory purchase on top of the stated ticket floor. No amount is inferred. */
     extraPurchaseRequired: z.literal(true).optional(),
-    /** Fixed-entry session: walk-in admission does not permit arriving after its start. */
-    lateEntry: z.literal(false).optional(),
+    /** False for fixed entry. True only for a documented drop-in window. */
+    lateEntry: z.boolean().optional(),
     /** The event's own page: https, a public host. */
     url: z.string().max(2000).optional(),
     /** What it is, as interest ids (live_music, festivals…). */
@@ -101,6 +101,8 @@ const EventInput = z
     evidence: text(500).optional(),
   })
   .strict()
+  .refine((e) => e.lateEntry !== true || (e.selfPaced && e.end && Date.parse(e.end) > Date.parse(e.start) && e.url && e.evidence),
+    "lateEntry: a drop-in window needs a published end, source link and evidence")
   .refine((e) => !e.contentRating || e.kinds?.includes("film"),
     "contentRating: expected a film event")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),

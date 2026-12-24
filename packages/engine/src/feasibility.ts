@@ -11,7 +11,7 @@ import { cuisinesOf } from "./cuisine.js";
 import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import type { YouthRate } from "@outrn/core";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
-import { FOOD_CATEGORIES, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
+import { FOOD_CATEGORIES, hasDropInWindow, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
 import type { AgeOrHeight } from "@outrn/core";
 
 /**
@@ -476,11 +476,12 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // park) has no door: one can come after it starts and leave before it ends.
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
+    const dropIn = hasDropInWindow(c);
     const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false
       && (selfPaced || !leavesMeetingPoint(o.title)));
     if (arrival > cutoff) {
       if (!canJoinLate) return out("EVENT_STARTED");
-      if (!walkInPopUp) unresolved.push("LATE_ENTRY_UNCERTAIN");
+      if (!walkInPopUp && !dropIn) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
     const estimatedMinutes = (c.facts.outing_tip?.value as { typical?: number })?.typical;
     const end = o.end ?? addMinutes(o.start, estimatedMinutes ?? 120);
@@ -507,7 +508,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (effectiveStart > lastUsefulArrival) return out("NOT_ENOUGH_TIME");
     // Crossing the door time changes an on-time performance to Check first. Refresh
     // before that transition, even if a new plan could still suggest joining late.
-    const lateAlreadyCovered = canJoinLate && (walkInPopUp || arrival > cutoff);
+    const lateAlreadyCovered = canJoinLate && (walkInPopUp || dropIn || arrival > cutoff);
     const lastArrival = lateAlreadyCovered || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
     // Equality is still reachable. Include every buffer in the original arrival estimate.
     const arrivalExpiresAt = new Date(+lastArrival + 1);

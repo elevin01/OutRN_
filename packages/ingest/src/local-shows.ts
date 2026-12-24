@@ -331,12 +331,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
     for (const date of ["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27"]) {
+      const dropIn = date >= "2026-12-26";
       show("origami-box", date, 720, 960, {
         place: museum, title: "Fold a gift box from paper at a family origami workshop",
         kinds: ["art"], forKids: true, selfPaced: true, admission: "ticket", price: { min: 15, currency: "USD" },
+        ...(dropIn && { lateEntry: true }),
         url: "https://www.hrm.org/events/family-art-workshop-origami-gift-box/",
-        tip: "Best for ages 6+. Find the Greene Education Center. Supplies included with admission. Kids ages 3–18 pay $8.",
-        evidence: "Weekend noon–4 pm workshop with materials. Museum admission at https://www.hrm.org/plan-your-visit/",
+        tip: dropIn ? "Drop in at the Greene Education Center. Best ages 6+. Supplies included. Museum entry $15 adults, $8 ages 3–18."
+          : "Best for ages 6+. Find the Greene Education Center. Supplies included with admission. Kids ages 3–18 pay $8.",
+        evidence: "HRM lists the noon–4 pm workshop with general admission. Museum admission at https://www.hrm.org/plan-your-visit/." +
+          (dropIn ? " The Dec 26–27 drop-in format is described at https://www.theragettereport.com/events/family-art-workshop-origami-gift-box-2026-12-26" : ""),
       });
     }
   }
