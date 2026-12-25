@@ -124,6 +124,19 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "les") {
+    // NYC 311 address pin at 327 Bowery, service request 311-13652031.
+    gig("wild-horses-two-step", "2026-12-30", 20 * 60, null, {
+      place: { name: "Wild Horses", lat: 40.7257007168, lon: -73.9916803143 },
+      title: "Try country two-step at Wild Horses",
+      kinds: ["nightlife"], minAge: 21, price: { free: true },
+      url: "https://wildhorsesnyc.com/tm-event/2-step-wednesday-5/",
+      tip: "Two-step at 327 Bowery. Free entry, no ticket. Bring ID (21+). Check space and when the dancing ends.",
+      evidence: "Dec 24 check. The venue lists its Dec 30 8 pm event as free, no tickets required and ages 21+. " +
+        "The calendar gives the address: https://wildhorsesnyc.com/calendar/. The dated listing does not give an end or guarantee entry.",
+    });
+  }
+
   if (area === undefined || area === "yonkers") {
     // Same room and pin as the December open mic, 445 W 238th St.
     const place = { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 };
