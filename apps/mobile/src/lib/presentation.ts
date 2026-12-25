@@ -17,7 +17,8 @@ export const clock = (iso: string, timezone: string) =>
   }).format(new Date(iso));
 export function dropInHours(event: NonNullable<RecommendationItem["event"]>, timezone: string): string | null {
   if (!event.dropIn || !event.endsAt) return null;
-  return `Drop in ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}`;
+  const cutoff = event.entryCutoffAt ? ` · Last entry ${clock(event.entryCutoffAt, timezone)}` : "";
+  return `Drop in ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}${cutoff}`;
 }
 export function priceLabel(price: Price): string {
   if (price.kind === "unknown") return "Price unknown";

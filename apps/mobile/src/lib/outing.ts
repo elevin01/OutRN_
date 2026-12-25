@@ -37,9 +37,8 @@ function planDeadline(
   );
   const alreadyLate = event.lateEntry === null && !event.entryCutoffAt &&
     arrival > Date.parse(event.startsAt);
-  const entry = event.lateEntry === true || alreadyLate
-    ? null
-    : event.entryCutoffAt ?? event.startsAt;
+  const entry = event.dropIn ? event.entryCutoffAt :
+    event.lateEntry === true || alreadyLate ? null : event.entryCutoffAt ?? event.startsAt;
   // The original plan accepts arrival exactly at its last admission time.
   const minimum = timing.visit.minMinutes * 60_000;
   const deadline = Math.min(

@@ -478,10 +478,11 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
     // The posted start is not an entry deadline for a documented open window.
-    latestArrival = dropIn ? null : cutoff;
+    latestArrival = dropIn ? o.entryCutoff : cutoff;
     const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false
       && (selfPaced || !leavesMeetingPoint(o.title)));
     if (arrival > cutoff) {
+      if (dropIn && o.entryCutoff) return out("LAST_ENTRY_PASSED");
       if (!canJoinLate) return out("EVENT_STARTED");
       if (!walkInPopUp && !dropIn) unresolved.push("LATE_ENTRY_UNCERTAIN");
     }
@@ -496,8 +497,8 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     latestFinish = end < deadline ? end : deadline;
     const useful = minutesBetween(effectiveStart, latestFinish);
     // A long walk-in exhibition can be enjoyed for a half hour. Keep the full
-    // allowance for a timed performance, an unknown end or a posted cutoff.
-    const flexible = walkInPopUp && o.end && !o.entryCutoff && minutesBetween(o.start, end) >= 120;
+    // allowance for a timed performance or an unknown end.
+    const flexible = walkInPopUp && o.end && (dropIn || !o.entryCutoff) && minutesBetween(o.start, end) >= 120;
     const estimatedNeed = policy.minUsefulMinutes > 0 ? policy.minUsefulMinutes : Math.min(flexible ? 30 : 45, Math.max(20, Math.ceil(minutesBetween(o.start, end) / 2)));
     // A whole published session is worthwhile even when shorter than a normal
     // visit to its host (a 45-minute workshop in an 80-minute museum). Do not
@@ -510,7 +511,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (effectiveStart > lastUsefulArrival) return out("NOT_ENOUGH_TIME");
     // Crossing the door time changes an on-time performance to Check first. Refresh
     // before that transition, even if a new plan could still suggest joining late.
-    const lateAlreadyCovered = canJoinLate && (walkInPopUp || dropIn || arrival > cutoff);
+    const lateAlreadyCovered = canJoinLate && !(dropIn && o.entryCutoff) && (walkInPopUp || dropIn || arrival > cutoff);
     const lastArrival = lateAlreadyCovered || lastUsefulArrival < cutoff ? lastUsefulArrival : cutoff;
     // Equality is still reachable. Include every buffer in the original arrival estimate.
     const arrivalExpiresAt = new Date(+lastArrival + 1);

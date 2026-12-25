@@ -2996,6 +2996,17 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(one(c, request).excludedBy).toBe("EVENT_STARTED");
   });
 
+  it("expires a drop-in at its published last admission even when there is more visit time", () => {
+    const c = show("Evening exhibition", ["art"]);
+    const cutoff = fromLocal("2026-10-03", 22 * 60, TZ);
+    c.occurrence = { ...c.occurrence!, lateEntry: true, entryCutoff: cutoff, end: fromLocal("2026-10-04", 0, TZ) };
+    c.facts.event_kind!.value = { interests: ["art"], selfPaced: true };
+    const open = one(c, ctx("2026-10-03 21:20", 150));
+    expect(open.timing!.latestArrival).toEqual(cutoff);
+    expect(+open.timing!.arrivalExpiresAt!).toBe(+cutoff + 1);
+    expect(one(c, ctx("2026-10-03 22:01", 120)).excludedBy).toBe("LAST_ENTRY_PASSED");
+  });
+
   it("lets you leave a walk-in pop-up when it's time to go, a festival afternoon in the park, but not a ticketed one", () => {
     const fair = (admission: string) => {
       const c = venue({ kind: "occurrence", id: `fair-${admission}`, category: "event_site", hours: null, admission, occurrence: { id: `fair-${admission}`, title: "Harvest Festival", start: fromLocal("2026-10-24", 14 * 60, TZ), end: fromLocal("2026-10-24", 18 * 60, TZ), entryCutoff: null, lateEntry: null, status: "scheduled" } });
