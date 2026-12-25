@@ -237,10 +237,10 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.madeartstudio.com/what-we-offer",
       "https://westchester.kidsoutandabout.com/content/made-my-art-design-experience",
     ],
-    // Dec 21 check for two guests on Dec 26, 27, 29 and 30 showed starts from 1 to 4:30.
-    // Allow 90 minutes before closing without claiming a walk-in cutoff or an available table.
-    hours: "Tu-Su 13:00-18:00; 2026 Dec 24-25 unknown",
-    reviewed: "2026-12-21", through: "2026-12-30",
+    // Dec 25 recheck. The studio’s published Tue–Sun hours and reservation guidance still agree.
+    // No confirmed New Year holiday hours. Allow 90 minutes without claiming an available table.
+    hours: "Tu-Su 13:00-18:00; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-21", through: "2027-01-10",
     admission: "reservation_available",
     tip: "Paint a mug. Call for prices. Pieces average $36.50 + tax. Reserve for all on weekends and school breaks. Pickup in a week.",
     date: "Paint mugs for each other. Call for prices. Pieces average $36.50 + tax. Reserve for two. Pick them up in a week.",
