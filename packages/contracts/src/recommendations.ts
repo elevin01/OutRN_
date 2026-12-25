@@ -210,6 +210,8 @@ export const EventTimes = z.object({
   /** First instant an arrival needs a fresh check for someone already on the way. */
   arrivalExpiresAt: IsoDateTime.optional(),
   lateEntry: z.boolean().nullable(),
+  /** The engine verified a self-paced visit throughout the published hours. */
+  dropIn: z.boolean().optional(),
 });
 
 /**

@@ -15,6 +15,10 @@ export const clock = (iso: string, timezone: string) =>
     minute: "2-digit",
     timeZone: timezone,
   }).format(new Date(iso));
+export function dropInHours(event: NonNullable<RecommendationItem["event"]>, timezone: string): string | null {
+  if (!event.dropIn || !event.endsAt) return null;
+  return `Drop in ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}`;
+}
 export function priceLabel(price: Price): string {
   if (price.kind === "unknown") return "Price unknown";
   const prefix =

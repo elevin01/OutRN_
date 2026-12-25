@@ -1,6 +1,6 @@
 import type { Aerial, Photo, RecommendationItem } from "@outrn/contracts";
 import { CUISINE_CATEGORIES, DEFAULT_PARKING_BUFFER_MINUTES } from "@outrn/core";
-import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, fmtTime, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
+import { candidateInterests, caveatNotes, cuisinesOf, dietLevelsOf, dietsFromNameOnly, explain, fmtTime, hasDropInWindow, hasFeature, PARKING_SOURCE, planSteps, reasonNotes, type Evaluation, type RequestContext } from "@outrn/engine";
 import { labelOf } from "../config.js";
 import { ageLimitFrom, cuisineOptions, dietOptions, directionsUrl, featureOptions, linksFrom, parkingFrom, priceOf, subtypeFrom, textFrom, websiteUrl } from "./values.js";
 
@@ -60,6 +60,7 @@ export function toItem(e: Evaluation, ctx: RequestContext, photos: Photo[] = [],
       endsAt: o.end?.toISOString() ?? null,
       entryCutoffAt: o.entryCutoff?.toISOString() ?? null,
       lateEntry: o.lateEntry,
+      ...(hasDropInWindow(c) && { dropIn: true }),
       ...(t.departureExpiresAt && { departureExpiresAt: t.departureExpiresAt.toISOString() }),
       ...(t.arrivalExpiresAt && { arrivalExpiresAt: t.arrivalExpiresAt.toISOString() }),
     } : null,
