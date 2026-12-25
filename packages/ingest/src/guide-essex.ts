@@ -98,11 +98,13 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "autophoto_orchard", area: "les", name: "Autophoto", category: "gallery",
     lat: 40.7195, lon: -73.9897, pin: "Booth Beacon, 121 Orchard St",
+    address: "121 Orchard St, New York, NY 10002",
     url: "https://www.autophoto.org/on-the-record",
     sources: ["https://www.autophoto.org/newyork", "https://boothbeacon.org/booth/autophoto-new-york-usa"],
-    // Dec 18. The gallery lists regular hours and free entry, with no holiday schedule or booth inventory.
-    hours: "Tu-Su 12:00-22:00, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
-    through: "2026-12-30", admission: "walk_in",
+    // The exhibit is listed as open without an end date. Recheck the guide in January;
+    // the gallery does not publish holiday hours or booth availability.
+    hours: "Tu-Su 12:00-22:00, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
+    reviewed: "2026-12-25", through: "2027-01-10", admission: "walk_in",
     suggestedMinimum: 20, typical: 30, price: { free: true },
     tipBudget: { perPerson: 20, alternatives: [{
       perPerson: 0, text: "Browse the free show at 121 Orchard. Pick an album cover for each other, then listen to vintage recorded letters.",
