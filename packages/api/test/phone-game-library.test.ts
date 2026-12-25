@@ -6,11 +6,17 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
 function library(company: string, at = "2027-01-03T14:00", maxCents = 1000) {
-  return RecommendationResponse.parse(search({
+  const now = new Date(at + ":00-05:00");
+  const read = (query: unknown) => RecommendationResponse.parse(search(query, now, [], policies, false));
+  let response = read({
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.799 }, travelMode: "drive",
     categories: ["activity"], windowMinutes: 180, company, youngestAge: company === "family" ? 7 : 24,
     budget: { kind: "max", maxCents, currency: "USD" },
-  }, new Date(at + ":00-05:00"), [], policies, false)).items.find(i => i.name === "New Kawaii");
+  });
+  while (response.page.nextCursor && !response.items.some(item => item.name === "New Kawaii")) {
+    response = read({ cursor: response.page.nextCursor });
+  }
+  return response.items.find(item => item.name === "New Kawaii");
 }
 
 it.each([
