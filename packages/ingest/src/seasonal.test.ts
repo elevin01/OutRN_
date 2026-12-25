@@ -34,7 +34,7 @@ describe("Westchester seasonal visits", () => {
     const active = (at: string) => seasonalEvents(new Date(at)).filter((e) => e.start <= at);
     const overlap = active("2026-12-19T21:30:00.000Z");
     expect(overlap).toMatchObject([
-      { id: "world-builders:2026-12-19", start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T22:00:00.000Z", admission: "walk_in", price: { free: true } },
+      { id: "world-builders:2026-12-19", start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T22:00:00.000Z", admission: "walk_in", selfPaced: true, lateEntry: true, price: { free: true } },
       { id: "untermyer-lights:2026-12-19", start: "2026-12-19T21:30:00.000Z", end: "2026-12-20T01:00:00.000Z", admission: "walk_in", price: { free: true } },
     ]);
     expect(active("2026-12-19T22:00:00.000Z")).toEqual([overlap[1]]);
