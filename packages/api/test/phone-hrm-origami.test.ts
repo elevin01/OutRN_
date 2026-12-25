@@ -28,3 +28,17 @@ it.each(["2026-12-26", "2026-12-27"])("offers museum origami as a paid drop-in o
   expect(family(day + "T15:30").some(item => item.name === title)).toBe(false);
   expect(family(day + "T12:50", true).some(item => item.name === title)).toBe(false);
 });
+
+it("plans to reach the drop-in as it opens and leaves immediately once the trip slots in", () => {
+  const early = family("2026-12-27T11:30").find(item => item.name === title);
+  expect(early).toMatchObject({
+    status: "check_first",
+    timing: { leaveAt: "2026-12-27T16:47:00.000Z", arriveAt: "2026-12-27T17:00:00.000Z" },
+  });
+  expect(early?.plan.find(step => step.kind === "event_starts")?.text).toBe("Opens at 12pm");
+  expect(early?.caveats.map(c => c.code)).toContain("ADMISSION_UNCONFIRMED");
+  const onTime = family("2026-12-27T11:50").find(item => item.name === title);
+  expect(onTime?.timing).toMatchObject({
+    leaveAt: "2026-12-27T16:50:00.000Z", arriveAt: "2026-12-27T17:03:00.000Z",
+  });
+});
