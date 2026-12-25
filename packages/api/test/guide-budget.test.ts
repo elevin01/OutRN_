@@ -341,7 +341,7 @@ describe("guide ideas under a per-person cap", () => {
     for (const time of ["19T09:00", "20T10:15", "20T18:10", "21T20:10"]) expect(walk(time), time).toBeNull();
     const visit = walk("20T13:00");
     expect(visit).toMatchObject({ status: "ready", price: { kind: "free" }, timing: { closesAt: null } });
-    expect(visit?.copy.sentence).toContain("lighted tile table");
+    expect(visit?.copy.sentence).toContain("Savor Food Hall, level 4");
     expect(walk("20T17:15")?.timing.finishBy).toBe("2026-12-20T23:00:00.000Z");
     expect(walk("20T13:00", false)).toBeNull();
     for (const time of ["22T09:00", "22T10:00"]) {

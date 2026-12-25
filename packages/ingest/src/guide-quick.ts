@@ -40,17 +40,19 @@ export const QUICK_GUIDE: GuideVenue[] = [
       "https://www.simon.com/mall/the-westchester/hours",
       "https://www.simon.com/mall/the-westchester/about",
       "https://www.simon.com/brands/play-westchester",
-      "https://mommypoppins.com/westchester-kids/summer-activities/heat-wave-hot-list-24-cool-things-to-do-in-westchester-and-the",
+      "https://westchestercountymom.com/spotlight-westchester-white-plains/",
       "https://maps.roadtrippers.com/us/white-plains-ny/shopping/savor-westchester",
     ],
     // PLAY's own page published 9am–9pm on Dec 22 and Dec 23. On Christmas Eve the mall's
     // hours do not establish PLAY's. Sunday private-party hours are not public play hours.
+    // Dec 25 recheck: Simon lists regular public play hours but gives only mall hours for
+    // Dec 31 and Jan 1. Westchester County Mom confirms free play in its July 2026 guide.
     hours: "Mo-Th 10:00-20:00; Fr-Sa 10:00-21:00; Su 12:00-18:00" +
       ", 2026 Dec 19 09:00-10:00 unknown, 2026 Dec 20 10:00-12:00,18:00-19:00 unknown" +
       ", 2026 Dec 21 09:00-10:00,20:00-21:00 unknown; 2026 Dec 22-23 09:00-21:00" +
-      "; 2026 Dec 24 08:00-18:00 unknown; 2026 Dec 25 off",
-    through: "2026-12-30", admission: "walk_in", familyOnly: true,
+      "; 2026 Dec 24 08:00-18:00 unknown; 2026 Dec 25 off; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    through: "2027-01-10", admission: "walk_in", familyOnly: true,
     suggestedMinimum: 15, typical: 25, price: { free: true },
-    tip: "Build a tower at the lighted tile table or try soft play for babies. Savor Food Hall, level 4. Garage parking is $5.",
+    tip: "Take a play break in Savor Food Hall, level 4. Nursing lounge inside, family restrooms nearby. Garage parking is $5.",
   },
 ];
