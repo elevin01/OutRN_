@@ -51,6 +51,7 @@ describe("Westchester seasonal visits", () => {
 
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
+    expect(on("2026-12-24")).toMatchObject([{ id: "untermyer-lights:2026-12-24", status: "cancelled" }]);
     for (const date of ["2026-12-21", "2026-12-24", "2027-01-01"]) {
       expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
     }

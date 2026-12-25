@@ -90,6 +90,18 @@ describe.skipIf(!available)("events from a file", () => {
     expect(await entry()).toBe(false);
   });
 
+  it("persists a drop-in last admission and clears it when the same listing no longer includes it", async () => {
+    const event = fireworks({ id: "drop-in-cutoff", lateEntry: true, selfPaced: true, url: "https://www.nycgovparks.org/",
+      entryCutoff: "2026-10-03T21:15:00-04:00" });
+    const ingest = (row: Record<string, unknown>) => ingestEvents(db, { source: "founder", events: [row] }, { areaSlug: "les", now: NOW });
+    const cutoff = async () => (await db.query("select entry_cutoff_at from occurrences where recurrence_key = 'founder:drop-in-cutoff'")).rows[0].entry_cutoff_at;
+    expect((await ingest(event)).rejected).toEqual([]);
+    expect(await cutoff()).toEqual(new Date("2026-10-04T01:15:00Z"));
+    expect((await ingest({ ...event, entryCutoff: "2026-10-03T21:30:00-04:00" })).rejected).toHaveLength(1);
+    expect((await ingest({ ...event, entryCutoff: undefined })).rejected).toEqual([]);
+    expect(await cutoff()).toBeNull();
+  });
+
   it("holds a market's events at one site, and never inside the place next door", async () => {
     const market = (id: string, start: string) => ({ id, title: "Grand Street Flea", start, end: start.replace("T10", "T16"), place: { name: "Grand St Flea", lat: 40.7166, lon: -73.9875 }, evidence: "flyer" });
     const s = await ingestEvents(db, { source: "founder", events: [market("flea-1", "2026-10-04T10:00:00-04:00"), market("flea-2", "2026-10-11T10:00:00-04:00")] }, { areaSlug: "les", now: NOW });

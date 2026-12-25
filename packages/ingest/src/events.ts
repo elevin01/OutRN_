@@ -54,6 +54,8 @@ const EventInput = z
     extraPurchaseRequired: z.literal(true).optional(),
     /** False for fixed entry. True only for a documented drop-in window. */
     lateEntry: z.boolean().optional(),
+    /** Published last admission within a documented drop-in window. */
+    entryCutoff: z.string().datetime({ offset: true }).optional(),
     /** The event's own page: https, a public host. */
     url: z.string().max(2000).optional(),
     /** What it is, as interest ids (live_music, festivals…). */
@@ -103,6 +105,9 @@ const EventInput = z
   .strict()
   .refine((e) => e.lateEntry !== true || (e.selfPaced && e.kinds?.length && e.end && Date.parse(e.end) > Date.parse(e.start) && e.url && e.evidence),
     "lateEntry: a drop-in window needs a self-paced event kind, published end, source link and evidence")
+  .refine((e) => !e.entryCutoff || (e.lateEntry === true && e.end &&
+    Date.parse(e.start) < Date.parse(e.entryCutoff) && Date.parse(e.entryCutoff) < Date.parse(e.end)),
+    "entryCutoff: expected a published last admission between the drop-in opening and closing")
   .refine((e) => !e.contentRating || e.kinds?.includes("film"),
     "contentRating: expected a film event")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
@@ -334,12 +339,13 @@ export async function ingestEvents(db: Db, file: unknown, opts: IngestEventsOpti
         }
         venues.add(venueId!);
         const occ = await tx.query<{ id: string }>(
-          `insert into occurrences (venue_id, title, start_at, end_at, status, recurrence_key, late_entry)
-           values ($1, $2, $3, $4, $5, $6, $7)
+          `insert into occurrences (venue_id, title, start_at, end_at, status, recurrence_key, late_entry, entry_cutoff_at)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)
            on conflict (recurrence_key) where recurrence_key is not null
-           do update set venue_id = excluded.venue_id, title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at, status = excluded.status, late_entry = excluded.late_entry
+           do update set venue_id = excluded.venue_id, title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at,
+             status = excluded.status, late_entry = excluded.late_entry, entry_cutoff_at = excluded.entry_cutoff_at
            returning id`,
-          [venueId, e.title, c.start, c.end, e.status ?? "scheduled", `${source}:${e.id}`, e.lateEntry ?? null],
+          [venueId, e.title, c.start, c.end, e.status ?? "scheduled", `${source}:${e.id}`, e.lateEntry ?? null, e.entryCutoff ?? null],
         );
         const occurrenceId = occ.rows[0]!.id;
         occurrences.push(occurrenceId);

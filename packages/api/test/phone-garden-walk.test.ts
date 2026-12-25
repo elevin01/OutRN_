@@ -18,19 +18,25 @@ it("offers a free self-guided evening walk after opening with time to get home",
   const pick = walk("2026-12-22T18:00")!;
   expect(pick).toMatchObject({
     placeName: "Untermyer Gardens", status: "ready", price: { kind: "free" },
-    event: { startsAt: "2026-12-22T21:30:00.000Z", endsAt: "2026-12-23T01:00:00.000Z" },
+    event: { startsAt: "2026-12-22T21:30:00.000Z", endsAt: "2026-12-23T01:00:00.000Z",
+      dropIn: true, entryCutoffAt: "2026-12-23T00:30:00.000Z" },
   });
   expect(pick.copy.sentence).toContain("lit paths");
   expect(pick.copy.sentence).toContain("7:30");
+  expect(pick.copy.summary).toContain("drop in 4:30pm–8pm");
+  expect(pick.plan.find(step => step.kind === "arrive")?.text).not.toContain("joining late");
   expect(walk("2026-12-26T18:05", "family")).toBeDefined();
   expect(walk("2027-01-03T17:00", "date")).toBeDefined();
 });
 
 it("does not send walkers to a closed, expired or unreachable illumination", () => {
   // From downtown, the drive and entry buffers put arrival exactly at 7:30pm.
-  expect(walk("2026-12-22T19:03")?.timing.arriveAt).toBe("2026-12-23T00:30:00.000Z");
+  const last = walk("2026-12-22T19:03");
+  expect(last?.timing.arriveAt).toBe("2026-12-23T00:30:00.000Z");
+  expect(last?.event?.arrivalExpiresAt).toBe("2026-12-23T00:30:00.001Z");
+  expect(last?.plan.find(step => step.kind === "entry_by")?.text).toBe("Get in by 7:30pm");
   expect(walk("2026-12-22T19:04")).toBeUndefined();
-  for (const time of ["2026-12-22T19:20", "2026-12-25T18:00", "2027-01-04T18:00"]) {
+  for (const time of ["2026-12-22T19:20", "2026-12-24T18:00", "2026-12-25T18:00", "2027-01-04T18:00"]) {
     expect(walk(time), time).toBeUndefined();
   }
   expect(walk("2026-12-22T18:00", "family", 60)).toBeUndefined();

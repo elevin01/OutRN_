@@ -67,11 +67,15 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
-    // Dec 11 had a separate opening ceremony. The dated schedule says closed Dec 25 despite conflicting general holiday copy.
+    // Dec 11 had a separate ceremony. The dated schedule says closed Dec 25.
+    // Keep the Dec 24 weather cancellation under the original event ID.
     if (date >= "2026-12-12" && date <= "2027-01-03" && date !== "2026-12-25") {
       visit("untermyer-lights", 16 * 60 + 30, 20 * 60, {
         title: "Take a Walled Garden walk under 150,000 holiday lights",
         selfPaced: true,
+        lateEntry: true,
+        entryCutoff: fromLocal(date, 19 * 60 + 30, ZONE).toISOString(),
+        ...(date === "2026-12-24" && { status: "cancelled" }),
         place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
@@ -79,7 +83,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         tip: "Follow the lit paths beside the waterways and retrace your steps. Last entry 7:30pm. Check for weather closures.",
         admission: "walk_in",
         price: { free: true },
-        evidence: "Grand Holiday Illumination 2026 calendar checked Dec 20. Only the Walled Garden is accessible. https://www.untermyergardens.org/walled-garden.html Free entry without reservations, subject to weather. Last entry 30 minutes before close. https://www.untermyergardens.org/hours-and-directions.html",
+        evidence: "Dec 25 recheck of the Conservancy schedule. Its weather notice cancels Dec 24. Only the Walled Garden is open, free and weather permitting. Garden last admission is 30 minutes before closing. https://www.untermyergardens.org/hours-and-directions.html",
       });
     }
 

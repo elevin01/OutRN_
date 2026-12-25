@@ -12,6 +12,8 @@ describe("Go Now", () => {
     const event = { startsAt: "2027-01-02T17:00:00Z", endsAt: "2027-01-02T22:00:00Z", entryCutoffAt: null, lateEntry: true };
     expect(dropInHours(event, response.area.timezone)).toBeNull();
     expect(dropInHours({ ...event, dropIn: true }, response.area.timezone)).toBe("Drop in 12:00 PM–5:00 PM");
+    expect(dropInHours({ ...event, dropIn: true, entryCutoffAt: "2027-01-02T21:30:00Z" }, response.area.timezone))
+      .toBe("Drop in 12:00 PM–5:00 PM · Last entry 4:30 PM");
   });
 
   it("preserves full venue instructions and leaves required notes to RequiredNotes", () => {

@@ -81,7 +81,7 @@ export function catalogue(at, actualNow, feeds) {
     const checked={input:e,start,end,url:websiteUrl(e.url),kinds:(e.kinds??[]).filter(isInterest),venueId:null,index:0};
     const facts=values(eventFacts(checked,id,true,e.source,'published',actualNow));
     return [{...defaults,kind:'occurrence',id,venueId,venueName:name,name:e.title,category:'event_site',
-      point:{lat,lon},facts,occurrence:{id,title:e.title,start,end,entryCutoff:null,
+      point:{lat,lon},facts,occurrence:{id,title:e.title,start,end,entryCutoff:e.entryCutoff ? new Date(e.entryCutoff) : null,
         lateEntry:e.lateEntry??null,status:'scheduled'}}];
   });
   return [...venues(at),...events];

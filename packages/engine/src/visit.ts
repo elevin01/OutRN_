@@ -17,10 +17,11 @@ export const FOOD_CATEGORIES: ReadonlySet<Category> = new Set(["restaurant", "ca
 export const TAKEOUT_MINUTES = 15;
 const TAKEOUT_TYPICAL_MINUTES = 20;
 
-/** The listing specifically permits joining a self-paced event throughout its published window. */
+/** The listing permits a self-paced visit during the published hours, subject to last admission. */
 export function hasDropInWindow(c: Candidate): boolean {
   const occurrence = c.occurrence;
-  return !!occurrence?.end && occurrence.lateEntry === true && !occurrence.entryCutoff &&
+  return !!occurrence?.end && occurrence.lateEntry === true &&
+    (!occurrence.entryCutoff || (occurrence.entryCutoff > occurrence.start && occurrence.entryCutoff < occurrence.end)) &&
     (c.facts.event_kind?.value as { selfPaced?: boolean } | undefined)?.selfPaced === true;
 }
 

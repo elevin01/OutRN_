@@ -146,6 +146,12 @@ describe("the event's last reachable departure", () => {
     expect(outingStatus(check, response, venue, at(12))).toBe("Check first");
   });
 
+  it("honors the posted drop-in cutoff even without exact server expiry timestamps", () => {
+    const dropIn = { ...item, event: { ...event, dropIn: true, lateEntry: true, entryCutoffAt: iso(15) } };
+    expect(deadline(dropIn)).toBe(at(7) + 1);
+    expect(arrivalExpiresAt(response.expiresAt, dropIn)).toBe(at(15) + 1);
+  });
+
   it("retires a walk-in when the minimum visit no longer fits after travel", () => {
     const popup: RecommendationItem = {
       ...item,
