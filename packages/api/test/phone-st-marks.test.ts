@@ -28,18 +28,19 @@ it("shows the Christmas stand-up ticket floor and leaves the two-drink total to 
   const show = comedy("25T17:45");
   expect(show).toMatchObject({
     status: "check_first", ageLimit: { minAge: 18 },
-    price: { kind: "paid", minCents: 1500, maxCents: null, per: "person" },
+    price: { kind: "paid", minCents: 1525, maxCents: null, per: "person" },
+    actions: { websiteUrl: "https://www.tixr.com/groups/stmarkscomedyclub/events/kosher-chinese-a-christmas-comedy-show--219629" },
     event: { startsAt: "2026-12-25T23:30:00.000Z", endsAt: null, lateEntry: null },
   });
-  expect(show!.copy.sentence).toContain("two drinks per person");
+  expect(show!.copy.sentence).toContain("$15.25 with fees plus two drinks per person");
   expect(show!.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
   expect(show!.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
 });
 
 it("respects the fee, age rule, walk to St. Marks and single advertised date", () => {
-  expect(comedy("25T17:45", 1499)).toBeUndefined();
+  expect(comedy("25T17:45", 1524)).toBeUndefined();
   // The ticket alone would exhaust this cap before either required drink.
-  expect(comedy("25T17:45", 1500)).toBeUndefined();
+  expect(comedy("25T17:45", 1525)).toBeUndefined();
   expect(comedy("25T17:45", 0)).toBeUndefined();
   expect(comedy("25T17:45", 3500, 17)).toBeUndefined();
   expect(comedy("25T18:20")).toBeUndefined();
