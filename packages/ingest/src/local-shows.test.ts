@@ -132,7 +132,10 @@ describe("dated local programs", () => {
 
   it("requires the facts needed to ingest a documented drop-in window", () => {
     const dropIns = localShows(now, "yonkers").filter(e => e.lateEntry === true);
-    expect(dropIns).toHaveLength(2);
+    expect(dropIns.filter(event => event.id.startsWith("show:origami-box:"))).toHaveLength(2);
+    expect(dropIns.filter(event => event.id.startsWith("show:hrm-family-backpacks:")).map(event => event.start.slice(0, 10))).toEqual([
+      "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10",
+    ]);
     for (const event of dropIns) {
       expect(eventInputSchema.safeParse(event).success).toBe(true);
       for (const missing of [{ kinds: undefined }, { selfPaced: undefined }, { end: undefined },

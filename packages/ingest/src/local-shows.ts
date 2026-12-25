@@ -287,6 +287,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
     }
 
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // Dec 25 recheck. Use the dated school-break and early-January calendar entries.
+    for (const date of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10"]) {
+      show("hrm-family-backpacks", date, 690, 960, {
+        place: museum, title: "Try gallery bingo with a Hudson River Museum family backpack",
+        kinds: ["museums", "art"], forKids: true, childProgram: {}, selfPaced: true, lateEntry: true,
+        entryCutoff: fromLocal(date, 15 * 60, ZONE).toISOString(),
+        admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/hike-the-hudson-backpacks/",
+        tip: "Try a gallery bingo hunt. Check backpack stock before going. Adults $15, ages 3–18 $8. Return the kit by 4 pm.",
+        evidence: "Family calendar https://www.hrm.org/calendar/?audience=families lists these dates. The museum gives 3 pm last checkout, 4 pm return and inclusion with general admission. Prices: https://www.hrm.org/plan-your-visit/",
+      });
+    }
     // Dec 16 calendar. Pick one project per day in the Greene Education Center.
     for (const date of ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-23", "2026-12-24"]) {
       show("creature-cabinet", date, 720, 1020, {
