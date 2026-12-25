@@ -103,6 +103,8 @@ const price = z
     gameRatesMayVary: z.literal(true).optional(),
     /** Flat rental for a private room for one hour, with an exact two-way split in cents. */
     roomHour: z.number().positive().multipleOf(0.02).optional(),
+    /** Published maximum people sharing the hourly rate for a group room. */
+    roomCapacity: z.number().int().min(2).optional(),
     /** A starting rate can rule out a booking but cannot confirm its final price. */
     roomHourIsMinimum: z.literal(true).optional(),
     roomHourPeak: roomHourPeak.optional(),
@@ -135,6 +137,7 @@ const price = z
   .refine((p) => !p.gameRates || (p.unknown && !p.free && !p.lane && !p.roomHour && p.basis === "per_person" &&
     p.currency === "USD" && p.min === undefined && p.max === undefined), "game rates need a start time before quoting per person")
   .refine((p) => !p.gameRatesMayVary || !!p.gameRates, "a game rate warning needs a published schedule")
+  .refine((p) => !p.roomCapacity || !!p.roomHour, "room capacity needs an hourly amount")
   .refine((p) => !p.roomHourIsMinimum || !!p.roomHour, "a starting room rate needs an hourly amount")
   .refine((p) => !p.roomHourPeak || (p.roomHourIsMinimum && p.roomHour && p.roomHourPeak.amount > p.roomHour),
     "a peak floor needs a lower starting room rate")

@@ -734,10 +734,16 @@ function soloYouthPrice(c: Candidate, ctx: RequestContext, t: TimingBase) {
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; gameRatesMayVary?: true; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as {
+    reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; gameRatesMayVary?: true;
+    roomHour?: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak;
+    forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] };
+  };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
-  if (v.roomHour && players) {
+  const groupCapacity = ctx.company === "family" || ctx.company === "friends" ? v.roomCapacity : undefined;
+  const roomPlayers = players ?? groupCapacity;
+  if (v.roomHour && roomPlayers) {
     if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
     let floor = v.roomHour;
     if (v.roomHourPeak) {
@@ -748,10 +754,10 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
         floor = v.roomHourPeak.amount;
       }
     }
-    const amount = floor / players;
-    // Use a starting rate only to exclude an unaffordable hour. Otherwise keep
-    // the unknown price on the card until the group can check the actual slot.
-    if (v.roomHourIsMinimum && (typeof ctx.budget !== "number" || amount <= ctx.budget)) return;
+    const amount = players ? floor / players : Math.ceil(Math.round(floor * 100) / roomPlayers) / 100;
+    // A starting rate or full-room split can rule out an unaffordable hour.
+    // Keep the price unknown otherwise, since the actual split or rate may be higher.
+    if ((v.roomHourIsMinimum || !players) && (typeof ctx.budget !== "number" || amount <= ctx.budget)) return;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
   const group = p.value as { forTwo?: BookingRates; min?: number };

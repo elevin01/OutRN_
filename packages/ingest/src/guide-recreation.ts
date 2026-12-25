@@ -50,8 +50,8 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     sources: ["https://www.parscape.com/location/simulators/golfzonsocialscarsdalescarsdalenewyork"],
     hours: "Mo,We,Su 09:00-22:00, Tu,Th 09:00-23:00, Fr-Sa 09:00-24:00" + holidayHours,
     reviewed: "2026-12-19", through: "2027-01-17", admission: "reservation_available", suggestedMinimum: 60, typical: 60,
-    // Regular one-hour outing, excluding rental. The venue charges per bay, not per person.
-    price: { unknown: true, roomHour: 65, roomHourIsMinimum: true,
+    // Dec 25 recheck: the regular hourly bay rates cover up to six guests. Club rentals are extra.
+    price: { unknown: true, roomHour: 65, roomCapacity: 6, roomHourIsMinimum: true,
       roomHourPeak: { amount: 79, fromHourByDay: [0, 16, 16, 16, 16, 16, 0] } },
     date: "Trade shots for an hour. A bay is $65 before 4pm weekdays, $79 otherwise. Check space and club fees.",
     tip: "Replay your swing on the simulator. A bay is $65–79/hr for up to six. Call ahead for space and club rental fees.",
