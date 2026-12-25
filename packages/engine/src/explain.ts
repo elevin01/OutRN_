@@ -37,6 +37,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   ADMISSION_UNKNOWN: "walk-in status unknown",
   TOUR_ONLY: "by guided tour only",
   PRICE_UNKNOWN: "price unknown",
+  RENTAL_MAY_EXCEED_BUDGET: "gear rental could put this over budget",
   GAME_RATE_UNCONFIRMED: "confirm the current walk-in rate and shoe rental",
   LATE_ENTRY_UNCERTAIN: "may be past last entry",
   ACCESS_LIMITED: "limited accessibility",
