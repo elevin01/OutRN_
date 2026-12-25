@@ -37,6 +37,7 @@ const UNRESOLVED_TEXT: Partial<Record<ReasonCode, string>> = {
   ADMISSION_UNKNOWN: "walk-in status unknown",
   TOUR_ONLY: "by guided tour only",
   PRICE_UNKNOWN: "price unknown",
+  GAME_RATE_UNCONFIRMED: "confirm the current walk-in rate and shoe rental",
   LATE_ENTRY_UNCERTAIN: "may be past last entry",
   ACCESS_LIMITED: "limited accessibility",
   WAIT_MAY_NOT_FIT: "a wait could leave too little time",
@@ -301,7 +302,8 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   // Cold or heat outdoors is worth knowing before leaving; rain is a caveat of its own.
   const weather = t.conditions.find((x) => x.kind === "weather" && (x.level === "cold" || x.level === "hot"));
   if (weather?.brief) parts.push(weather.brief);
-  parts.push(e.price.unknown ? "price unknown" : e.price.isEstimate && e.price.text === "free" ? "usually free" : e.price.text);
+  parts.push(e.price.unknown ? "price unknown" : e.unresolved.includes("GAME_RATE_UNCONFIRMED") ? `${e.price.text} listed` :
+    e.price.isEstimate && e.price.text === "free" ? "usually free" : e.price.text);
   // An age limit is always on the card, whoever is asking; an estimated one says so.
   const limit = ageLimitOf(e.candidate);
   if (limit && limit.minAge > 0) parts.push(`${limit.isEstimate ? "usually " : ""}${limit.minAge}+`);

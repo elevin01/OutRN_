@@ -143,6 +143,7 @@ export type ReasonCode =
   | "LIKELY_OPEN"
   | "CLOSES_SOON"
   | "FITS_BUDGET"
+  | "GAME_RATE_UNCONFIRMED"
   | "FREE"
   | "EVENT_STARTS_SOON"
   | "WEATHER_SUITABLE"
