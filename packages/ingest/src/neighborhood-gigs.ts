@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–22, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–25, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -246,6 +246,16 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       url: base + "karaoke-night-at-the-bayo/",
       tip: "Pick a song together. Call 914-668-2634 about sign-up, age rules and any cover at 580 Gramatan Ave.",
       evidence: "Dec 20 check. The Bayou lists karaoke at 9 pm on January 1. No finish, age limit or cover stated.",
+    });
+
+    // 28 Garth Road, Scarsdale. ArcGIS PointAddress match.
+    gig("jackie-bs-parris", "2027-01-02", 21 * 60, 24 * 60, {
+      place: { name: "Jackie B’s", lat: 40.9882643, lon: -73.8096804 },
+      title: "Hear Gil Parris on guitar with singer Curtis Winchester",
+      url: "https://curtiswinchester.com/calendar/",
+      price: { free: true },
+      tip: "No cover at 28 Garth Rd. Call 914-874-5328 about space, age rules and any food or drink minimum.",
+      evidence: "Dec 25 check. Winchester’s calendar lists the Jan 2 set from 9 pm to midnight. The venue’s Events flyer confirms no cover: https://www.jackiebs.com/",
     });
   }
 

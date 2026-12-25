@@ -55,3 +55,29 @@ it("avoids guesses about tavern entry, price, late arrivals and repeat dates", (
   expect(tavern("2027-01-08T19:01:00")).toBeUndefined();
   expect(music("2027-01-22T18:10:00", 2500).some(i => i.name.includes("Deep Cover Band"))).toBe(false);
 });
+
+it("shows the Scarsdale gig for an adult music plan with time to arrive and calls out unverified entry", () => {
+  const searchTime = "2027-01-02T20:15:00";
+  const pick = (time = searchTime, windowMinutes = 240, youngestAge = 31) => {
+    const result = search({
+      areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, windowMinutes,
+      company: "friends", youngestAge, taste: [{ interest: "live_music", weight: 1 }], budget: { kind: "free" },
+    }, new Date(time + "-05:00"), [], policies, false);
+    return RecommendationResponse.parse(result).items.slice(0, 3).find(i => i.placeName === "Jackie B’s");
+  };
+
+  expect(pick()).toMatchObject({
+    status: "check_first", price: { kind: "free", evidence: "published" },
+    ageLimit: { minAge: 21, evidence: "estimate" },
+    event: { startsAt: "2027-01-03T02:00:00.000Z", endsAt: "2027-01-03T05:00:00.000Z", lateEntry: null },
+    actions: { websiteUrl: "https://curtiswinchester.com/calendar/" },
+    caveats: [expect.objectContaining({ code: "ADMISSION_UNKNOWN" })],
+    reasons: expect.arrayContaining([expect.objectContaining({ code: "TASTE_MATCH" })]),
+  });
+  expect(pick(searchTime, 180)).toBeUndefined();
+  expect(pick(searchTime, 240, 19)).toBeUndefined();
+  expect(pick("2027-01-02T20:58:00")).toBeUndefined();
+  expect(pick("2027-01-09T20:15:00")).toBeUndefined();
+  expect(guideEvents(new Date("2027-01-03T05:00:00Z"), "bronxville")
+    .some(e => e.id.startsWith("gig:jackie-bs-parris:"))).toBe(false);
+});
