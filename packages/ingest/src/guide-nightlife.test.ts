@@ -34,7 +34,7 @@ describe("Yonkers evening guide", () => {
       expect(facts.some(f => f.attribute === "admission_status")).toBe(false);
       const price = facts.find(f => f.attribute === "price")?.value;
       if (key === "golfzon_scarsdale") {
-        expect(price).toEqual({ unknown: true, currency: "USD", basis: "per_person", roomHour: 65,
+        expect(price).toEqual({ unknown: true, currency: "USD", basis: "per_person", roomHour: 65, roomCapacity: 6,
           roomHourIsMinimum: true, roomHourPeak: { amount: 79, fromHourByDay: [0, 16, 16, 16, 16, 16, 0] } });
       } else expect(price).toBeUndefined();
       expect(facts.find(f => f.attribute === "phone")?.value).toEqual({ value: v.phone });

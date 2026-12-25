@@ -40,9 +40,11 @@ describe("fact value schemas", () => {
     expect(validateFactValue("price", { ...price, roomHourIsMinimum: true })).toBeNull();
     expect(validateFactValue("price", { ...price, roomHour: undefined, roomHourIsMinimum: true })).not.toBeNull();
     expect(validateFactValue("price", price)).toBeNull();
+    expect(validateFactValue("price", { ...price, roomCapacity: 6 })).toBeNull();
     for (const change of [
       { free: true }, { unknown: false }, { roomHour: 0 }, { roomHour: 75.01 }, { min: 5 }, { max: 75 },
       { basis: "per_group" }, { currency: "EUR" }, { lane: { halfHourByDay: Array(7).fill(30), shoes: 5 } },
+      { roomCapacity: 1 }, { roomCapacity: 2.5 }, { roomHour: undefined, roomCapacity: 6 },
     ]) expect(validateFactValue("price", { ...price, ...change })).not.toBeNull();
   });
 

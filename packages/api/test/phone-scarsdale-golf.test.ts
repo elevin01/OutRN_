@@ -37,3 +37,17 @@ it.each([
     expect(pick.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
   }
 });
+
+it.each([
+  ["2026-12-21T11:30", 1084], // $65 split across six
+  ["2027-01-02T14:00", 1317], // $79 split across six
+  ["2027-01-03T14:00", 1317],
+] as const)("uses the six-person bay capacity to rule out unaffordable outings on %s", (start, cents) => {
+  for (const company of ["family", "friends"]) {
+    expect(golf(start, company, cents - 1)).toBeUndefined();
+    const pick = golf(start, company, cents);
+    expect(pick).toMatchObject({ status: "check_first", price: { kind: "paid", minCents: null, maxCents: null } });
+    expect(pick?.caveats.map(caveat => caveat.code)).toContain("PRICE_UNKNOWN");
+    expect(pick?.reasons.map(reason => reason.code)).not.toContain("FITS_BUDGET");
+  }
+});
