@@ -94,6 +94,8 @@ const price = z
     soloMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
+    /** Lower and upper per-person rates for the same outing, before and after gear rental. */
+    rangeIncludesRental: z.literal(true).optional(),
     youthRate: youthRate.optional(),
     lane: laneRates.optional(),
     gameRates: gameRates.optional(),
@@ -122,6 +124,8 @@ const price = z
     tier: z.number().int().min(1).max(4).optional(),
   })
   .strict()
+  .refine((p) => !p.rangeIncludesRental || (p.basis === "per_person" && !p.free && !p.unknown &&
+    p.min !== undefined && p.max !== undefined && p.max > p.min), "rental needs a per-person price range")
   .refine((p) => !p.youthRate || (p.currency === "USD" && p.basis === "per_person" && !p.free && !p.unknown &&
     !p.forTwo && !p.reducedAdmission && p.min !== undefined && p.max === p.min && p.youthRate.amount < p.min),
     "youth rate needs a higher fixed per-person price")

@@ -955,26 +955,30 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
 
   // Budget
   const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
-  // A ticket range may depend on which passes the party qualifies for.
+  // Admission and rental ranges may depend on what the party needs or qualifies for.
   // Keep a more specific slot or group quote when available.
   const adm = fact<{ requirement: string }>(c, "admission");
+  const listedPrice = c.facts.price?.value as { max?: number; rangeIncludesRental?: true; forTwo?: BookingRates } | undefined;
+  let rentalMayExceedBudget = false;
   if (typeof ctx.budget === "number" && pr.ok === "yes") {
-    const missingPairRate = ctx.company === "date" && (c.facts.price?.value as { forTwo?: unknown })?.forTwo;
-    const ticketMax = c.kind === "venue" && adm?.value.requirement === "ticket"
-      ? (c.facts.price?.value as { max?: number })?.max : undefined;
-    const maximum = visitPrice?.value.max ?? ticketMax;
-    if ((maximum !== undefined && maximum > ctx.budget) || (!visitPrice && missingPairRate)) pr.ok = "unknown";
+    const missingPairRate = ctx.company === "date" && listedPrice?.forTwo;
+    const rentalRangeApplies = !visitPrice && c.kind === "venue" && listedPrice?.rangeIncludesRental &&
+      c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
+    const rangeMax = c.kind === "venue" && (adm?.value.requirement === "ticket" || rentalRangeApplies) ? listedPrice?.max : undefined;
+    const maximum = visitPrice?.value.max ?? rangeMax;
+    const overBudget = maximum !== undefined && maximum > ctx.budget;
+    rentalMayExceedBudget = Boolean(rentalRangeApplies && overBudget);
+    if (overBudget || (!visitPrice && missingPairRate)) pr.ok = "unknown";
   }
   if (pr.ok === "no") return bail(ctx.budget === "free" ? "NOT_FREE" : "OVER_BUDGET");
   // A published base rate can rule a booking out. It cannot confirm the
   // total with tax, or a group discount on an older, pair-only schedule.
-  const booking = c.facts.price?.value as { forTwo?: BookingRates } | undefined;
-  if (typeof ctx.budget === "number" && booking?.forTwo && (booking.forTwo.plusTax || !visitPrice)) pr.ok = "unknown";
+  if (typeof ctx.budget === "number" && listedPrice?.forTwo && (listedPrice.forTwo.plusTax || !visitPrice)) pr.ok = "unknown";
   if (visitPrice?.evidenceClass === "estimate" && (c.facts.price?.value as { gameRatesMayVary?: true })?.gameRatesMayVary) {
     unresolved.push("GAME_RATE_UNCONFIRMED");
   } else if (pr.ok === "unknown") {
     if (ctx.budget === "free") return bail("NOT_FREE"); // strict: unknown cannot satisfy "free"
-    unresolved.push("PRICE_UNKNOWN");
+    unresolved.push(rentalMayExceedBudget ? "RENTAL_MAY_EXCEED_BUDGET" : "PRICE_UNKNOWN");
   } else if (pr.free) reasons.push("FREE");
   else if (typeof ctx.budget === "number") reasons.push("FITS_BUDGET");
 

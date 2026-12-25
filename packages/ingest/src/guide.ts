@@ -49,7 +49,7 @@ export interface GuideVenue {
   subtype?: string;
   wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
-  price?: { free: true } | { unknown: true; gameRates: GameRates; gameRatesMayVary?: true } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak } | { min: number; max?: number; reducedAdmission?: ReducedAdmission; forTwo?: {
+  price?: { free: true } | { unknown: true; gameRates: GameRates; gameRatesMayVary?: true } | { unknown: true; lane: LaneRates } | { unknown: true; roomHour: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak } | { min: number; max?: number; rangeIncludesRental?: true; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   }; youthRate?: YouthRate };
   minimum?: number;
