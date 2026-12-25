@@ -23,6 +23,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 999 Wilmot Road, venue pin from https://westchester.kidsoutandabout.com/content/jcc-mid-westchester-jccmw
+    show("jcc-j-singers", "2027-01-07", 16 * 60, 17 * 60 + 30, {
+      place: { name: "JCC Mid-Westchester", lat: 40.982895, lon: -73.777847 },
+      title: "Request a song and sing with live piano at J-Singers",
+      kinds: ["live_music"], forAdults: true, admission: "reservation",
+      price: { min: 18, currency: "USD" },
+      url: "https://jccmw.org/event/j-singers-5/",
+      tip: "Try solo karaoke or music trivia. Listed for adults 55+. Check eligibility and space with JCC before registering.",
+      evidence: "Dec 25 check. JCC lists a 4–5:30 pm session, $18 drop-in rate and registration link, without confirming capacity or walk-up admission. Adult 55+ calendar: https://jccmw.org/events/category/adult-event/day/2027-01-07/",
+    });
+
     // 1 Library Plaza. Pin from https://www.latlong.net/poi/new-rochelle-public-library-510648
     const nrpl = { name: "New Rochelle Public Library", lat: 40.9097454, lon: -73.7825150 };
     show("nrpl-nutcracker", "2026-12-28", 660, 705, {
