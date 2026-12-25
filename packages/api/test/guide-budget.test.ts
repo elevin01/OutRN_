@@ -207,7 +207,7 @@ describe("guide ideas under a per-person cap", () => {
   });
 
   it("keeps the exhibition free and personal without the paid booth", () => {
-    const gallery = venue("autophoto_orchard");
+    const gallery = venue("autophoto_orchard", new Date("2027-01-02T13:00:00-05:00"));
     for (const cap of ["free", 0, 10] as const) {
       const { e, text } = visit(gallery, cap);
       expect(e.reasons).toContain("FREE");
