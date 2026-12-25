@@ -174,7 +174,7 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     hours: "Mo-Fr 09:30-22:00; Sa-Su 09:30-20:00; 2026 Dec 24-25 off; 2026 Dec 31 09:30-17:00; 2027 Jan 01 14:00-20:00",
     through: "2027-01-17", admission: "walk_in", minAge: 14, price: { min: 22, max: 28, rangeIncludesRental: true },
     date: "Start on the short walls after an intro. Sign waivers first. Each pays $22 or $28 with shoe rental. Ages 14+ unguided.",
-    tip: "Try the short walls after a quick intro at the desk. Sign the waiver first. Ages 14+ unguided. Each pays $22 or $28 with shoe rental.",
+    tip: "Try the short walls after a desk intro. Sign the waiver. Ages 14+ unguided. Each pays $22 or $28 with shoe rental.",
   },
   {
     key: "hapik_yonkers", area: "yonkers", name: "HAPIK Ridge Hill", category: "activity", subtype: "climbing",
