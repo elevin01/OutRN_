@@ -66,6 +66,26 @@ describe("a half-hour LES lane with rental shoes", () => {
     const p = { unknown: true, currency: "USD", basis: "per_person", lane: { halfHourByDay: [42], shoes: 8 } };
     expect(validateFactValue("price", p)).toBeTruthy();
     expect(validateFactValue("price", { ...p, ...gutter.price, min: 5 })).toBeTruthy();
+    expect(validateFactValue("price", { ...p, ...gutter.price })).toBeNull();
+    expect(validateFactValue("price", { ...p, lane: { halfHourByDay: Array(7).fill(42), shoes: 8, maxPlayers: 2.5 } })).toBeTruthy();
+  });
+
+  it.each([["26T14:00", 8.34], ["26T22:00", 8.34], ["27T00:05", 7], ["27T14:00", 7]])(
+    "rejects a group cap that cannot cover even the lane at %s", (at, floor) => {
+      const company = at.endsWith("14:00") ? "family" : "friends";
+      const age = { youngestAge: company === "family" ? 8 : 24 };
+      expect(visit(at, company, floor - 0.01, age).e.excludedBy).toBe("OVER_BUDGET");
+      const { item, e } = visit(at, company, floor, age);
+      expect(item?.price).toMatchObject({ minCents: null, maxCents: null });
+      expect(e.unresolved).toContain("PRICE_UNKNOWN");
+      expect(e.reasons).not.toContain("FITS_BUDGET");
+    },
+  );
+
+  it("applies the same lower bound when party size was omitted", () => {
+    expect(visit("26T22:00", undefined, 8.33).e.excludedBy).toBe("OVER_BUDGET");
+    expect(visit("26T22:00", undefined, 8.34).e.unresolved).toContain("PRICE_UNKNOWN");
+    expect(visit("26T22:00", "friends", 8.33, { conflict: true }).e.unresolved).toContain("PRICE_UNKNOWN");
   });
 });
 

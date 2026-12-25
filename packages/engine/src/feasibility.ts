@@ -763,7 +763,8 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const group = p.value as { forTwo?: BookingRates; min?: number };
   const floor = group.forTwo?.groupPeakMinimum;
   const schedule = rates ?? (floor !== undefined ? group.forTwo : undefined);
-  if (!schedule && !(v.lane && players) && !v.reducedAdmission && !v.gameRates) return;
+  const lanePlayers = players ?? v.lane?.maxPlayers;
+  if (!schedule && !(v.lane && lanePlayers) && !v.reducedAdmission && !v.gameRates) return;
   const byDuration = addMinutes(t.latestFinish, -t.minUsefulMinutes);
   const last = t.latestArrival && t.latestArrival < byDuration ? t.latestArrival : byDuration;
   const firstClock = localClock(t.arrival, c.timezone);
@@ -787,14 +788,23 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
         (p.validUntil && last >= p.validUntil)) return;
     return { ...p, value: { currency: "USD", basis: "per_person", min: amount, max: amount } };
   }
-  if (v.lane && players) {
+  if (v.lane && lanePlayers) {
     if (t.minUsefulMinutes !== 30 || (p.validUntil && t.latestFinish > p.validUntil)) return;
     // An overnight lane may be priced by opening day or calendar day. Keep
     // both rates when they differ instead of promising the cheaper one.
     const { halfHourByDay, shoes } = v.lane;
     const prices = [firstClock.weekday, lastClock.weekday];
     if (firstClock.hour < 6) prices.push((firstClock.weekday + 6) % 7);
-    const amounts = prices.map((day) => halfHourByDay[day]! / players + shoes);
+    const laneTotals = prices.map((day) => halfHourByDay[day]!);
+    // A full lane is the cheapest possible share. Use it only to exclude an
+    // impossible cap: we do not know the actual group size or who needs shoes.
+    if (!players) {
+      const leastCents = Math.round(Math.min(...laneTotals) * 100);
+      const share = Math.ceil(leastCents / lanePlayers) / 100;
+      if (typeof ctx.budget !== "number" || share <= ctx.budget) return;
+      return { ...p, value: { currency: "USD", basis: "per_person", min: share, max: share } };
+    }
+    const amounts = laneTotals.map(total => total / players + shoes);
     return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(...amounts), max: Math.max(...amounts) } };
   }
   if (!schedule) return;

@@ -57,6 +57,7 @@ export type RoomHourPeak = z.infer<typeof roomHourPeak>;
 const laneRates = z.object({
   halfHourByDay: z.array(z.number().positive()).length(7),
   shoes: z.number().nonnegative(),
+  maxPlayers: z.number().int().min(2).optional(),
 }).strict();
 export type LaneRates = z.infer<typeof laneRates>;
 
