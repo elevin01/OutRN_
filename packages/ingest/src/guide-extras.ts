@@ -205,10 +205,10 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.discoverwcm.org/new-events/2026/holiday-hours-december",
       "https://www.discoverwcm.org/calendar",
     ],
-    // Withhold unconfirmed Christmas Eve hours. The 29th is a special Tuesday opening.
-    // Dec 31 is a separately ticketed event, not regular museum admission.
-    hours: "Mo,We-Su 09:30-17:30; 2026 Dec 24-25 off; 2026 Dec 29 09:30-17:30; 2026 Dec 31 off",
-    through: "2026-12-30",
+    // Dec 24 recheck: regular winter museum hours. Dec 29 is a special Tuesday opening.
+    // Dec 31 is separately ticketed. No confirmed 2027 New Year's Day hours.
+    hours: "Mo,We-Su 09:30-17:30; 2026 Dec 24-25 off; 2026 Dec 29 09:30-17:30; 2026 Dec 31 off; 2027 Jan 01 unknown",
+    through: "2027-01-10",
     admission: "ticket",
     familyOnly: true,
     tip: "Build a roller coaster in the Physics Lab. Adults and kids enter together. Pay by card. Park free in the main Playland lot.",

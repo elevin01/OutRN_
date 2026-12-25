@@ -254,7 +254,7 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(gallery, "test", "run", fromLocal("2027-01-10", 0, zone))).toEqual([]);
   });
 
-  it("opens the children's museum on its holiday Tuesday and stops regular admission before the countdown", () => {
+  it("keeps the children's museum's dated holiday exceptions alongside regular January hours", () => {
     const museum = GUIDE.find((v) => v.key === "westchester_childrens_museum")!;
     const at = (day: number, minute: number) => fromLocal(`2026-12-${day}`, minute, zone);
     const open = (day: number, minute = 720) => evaluateHours({ osm: museum.hours }, at(day, minute), zone, museum).openNow;
@@ -266,7 +266,11 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(museum, "test", "run", at(30, 720))).toContainEqual(
       expect.objectContaining({ attribute: "price", value: expect.objectContaining({ min: 16 }) }),
     );
-    expect(guideFacts(museum, "test", "run", at(31, 0))).toEqual([]);
+    const january = (day: number) => fromLocal(`2027-01-${String(day).padStart(2, "0")}`, 720, zone);
+    expect(evaluateHours({ osm: museum.hours }, january(1), zone, museum).openNow).toBeNull();
+    expect(evaluateHours({ osm: museum.hours }, january(2), zone, museum).openNow).toBe(true);
+    expect(evaluateHours({ osm: museum.hours }, january(5), zone, museum).openNow).toBe(false);
+    expect(guideFacts(museum, "test", "run", january(11))).toEqual([]);
   });
 
   it("does not carry the Main Street pub’s overnight hours across unconfirmed holidays", () => {
