@@ -134,7 +134,8 @@ describe("dated local programs", () => {
     const dropIns = localShows(now, "yonkers").filter(e => e.lateEntry === true);
     expect(dropIns.filter(event => event.id.startsWith("show:origami-box:"))).toHaveLength(2);
     expect(dropIns.filter(event => event.id.startsWith("show:hrm-family-backpacks:")).map(event => event.start.slice(0, 10))).toEqual([
-      "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10",
+      "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31",
+      "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10", "2027-01-16", "2027-01-17", "2027-01-23",
     ]);
     for (const event of dropIns) {
       expect(eventInputSchema.safeParse(event).success).toBe(true);

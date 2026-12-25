@@ -24,7 +24,7 @@ it("surfaces gallery bingo for a nearby family without promising a backpack", ()
   expect(picks.filter(item => item.placeName === "Hudson River Museum")).toHaveLength(1);
   expect(pick?.copy.sentence).toContain("Check backpack stock before going.");
   expect(pick?.plan.find(step => step.kind === "entry_by")?.text).toBe("Get in by 3pm");
-  expect(searchMuseum("2027-01-10T13:20")[0]?.name).toBe(title);
+  expect(searchMuseum("2027-01-23T13:20")[0]?.name).toBe(title);
   expect(searchMuseum("2026-12-28T13:05", 2000, false, "date").some(item => item.name === title)).toBe(false);
 });
 
@@ -32,7 +32,7 @@ it("honors the latest checkout, the paid admission and the dates reviewed", () =
   const atCutoff = searchMuseum("2026-12-29T14:47").find(item => item.name === title);
   expect(atCutoff?.timing.arriveAt).toBe("2026-12-29T20:00:00.000Z");
   expect(atCutoff?.event?.arrivalExpiresAt).toBe("2026-12-29T20:00:00.001Z");
-  for (const at of ["2026-12-29T14:48", "2027-01-01T13:20", "2027-01-16T13:20"]) {
+  for (const at of ["2026-12-29T14:48", "2027-01-01T13:20", "2027-01-24T13:20"]) {
     expect(searchMuseum(at).some(item => item.name === title), at).toBe(false);
   }
   for (const cap of [0, 1499]) {
