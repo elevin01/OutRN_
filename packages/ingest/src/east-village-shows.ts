@@ -3,7 +3,7 @@ import type { EventInput } from "./events.js";
 type Show = (key: string, date: string, start: number, end: number | null,
   listing: Omit<EventInput, "id" | "start" | "end">) => void;
 
-/** Venue pages checked December 19, 2026. Use the performance time, not doors. */
+/** Use the advertised performance time. */
 export function addEastVillageShows(show: Show) {
   // LES capture, OpenStreetMap node 9147146733, 505 E 6th St.
   const club = { name: "Club Cumming", lat: 40.7253473, lon: -73.9834179 };
@@ -53,4 +53,17 @@ export function addEastVillageShows(show: Show) {
     tip: "Browse the shelves before the acoustic set at the back. Free, no ticket. Arrive early for a seat.",
     evidence: "Checked Dec 25. Book Club Bar lists Patty Keough from 8 to 10 pm at its East Village shop, free and non-ticketed. No event-specific age policy, seats or late entry confirmed. https://www.bookclubbar.com/events",
   });
+
+  // 154 Orchard St, pin from the event page's map.
+  const closeUp = { name: "Close Up", lat: 40.72082, lon: -73.98874 };
+  for (const hour of [20, 22]) {
+    show("close-up-kush-abadey", "2027-01-02", hour * 60, (hour + 1) * 60, {
+      place: closeUp, title: "Hear Kush Abadey lead a jazz quartet at Close Up",
+      kinds: ["live_music"], atBar: true, minAge: 0, admission: "ticket",
+      price: { min: 37.49, max: null, currency: "USD" }, extraPurchaseRequired: true,
+      url: "https://www.viewcy.com/event/kush_abadey_1",
+      tip: "All ages. $37.49 with fees plus one drink. Check tickets. Seats are first come, with some standing room.",
+      evidence: "Checked Dec 25. Close Up lists all-ages sets from 8 to 9 and 10 to 11 pm. Both Viewcy ticket pages list $37.49 with fees, first-come seating and standing room. Late entry is unconfirmed. The venue requires one drink: https://www.closeupnyc.com/calendar",
+    });
+  }
 }
