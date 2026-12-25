@@ -105,6 +105,19 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       if (weekday === 5 || weekday === 6) skate("evening", 20 * 60 + 30);
     }
 
+    // The New Year's Day window introduces the new day-pass rates.
+    if (date === "2027-01-01") {
+      visit("wttc-new-year-open-play", 12 * 60, 22 * 60, {
+        place: { name: "Westchester Table Tennis Center", lat: 41.130906, lon: -73.788428 },
+        title: "Play a table tennis best-of-five at the New Year’s Day drop-in",
+        kinds: ["sports"], admission: "walk_in", selfPaced: true, lateEntry: true,
+        price: { min: 20, currency: "USD", youthRate: { under: 20, amount: 15 } },
+        url: "https://www.westchestertabletennis.com/club-news.asp",
+        tip: "Pay at the desk: $20 adults, $15 under 20. Paddles and balls included. Call 914-741-0738 about table space.",
+        evidence: "Checked Dec 25. Club posts Jan 1 noon–10 pm and new day-pass rates. Pay at the front desk; table availability unconfirmed. https://www.westchestertabletennis.com/membership.asp",
+      });
+    }
+
     // Dec 16 check. The flyer adds 1–3 pm Dec 28–31 to regular weekend sessions.
     // No New Year's Day hours are published. Bound the weekend extension to Jan 3.
     // Leave out residents-only, adults-only and pickup hockey sessions.
