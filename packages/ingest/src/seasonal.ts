@@ -144,7 +144,7 @@ export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
 }
 
 
-/** Dec 20 check. Only regular market dates fully within center hours.
+/** Dec 25 recheck. Only regular market dates fully within center hours.
  * Skip the holiday exceptions and Sundays with conflicting closing times. */
 function foodTrucks(now: Date): EventInput[] {
   const rows: EventInput[] = [];
@@ -156,9 +156,9 @@ function foodTrucks(now: Date): EventInput[] {
       title: "Try Cross County’s holiday food trucks on The Green",
       place: { name: "Cross County Center, The Green", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/44317-holiday-food-truck-market",
-      kinds: ["food", "markets"], outdoors: true, selfPaced: true, admission: "walk_in",
+      kinds: ["food", "markets"], outdoors: true, selfPaced: true, lateEntry: true, admission: "walk_in",
       tip: "Look for El Patio’s Dominican food or Matrix on the Go’s Jamaican menu. Check trucks, prices and weather before leaving.",
-      evidence: "Wed–Sun noon–8 pm through Jan 3, weather permitting. No extended hours assumed. Center hours at https://www.crosscountycenter.com/hours",
+      evidence: "The center lists food trucks open for lunch and dinner from noon to 8 pm, weather permitting. No extended hours assumed. Center hours at https://www.crosscountycenter.com/hours",
     });
   }
   return rows;
