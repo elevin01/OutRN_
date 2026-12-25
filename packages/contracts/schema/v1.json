@@ -1299,6 +1299,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "dropIn": {
+                          "type": "boolean"
                         }
                       },
                       "required": [

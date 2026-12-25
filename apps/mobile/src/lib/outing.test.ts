@@ -1,13 +1,19 @@
 import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { isDepartureDeferred, outingStatus, outingTip, unavailable } from "./outing";
-import { clock, travelLabel } from "./presentation";
+import { clock, dropInHours, travelLabel } from "./presentation";
 
 const response = scenarios.find((s) => s.id === "afternoon")!.pages[0]!;
 const item = response.items[0]!;
 const place = places[item.placeId]!;
 
 describe("Go Now", () => {
+  it("shows drop-in hours only when the recommendation explicitly has a drop-in window", () => {
+    const event = { startsAt: "2027-01-02T17:00:00Z", endsAt: "2027-01-02T22:00:00Z", entryCutoffAt: null, lateEntry: true };
+    expect(dropInHours(event, response.area.timezone)).toBeNull();
+    expect(dropInHours({ ...event, dropIn: true }, response.area.timezone)).toBe("Drop in 12:00 PM–5:00 PM");
+  });
+
   it("preserves full venue instructions and leaves required notes to RequiredNotes", () => {
     const text =
       "Paint a mug in the studio. Check with the desk for a start between 2 and 3 PM. Pick up next week.";

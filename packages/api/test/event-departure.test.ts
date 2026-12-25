@@ -94,7 +94,9 @@ describe("the last reachable departure for a live event", () => {
     const show = event({ lateEntry: true });
     show.facts.admission = published({ requirement: "walk_in" });
     show.facts.price = published({ currency: "USD", free: true });
-    expect(boundary(show, at(40)).status).toBe("ready");
+    const card = boundary(show, at(40));
+    expect(card.status).toBe("ready");
+    expect(card.event?.dropIn).toBeUndefined();
     boundary(event({ lateEntry: true, entryCutoff: at(32) }), at(32));
     boundary(show, at(115), at(180), at(41));
     boundary(event({ lateEntry: true, end: null }), at(115), at(180), at(41));

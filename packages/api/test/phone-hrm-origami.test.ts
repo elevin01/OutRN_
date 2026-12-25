@@ -18,7 +18,7 @@ it.each(["2026-12-26", "2026-12-27"])("offers museum origami as a paid drop-in o
   expect(pick).toMatchObject({
     status: "check_first", price: { kind: "paid", minCents: 1500 },
     timing: { visit: { minMinutes: 45, typicalMinutes: 45, isEstimate: true } },
-    event: { startsAt: day + "T17:00:00.000Z", endsAt: day + "T21:00:00.000Z", lateEntry: true },
+    event: { startsAt: day + "T17:00:00.000Z", endsAt: day + "T21:00:00.000Z", lateEntry: true, dropIn: true },
   });
   expect(pick?.copy.sentence).toContain("Drop in at the Greene Education Center.");
   expect(pick?.copy.summary).toContain("drop in 12pm–4pm");
