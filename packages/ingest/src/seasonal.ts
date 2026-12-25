@@ -58,6 +58,8 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
         url: "https://artswestchester.org/gallery-exhibit/world-builders/",
         kinds: ["art"],
+        selfPaced: true,
+        lateEntry: true,
         tip: "See art about AI surveillance in a former bank. Free entry. City Center Garage at 237 Martine has $1.25/hr meters.",
         admission: "walk_in",
         price: { free: true },

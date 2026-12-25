@@ -169,8 +169,9 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
     add("OUTING_IDEA", (session?.text ?? suggestion + timingAdvice) + pair + walk);
   }
   if (has("EVENT_STARTS_SOON")) {
+    const dropIn = hasDropInWindow(e.candidate);
     const gap = timeBeforeEvent(e);
-    add("EVENT_STARTS_SOON", gap ? `starts about ${fmtDuration(gap)} after arrival` : "starts soon", {
+    add("EVENT_STARTS_SOON", dropIn ? "opens soon" : gap ? `starts about ${fmtDuration(gap)} after arrival` : "starts soon", {
       startsAt: iso(e.candidate.occurrence?.start), ...(gap && { minutesAfterArrival: gap, isEstimate: true }),
     });
   }
