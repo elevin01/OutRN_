@@ -52,9 +52,14 @@ describe("Westchester seasonal visits", () => {
   it("observes holiday exceptions and closes each season without repeating it next year", () => {
     expect(on("2026-12-25")).toEqual([]);
     expect(on("2026-12-24")).toMatchObject([{ id: "untermyer-lights:2026-12-24", status: "cancelled" }]);
-    for (const date of ["2026-12-21", "2026-12-24", "2027-01-01"]) {
+    for (const date of ["2026-12-21", "2026-12-24"]) {
       expect(on(date).map((e) => e.id)).toEqual([`untermyer-lights:${date}`]);
     }
+    expect(on("2027-01-01")).toMatchObject([
+      { id: "wttc-new-year-open-play:2027-01-01", start: "2027-01-01T17:00:00.000Z", end: "2027-01-02T03:00:00.000Z",
+        admission: "walk_in", selfPaced: true, lateEntry: true, price: { min: 20, youthRate: { under: 20, amount: 15 } } },
+      { id: "untermyer-lights:2027-01-01" },
+    ]);
     expect(on("2027-01-03")).toHaveLength(3);
     expect(on("2027-01-04")).toEqual([]);
     expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17"]);

@@ -132,11 +132,16 @@ export const WESTCHESTER: GuideVenue[] = [
     key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",
     category: "activity", subtype: "table_tennis",
     lat: 41.130906, lon: -73.788428, pin: "175 Tompkins Ave, Pleasantville. Enter on Vermilyea St.",
+    address: "175 Tompkins Ave, Pleasantville, NY 10570", phone: "+1-914-741-0738",
     url: "https://www.westchestertabletennis.com/membership.asp",
     sources: ["https://www.westchestertabletennis.com/", "https://www.westchestertabletennis.com/directions.asp",
+      "https://www.westchestertabletennis.com/club-news.asp",
       "https://maps.roadtrippers.com/us/pleasantville-ny/sports/westchester-table-tennis-center"],
-    // Regular drop-in only, before the holiday tournament and January price change.
-    hours: "Mo-Su 10:00-22:00", through: "2026-12-23", admission: "walk_in",
+    // Dec 25 recheck. Skip unconfirmed Christmas Eve and the holiday clinic hours.
+    // New Year's Eve has its own party, and day-pass prices change on Jan 1.
+    hours: "Mo-Su 10:00-22:00; 2026 Dec 24 unknown; 2026 Dec 25 18:00-22:00; " +
+      "2026 Dec 27-28 18:00-22:00, 2026 Dec 29-30 10:00-15:00 unknown",
+    through: "2026-12-30", admission: "walk_in",
     price: { min: 15, max: 15, youthRate: { under: 20, amount: 12 } }, suggestedMinimum: 30, typical: 60,
     tip: "Play a best-of-five at this 30-table club. Enter on Vermilyea St. $15 adults, $12 under 20. Paddles and balls included.",
     solo: "Call 914-741-0738 to check for a practice partner before going. $15 adults, $12 under 20. Borrow a paddle for free.",
