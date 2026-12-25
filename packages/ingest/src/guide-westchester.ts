@@ -122,7 +122,8 @@ export const WESTCHESTER: GuideVenue[] = [
     // Staffed hours only. No posted Christmas schedule. The FAQ requests an adult for under-18s.
     hours: "Mo-Su 09:00-21:15, 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
     admission: "reservation", minimum: 60, typical: 60,
-    price: { unknown: true, roomHour: 75 },
+    // The location lists the standard guest hour at $75, and the FAQ caps a shared Cave at six.
+    price: { unknown: true, roomHour: 75, roomCapacity: 6 },
     tip: "Play Capture the Flag in a private bay. Confirm the hourly room rate. GolfCave asks anyone under 18 to bring an adult.",
     date: "Book an hour for two. Steal each other’s flags in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
     family: "Take turns aiming at the nearest green in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
