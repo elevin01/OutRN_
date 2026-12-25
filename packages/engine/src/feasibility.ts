@@ -367,15 +367,17 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   const buffer = Math.max(policy.admissionBufferMinutes, lead);
   let travel = estimateTravel(ctx.origin, c.point, ctx.mode, { hourLocal: hour, ...parking });
   const session = c.kind === "occurrence" ? c.occurrence : undefined;
+  const dropIn = session && hasDropInWindow(c);
   // For scheduled shows, allow half an hour before the start or an earlier
   // entry cutoff, on top of travel and admission. Keep short waits and
   // walk-in openings as before. This is a planning buffer, not a door time.
   const entryBy = session?.entryCutoff && session.entryCutoff < session.start ? session.entryCutoff : session?.start;
   const walkIn = session && entryBy === session.start && fact<{ requirement: string }>(c, "admission")?.value.requirement === "walk_in";
-  const target = entryBy && (walkIn ? entryBy : addMinutes(entryBy, -30));
-  // Move at least 30 minutes of a scheduled wait home. For walk-ins
-  // the existing 20-minute threshold still applies.
-  const delayed = target && +target - +departAt >= (travel.minutes + buffer + (walkIn ? 20 : 30)) * 60_000;
+  const target = entryBy && (dropIn || walkIn ? entryBy : addMinutes(entryBy, -30));
+  // A documented drop-in can start as soon as it opens. Other walk-ins and
+  // scheduled shows keep their existing 20- and 30-minute wait thresholds.
+  const waitThreshold = dropIn ? 0 : walkIn ? 20 : 30;
+  const delayed = target && +target - +departAt >= (travel.minutes + buffer + waitThreshold) * 60_000;
   if (delayed && ctx.mode === "drive") {
     // A deferred trip may enter rush hour. Avoid shortening the allowance
     // if moving departure earlier would cross back into a faster hour.
@@ -475,7 +477,6 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     // park) has no door: one can come after it starts and leave before it ends.
     const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
-    const dropIn = hasDropInWindow(c);
     // The posted start is not an entry deadline for a documented open window.
     latestArrival = dropIn ? null : cutoff;
     const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false

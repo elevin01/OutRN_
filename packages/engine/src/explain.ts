@@ -344,13 +344,14 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   // A park's sunrise opening is inferred, so arriving then is an estimate too.
   const atSunrise = opensThen && e.reasons.includes("DAWN_TO_DUSK");
   const o = e.candidate.kind === "occurrence" ? e.candidate.occurrence : undefined;
+  const dropIn = o && hasDropInWindow(e.candidate);
   // A start or cutoff already behind the arrival is not an instruction: it becomes a note on arriving.
   const startedBefore = o !== undefined && o.start < t.arrival;
   const la = t.latestArrival && t.latestArrival >= t.arrival ? t.latestArrival : null;
   const missed = t.latestArrival && !la ? t.latestArrivalKind : null;
   const gap = timeBeforeEvent(e);
   let note = "";
-  if (startedBefore && !hasDropInWindow(e.candidate)) note = ` (it started at ${at(o!.start)}; joining late)`;
+  if (startedBefore && !dropIn) note = ` (it started at ${at(o!.start)}; joining late)`;
   else if (missed === "last_entry") note = " (last entry may have passed)";
   else if (missed === "event_entry") note = " (the entry cutoff may have passed)";
   else if (gap) note = `, about ${fmtDuration(gap)} before the start`;
@@ -358,7 +359,7 @@ export function planSteps(e: Evaluation, ctx: Pick<RequestContext, "timezone" | 
   if (checkIn) {
     steps.push({ kind: "arrive", at: checkIn.at, isEstimate: true, text: `Arrive around ${at(checkIn.at)} for check-in. Allow ${checkIn.lead} min before your session.` });
   } else steps.push({ kind: "arrive", at: t.arrival, isEstimate: atSunrise || t.travel.isEstimate, text: atSunrise && isStreetArt(e.candidate) ? `Arrive around ${at(t.arrival)}` : atSunrise ? `Arrive around sunrise, ${at(t.arrival)}` : opensThen ? `Arrive as it opens at ${at(t.arrival)}` : `Arrive around ${at(t.arrival)}${note}` });
-  if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `Starts at ${at(o.start)}` });
+  if (o && !startedBefore) steps.push({ kind: "event_starts", at: o.start, isEstimate: false, text: `${dropIn ? "Opens" : "Starts"} at ${at(o.start)}` });
   if (la && la <= t.latestFinish && t.latestArrivalKind) {
     if (t.latestArrivalKind === "last_order") steps.push({ kind: "order_by", at: la, isEstimate: t.latestArrivalIsEstimate, text: `Order by ${at(la)}` });
     else if (t.latestArrivalKind === "last_entry") steps.push({ kind: "last_entry", at: la, isEstimate: t.latestArrivalIsEstimate, text: t.latestArrivalIsEstimate ? `Last entry likely around ${at(la)}` : `Last entry ${at(la)}` });
