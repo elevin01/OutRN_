@@ -92,9 +92,9 @@ export const GUIDE: GuideVenue[] = [
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00; " +
       "2026 Dec 21-24 11:00-24:00; 2026 Dec 25 14:00-24:00; 2026 Dec 26 11:00-01:00, 2026 Dec 27-30 11:00-24:00",
     through: "2026-12-30", admission: "reservation_available",
-    // Dec 23 recheck: one walk-in game is listed at $15.99 at all times, plus $6.99 rental shoes.
+    // Dec 25 recheck: one walk-in game is listed at $15.99 at all times, plus $6.99 rental shoes.
     // The location says rates can vary by date and arrival time. Confirm the rate and lane wait.
-    price: { unknown: true, gameRates: Array.from({ length: 7 }, () => ({ cents: 2298 })) },
+    price: { unknown: true, gameRatesMayVary: true, gameRates: Array.from({ length: 7 }, () => ({ cents: 2298 })) },
     solo: "Try for three spares in one game. Listed $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
     family: "Let the kids choose a team name. Listed $22.98 each with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
     tip: "Play one walk-in game. Best last frame wins. $22.98 listed with shoes. Call 914-948-2677 to confirm the rate and lane wait.",

@@ -195,7 +195,8 @@ describe("one walk-in game with rental shoes at Bowlero White Plains", () => {
     for (const at of ["25T14:00", "25T18:05", "26T12:30", "26T15:40", "26T18:30", "27T17:40", "27T18:05"]) {
       expect(bowl(at, 22.97).e.excludedBy, at).toBe("OVER_BUDGET");
       const item = bowl(at, 25).item;
-      expect(item?.price, at).toMatchObject({ minCents: 2298, maxCents: 2298, per: "person" });
+      expect(item, at).toMatchObject({ status: "check_first", price: { minCents: 2298, maxCents: 2298, per: "person", evidence: "estimate" } });
+      expect(item?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
       expect(item?.copy.sentence, at).toContain("confirm the rate and lane wait");
     }
     expect(bowl("26T18:30", 20, true).e.unresolved).toContain("PRICE_UNKNOWN");
@@ -213,5 +214,6 @@ describe("one walk-in game with rental shoes at Bowlero White Plains", () => {
     expect(crossing.e.unresolved).toContain("PRICE_UNKNOWN");
     expect(crossing.e.reasons).not.toContain("FITS_BUDGET");
     expect(visit("26T15:55", "friends", 20, { venue: changingRates }).e.excludedBy).toBe("OVER_BUDGET");
+    expect(visit("26T15:55", "friends", 25, { venue: changingRates }).item?.price).toMatchObject({ evidence: "published" });
   });
 });

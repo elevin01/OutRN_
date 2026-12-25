@@ -15,7 +15,9 @@ describe("fact value schemas", () => {
     const gameRates = Array(7).fill({ cents: 1798, change: { hour: 18, cents: 2298 } });
     const price = { currency: "USD", basis: "per_person", unknown: true, gameRates };
     expect(validateFactValue("price", price)).toBeNull();
+    expect(validateFactValue("price", { ...price, gameRatesMayVary: true })).toBeNull();
     for (const change of [
+      { gameRates: undefined, gameRatesMayVary: true },
       { gameRates: gameRates.slice(1) }, { gameRates: Array(7).fill({ cents: 0 }) },
       { gameRates: Array(7).fill({ cents: 1798, change: { hour: 24, cents: 2298 } }) },
       { free: true }, { min: 10 }, { basis: "per_group" }, { roomHour: 50 },

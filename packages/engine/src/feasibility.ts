@@ -733,7 +733,7 @@ function soloYouthPrice(c: Candidate, ctx: RequestContext, t: TimingBase) {
 function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const p = c.facts.price;
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
-  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
+  const v = p.value as { reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; gameRatesMayVary?: true; roomHour?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] } };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
   if (v.roomHour && players) {
@@ -768,7 +768,8 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
     const rate = (hour: number) => (day.change && hour >= day.change.hour ? day.change.cents : day.cents) / 100;
     const firstRate = rate(firstClock.hour);
     const lastRate = rate(lastClock.hour);
-    return { ...p, value: { currency: "USD", basis: "per_person", min: Math.min(firstRate, lastRate), max: Math.max(firstRate, lastRate) } };
+    return { ...p, ...(v.gameRatesMayVary && { evidenceClass: "estimate" as const }),
+      value: { currency: "USD", basis: "per_person", min: Math.min(firstRate, lastRate), max: Math.max(firstRate, lastRate) } };
   }
   if (v.reducedAdmission) {
     // Only quote the discount when every feasible entry time qualifies.
@@ -968,7 +969,9 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   // total with tax, or a group discount on an older, pair-only schedule.
   const booking = c.facts.price?.value as { forTwo?: BookingRates } | undefined;
   if (typeof ctx.budget === "number" && booking?.forTwo && (booking.forTwo.plusTax || !visitPrice)) pr.ok = "unknown";
-  if (pr.ok === "unknown") {
+  if (visitPrice?.evidenceClass === "estimate" && (c.facts.price?.value as { gameRatesMayVary?: true })?.gameRatesMayVary) {
+    unresolved.push("GAME_RATE_UNCONFIRMED");
+  } else if (pr.ok === "unknown") {
     if (ctx.budget === "free") return bail("NOT_FREE"); // strict: unknown cannot satisfy "free"
     unresolved.push("PRICE_UNKNOWN");
   } else if (pr.free) reasons.push("FREE");

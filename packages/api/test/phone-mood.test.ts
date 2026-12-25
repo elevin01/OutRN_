@@ -32,11 +32,14 @@ describe("phone mood priority near Tuckahoe Road", () => {
     expect(first.page.nextCursor).toBeTruthy();
     const next = await page({ cursor: first.page.nextCursor });
     expect(next.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "Monster Mini Golf Yonkers", "The Rock Club", "Bowlero White Plains",
+      "Monster Mini Golf Yonkers", "The Rock Club", "Westchester Table Tennis Center",
     ]));
     const third = await page({ cursor: next.page.nextCursor });
-    expect(third.items.map(i => i.name)).toContain("Westchester Table Tennis Center");
-    for (const item of third.items) expect(item.name).toMatch(/Table Tennis|HAPIK|GolfCave|Archery/);
+    // A variable walk-in rate is not Ready now; keep it available after ready activities.
+    expect(third.items.find(i => i.name === "Bowlero White Plains")).toMatchObject({
+      status: "check_first", caveats: expect.arrayContaining([expect.objectContaining({ code: "GAME_RATE_UNCONFIRMED" })]),
+    });
+    for (const item of third.items) expect(item.name).toMatch(/Bowlero|HAPIK|GolfCave|Archery/);
     const ids = [...first.items, ...next.items, ...third.items].map(i => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     const remainingEvents = await page({ ...remaining, eventsOnly: true });
@@ -92,7 +95,7 @@ describe("Saturday night in Yonkers", () => {
     expect(items.find(i => i.name.includes("Pelham Manor"))).toMatchObject({ status: "check_first" });
   });
 
-  it("keeps the refreshed counter stop on a later page on the following Saturday", async () => {
+  it("keeps the refreshed counter stop after ready full outings and moves the variable-rate lane to a later page", async () => {
     let result = await picks("21:52", plan, 26);
     const items = [...result.items];
     while (result.page.nextCursor) {
@@ -100,7 +103,12 @@ describe("Saturday night in Yonkers", () => {
       items.push(...result.items);
       expect(items.length).toBeLessThanOrEqual(90);
     }
-    expect(items.findIndex(i => i.name === "NYCE Gourmet Deli")).toBeGreaterThanOrEqual(3);
+    expect(items.slice(0, 2).map(i => i.name)).toEqual(["Homefield Bowl", "GOLFZON Social Scarsdale"]);
+    expect(items.slice(0, 2).every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
+    expect(items[2]).toMatchObject({ name: "NYCE Gourmet Deli" });
+    expect(items.findIndex(i => i.name === "Bowlero White Plains")).toBeGreaterThanOrEqual(3);
+    expect(items.find(i => i.name === "Bowlero White Plains")).toMatchObject({ status: "check_first" });
+    expect(new Set(items.map(i => i.id)).size).toBe(items.length);
   });
 
   it.each([24, 25, 31])("avoids unverified deli hours on Dec %i", async day => {

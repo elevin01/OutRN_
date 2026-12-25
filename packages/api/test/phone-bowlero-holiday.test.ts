@@ -42,9 +42,14 @@ it("keeps the Christmas evening lane as an option in Yonkers when the posted gam
   const capped = await picks("2026-12-25T17:30", 2000, request);
   expect(capped.map(item => item.name)).not.toContain(bowlero);
 
-  const [first] = await picks("2026-12-25T17:30", 3000, request);
-  expect(first).toMatchObject({
-    name: bowlero, price: { kind: "paid", minCents: 2298 }, timing: { closesAt: "2026-12-26T05:00:00.000Z" },
+  const lane = (await picks("2026-12-25T17:30", 3000, request)).find(item => item.name === bowlero);
+  expect(lane).toMatchObject({
+    name: bowlero, status: "check_first", price: { kind: "paid", minCents: 2298, evidence: "estimate" },
+    timing: { closesAt: "2026-12-26T05:00:00.000Z" },
+    copy: { action: "Check first" },
   });
-  expect(first?.copy.sentence).toContain("Call 914-948-2677 to confirm the rate and lane wait");
+  expect(lane?.copy.summary).toContain("$22.98 listed");
+  expect(lane?.copy.sentence).toContain("Call 914-948-2677 to confirm the rate and lane wait");
+  expect(lane?.caveats.map(note => note.code)).toContain("GAME_RATE_UNCONFIRMED");
+  expect(lane?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
 });

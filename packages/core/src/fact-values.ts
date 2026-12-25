@@ -97,6 +97,8 @@ const price = z
     youthRate: youthRate.optional(),
     lane: laneRates.optional(),
     gameRates: gameRates.optional(),
+    /** The operator publishes a schedule but says the walk-in rate can vary by visit. */
+    gameRatesMayVary: z.literal(true).optional(),
     /** Flat rental for a private room for one hour, with an exact two-way split in cents. */
     roomHour: z.number().positive().multipleOf(0.02).optional(),
     /** A starting rate can rule out a booking but cannot confirm its final price. */
@@ -128,6 +130,7 @@ const price = z
     (p.max === undefined || p.min === p.max)), "reduced admission needs a higher fixed per-person price")
   .refine((p) => !p.gameRates || (p.unknown && !p.free && !p.lane && !p.roomHour && p.basis === "per_person" &&
     p.currency === "USD" && p.min === undefined && p.max === undefined), "game rates need a start time before quoting per person")
+  .refine((p) => !p.gameRatesMayVary || !!p.gameRates, "a game rate warning needs a published schedule")
   .refine((p) => !p.roomHourIsMinimum || !!p.roomHour, "a starting room rate needs an hourly amount")
   .refine((p) => !p.roomHourPeak || (p.roomHourIsMinimum && p.roomHour && p.roomHourPeak.amount > p.roomHour),
     "a peak floor needs a lower starting room rate")
