@@ -7,11 +7,19 @@ const policies = new Map(readPolicies());
 const museum = "Westchester Children's Museum";
 
 function results(date: string, time = "13:15", maxCents = 2000, company = "family", youngestAge = 6) {
-  return RecommendationResponse.parse(search({
+  const now = new Date(`${date}T${time}:00-05:00`);
+  const read = (request: unknown) => RecommendationResponse.parse(search(request, now, [], policies, false));
+  let page = read({
     areaId: "white_plains", origin: { lat: 41.019, lon: -73.747 }, travelMode: "drive",
     company, youngestAge, windowMinutes: 150, mood: "culture",
     taste: [{ interest: "museums", weight: 1 }], budget: { kind: "max", maxCents, currency: "USD" },
-  }, new Date(`${date}T${time}:00-05:00`), [], policies, false)).items;
+  });
+  const items = [...page.items];
+  while (page.page.nextCursor) {
+    page = read({ cursor: page.page.nextCursor });
+    items.push(...page.items);
+  }
+  return items;
 }
 
 it("finds a January roller-coaster project for a family within the posted price", () => {
