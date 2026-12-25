@@ -629,10 +629,10 @@ export function localShows(now: Date, area?: string): EventInput[] {
       place: { name: "St. Marks Comedy Club", lat: 40.72901, lon: -73.98932 },
       title: "Catch Kosher Chinese – A Christmas Comedy Show!",
       kinds: ["comedy"], typicalMinutes: 90, admission: "ticket", minAge: 18,
-      price: { min: 15, max: null, currency: "USD" }, extraPurchaseRequired: true,
-      url: "https://www.stmarkscomedy.com/shows/kosher-chinese-a-christmas-comedy-show-2026-12-25-f0878f61",
-      tip: "Dumplings included. $15 with fees plus two drinks per person. Soda counts. Check seats and total. Doors at 6 pm.",
-      evidence: "Dec 22 check. https://www.stmarkscomedy.com/shows lists $15 with fees for the 6:30 pm show. https://www.stmarkscomedy.com/faq gives 18+, two-drink minimum and typical 75–90 minutes.",
+      price: { min: 15.25, max: null, currency: "USD" }, extraPurchaseRequired: true,
+      url: "https://www.tixr.com/groups/stmarkscomedyclub/events/kosher-chinese-a-christmas-comedy-show--219629",
+      tip: "Dumplings included. $15.25 with fees plus two drinks per person. Doors at 6 pm. Check seats and total before leaving.",
+      evidence: "Dec 25 recheck. Official seller Tixr shows this 6:30 pm event, 6 pm doors, $15.25 with fees and two drinks required. Seats and drink prices unconfirmed. Keep the venue's stricter published 18+ rule and estimated show length. https://www.stmarkscomedy.com/faq",
     });
     show("st-marks-monday", "2026-12-28", 19 * 60 + 30, 21 * 60, {
       place: { name: "St. Marks Comedy Club", lat: 40.72901, lon: -73.98932 },
