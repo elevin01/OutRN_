@@ -66,4 +66,24 @@ export function addEastVillageShows(show: Show) {
       evidence: "Checked Dec 25. Close Up lists all-ages sets from 8 to 9 and 10 to 11 pm. Both Viewcy ticket pages list $37.49 with fees, first-come seating and standing room. Late entry is unconfirmed. The venue requires one drink: https://www.closeupnyc.com/calendar",
     });
   }
+
+  // Sugar Mouse, 47 3rd Ave, pin from the venue's event directions.
+  const sugarMouse = { name: "Sugar Mouse", lat: 40.7308173, lon: -73.988621 };
+  show("sugar-mouse-zenhow", "2026-12-26", 22 * 60, 25 * 60, {
+    place: sugarMouse, title: "Catch local violinist and MC ZenHow at Sugar Mouse",
+    kinds: ["live_music"], atBar: true, minAge: 21,
+    price: { free: true },
+    url: "https://www.eventbrite.com/e/live-music-zenhow-cover-band-tickets-2006853689408",
+    tip: "Free entry, doors at 10pm. Bring ID, 21+. Check whether an RSVP or drink minimum applies.",
+    evidence: "Checked Dec 25. Sugar Mouse's organizer calendar dates this night-after-Christmas show Dec 26. The event body says 10 pm to 1 am, free entry and 21+. No later occurrence, RSVP requirement, drink minimum or late entry confirmed.",
+  });
+
+  show("sugar-mouse-deadlicious", "2027-01-02", 22 * 60 + 30, 26 * 60, {
+    place: sugarMouse, title: "Hear Deadlicious at Sugar Mouse’s Phish after-party",
+    kinds: ["live_music"], atBar: true, minAge: 21,
+    price: { free: true },
+    url: "https://www.eventbrite.com/e/live-music-deadlicious-cover-band-night-2-tickets-2007039189243",
+    tip: "Free entry, doors at 10:30pm. Bring ID, 21+. Check whether an RSVP or drink minimum applies.",
+    evidence: "Checked Dec 25. Sugar Mouse's current event header and body list Jan 2 from 10:30 pm to 2 am, free entry and 21+. RSVP requirements, drink minimum, capacity and late entry are unconfirmed.",
+  });
 }
