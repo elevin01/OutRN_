@@ -36,7 +36,9 @@ export const GUIDE: GuideVenue[] = [
       ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
     through: "2026-12-30", admission: "walk_in", adultsFromHour: 19, requires21PlusGuest: true,
     minimum: 30,
-    price: { unknown: true, lane: { halfHourByDay: [42, 42, 42, 42, 50, 50, 50], shoes: 8 } },
+    // Dec 25 recheck: LES party info confirms the six-player limit for a lane.
+    price: { unknown: true, lane: { halfHourByDay: [42, 42, 42, 42, 50, 50, 50], shoes: 8, maxPlayers: 6 } },
+    friends: "Half-hour lane $42–50 for up to six. Shoes $8 each. Physical ID. One 21+ guest before 7pm, then 21+ only. Check the wait.",
     date: "Split a half-hour lane and rent shoes. Check the wait. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
     solo: "Ask the wait for a half-hour lane with shoe rental. Solo bowlers must be 21+. Bring physical ID.",
     tip: "Half-hour lane $42 Sun–Wed, $50 Thu–Sat. Shoes $8 each. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
