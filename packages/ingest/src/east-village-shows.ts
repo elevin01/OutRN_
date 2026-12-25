@@ -36,12 +36,21 @@ export function addEastVillageShows(show: Show) {
   }
 
   // East Village bookstore, 197 E 3rd St, OpenStreetMap node 7296799858.
+  const bookClub = { name: "Book Club Bar", lat: 40.72293, lon: -73.98329 };
   show("book-club-greg-maryland", "2026-12-27", 20 * 60, 22 * 60, {
-    place: { name: "Book Club Bar", lat: 40.72293, lon: -73.98329 },
+    place: bookClub,
     title: "Hear Greg Maryland play an acoustic set at Book Club Bar",
     kinds: ["live_music"], atBar: true, lateEntry: false,
     price: { free: true }, url: "https://www.bookclubbar.com/events/6973020261227",
     tip: "Head to the back of the East Village shop at 197 E 3rd St. Free, no ticket. Arrive early for a seat.",
     evidence: "Checked Dec 23. Book Club Bar lists a free, non-ticketed acoustic show from 8 to 10 pm in the East Village shop. No event-specific age policy, seats or late entry confirmed.",
+  });
+  show("book-club-patty-keough", "2027-01-03", 20 * 60, 22 * 60, {
+    place: bookClub,
+    title: "Hear Patty Keough play an acoustic set at Book Club Bar",
+    kinds: ["live_music"], atBar: true, lateEntry: false,
+    price: { free: true }, url: "https://www.bookclubbar.com/events/6819320270103",
+    tip: "Browse the shelves before the acoustic set at the back. Free, no ticket. Arrive early for a seat.",
+    evidence: "Checked Dec 25. Book Club Bar lists Patty Keough from 8 to 10 pm at its East Village shop, free and non-ticketed. No event-specific age policy, seats or late entry confirmed. https://www.bookclubbar.com/events",
   });
 }
