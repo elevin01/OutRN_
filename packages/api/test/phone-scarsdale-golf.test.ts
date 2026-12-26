@@ -4,7 +4,7 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-function golf(start: string, company: string, maxCents: number) {
+function golf(start: string, company: string | undefined, maxCents: number) {
   const now = new Date(start + ":00-05:00");
   let page = RecommendationResponse.parse(search({
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, windowMinutes: 180,
@@ -43,7 +43,7 @@ it.each([
   ["2027-01-02T14:00", 1317], // $79 split across six
   ["2027-01-03T14:00", 1317],
 ] as const)("uses the six-person bay capacity to rule out unaffordable outings on %s", (start, cents) => {
-  for (const company of ["family", "friends"]) {
+  for (const company of ["family", "friends", undefined]) {
     expect(golf(start, company, cents - 1)).toBeUndefined();
     const pick = golf(start, company, cents);
     expect(pick).toMatchObject({ status: "check_first", price: { kind: "paid", minCents: null, maxCents: null } });
