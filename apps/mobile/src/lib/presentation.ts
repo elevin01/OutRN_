@@ -15,10 +15,15 @@ export const clock = (iso: string, timezone: string) =>
     minute: "2-digit",
     timeZone: timezone,
   }).format(new Date(iso));
-export function dropInHours(event: NonNullable<RecommendationItem["event"]>, timezone: string): string | null {
+export function eventVisitHours(
+  event: NonNullable<RecommendationItem["event"]>,
+  timezone: string,
+  action: RecommendationItem["callToAction"],
+): string | null {
   if (!event.dropIn || !event.endsAt) return null;
+  const label = action === "book" ? "Book ahead ·" : "Drop in";
   const cutoff = event.entryCutoffAt ? ` · Last entry ${clock(event.entryCutoffAt, timezone)}` : "";
-  return `Drop in ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}${cutoff}`;
+  return `${label} ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}${cutoff}`;
 }
 export function priceLabel(price: Price): string {
   if (price.kind === "unknown") return "Price unknown";

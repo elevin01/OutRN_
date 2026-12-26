@@ -34,7 +34,7 @@ import { ideasForCard } from "../lib/scout";
 import {
   ageLabel,
   clock,
-  dropInHours,
+  eventVisitHours,
   isExpired,
   planDetails,
   priceLabel,
@@ -532,7 +532,7 @@ export function ActivityExperience({
           )}
           {item?.event && (
             <Copy>
-              {dropInHours(item.event, zone) ?? (
+              {eventVisitHours(item.event, zone, item.callToAction) ?? (
                 <>
                   {Date.parse(item.event.startsAt) <= planNow ? "Started" : "Starts"}{" "}
                   {clock(item.event.startsAt, zone)}

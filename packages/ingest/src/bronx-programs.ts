@@ -50,13 +50,13 @@ export function bronxPrograms(now: Date): EventInput[] {
     ["Samantha Louise Trio", ["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]],
   ] as const) for (const date of dates) {
     add("train-show", date, 17 * 60, 20 * 60, {
-      title: "Hear the " + trio + " at the Holiday Train Show",
+      title: "See model trains after dark at NYBG’s Holiday Train Show",
       place: { name: "New York Botanical Garden", lat: 40.862284, lon: -73.877399 },
       url: "https://www.nybg.org/event/holiday-train-show-2026/",
-      kinds: ["live_music", "festivals"], admission: "ticket",
+      kinds: ["museums", "festivals"], admission: "ticket",
       selfPaced: true, lateEntry: true, entryCutoff: fromLocal(date, 19 * 60, zone).toISOString(),
-      tip: "Book a timed ticket for the model trains. Jazz sets at 5:15, 6:15 and 7:15 pm. Enter the Garden by 7 pm.",
-      evidence: "NYBG lists these performers on extended evenings, 5–8 pm. Check for a timed ticket first. Last Garden entry 7 pm, Conservatory 7:15 pm. https://www.nybg.org/content/uploads/2026/11/Holiday-Train-Show-2026-Final-Press-Release.pdf",
+      tip: `Book a timed ticket. For the ${trio}, check that your visit fits a 5:15, 6:15 or 7:15 pm jazz set.`,
+      evidence: "NYBG lists the extended 5–8 pm exhibit and the three jazz set starts without set durations. Last Garden entry 7 pm, Conservatory 7:15 pm. https://www.nybg.org/content/uploads/2026/11/Holiday-Train-Show-2026-Final-Press-Release.pdf",
     });
   }
 
