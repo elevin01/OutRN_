@@ -2,11 +2,10 @@ import { expect, it } from "vitest";
 import { RecommendationResponse } from "@outrn/contracts";
 import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
-import { stableId } from "../../../deploy/beta/catalog.mjs";
 
 const policies = new Map(readPolicies());
 
-function will(day: string, { time = "14:00", minutes = 120, company = "family", youngestAge = 7, free = false, dismissStation = true } = {}) {
+function will(day: string, { time = "14:00", minutes = 120, company = "family", youngestAge = 7, free = false } = {}) {
   const now = new Date(`${day}T${time}:00-05:00`);
   const result = search({
     areaId: "yonkers", origin: { lat: 40.951, lon: -73.842 }, travelMode: "walk",
@@ -14,9 +13,6 @@ function will(day: string, { time = "14:00", minutes = 120, company = "family", 
     backBy: new Date(+now + minutes * 60_000).toISOString(),
     budget: free ? { kind: "free" } : { kind: "max", maxCents: 1500, currency: "USD" },
     taste: [{ interest: "games", weight: 1 }],
-    // One outing per place: exercise the timed program when the ready station
-    // has been explicitly dismissed, as well as the unmodified slate below.
-    ...(dismissStation && { dismissedIds: [stableId("local_guide/will-winter-station:" + day)] }),
   }, now, [], policies, false);
   return RecommendationResponse.parse(result).items.filter(i => i.placeName === "Grinton I. Will Library");
 }
@@ -52,14 +48,4 @@ it("respects supervision, the full round trip and the end of school-break progra
   expect(will(day, { time: "14:29" })).toEqual([]);
   expect(will(day, { time: "15:30" })).toEqual([]);
   expect(will("2027-01-09")).toEqual([]);
-});
-
-it("keeps the ready free station ahead of the unconfirmed timed session without duplicating the library", () => {
-  const day = "2026-12-29";
-  const options = { dismissStation: false };
-  expect(will(day, options)).toMatchObject([{
-    name: "Play a winter seek-and-find and make a craft at Will Library", status: "ready", price: { kind: "free" },
-  }]);
-  expect(will(day, { ...options, free: true })).toHaveLength(1);
-  expect(will(day, { ...options, company: "alone", youngestAge: 8 })).toEqual([]);
 });

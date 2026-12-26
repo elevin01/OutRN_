@@ -30,21 +30,7 @@ function studio(slot: string, options?: Record<string, unknown>) {
 it("offers a Ridge Hill craft to families without promising a walk-in or a price", () => {
   for (const slot of ["26T14:00", "27T14:00"]) {
     const items = activities(slot);
-    // New ready library crafts may rank ahead of the paid, unconfirmed workshop.
-    const origami = items.findIndex(item => item.name === "Fold a gift box from paper at a family origami workshop");
-    expect(origami).toBeGreaterThanOrEqual(0);
-    if (slot === "27T14:00") {
-      expect(items[0]).toMatchObject({ placeName: "Grinton I. Will Library", status: "ready", price: { kind: "free" } });
-      expect(origami).toBeGreaterThanOrEqual(3);
-      const stations = items.filter(item => item.name === "Play a winter seek-and-find and make a craft at Will Library" ||
-        item.name === "Make a winter card with the kids at Crestwood Library");
-      expect(stations).toHaveLength(2);
-      expect(activities(slot, { dismissedIds: stations.map(item => item.id) }).slice(0, 3))
-        .toContainEqual(expect.objectContaining({ name: "Fold a gift box from paper at a family origami workshop" }));
-    } else {
-      expect(origami).toBeLessThan(3);
-    }
-    expect(items).toContainEqual(expect.objectContaining({
+    expect(items.slice(0, 3)).toContainEqual(expect.objectContaining({
       name: "Fold a gift box from paper at a family origami workshop",
       status: "check_first", price: expect.objectContaining({ minCents: 1500 }),
     }));
@@ -62,13 +48,8 @@ it("offers a Ridge Hill craft to families without promising a walk-in or a price
 
 it("skips unverified holiday hours, short visits before closing, and dates outside the review", () => {
   // Do not send a family through the gap between the studio and center opening times.
-  const morning = activities("27T10:33");
-  expect(morning.find(item => item.name === studioName)?.timing.arriveAt).toBe("2026-12-27T16:00:00.000Z");
-  const stations = morning.filter(item => item.name === "Play a winter seek-and-find and make a craft at Will Library" ||
-    item.name === "Make a winter card with the kids at Crestwood Library");
-  expect(stations).toHaveLength(2);
-  expect(activities("27T10:33", { dismissedIds: stations.map(item => item.id) }).slice(0, 3)
-    .find(item => item.name === studioName)?.timing.arriveAt).toBe("2026-12-27T16:00:00.000Z");
+  expect(activities("27T10:33").slice(0, 3).find(item => item.name === studioName)?.timing.arriveAt)
+    .toBe("2026-12-27T16:00:00.000Z");
   for (const time of ["19T14:00", "24T14:00", "25T14:00", "26T18:30", "27T09:50", "31T14:00"]) {
     expect(studio(time), time).toBeUndefined();
   }

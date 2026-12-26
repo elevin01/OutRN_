@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import { RecommendationResponse, type RecommendationRequest } from "@outrn/contracts";
 import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
-import { stableId } from "../../../deploy/beta/catalog.mjs";
 
 const policies = new Map(readPolicies());
 const name = "Build a wind-powered car with iCamp";
@@ -13,16 +12,11 @@ function outings(at = "2026-12-28T13:20", preferences: Partial<RecommendationReq
     areaId: "yonkers", origin: { lat: 40.9528, lon: -73.846 }, travelMode: "walk",
     company: "family", youngestAge: 8, windowMinutes: 150,
     eventsOnly: true, taste: [{ interest: "games", weight: 1 }],
-    budget: { kind: "max", maxCents: 1500, currency: "USD" },
-    dismissedIds: [stableId("local_guide/will-winter-station:" + at.slice(0, 10))], ...preferences,
+    budget: { kind: "max", maxCents: 1500, currency: "USD" }, ...preferences,
   }, now, [], policies, false)).items;
 }
 
 it("surfaces the wind-car workshop with the first-session registration cutoff and unconfirmed price", () => {
-  // Without dismissing the free drop-in, the same library appears once, as Ready.
-  expect(outings(undefined, { dismissedIds: [] })).toMatchObject([{
-    name: "Play a winter seek-and-find and make a craft at Will Library", status: "ready", price: { kind: "free" },
-  }]);
   const item = outings().slice(0, 3).find(pick => pick.name === name);
   expect(item).toMatchObject({
     placeName: "Grinton I. Will Library", status: "check_first", ageLimit: { minAge: 7 },

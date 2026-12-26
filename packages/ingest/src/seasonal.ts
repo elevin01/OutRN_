@@ -35,7 +35,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Look for the light-up brick castle. Call 914-375-4700 to confirm the session and when the line closes.",
       evidence: "Dec 24 check. The Yonkers store lists free Santa photos from 10 am to 3 pm on Dec 24, 2026. Store holiday hours and map pin at https://stewleonards.com/stew-leonards-locations/yonkers-store/",
     }];
-    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area), ...yonkersWinterStations(now)];
+    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area), ...crestwoodWinterStation(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -179,41 +179,25 @@ export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
 }
 
 
-/** YPL lists both drop-in stations through Dec 31. Each window follows the published branch hours. */
-function yonkersWinterStations(now: Date): EventInput[] {
+/** YPL lists the all-day craft station. Use the branch's full hours on the retained dates. */
+function crestwoodWinterStation(now: Date): EventInput[] {
   const events: EventInput[] = [];
-  const common = {
-    forKids: true, childProgram: { supervisionUnder: 9 },
-    selfPaced: true, lateEntry: true, admission: "walk_in", price: { free: true },
-  } as const;
-  const evidence = " Free public drop-in per https://www.ypl.org/policies/use-library-facilities. " +
-    "Dec 31 closes at 5 pm: https://www.ypl.org/events/week/2026/12/30. " +
-    "Supervision: https://www.ypl.org/policies/policy-use-childrens-departments";
-  function add(id: string, day: string, open: number, close: number, listing: Omit<EventInput, "id" | "start" | "end">) {
-    const end = fromLocal(day, close, ZONE);
-    if (now >= end) return;
-    events.push({ ...listing, id: `${id}:${day}`, start: fromLocal(day, open, ZONE).toISOString(), end: end.toISOString() });
-  }
-  for (const [day, willOpen, willClose, crestwoodOpen, crestwoodClose] of [
-    ["2026-12-27", 720, 1020, 720, 1020], ["2026-12-28", 540, 1200, 600, 1020],
-    ["2026-12-29", 540, 1200, 720, 1200], ["2026-12-30", 540, 1200, 600, 1020],
-    ["2026-12-31", 600, 1020, 600, 1020],
+  for (const [day, open, close] of [
+    ["2026-12-28", 600, 1020], ["2026-12-29", 720, 1200],
   ] as const) {
-    add("will-winter-station", day, willOpen, willClose, {
-      ...common, kinds: ["art", "games"],
-      place: { name: "Grinton I. Will Library", lat: 40.9513524, lon: -73.8445525 }, // OSM node 6670887082
-      title: "Play a winter seek-and-find and make a craft at Will Library",
-      url: "https://www.ypl.org/event/winter-wonderland-holiday-activity-station-121815",
-      tip: "Find the Children’s Activity Station. Under 9s need a caregiver aged 13+. Call 914-771-9616 to check supplies.",
-      evidence: "Dec 26 check. All-day station through Dec 31. Hours: https://www.ypl.org/grinton-i-will-library." + evidence,
-    });
-    add("crestwood-winter-station", day, crestwoodOpen, crestwoodClose, {
-      ...common, kinds: ["art"],
+    const end = fromLocal(day, close, ZONE);
+    if (now >= end) continue;
+    events.push({
+      id: "crestwood-winter-station:" + day, start: fromLocal(day, open, ZONE).toISOString(), end: end.toISOString(),
       place: { name: "Crestwood Library", lat: 40.9618194, lon: -73.8232742 }, // 16 Thompson St, city parcel 4.-4562-40
       title: "Make a winter card with the kids at Crestwood Library",
+      kinds: ["art"], forKids: true, childProgram: { supervisionUnder: 9 },
+      selfPaced: true, lateEntry: true, admission: "walk_in", price: { free: true },
       url: "https://www.ypl.org/event/winter-wonderland-holiday-activity-station-122743",
-      tip: "Find the Children’s Room for cards and coloring. Under 9s need a caregiver aged 13+. Call 914-779-3774 for supplies.",
-      evidence: "Dec 26 check. All-day station through Dec 31. Hours: https://www.ypl.org/crestwood-library." + evidence,
+      tip: "Cards in the Children’s Room during library hours. Under 9s need a caregiver aged 13+. Call 914-779-3774 for supplies.",
+      evidence: "Dec 26 check. All-day station through Dec 31. Hours: https://www.ypl.org/crestwood-library. " +
+        "Free public drop-in per https://www.ypl.org/policies/use-library-facilities. " +
+        "Supervision: https://www.ypl.org/policies/policy-use-childrens-departments",
     });
   }
   return events;
