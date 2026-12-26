@@ -489,7 +489,7 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     }
     const estimatedMinutes = (c.facts.outing_tip?.value as { typical?: number })?.typical;
     const end = o.end ?? addMinutes(o.start, estimatedMinutes ?? 120);
-    if (!o.end) unresolved.push("HOURS_APPROXIMATE");
+    if (!o.end || eventScheduleDependsOnWeather(c)) unresolved.push("HOURS_APPROXIMATE");
     // Only a flexible window has grace. A return deadline is firm. A walk-in pop-up is left when it is
     // time to go; none past a permanent closure.
     if ((end > addMinutes(userDeadline, ctx.backBy ? 0 : 15) && !walkInPopUp && !selfPaced) || (closureAt && end > closureAt)) return out("EVENT_ENDS_AFTER_DEADLINE");
@@ -718,6 +718,11 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     }
   }
   return finish(c, ctx, reasons, unresolved, timing, hoursConfidence, hadClosingTime);
+}
+
+export function eventScheduleDependsOnWeather(c: Candidate): boolean {
+  const kind = fact<{ weatherDependent?: true }>(c, "event_kind");
+  return c.kind === "occurrence" && kind?.value.weatherDependent === true && !kind.isEstimate;
 }
 
 // Only a solo age establishes that everyone qualifies for a youth day pass.

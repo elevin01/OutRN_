@@ -27,13 +27,14 @@ describe("phone mood priority near Tuckahoe Road", () => {
     const remaining = { ...plan, mood: "active", dismissedIds: [walk.id] };
     const first = await page(remaining);
     expect(first.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "Esplanade Park", "Skate on Cross County’s pop-up synthetic rink", "GOLFZON Social Scarsdale",
+      "Esplanade Park", "Monster Mini Golf Yonkers", "GOLFZON Social Scarsdale",
     ]));
     expect(first.page.nextCursor).toBeTruthy();
     const next = await page({ cursor: first.page.nextCursor });
     expect(next.items.map(i => i.name)).toEqual(expect.arrayContaining([
-      "Monster Mini Golf Yonkers", "The Rock Club", "Westchester Table Tennis Center",
+      "Skate on Cross County’s pop-up synthetic rink", "The Rock Club", "Westchester Table Tennis Center",
     ]));
+    expect(next.items.find(i => i.name.includes("synthetic rink"))?.status).toBe("check_first");
     const third = await page({ cursor: next.page.nextCursor });
     // A variable walk-in rate is not Ready now; keep it available after ready activities.
     expect(third.items.find(i => i.name === "Bowlero White Plains")).toMatchObject({

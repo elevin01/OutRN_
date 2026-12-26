@@ -4,7 +4,7 @@ import { subtypeOf } from "./daypart.js";
 import { waitCeilingMinutes } from "./conditions.js";
 import { kidFacilityLevels } from "./amenities.js";
 import { leadCuisine } from "./cuisine.js";
-import { ageLimitOf } from "./feasibility.js";
+import { ageLimitOf, eventScheduleDependsOnWeather } from "./feasibility.js";
 import { happyHourAt } from "./offers.js";
 import { parkStepText } from "./parking.js";
 import { fmtDuration, fmtTime, fmtUntil } from "./format.js";
@@ -253,7 +253,8 @@ export function caveatNotes(e: Evaluation): Note[] {
       : "check that your group includes a 21+ guest and confirm entry" } : {}),
     ...(guardian && e.timing && e.timing.latestFinish > guardian.at ? { ADMISSION_UNCONFIRMED:
       `anyone under ${guardian.underAge} needs a parent or legal guardian after ${fmtTime(guardian.at, e.candidate.timezone)}${ticket ? ". Check tickets" : ""}` } : {}),
-    ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" } : {}),
+    ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" }
+      : eventScheduleDependsOnWeather(e.candidate) ? { HOURS_APPROXIMATE: "check with the organizer for weather-related schedule changes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
   return e.unresolved.map((code) => ({
     code,

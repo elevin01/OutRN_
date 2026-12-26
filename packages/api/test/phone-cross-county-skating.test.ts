@@ -28,8 +28,10 @@ it("keeps the organizer's next published skate date available to the same family
   const now = new Date("2026-12-26T12:30:00-05:00");
   const items = RecommendationResponse.parse(search(request, now, [], policies, false)).items;
   expect(items.find(item => item.name === rink)).toMatchObject({
+    status: "check_first",
     event: { startsAt: "2026-12-26T18:00:00.000Z", endsAt: "2026-12-26T18:50:00.000Z", lateEntry: false },
     price: { kind: "paid", minCents: 1200 },
+    caveats: [{ code: "HOURS_APPROXIMATE", text: "check with the organizer for weather-related schedule changes" }],
   });
 });
 

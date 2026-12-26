@@ -238,7 +238,10 @@ export const FACT_VALUE_SCHEMAS = {
     system: z.literal("MPA"),
     rating: z.enum(["G", "PG", "PG-13", "R", "NC-17", "NR"]),
   }).strict(),
-  event_kind: z.object({ interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4), selfPaced: z.literal(true).optional() }).strict(),
+  event_kind: z.object({
+    interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4),
+    selfPaced: z.literal(true).optional(), weatherDependent: z.literal(true).optional(),
+  }).strict(),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
   entry_rules: z.object({
     ageOrHeight: ageOrHeight.optional(),
