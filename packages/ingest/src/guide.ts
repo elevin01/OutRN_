@@ -4,7 +4,7 @@ import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outr
 import { matchKey, resolveOne } from "@outrn/identity";
 import type { RoomHourPeak } from "@outrn/core";
 import { finishRun, startRun } from "@outrn/sources";
-import type { YouthRate } from "@outrn/core";
+import type { AdultCompanionRule, YouthRate } from "@outrn/core";
 import { ingestEvents } from "./events.js";
 import { ownSiteUrl } from "./firstparty-job.js";
 import { applyGuideClosures } from "./guide-closures.js";
@@ -51,7 +51,7 @@ export interface GuideVenue {
   minAge?: number;
   price?: { free: true } | { unknown: true; gameRates: GameRates; gameRatesMayVary?: true } | { unknown: true; lane: LaneRates }
     | { unknown: true; roomHour: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak }
-    | { min: number; max?: number; rangeIncludesRental?: true; reducedAdmission?: ReducedAdmission; forTwo?: {
+    | { min: number; max?: number; extraPurchaseRequired?: true; rangeIncludesRental?: true; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   }; youthRate?: YouthRate };
   minimum?: number;
@@ -72,8 +72,8 @@ export interface GuideVenue {
   requiresAdultBooker?: true;
   familyOnly?: true;
   requiresGroup?: true;
-  /** A guardian must stay for participants between the published minimum age and 18. */
-  requiresAdultCompanion?: true;
+  /** Applies independently of a minimum age for entry. */
+  requiresAdultCompanion?: AdultCompanionRule;
   leadMinutes?: number;
 }
 
@@ -95,7 +95,7 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   const until = fromLocal(v.through, 1440, ZONE);
   if (now < readAt || now >= until) return [];
   if (!websiteUrl(v.url)?.startsWith("https://") || !Number.isFinite(+until)) throw new Error("Invalid guide entry " + v.key);
-  if (v.requiresAdultCompanion && !v.minAge) throw new Error("Missing participant age floor for " + v.key);
+  if (v.requiresAdultCompanion === true && !v.minAge) throw new Error("Missing participant age floor for " + v.key);
   const own = guideWebsite(v);
   const facts: FactInput[] = [];
   const add = (attribute: FactInput["attribute"], value: unknown, estimate = false) => {
@@ -145,10 +145,10 @@ export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: D
   if (v.wheelchair) add("wheelchair", { value: v.wheelchair });
   if (v.subtype) add("subtype", { value: v.subtype });
   const { familyOnly, requiresGroup, requires21PlusGuest, requiresAdultBooker, leadMinutes, adultsFromHour } = v;
-  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.minAge) {
+  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.requiresAdultCompanion || v.minAge) {
     add("entry_rules", {
       reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
-      ...(v.requiresAdultCompanion && { requiresAdultCompanion: true }),
+      ...(v.requiresAdultCompanion && { requiresAdultCompanion: v.requiresAdultCompanion }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
       ...(requires21PlusGuest && { requires21PlusGuest }), ...(requiresAdultBooker && { requiresAdultBooker }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),
@@ -186,7 +186,7 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
           // A lapsed timetable is no evidence a group or age rule was lifted. Even on a
           // fresh database, guard an independently listed venue if its identity is unambiguous.
           // Never create a place, restore its hours, or apply a rule to a replacement tenant.
-          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.requiresAdultBooker || v.adultsFromHour || v.minAge)) continue;
+          if (!(v.familyOnly || v.requiresGroup || v.requires21PlusGuest || v.requiresAdultBooker || v.adultsFromHour || v.requiresAdultCompanion || v.minAge)) continue;
           const matches = await tx.query<{ id: string }>(
             `select v.id from venues v
               where v.publish_state = 'eligible' and v.name_key = $1

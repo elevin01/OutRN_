@@ -29,7 +29,7 @@ it("offers the Bronx separately from Bronxville and returns three reachable opti
 it("keeps device fixes near a boundary instead of resetting to town centers", () => {
   for (const [areaId, lat, lon] of [
     ["mount_vernon", 40.876, -73.830], // Wakefield
-    ["new_rochelle", 40.850, -73.787], // City Island
+    ["new_rochelle", 40.838, -73.783], // Southern tip of City Island
     ["scarsdale", 40.963, -73.810], // Eastchester
     ["yonkers", 40.898, -73.912], // Riverdale
     ["bronx", 40.808, -73.927], // Mott Haven
@@ -79,4 +79,37 @@ it("blocks holiday closures and the unconfirmed overnight periods after them", (
       expect(result.openNow, venue.name + " " + date).not.toBe(true);
     }
   }
+});
+
+it.each([["16:00", 3999], ["19:30", 4299]] as const)(
+  "checks supervision and gear before offering the %s jump", (time, cents) => {
+    const jump = (company: "alone" | "family", youngestAge: number, maxCents?: number) =>
+      picks(time, {
+        company, youngestAge, origin: { lat: 40.860, lon: -73.891 }, travelMode: "walk", mood: "active",
+        ...(maxCents && { budget: { kind: "max", currency: "USD", maxCents } }),
+      }).items.find(i => i.name.includes("Sky Zone"));
+    expect(jump("alone", 12)).toBeUndefined();
+    expect(jump("family", 12)?.status).toBe("check_first");
+    expect(jump("alone", 13)?.status).toBe("check_first");
+    expect(jump("alone", 25, cents)).toBeUndefined();
+    const check = jump("alone", 25, cents + 500)!;
+    expect(check.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
+    expect(check.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+  },
+);
+
+it("keeps Throggs Neck in range for drivers and checks indoor archery appointments near Mamaroneck", () => {
+  const origin = { lat: 40.805, lon: -73.796 };
+  const drive = picks("14:45", { travelMode: "drive", origin });
+  expect(drive.request.origin).toEqual(origin);
+  expect(drive.items).toHaveLength(3);
+
+  const lesson = (time: string) => picks(time, {
+    areaId: "new_rochelle", origin: { lat: 40.953, lon: -73.724 }, travelMode: "walk", mood: "active",
+  }).items.find(i => i.name === "Extreme Archery");
+  expect(lesson("14:45")).toMatchObject({
+    subtype: { id: "archery" }, status: "check_first", price: { minCents: 4500 },
+    actions: { phone: "+1 914-777-7500" },
+  });
+  expect(lesson("16:55")).toBeUndefined();
 });

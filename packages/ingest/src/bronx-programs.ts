@@ -22,6 +22,7 @@ export function bronxPrograms(now: Date): EventInput[] {
       place: { name: "Sky Zone Bronx", lat: 40.85972, lon: -73.89072 },
       url: "https://www.skyzone.com/bronx-ny/programs/glow/",
       kinds: ["sports"], admission: "ticket", lateEntry: false,
+      requiresAdultCompanion: { underAge: 13 },
       price: { min: 42.99, max: null, currency: "USD" }, extraPurchaseRequired: true,
       tip: "Book GLOW separately. Shirt included. Bring or buy SkySocks and sign a waiver. Under 13s need a parent or guardian.",
       evidence: "Bronx lists the 8–10 pm Friday and Saturday program at $42.99. SkySocks required and sold separately. Skip New Year’s Day. https://www.skyzone.com/bronx-ny/ways-to-play/",

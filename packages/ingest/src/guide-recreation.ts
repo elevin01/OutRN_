@@ -155,6 +155,20 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     date: "Share a table at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
   },
   {
+    key: "extreme_archery_mamaroneck", area: "white_plains", name: "Extreme Archery", category: "activity", subtype: "archery",
+    lat: 40.9533604, lon: -73.7241878, pin: "801 E Boston Post Rd, WhereOrg street address for Bruno Wessel, same building",
+    address: "801 E Boston Post Rd, Mamaroneck, NY 10543", phone: "+1 914-777-7500",
+    url: "https://archerypro.shop/contact-us/",
+    sources: ["https://lessons.com/ny/new-rochelle/archery-lessons/extreme-archery",
+      "https://www.nyise.org/apps/news/article/870010?categoryId=5", "https://www.whereorg.com/bruno-wessel-inc-11820265"],
+    // Shop hours only bound a possible lesson. A separate appointment is required.
+    hours: "Mo,We 12:45-19:00, Tu,Th-Fr 11:00-19:00, Sa 11:00-17:00" + holidayHours,
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "reservation", minimum: 30, typical: 30,
+    price: { min: 45 },
+    tip: "Call 914-777-7500 to book a 30-minute indoor archery lesson. Confirm the listed $45 rate with equipment before leaving.",
+    friends: "Ask 914-777-7500 about back-to-back lessons on the indoor range. Confirm equipment and rates before heading out.",
+  },
+  {
     key: "gotham_archery_manhattan", area: "les", name: "Gotham Archery Manhattan", category: "activity", subtype: "archery",
     lat: 40.717740, lon: -73.991503, pin: "73 Allen St, 2nd floor, Manhattan. Yelp vljhgudoOZ4zjG2dlexiAA",
     url: "https://www.got-archery.com/nyc-archery-and-rentals/intro-archery-classes-in-new-york-city/",

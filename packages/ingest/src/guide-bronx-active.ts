@@ -30,8 +30,9 @@ export const BRONX_ACTIVE: GuideVenue[] = [
     ],
     // Friday and Saturday 8–10 pm is a separately ticketed GLOW session.
     hours: "Mo-Th 16:00-21:00, Fr 13:00-20:00, Sa 10:00-20:00, Su 10:00-21:00" + holidayExceptions,
-    admission: "ticket", minimum: 120, typical: 120, price: { min: 39.99 },
-    tip: "Jump on the main court, then try the foam pit. Book two hours for $39.99. Waiver and SkySocks required. Check sock cost.",
+    admission: "ticket", minimum: 120, typical: 120, price: { min: 39.99, extraPurchaseRequired: true },
+    requiresAdultCompanion: { underAge: 13 },
+    tip: "Jump for two hours from $39.99. Bring or buy SkySocks and sign a waiver. Under 13s need a parent or guardian.",
     family: "Try the trampolines together. Two hours $39.99 each. Check SkySocks cost, waivers and height rules. Supervise under-13s.",
   },
   {

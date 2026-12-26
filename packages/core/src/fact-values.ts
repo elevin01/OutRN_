@@ -180,6 +180,13 @@ export const ageOrHeight = z.object({
 }).strict();
 export type AgeOrHeight = z.infer<typeof ageOrHeight>;
 
+/** True covers all minors. Some all-ages venues require supervision only below a stated age. */
+export const adultCompanionRule = z.union([
+  z.literal(true),
+  z.object({ underAge: z.number().int().min(1).max(18) }).strict(),
+]);
+export type AdultCompanionRule = z.infer<typeof adultCompanionRule>;
+
 export const FACT_VALUE_SCHEMAS = {
   name: text,
   address: text,
@@ -249,7 +256,7 @@ export const FACT_VALUE_SCHEMAS = {
     reviewAfter: z.string().datetime().optional(),
     ageFloor: z.number().int().min(1).max(25).optional(),
     leadMinutes: z.number().int().min(1).max(120).optional(),
-    requiresAdultCompanion: z.literal(true).optional(),
+    requiresAdultCompanion: adultCompanionRule.optional(),
     familyOnly: z.literal(true).optional(),
     requiresGroup: z.literal(true).optional(),
     requires21PlusGuest: z.literal(true).optional(),
