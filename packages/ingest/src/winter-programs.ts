@@ -45,11 +45,22 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
     });
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
     add("sound", "2027-01-08", 1020, 180, {
-      place: museum, title: "Hear Daniel Lauter play under Maya Lin’s sculpture",
-      kinds: ["live_music", "art"], price: { free: true },
+      place: museum, title: "Explore Aquatic Sound Journey beneath Maya Lin’s sculpture",
+      kinds: ["live_music"], selfPaced: true, lateEntry: true, price: { free: true },
       url: "https://www.hrm.org/events/free-first-fridays-aquatic-sound-journey/",
-      tip: "Bring a sketchbook for the sound journey and bilingual workshop. Check arrival instructions first.",
-      evidence: "Museum calendar lists the free evening program from 5 to 8 pm.",
+      tip: "Check last entry and Daniel Lauter’s set time. Sketch or browse the galleries during the free 5–8pm program.",
+      evidence: "Dec 26 recheck. The museum’s free 5–8 pm gallery program invites visitors to sit and listen, draw or browse exhibitions. " +
+        "The listing gives the program window without an individual set time or capacity. https://www.hrm.org/free-first-fridays/",
+    });
+    // The January calendar and the sound program confirm the sketch workshop that Friday.
+    add("hrm-sketch", "2027-01-08", 1050, 120, {
+      place: museum, title: "Sketch the river and gallery art with Carolina Amarillo",
+      kinds: ["art"], selfPaced: true, lateEntry: true, price: { free: true },
+      url: "https://www.hrm.org/calendar/",
+      tip: "Free lobby drop-in in English and Spanish, 5:30–7:30pm. Check space before you go.",
+      evidence: "Dec 26 recheck. The museum calendar lists Stop In and Sketch on Friday Jan 8, 2027 from 5:30 to 7:30 pm. " +
+        "The workshop page describes a free bilingual lobby drop-in for general audiences but has a year typo. " +
+        "https://www.hrm.org/events/stop-in-and-sketch/",
     });
     add("pigment", "2027-01-10", 780, 180, {
       place: museum, title: "Mix paint from plants and minerals with Patricia Miranda",
