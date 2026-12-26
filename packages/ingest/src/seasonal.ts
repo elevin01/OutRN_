@@ -118,6 +118,19 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
+    // The location advertises a separate two-day promotion, subject to lane space and rate changes.
+    if (date === "2027-01-02" || date === "2027-01-03") {
+      visit("bowlero-family-unlimited", 11 * 60, 15 * 60, {
+        title: "Drop in for family bowling at Bowlero",
+        place: { name: "Bowlero White Plains", lat: 41.038, lon: -73.7838 },
+        kinds: ["sports", "games"], selfPaced: true, lateEntry: true,
+        price: { min: 22.99, max: null, currency: "USD" },
+        url: "https://www.bowlero.com/location/bowlero-white-plains/specials",
+        tip: "Listed $22.99 each with shoes. Walk-in only. Call 914-948-2677 to confirm the price and lane wait.",
+        evidence: "Dec 26 check. The location lists Family Unlimited Bowling Jan 2–3, 11 am–3 pm, with shoes. Walk-in only; rates, hours and lane availability are subject to change.",
+      });
+    }
+
     // Dec 16 check. The flyer adds 1–3 pm Dec 28–31 to regular weekend sessions.
     // No New Year's Day hours are published. Bound the weekend extension to Jan 3.
     // Leave out residents-only, adults-only and pickup hockey sessions.

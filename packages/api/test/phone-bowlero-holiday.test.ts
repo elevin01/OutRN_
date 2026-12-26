@@ -53,3 +53,26 @@ it("keeps the Christmas evening lane as an option in Yonkers when the posted gam
   expect(lane?.caveats.map(note => note.code)).toContain("GAME_RATE_UNCONFIRMED");
   expect(lane?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
 });
+
+it("lists the January family bowling special without promising the charge or a lane", async () => {
+  const request = { ...whitePlains, company: "family", youngestAge: 7, mood: "active", windowMinutes: 120, eventsOnly: true };
+  const findSpecial = (items: Awaited<ReturnType<typeof picks>>) => items.find(item => item.placeName === bowlero);
+  for (const date of ["2027-01-02", "2027-01-03"]) {
+    const item = findSpecial(await picks(`${date}T12:30`, 2500, request));
+    expect(item).toMatchObject({
+      status: "check_first", price: { kind: "paid", minCents: 2299, maxCents: null },
+      event: { dropIn: true, startsAt: `${date}T16:00:00.000Z`, endsAt: `${date}T20:00:00.000Z` },
+      actions: { websiteUrl: "https://www.bowlero.com/location/bowlero-white-plains/specials" },
+    });
+    expect(item?.copy.sentence).toContain("Listed $22.99 each with shoes. Walk-in only.");
+    expect(item?.caveats.map(note => note.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"]));
+    expect(item?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
+  }
+  for (const at of ["2027-01-01T12:30", "2027-01-03T14:25", "2027-01-04T12:30"]) {
+    expect(findSpecial(await picks(at, 2500, request)), at).toBeUndefined();
+  }
+  expect(findSpecial(await picks("2027-01-02T12:30", 2298, request))).toBeUndefined();
+
+  const [first] = await picks("2027-01-03T13:20", 2299, { ...request, backBy: "2027-01-03T15:20:00-05:00" });
+  expect(first?.placeName).toBe(bowlero);
+});
