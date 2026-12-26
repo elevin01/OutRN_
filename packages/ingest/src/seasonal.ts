@@ -37,7 +37,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
   const events: EventInput[] = [];
   const today = localClock(now, ZONE).date;
   // UTC here is just a calendar counter. Resolve each opening and closing separately in New York.
-  for (let day = Date.UTC(2026, 9, 17); day <= Date.UTC(2027, 0, 17); day += 86_400_000) {
+  for (let day = Date.UTC(2026, 9, 17); day <= Date.UTC(2027, 0, 18); day += 86_400_000) {
     const calendar = new Date(day);
     const date = calendar.toISOString().slice(0, 10);
     if (date < today) continue;
@@ -52,7 +52,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
     // World Builders runs Oct 17 through Jan 17. Include only the public gallery hours.
     // The exhibition notice checked Dec 16 confirms reopening Jan 2.
     const galleryClosed = date === "2026-11-26" || (date >= "2026-12-24" && date < "2027-01-02");
-    if ((weekday === 0 || weekday >= 3) && !galleryClosed) {
+    if (date <= "2027-01-17" && (weekday === 0 || weekday >= 3) && !galleryClosed) {
       visit("world-builders", 12 * 60, 17 * 60, {
         title: "Explore art about AI at World Builders",
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
@@ -131,33 +131,36 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
-    // Dec 16 check. The flyer adds 1–3 pm Dec 28–31 to regular weekend sessions.
-    // No New Year's Day hours are published. Bound the weekend extension to Jan 3.
-    // Leave out residents-only, adults-only and pickup hockey sessions.
+    // Dec 26 recheck. The rink's regular public hours match the city's winter
+    // brochure. Jan 1 is closed, and Jan 18 has a separate 1–3 pm session.
     const holidaySkate = (date >= "2026-12-28" && date <= "2026-12-31") ||
       (date >= "2026-12-26" && date <= "2027-01-03" && (weekday === 0 || weekday === 6));
-    if (holidaySkate || (date >= "2026-12-15" && date <= "2026-12-23")) {
-      // Ebersole's earlier Friday slot is residents-only and Sunday morning is adults-only.
+    const regularSkate = (date >= "2026-12-15" && date <= "2026-12-23") ||
+      (date >= "2027-01-08" && date <= "2027-01-17");
+    const mlkSkate = date === "2027-01-18";
+    if (holidaySkate || regularSkate || mlkSkate) {
       const ebersole = (session: "half-price" | "late" | "afternoon", open: number) => {
         const discount = session === "half-price";
         visit(`ebersole-${session}`, open, open + (discount ? 60 : 120), {
           title: discount ? "Skate for half price at Ebersole" : "Ice skate under the roof at Delfino Park",
           place: { name: "Ebersole Ice Rink", lat: 41.038501, lon: -73.755776 },
-          url: "https://www.cityofwhiteplains.com/facilities/facility/details/Ebersole-Ice-Rink-40",
+          url: mlkSkate ? "https://fliphtml5.com/ghehn/obnv/#p=26"
+            : "https://www.cityofwhiteplains.com/facilities/facility/details/Ebersole-Ice-Rink-40",
           kinds: ["sports"], selfPaced: true, outdoors: true,
           tip: discount
-            ? "Friday hour. Adults pay $6 with their own skates or $12 with the listed $6 rental. Confirm first."
-            : "Covered rink. $12 adult, $10 youth, $7 senior. Add $6 for skates ($18 per adult, $36 for two renting). Confirm first.",
+            ? "$6 adult entry, $12 with rentals. Covered outdoor rink. Call 914-422-1390 for ice conditions and rentals."
+            : "Covered outdoor rink. $12 adult, $10 youth, $7 senior. Rentals $6. Call 914-422-1390 for ice and rentals.",
           price: { min: discount ? 6 : 12, max: discount ? 12 : 18, currency: "USD" },
-          evidence: holidaySkate ? "Public sessions at https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904 and adult admission plus optional $6 rental on the rink page."
-            : "City of White Plains public skating schedule, adult rate and $6 rental. Pin at 110 Lake St, https://maps.roadtrippers.com/us/white-plains-ny/sports/ebersole-ice-rink-white-plains",
+          evidence: mlkSkate ? "City of White Plains 2026–27 Recreation & Parks winter brochure, page 26: Jan 18 public skate 1–3 pm. https://fliphtml5.com/ghehn/obnv/"
+            : "City of White Plains rink page and public session flyer confirm hours, adult admission and $6 rentals. https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904",
         });
       };
-      if (!holidaySkate && weekday === 5) {
+      // Leave out residents-only, adults-only and pickup hockey sessions.
+      if (regularSkate && weekday === 5) {
         ebersole("half-price", 17 * 60 + 50);
         ebersole("late", 20 * 60 + 15);
       }
-      if (holidaySkate || weekday === 0 || weekday === 6) ebersole("afternoon", 13 * 60);
+      if (holidaySkate || mlkSkate || weekday === 0 || weekday === 6) ebersole("afternoon", 13 * 60);
     }
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
