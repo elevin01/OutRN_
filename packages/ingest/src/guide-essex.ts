@@ -149,18 +149,28 @@ export const ESSEX: GuideVenue[] = [
   {
     key: "ramen_ishida_ludlow", area: "les", name: "Ramen Ishida", category: "restaurant",
     lat: 40.7196475, lon: -73.9884561, pin: "122 Ludlow St, LES capture, OpenStreetMap node 5402541794",
+    address: "122 Ludlow St, New York, NY 10002", phone: "+1 646-590-3276", cuisines: ["japanese"],
     url: "https://www.ramenishida.com/",
-    sources: ["https://www.openstreetmap.org/node/5402541794", "https://besteatsnyc.com/best-ramen-nyc/"],
-    // Retain the midday break listed in the area capture. The menu prices are per bowl, before tax and tip.
-    hours: "Mo-Sa 12:00-16:00,17:30-22:00", through: "2026-12-23", admission: "walk_in",
+    sources: ["https://www.openstreetmap.org/node/5402541794", "https://ramen-ishida.webflow.io/",
+      "https://www.restaurantji.com/ny/new-york/ishida-/"],
+    // The two restaurant pages disagree about the last half hour. The capture
+    // shows a midday break, and the holiday weekend has no current notice.
+    hours: "Mo-Sa 12:00-16:00,17:30-21:30, Mo-Sa 16:00-17:30 unknown" +
+      ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01-02 unknown",
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "walk_in",
     suggestedMinimum: 35, typical: 45,
+    menu: { url: "https://www.ramenishida.com/", items: [
+      { name: "New Tokyo Style Shōyu Ramen", cents: 1900 },
+      { name: "Vegan Shōyu Ramen", cents: 1900 },
+      { name: "Ramen Salad with Tōfu", cents: 1500 },
+    ] },
     tipBudget: { perPerson: 19, alternatives: [{
       perPerson: 15, text: "Try the tofu ramen salad at 122 Ludlow with ginger dressing or sesame mayo. $15 before tax and tip.",
     }, {
       perPerson: 5, text: "For a snack at 122 Ludlow, ask if you can order the $5 chāshū rice appetizer on its own. Tax and tip extra.",
     }] },
-    tip: "Compare Tokyo shōyu with the yuzu shio at 122 Ludlow. $19 each before tax and tip. The tiny counter suits pairs.",
-    solo: "Ask for one counter seat at 122 Ludlow. Try the $19 Tokyo shōyu. Taste the clear broth before stirring in the truffle.",
+    tip: "Compare the chicken-broth and vegan shōyu bowls at 122 Ludlow. $19 each before tax and tip. Call about the wait.",
+    solo: "Try the $19 Tokyo shōyu before tax and tip. Taste the clear broth before stirring in the truffle. Call about the wait.",
   },
   {
     key: "minus_celsius_grand", area: "les", name: "Minus Celsius Ice Cream", category: "dessert",
