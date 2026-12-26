@@ -15,7 +15,17 @@ The beta uses the reviewed library and nature center feeds from CALENDAR_FEEDS a
 - OUTRN_DISABLED_SOURCES accepts a comma-separated list of source IDs (calendars, nyc_parks, local_guide), individual calendar IDs, or * for all sources.
 - OUTRN_EXCLUDED_VENUES accepts full venue names, separated by vertical bars or newlines. Include each event host alias as well.
 
-Each deploy owns its own public snapshots. Use trusted manual releases and leave automatic fork builds disabled.
+Each deploy owns its own public snapshots. Leave automatic fork builds disabled.
+
+### Releases from main
+
+`.github/workflows/phone-beta-deploy.yml` publishes the existing `outrn-beta` project after the `CI` workflow succeeds for a push to `main`. It checks out the exact tested commit, skips it if main has advanced, and serializes publishes so an older run cannot finish after a newer release. PRs and failed CI runs never receive deployment credentials or publish.
+
+One-time setup: create the GitHub environment `phone-beta` and add its `NETLIFY_AUTH_TOKEN` secret for an account authorized to deploy the existing project `332e68ca-eb90-4d0e-8539-01e47e70f4c7`. The workflow remains blocked until that credential exists. Keep direct Netlify Git auto-publishing disabled so it cannot bypass the CI gate. Do not put a token, build-hook URL, or temporary connector proxy URL in the repository. `.netlify/` is ignored because linking writes local project state there.
+
+The release uses `netlify build --context production`, retrieving the project's production build settings, including source exclusions. `NETLIFY=true`, `CONTEXT=production`, and the beta URL enable production feed snapshots and refreshes. Keep source exclusions scoped to both Builds and Functions. The subsequent deploy reuses that build instead of rebuilding with different settings.
+
+`/beta-version.json` records the tested commit and build time. After publishing, `live-check.ts` verifies that commit, the Expo scripts and CSP, and the existing API contracts. It allows empty recommendations during quiet hours. A failed build leaves the previous beta live; a post-publish smoke failure marks the release workflow failed and requires a forward fix. These automated checks do not replace the physical iPhone checks below.
 
 ### Acceptance checks
 
