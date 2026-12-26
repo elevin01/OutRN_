@@ -16,7 +16,7 @@ describe("Go Now", () => {
     expect(eventVisitHours(withCutoff, response.area.timezone, "check"))
       .toBe("Drop in 12:00 PM–5:00 PM · Last entry 4:30 PM");
     expect(eventVisitHours(withCutoff, response.area.timezone, "book"))
-      .toBe("Book ahead · 12:00 PM–5:00 PM · Last entry 4:30 PM");
+      .toBe("Admission required · 12:00 PM–5:00 PM · Last entry 4:30 PM");
   });
 
   it("preserves full venue instructions and leaves required notes to RequiredNotes", () => {

@@ -21,7 +21,7 @@ export function eventVisitHours(
   action: RecommendationItem["callToAction"],
 ): string | null {
   if (!event.dropIn || !event.endsAt) return null;
-  const label = action === "book" ? "Book ahead ·" : "Drop in";
+  const label = action === "book" ? "Admission required ·" : "Drop in";
   const cutoff = event.entryCutoffAt ? ` · Last entry ${clock(event.entryCutoffAt, timezone)}` : "";
   return `${label} ${clock(event.startsAt, timezone)}–${clock(event.endsAt, timezone)}${cutoff}`;
 }

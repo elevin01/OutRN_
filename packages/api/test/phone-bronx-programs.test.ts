@@ -38,7 +38,7 @@ it("shows evening lanterns after dark, with a separate last gate time and no tic
     status: "check_first", callToAction: "book", price: { kind: "paid" },
     event: { startsAt: "2026-12-26T21:30:00.000Z", entryCutoffAt: "2026-12-27T01:00:00.000Z",
       endsAt: "2026-12-27T02:00:00.000Z", lateEntry: true, dropIn: true },
-    copy: { summary: expect.stringContaining("4:30pm–9pm, book ahead") },
+    copy: { summary: expect.stringContaining("4:30pm–9pm, admission required") },
     actions: { websiteUrl: "https://bronxzoo.com/holiday-lights/tickets" },
   });
   expect(lights("2026-12-26T19:58")).toBeUndefined();
@@ -53,7 +53,7 @@ it("offers the model trains as a timed visit and keeps the actual trio, set star
     name: expect.stringContaining("See model trains"),
     status: "check_first", callToAction: "book", price: { kind: "unknown" }, interests: ["museums", "festivals"],
     event: { dropIn: true, entryCutoffAt: "2026-12-27T00:00:00.000Z", endsAt: "2026-12-27T01:00:00.000Z" },
-    copy: { summary: expect.stringContaining("5pm–8pm, book ahead"), sentence: expect.stringContaining("Skyler Floe Trio") },
+    copy: { summary: expect.stringContaining("5pm–8pm, admission required"), sentence: expect.stringContaining("Skyler Floe Trio") },
   });
   expect(saturday?.copy.sentence).toContain("5:15, 6:15 or 7:15");
   expect(show("2026-12-27T18:00")?.copy.sentence).toContain("Samantha Louise Trio");

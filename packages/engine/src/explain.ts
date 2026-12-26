@@ -282,7 +282,7 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
     const o = e.candidate.occurrence;
     if (o.end && hasDropInWindow(e.candidate)) {
       const hours = `${fmtTime(o.start, tz)}–${fmtTime(o.end, tz)}`;
-      parts.push(e.cta === "book" ? `${hours}, book ahead` : `drop in ${hours}`);
+      parts.push(e.cta === "book" ? `${hours}, admission required` : `drop in ${hours}`);
     } else {
       parts.push(`starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
     }
