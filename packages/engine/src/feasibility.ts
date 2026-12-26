@@ -741,8 +741,7 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
   const players = ctx.company === "alone" ? 1 : ctx.company === "date" ? 2 : null;
-  const groupCapacity = ctx.company === "family" || ctx.company === "friends" ? v.roomCapacity : undefined;
-  const roomPlayers = players ?? groupCapacity;
+  const roomPlayers = players ?? v.roomCapacity;
   if (v.roomHour && roomPlayers) {
     if (t.minUsefulMinutes !== 60 || (p.validUntil && t.latestFinish > p.validUntil)) return;
     let floor = v.roomHour;
