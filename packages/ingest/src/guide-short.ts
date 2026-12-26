@@ -11,9 +11,9 @@ export const SHORT_GUIDE: GuideVenue[] = [
       "https://shelf-awareness.com/theshelf/2026-09-25/periwinkle_books_opens_in_bronxville_n.y..html",
       "https://www.google.com/maps/search/?api=1&query=40.940289,-73.833588&query_place_id=ChIJzQ4vccSTwokRCb7yMWdQyUY",
     ],
-    // The shop lists regular browsing hours but no Christmas schedule.
-    hours: "Tu-Sa 10:00-17:30; Su 12:00-17:00; 2026 Dec 24-25 unknown",
-    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    // Dec 26 recheck: the shop still lists these browsing hours and no New Year's exception.
+    hours: "Tu-Sa 10:00-17:30; Su 12:00-17:00; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "walk_in",
     suggestedMinimum: 15, typical: 20,
     solo: "Start at 76 Pondfield. Pick an art book and find a color that matches Meredith Hanson’s mural in India’s Corner.",
     family: "Let the kids pick a color in Meredith Hanson’s mural in India’s Corner. Hunt for a book cover to match.",
