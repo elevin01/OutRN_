@@ -7,8 +7,8 @@ const policies = new Map(readPolicies());
 const bronxville = { areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, travelMode: "walk" } as const;
 const yonkers = { areaId: "yonkers", origin: { lat: 40.935, lon: -73.900 }, travelMode: "drive" } as const;
 
-function food(at: string, area: typeof bronxville | typeof yonkers, overrides: Partial<RecommendationRequest> = {}) {
-  const now = new Date(`2026-12-26T${at}:00-05:00`);
+function food(at: string, area: typeof bronxville | typeof yonkers, overrides: Partial<RecommendationRequest> = {}, day = "2026-12-26") {
+  const now = new Date(`${day}T${at}:00-05:00`);
   const windowMinutes = overrides.windowMinutes ?? 120;
   return search({
     ...area, windowMinutes, company: "date", youngestAge: 24, mood: "food",
@@ -46,4 +46,26 @@ it("keeps the café lead for lunch and a café preference and respects narrower 
   expect(food("18:05", bronxville, { windowMinutes: 45 }).items[0]?.name).not.toBe("Dumpling + Noodle");
   const events = food("18:05", yonkers, { eventsOnly: true }).items;
   expect(events[0]?.name).toBe("Try Cross County’s holiday food trucks on The Green");
+});
+
+it("leads with a specific Yonkers lunch when dessert or an unpriced market would lead", () => {
+  for (const at of ["12:15", "13:20"]) {
+    const page = food(at, yonkers);
+    const [first] = page.items;
+    expect(first).toMatchObject({ name: "NYCE Gourmet Deli", status: "check_first", price: { kind: "unknown" } });
+    expect(first?.copy.sentence).toContain("$11.99 on Uber Eats before tax");
+    expect(first?.reasons.map(reason => reason.code)).not.toContain("FITS_BUDGET");
+  }
+  const [newYear] = food("13:20", yonkers, {}, "2027-01-02").items;
+  expect(newYear?.name).toBe("Lezama’s Pizza");
+  expect(newYear?.copy.sentence).toContain("$6 on Slice before tax");
+});
+
+it("preserves lunch market preferences, event-only intent, tight returns and afternoon dessert", () => {
+  const trucks = "Try Cross County’s holiday food trucks on The Green";
+  const dessert = "Lost Borough Ice Cream";
+  expect(food("13:20", yonkers, { taste: [{ interest: "markets", weight: 1 }] }).items[0]?.name).toBe(trucks);
+  expect(food("13:20", yonkers, { eventsOnly: true }).items[0]?.name).toBe(trucks);
+  expect(food("13:20", yonkers, { windowMinutes: 60 }).items[0]?.name).toBe(dessert);
+  expect(food("15:20", yonkers).items[0]?.name).toBe(dessert);
 });
