@@ -23,6 +23,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "bronxville") {
+    // 2 Station Plaza, Bronxville capture, OpenStreetMap node 12179324756.
+    show("whistling-rail-nye", "2026-12-31", 22 * 60 + 30, null, {
+      place: { name: "Whistling Rail", lat: 40.9413164, lon: -73.8351202 },
+      title: "Hear the live band at Whistling Rail’s New Year’s Eve party",
+      kinds: ["live_music", "nightlife"], atBar: true,
+      price: { min: 5, currency: "USD" },
+      url: "https://www.bxvlcoffeehouse.com/artist-exposition.html",
+      tip: "Find the station’s north lantern. $5 cover, drinks extra. 10:30pm to past midnight. Call 914-600-8139 to check entry.",
+      evidence: "Dec 26 check. The operator lists Dec 31 at 10:30 pm to past midnight, a $5 band cover and optional paid cocktails until midnight. Finish, age rules, door terms and late entry are unconfirmed. Entrance and phone at https://www.bxvlcoffeehouse.com/whistling-rail.html",
+    });
+
     // 999 Wilmot Road, venue pin from https://westchester.kidsoutandabout.com/content/jcc-mid-westchester-jccmw
     show("jcc-j-singers", "2027-01-07", 16 * 60, 17 * 60 + 30, {
       place: { name: "JCC Mid-Westchester", lat: 40.982895, lon: -73.777847 },
