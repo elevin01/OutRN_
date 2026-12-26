@@ -208,10 +208,11 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://www.bxvlcoffeehouse.com/"],
     // The operator lists a separate New Year's Eve party and gives no New Year's Day hours.
     hours: "Th-Sa 17:30-24:00; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
-    reviewed: "2026-12-26", through: "2027-01-10", admission: "walk_in",
-    tip: "Enter by the north-side station lantern for a seasonal cocktail or mocktail. Last call 11:15pm. Call for prices and seating.",
-    date: "Find the station lantern and pick a seasonal cocktail or mocktail for each other. Last call 11:15pm. Call for prices.",
-    solo: "Try a seasonal mocktail in the old station’s north room. Last call 11:15pm. Call for prices and seating.",
+    // Reservations aren't needed, but whether a walk-in can be seated is unconfirmed.
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "unknown",
+    tip: "Find the station’s north lantern for cocktails or mocktails. Last call 11:15pm. No reservations. Call for prices and seats.",
+    date: "Pick a seasonal cocktail or mocktail for each other. Last call 11:15pm. No reservations. Call for prices and seats.",
+    solo: "Try a seasonal mocktail in the old station’s north room. Last call 11:15pm. No reservations. Call for prices and seats.",
   },
   {
     key: "loreley_beer_garden", area: "les", name: "Loreley Beer Garden", category: "restaurant",

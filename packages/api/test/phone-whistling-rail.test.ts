@@ -10,7 +10,7 @@ function picks(slot: string, { company = "date", cap = 2000, window = 70, age = 
   const now = new Date(`${slot}:00-05:00`);
   return RecommendationResponse.parse(search({
     areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, travelMode: "walk",
-    windowMinutes: window, backBy: new Date(+now + window * 60000).toISOString(),
+    windowMinutes: Math.max(30, window), backBy: new Date(+now + window * 60000).toISOString(),
     company, youngestAge: age, taste: [{ interest: "nightlife", weight: 1 }],
     budget: cap ? { kind: "max", maxCents: cap, currency: "USD" } : { kind: "free" },
   }, now, [], policies, false)).items;
@@ -23,10 +23,11 @@ it("finds a station cocktail date without claiming the posted hours also verify 
     actions: { phone: "+1 914-600-8139" },
     timing: { travel: { mode: "walk", minutes: 1 }, closesAt: "2027-01-03T05:00:00.000Z" },
   });
-  expect(item.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
+  expect(item.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"]));
   expect(item.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
-  expect(item.copy.sentence).toContain("pick a seasonal cocktail or mocktail for each other");
+  expect(item.copy.sentence).toContain("Pick a seasonal cocktail or mocktail for each other");
   expect(item.copy.sentence).toContain("Last call 11:15pm");
+  expect(item.copy.sentence).toContain("No reservations. Call for prices and seats.");
 });
 
 it("offers a solo mocktail after food service and keeps unverified under-21 access conditional", () => {
