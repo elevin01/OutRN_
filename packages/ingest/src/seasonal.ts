@@ -67,23 +67,25 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
-    // Dec 11 had a separate ceremony. The dated schedule says closed Dec 25.
-    // Keep the Dec 24 weather cancellation under the original event ID.
-    if (date >= "2026-12-12" && date <= "2027-01-03" && date !== "2026-12-25") {
+    // Dec 11 had a separate ceremony. Keep confirmed weather closures under
+    // the original event IDs so a cached calendar cannot revive either night.
+    if (date >= "2026-12-12" && date <= "2027-01-03") {
+      const cancelled = date === "2026-12-24" || date === "2026-12-25";
       visit("untermyer-lights", 16 * 60 + 30, 20 * 60, {
         title: "Take a Walled Garden walk under 150,000 holiday lights",
         selfPaced: true,
         lateEntry: true,
         entryCutoff: fromLocal(date, 19 * 60 + 30, ZONE).toISOString(),
-        ...(date === "2026-12-24" && { status: "cancelled" }),
+        ...(cancelled && { status: "cancelled" }),
         place: { name: "Untermyer Gardens", lat: 40.9670071, lon: -73.8861064 }, // Walled Garden, OSM way 405011846
         url: "https://www.untermyergardens.org/grand-holiday-illumination.html",
         kinds: ["festivals", "outdoors"],
-        outdoors: true,
+        outdoors: true, weatherDependent: true,
         tip: "Follow the lit paths beside the waterways and retrace your steps. Last entry 7:30pm. Check for weather closures.",
         admission: "walk_in",
         price: { free: true },
-        evidence: "Dec 25 recheck of the Conservancy schedule. Its weather notice cancels Dec 24. Only the Walled Garden is open, free and weather permitting. Garden last admission is 30 minutes before closing. https://www.untermyergardens.org/hours-and-directions.html",
+        evidence: (cancelled ? `The Conservancy's weather notice cancels ${date}. https://www.untermyergardens.org/ ` : "") +
+          "Only the Walled Garden is open, free and weather permitting. Last admission is 30 minutes before closing. https://www.untermyergardens.org/hours-and-directions.html",
       });
     }
 
@@ -211,7 +213,7 @@ function crossCounty(now: Date): EventInput[] {
       title: "Skate on Cross County’s pop-up synthetic rink",
       place: { name: "Cross County Center, Center Court", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
-      kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, admission: "walk_in", lateEntry: false,
+      kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, weatherDependent: true, admission: "walk_in", lateEntry: false,
       ageOrHeight: { years: 5, inches: 42 },
       tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
       evidence: (cancelled ? "Dec 23 check. Cross County Center marks its Dec 24 noon–4 pm skating schedule cancelled. "

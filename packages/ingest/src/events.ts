@@ -70,6 +70,8 @@ const EventInput = z
     /** An open session where a shorter visit is meaningful. No permission for late entry. */
     selfPaced: z.literal(true).optional(),
     outdoors: z.literal(true).optional(),
+    /** The organizer says its published schedule may change with the weather. */
+    weatherDependent: z.literal(true).optional(),
     tip: text(125).optional(),
     /** Local guide estimate for a set without a published finish. */
     typicalMinutes: z.number().int().min(1).max(480).optional(),
@@ -110,6 +112,8 @@ const EventInput = z
     "entryCutoff: expected a published last admission between the drop-in opening and closing")
   .refine((e) => !e.contentRating || e.kinds?.includes("film"),
     "contentRating: expected a film event")
+  .refine((e) => !e.weatherDependent || (e.outdoors && e.kinds?.length && e.url && e.evidence),
+    "weatherDependent: expected an outdoor event with a kind, source link and evidence")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
     "price: extra purchase needs a ticket floor with no known total");
 
@@ -215,7 +219,11 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
     ingestionRunId: runId,
   });
   const out: FactInput[] = [];
-  if (c.kinds.length) out.push(pub("event_kind", { interests: c.kinds, ...(e.selfPaced ? { selfPaced: true } : {}) }, 0.8));
+  if (c.kinds.length) out.push(pub("event_kind", {
+    interests: c.kinds,
+    ...(e.selfPaced && { selfPaced: true }),
+    ...(e.weatherDependent && { weatherDependent: true }),
+  }, 0.8));
   if (e.contentRating) out.push(pub("content_rating", { system: "MPA", rating: e.contentRating }, 0.9));
   if (e.tip && sourceId === "local_guide") out.push({ ...pub("outing_tip", { text: e.tip, ...(!e.end && e.typicalMinutes && { typical: e.typicalMinutes }) }, 0.6), evidenceClass: "estimate" });
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));

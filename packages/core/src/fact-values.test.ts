@@ -100,6 +100,7 @@ describe("fact value schemas", () => {
       ["content_rating", { system: "MPA", rating: "PG-13" }],
       ["event_kind", { interests: ["live_music"] }],
       ["event_kind", { interests: ["festivals", "outdoors", "food", "markets"] }],
+      ["event_kind", { interests: ["outdoors"], weatherDependent: true }],
     ];
     for (const [attribute, value] of ok) expect(validateFactValue(attribute, value), `${attribute} ${JSON.stringify(value)}`).toBeNull();
   });

@@ -41,7 +41,13 @@ it.each([undefined, 0, 4])("checks the rink height alternative for youngest age 
 });
 
 it("lets a five-year-old qualify without height and checks a younger guest in any party", () => {
-  expect(visit({ youngestAge: 5 }).e.class).toBe("ready");
-  expect(visit({ company: "friends" }).e.class).toBe("ready");
-  expect(visit({ company: "friends", youngestAge: 3 }).e.class).toBe("check_first");
+  for (const ctx of [{ youngestAge: 5 }, { company: "friends" as const }]) {
+    const { e, item } = visit(ctx);
+    expect(e.class).toBe("check_first");
+    expect(item.caveats.map(note => note.code)).toContain("HOURS_APPROXIMATE");
+    expect(item.caveats.map(note => note.code)).not.toContain("ADMISSION_UNCONFIRMED");
+  }
+  const younger = visit({ company: "friends", youngestAge: 3 });
+  expect(younger.e.class).toBe("check_first");
+  expect(younger.item.caveats.map(note => note.code)).toEqual(expect.arrayContaining(["HOURS_APPROXIMATE", "ADMISSION_UNCONFIRMED"]));
 });
