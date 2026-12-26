@@ -1,19 +1,22 @@
 import { places, scenarios } from "@outrn/contracts/fixtures";
 import { describe, expect, it } from "vitest";
 import { isDepartureDeferred, outingStatus, outingTip, unavailable } from "./outing";
-import { clock, dropInHours, travelLabel } from "./presentation";
+import { clock, eventVisitHours, travelLabel } from "./presentation";
 
 const response = scenarios.find((s) => s.id === "afternoon")!.pages[0]!;
 const item = response.items[0]!;
 const place = places[item.placeId]!;
 
 describe("Go Now", () => {
-  it("shows drop-in hours only when the recommendation explicitly has a drop-in window", () => {
+  it("distinguishes ticketed visit windows from drop-ins and fixed starts", () => {
     const event = { startsAt: "2027-01-02T17:00:00Z", endsAt: "2027-01-02T22:00:00Z", entryCutoffAt: null, lateEntry: true };
-    expect(dropInHours(event, response.area.timezone)).toBeNull();
-    expect(dropInHours({ ...event, dropIn: true }, response.area.timezone)).toBe("Drop in 12:00 PM–5:00 PM");
-    expect(dropInHours({ ...event, dropIn: true, entryCutoffAt: "2027-01-02T21:30:00Z" }, response.area.timezone))
+    const withCutoff = { ...event, dropIn: true, entryCutoffAt: "2027-01-02T21:30:00Z" };
+    expect(eventVisitHours(event, response.area.timezone, "book")).toBeNull();
+    expect(eventVisitHours({ ...event, dropIn: true }, response.area.timezone, "go")).toBe("Drop in 12:00 PM–5:00 PM");
+    expect(eventVisitHours(withCutoff, response.area.timezone, "check"))
       .toBe("Drop in 12:00 PM–5:00 PM · Last entry 4:30 PM");
+    expect(eventVisitHours(withCutoff, response.area.timezone, "book"))
+      .toBe("Admission required · 12:00 PM–5:00 PM · Last entry 4:30 PM");
   });
 
   it("preserves full venue instructions and leaves required notes to RequiredNotes", () => {

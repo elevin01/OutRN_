@@ -280,9 +280,12 @@ export function explain(e: Evaluation, tz: string, cuisines: readonly string[] =
   const parts: string[] = [...(cuisine ? [cuisine] : []), t.travel.basis];
   if (e.candidate.kind === "occurrence" && e.candidate.occurrence) {
     const o = e.candidate.occurrence;
-    parts.push(o.end && hasDropInWindow(e.candidate)
-      ? `drop in ${fmtTime(o.start, tz)}–${fmtTime(o.end, tz)}`
-      : `starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
+    if (o.end && hasDropInWindow(e.candidate)) {
+      const hours = `${fmtTime(o.start, tz)}–${fmtTime(o.end, tz)}`;
+      parts.push(e.cta === "book" ? `${hours}, admission required` : `drop in ${hours}`);
+    } else {
+      parts.push(`starts ${fmtTime(o.start, tz)}${o.end ? `, ends ${fmtTime(o.end, tz)}` : ""}`);
+    }
     // Later events have no starts-soon reason to carry the estimate.
     const gap = timeBeforeEvent(e);
     if (gap && !e.reasons.includes("EVENT_STARTS_SOON")) parts.push(`~${fmtDuration(gap)} from arrival to start`);

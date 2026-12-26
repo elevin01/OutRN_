@@ -17,7 +17,7 @@ import { usePlanClock } from "../state/plan-clock";
 import {
   ageLabel,
   clock,
-  dropInHours,
+  eventVisitHours,
   priceLabel,
   tagLabels,
   travelLabel,
@@ -319,7 +319,7 @@ function Summary({ outing, expired, arrivalOnly }: {
           )}
           {item.event && (
             <Copy>
-              {dropInHours(item.event, timezone) ?? (
+              {eventVisitHours(item.event, timezone, item.callToAction) ?? (
                 <>
                   Starts {clock(item.event.startsAt, timezone)}
                   {item.event.entryCutoffAt && " · Last entry " + clock(item.event.entryCutoffAt, timezone)}

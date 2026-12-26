@@ -35,28 +35,44 @@ it("loads each published session once, scoped to the Bronx and retired at its en
 it("shows evening lanterns after dark, with a separate last gate time and no ticket guarantee", () => {
   const lights = (at: string) => nearby(at, zoo, { mood: "active" }).find(item => item.name.includes("lantern trail walk"));
   expect(lights("2026-12-26T18:00")).toMatchObject({
-    status: "check_first", price: { kind: "paid" },
+    status: "check_first", callToAction: "book", price: { kind: "paid" },
     event: { startsAt: "2026-12-26T21:30:00.000Z", entryCutoffAt: "2026-12-27T01:00:00.000Z",
       endsAt: "2026-12-27T02:00:00.000Z", lateEntry: true, dropIn: true },
+    copy: { summary: expect.stringContaining("4:30pm–9pm, admission required") },
     actions: { websiteUrl: "https://bronxzoo.com/holiday-lights/tickets" },
   });
   expect(lights("2026-12-26T19:58")).toBeUndefined();
   expect(lights("2027-01-01T18:00")).toBeUndefined();
 });
 
-it("matches the actual trio to the date and respects the earlier Garden gate", () => {
-  const show = (at: string) => nearby(at, garden, { categories: ["live_music"] })
+it("offers the model trains as a timed visit and keeps the actual trio, set starts, and Garden gate", () => {
+  const show = (at: string) => nearby(at, garden, { mood: "culture" })
     .find(item => item.name.includes("Holiday Train Show"));
   const saturday = show("2026-12-26T18:00");
-  expect(saturday?.name).toContain("Skyler Floe Trio");
   expect(saturday).toMatchObject({
-    status: "check_first", price: { kind: "unknown" },
+    name: expect.stringContaining("See model trains"),
+    status: "check_first", callToAction: "book", price: { kind: "unknown" }, interests: ["museums", "festivals"],
     event: { dropIn: true, entryCutoffAt: "2026-12-27T00:00:00.000Z", endsAt: "2026-12-27T01:00:00.000Z" },
+    copy: { summary: expect.stringContaining("5pm–8pm, admission required"), sentence: expect.stringContaining("Skyler Floe Trio") },
   });
-  expect(saturday?.copy.sentence).toContain("5:15, 6:15 and 7:15");
-  expect(show("2026-12-27T18:00")?.name).toContain("Samantha Louise Trio");
+  expect(saturday?.copy.sentence).toContain("5:15, 6:15 or 7:15");
+  expect(show("2026-12-27T18:00")?.copy.sentence).toContain("Samantha Louise Trio");
   expect(show("2026-12-26T18:59")).toBeUndefined();
   expect(show("2026-12-31T18:00")).toBeUndefined();
+});
+
+it("keeps a brief exhibition visit between sets without advertising it as a feasible gig", () => {
+  const at = "2026-12-27T17:16";
+  const request = {
+    windowMinutes: 60, backBy: "2026-12-27T23:16:00.000Z", mood: "culture",
+    taste: [{ interest: "live_music", weight: 1 }],
+  } satisfies Partial<RecommendationRequest>;
+  const train = nearby(at, garden, request).find(item => item.name.includes("Holiday Train Show"));
+  expect(Date.parse(train!.timing.arriveAt)).toBeGreaterThan(Date.parse("2026-12-27T22:15:00.000Z"));
+  expect(Date.parse(train!.timing.finishBy)).toBeLessThan(Date.parse("2026-12-27T23:15:00.000Z"));
+  expect(train?.reasons.map(reason => reason.code)).not.toContain("TASTE_MATCH");
+  expect(train?.copy.sentence).toContain("check that your visit fits");
+  expect(nearby(at, garden, { ...request, categories: ["live_music"] })).toEqual([]);
 });
 
 it("applies Wave Hill's Thursday discount and early close only to the published visit", () => {
@@ -64,6 +80,7 @@ it("applies Wave Hill's Thursday discount and early close only to the published 
     .find(item => item.name.includes("Dots and Loops"));
   expect(free("2026-12-31T12:15")).toMatchObject({
     interests: ["art"], price: { kind: "free" }, event: { dropIn: true, endsAt: "2026-12-31T19:30:00.000Z" },
+    copy: { summary: expect.stringContaining("drop in 10am–2:30pm") },
   });
   expect(free("2026-12-30T12:15")).toBeUndefined();
   expect(free("2026-12-31T14:30")).toBeUndefined();
