@@ -171,19 +171,24 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(icp, "test", "run", fromLocal("2027-01-12", 0, zone))).toEqual([]);
   });
 
-  it("keeps Katz’s Christmas hours unconfirmed until Saturday morning and retires the guide before New Year’s Eve", () => {
+  it("keeps Katz’s unconfirmed holiday hours out of its verified regular schedule", () => {
     const deli = GUIDE.find((v) => v.key === "katzs_delicatessen")!;
-    const open = (day: number, minute: number) =>
-      evaluateHours({ osm: deli.hours }, fromLocal(`2026-12-${day}`, minute, zone), zone, deli).openNow;
-    expect(open(19, 60)).toBe(true);
-    expect(open(24, 22 * 60 + 29)).toBe(true);
-    expect(open(24, 22 * 60 + 30)).toBe(false);
-    expect(open(25, 12 * 60)).toBeNull();
-    expect(open(26, 8 * 60 - 1)).toBeNull();
-    expect(open(26, 8 * 60)).toBe(true);
-    expect(open(26, 12 * 60)).toBe(true);
-    expect(open(30, 23 * 60)).toBe(false);
-    expect(guideFacts(deli, "test", "run", fromLocal("2026-12-31", 0, zone))).toEqual([]);
+    const open = (day: string, minute: number) =>
+      evaluateHours({ osm: deli.hours }, fromLocal(day, minute, zone), zone, deli).openNow;
+    expect(open("2026-12-19", 60)).toBe(true);
+    expect(open("2026-12-24", 22 * 60 + 29)).toBe(true);
+    expect(open("2026-12-24", 22 * 60 + 30)).toBe(false);
+    expect(open("2026-12-25", 12 * 60)).toBeNull();
+    expect(open("2026-12-26", 8 * 60 - 1)).toBeNull();
+    expect(open("2026-12-26", 8 * 60)).toBe(true);
+    expect(open("2026-12-30", 23 * 60)).toBe(false);
+    expect(open("2026-12-31", 19 * 60)).toBeNull();
+    expect(open("2027-01-01", 19 * 60)).toBeNull();
+    expect(open("2027-01-02", 8 * 60 - 1)).toBeNull();
+    expect(open("2027-01-02", 8 * 60)).toBe(true);
+    expect(open("2027-01-02", 19 * 60 + 30)).toBe(true);
+    expect(open("2027-01-03", 30)).toBe(true);
+    expect(guideFacts(deli, "test", "run", fromLocal("2027-01-11", 0, zone))).toEqual([]);
   });
 
   it("separates Essex hall hours from Dia’s afternoon break and holiday closures", () => {

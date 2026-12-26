@@ -163,7 +163,7 @@ describe.skipIf(!available)("December local plans with a round trip", () => {
     const tx = await db.connect();
     try {
       await tx.query("begin");
-      for (const day of ["2026-12-18", "2027-01-06"]) {
+      for (const day of ["2026-12-18", "2027-01-11"]) {
         const now = new Date(day + "T13:00:00-05:00");
         // Run the expiry sweep's materialization so the independent map listing is evaluated
         // again, even when the last cached identity facts were from the expired guide.

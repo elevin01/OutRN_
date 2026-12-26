@@ -231,6 +231,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
     lat: 40.7223431, lon: -73.987353, pin: "LES capture, OpenStreetMap node 1915398676",
+    address: "205 East Houston Street, New York, NY 10002", phone: "+1 212-254-2246",
     url: "https://katzsdelicatessen.com/store-menu",
     menu: { url: "https://katzsdelicatessen.com/store-menu", items: [
       { name: "Beef frankfurter", cents: 595 }, { name: "Potato knish", cents: 795 }, { name: "Matzo ball soup", cents: 1095 },
@@ -238,9 +239,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://katzsdelicatessen.com/location", "https://katzsdelicatessen.com/address",
       "https://www.iknowaguy.nyc/post/i-ll-have-what-she-s-having-a-guide-to-eating-at-katz-s-deli",
       "https://www.openstreetmap.org/node/1915398676"],
-    // Dec 18 check. No confirmed Christmas Day hours or overnight service into Saturday.
-    hours: "Mo-Th 08:00-23:00; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00; 2026 Dec 24 08:00-22:30; 2026 Dec 25 unknown; 2026 Dec 26 00:00-08:00 unknown, 2026 Dec 26 08:00-24:00",
-    through: "2026-12-30", admission: "walk_in",
+    // Dec 26 recheck: the deli still lists the weekend schedule and these menu prices.
+    // Holiday dates and service carrying over from a holiday into Saturday are unconfirmed.
+    hours: "Mo-Th 08:00-23:00; Fr 08:00-24:00; Sa 00:00-24:00; Su 00:00-23:00" +
+      "; 2026 Dec 24 08:00-22:30; 2026 Dec 25 unknown; 2026 Dec 26 00:00-08:00 unknown, 2026 Dec 26 08:00-24:00" +
+      "; 2026 Dec 31 unknown; 2027 Jan 01 unknown; 2027 Jan 02 00:00-08:00 unknown, 2027 Jan 02 08:00-24:00",
+    through: "2027-01-10", admission: "walk_in",
     // Half sandwich with soup ($26.95) plus $1 for pastrami. Soup ($10.95) plus a square knish ($7.95).
     tipBudget: { perPerson: 27.95, alternatives: [{
       perPerson: 18.90,
