@@ -181,7 +181,8 @@ describe.skipIf(!available)("local guide replay", () => {
       areaSlug, fromFile: resolve(__dirname, "../../../fixtures/live/bronxville.json"),
       clock: () => new Date("2026-09-30T12:00:00Z"),
     });
-    await ingestGuide(db, areaSlug, new Date("2026-12-21T13:00:00Z"));
+    // Replay after both station listings have been reviewed.
+    await ingestGuide(db, areaSlug, new Date("2026-12-26T13:00:00Z"));
     const { rows } = await db.query(
       `select g.external_id as guide, o.external_id as pin, v.facts_doc->'opening_hours'->'value'->>'osm' as hours
        from source_entities g join entity_links gl on gl.source_entity_id=g.id and gl.superseded_by is null
