@@ -281,6 +281,19 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Dec 26 check. Riverdale Temple lists a 6–8:30 pm event with dinner from 6–6:30, music at 6:30 and required $25 registration. No capacity or late entry stated.",
     });
 
+    // 603 Fort Washington Avenue in the Yonkers drive capture. Jazz WaHi
+    // explicitly welcomes listeners arriving during the jam.
+    for (const date of ["2026-12-29", "2027-01-05", "2027-01-12", "2027-01-19", "2027-01-26"]) {
+      show("kismat-jazz-jam", date, 19 * 60 + 30, 22 * 60, {
+        place: { name: "Kismat Indian Restaurant", lat: 40.855244, lon: -73.937023 },
+        title: "Drop in for the Jazz WaHi jam at Kismat",
+        kinds: ["live_music"], selfPaced: true, lateEntry: true, price: { free: true },
+        url: "https://www.jazzwahi.org/jazz-jam",
+        tip: "Hear a rotating lineup with the house band. No cover or minimum. Call 212-795-8633 to check space.",
+        evidence: `Dec 26 check. Jazz WaHi dates this jam ${date}, 7:30–10 pm: https://www.jazzwahi.org/events/. Its jam page confirms free attendance and says the music starts when you arrive. Venue contact: https://www.kismatrestaurant.com/contact`,
+      });
+    }
+
     // Riverdale is within the Yonkers capture. A fixed start makes no promise
     // of late admission, a free seat or a slot on the running order.
     for (const [date, slug] of [
