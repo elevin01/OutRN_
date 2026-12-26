@@ -89,7 +89,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     menu: { url: "https://www.mariospizzawp.com/Menu/MenuPage", items: [
       { name: "Regular slice", cents: 400 }, { name: "Sicilian slice", cents: 450 },
     ] },
-    hours: "Mo-Su 11:00-23:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+    // Dec 26 recheck: Mario's still lists daily hours and both slice prices. No New Year's hours posted.
+    hours: "Mo-Su 11:00-23:00; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-21", through: "2027-01-10", admission: "walk_in",
     tipBudget: { perPerson: 8.50, alternatives: [{
       perPerson: 4, text: "Ask for a regular slice at 118 Mamaroneck ($4 before tax on Mario’s menu). Check what’s hot first.",
     }] },
@@ -278,9 +280,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     address: "26 Palmer Ave, Bronxville, NY 10708", phone: "+1 914-779-0902",
     url: "https://www.dumplingplusnoodle.com/menu",
     sources: ["https://www.dumplingplusnoodle.com/noodles-rice", "https://www.dumplingplusnoodle.com/about"],
-    // Dec 21. Dining hours, not the shorter delivery window. No published Christmas schedule.
-    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30; 2026 Dec 24-25 unknown",
-    reviewed: "2026-12-21", through: "2026-12-30", admission: "reservation_available",
+    // Dec 26 recheck: the restaurant still lists these dining hours and prices. No holiday schedule.
+    hours: "Mo-Sa 11:30-20:30; Su 12:00-20:30; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-21", through: "2027-01-10", admission: "reservation_available",
     typical: 60,
     tipBudget: { perPerson: 14.95, alternatives: [{
       perPerson: 13.95, text: "Try R10, roast duck over rice ($13.95 before tax and tip). Call ahead for a table.",
@@ -375,10 +377,11 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://pizzaexplorer.com/us/ny/yonkers/lezamas-pizza", "https://www.restaurantji.com/ny/yonkers/i-love-ny-pizza-/",
       "https://storefront.slicelife.com/restaurants/ny/yonkers/10705/i-love-ny-pizza-yonkers/menu",
       "https://coverage-4c508839aa035b2155201abe24dfe349.web.ordersave.com/"],
-    // Both directories list longer store hours. Only suggest visits within the shorter Slice order window.
+    // Dec 26 recheck: the store still advertises walk-up slices and Slice confirms the listed prices.
+    // Keep the conservative order window and skip unconfirmed New Year's hours.
     hours: "Su-Th 11:00-22:00; Fr-Sa 11:00-23:00, Mo-Su 11:00-12:00 unknown, Su-Th 21:15-22:00 unknown" +
-      ", Fr-Sa 21:15-23:00 unknown, 2026 Dec 24-25 unknown",
-    reviewed: "2026-12-21", through: "2026-12-30", admission: "walk_in",
+      ", Fr-Sa 21:15-23:00 unknown, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
+    reviewed: "2026-12-21", through: "2027-01-10", admission: "walk_in",
     tipBudget: { perPerson: 6, alternatives: [{
       perPerson: 4, text: "Try a Jamaican beef patty ($4 on Slice before tax). Call to check the counter price and what’s still hot.",
     }, {
