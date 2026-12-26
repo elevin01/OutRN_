@@ -52,7 +52,20 @@ it("keeps the backpack for older children and a general museum visit for adults"
   expect(museumPicks({ company: "date", youngestAge: 24 })).toEqual([museum]);
 });
 
-it("respects the cap, the time needed to visit and the selected weekends", () => {
+it.each(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"])(
+  "offers the holiday-week play space on %s for a family with a toddler",
+  (day) => {
+    const museumPicks = nearby(day + "T13:20", { youngestAge: 3 }).filter(item => item.placeName === museum);
+    expect(museumPicks).toHaveLength(1);
+    expect(museumPicks[0]).toMatchObject({
+      name: explorer, status: "check_first",
+      event: { startsAt: day + "T17:00:00.000Z", endsAt: day + "T21:00:00.000Z", dropIn: true },
+    });
+    expect(nearby(day + "T13:20", { youngestAge: 8, allPages: true }).some(item => item.name === explorer)).toBe(false);
+  },
+);
+
+it("respects the cap, the time needed to visit and the selected dates", () => {
   const at = "2027-01-02T13:20";
   for (const maxCents of [0, 1499]) {
     expect(nearby(at, { maxCents }).some(item => item.name === explorer)).toBe(false);
