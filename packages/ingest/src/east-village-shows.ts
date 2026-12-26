@@ -21,6 +21,17 @@ export function addEastVillageShows(show: Show) {
     });
   }
 
+  // Caveat, 21A Clinton St, pin from the venue's Eventbrite directions.
+  show("caveat-un-topical-comedy", "2027-01-02", 21 * 60 + 30, 23 * 60, {
+    place: { name: "Caveat", lat: 40.7206603, lon: -73.9843763 },
+    title: "Hear comics retire old topical jokes at A Night of Un-Topical Comedy",
+    kinds: ["comedy"], atBar: true, minAge: 21, admission: "ticket",
+    price: { min: 18.76, max: 20, currency: "USD" },
+    url: "https://caveat.nyc/events/a-night-of-un-topical-comedy-2027-01-02",
+    tip: "Doors 9pm, 21+. $18.76 with fees in advance, $20 at the door if space. No drink minimum. Seats first come.",
+    evidence: "Checked Dec 25. Caveat lists both in-person rates, age 21+, and no drink minimum. Its ticket listing confirms Jan 2, 9:30–11 pm, with doors at 9. Availability and late entry unconfirmed. https://www.eventbrite.com/e/a-night-of-un-topical-comedy-tickets-2004967279104",
+  });
+
   // LES capture, OpenStreetMap node 7167147108, 25 Avenue A.
   const berlin = { name: "Berlin Under A", lat: 40.7230062, lon: -73.9860348 };
   for (const [slug, date, start, ticket, title] of [
