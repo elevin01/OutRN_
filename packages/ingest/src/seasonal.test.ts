@@ -70,8 +70,9 @@ describe("Westchester seasonal visits", () => {
     expect(seasonalEvents(new Date("2027-01-03T20:00:00Z")).some(e => e.id.startsWith("bowlero-family-unlimited:"))).toBe(false);
     expect(on("2027-01-03")).toHaveLength(4);
     expect(on("2027-01-04")).toEqual([]);
-    expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17"]);
-    expect(seasonalEvents(new Date("2027-01-17T22:00:00Z"))).toEqual([]);
+    expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17", "ebersole-afternoon:2027-01-17"]);
+    expect(seasonalEvents(new Date("2027-01-17T22:00:00Z")).map((e) => e.id)).toEqual(["ebersole-afternoon:2027-01-18"]);
+    expect(seasonalEvents(new Date("2027-01-18T20:00:00Z"))).toEqual([]);
     expect(seasonalEvents(new Date("2027-12-15T12:00:00Z"))).toEqual([]);
   });
 
@@ -109,10 +110,28 @@ describe("Westchester seasonal visits", () => {
       { start: "2026-12-19T18:00:00.000Z", end: "2026-12-19T20:00:00.000Z", price: { min: 12 } },
       { start: "2026-12-20T18:00:00.000Z", end: "2026-12-20T20:00:00.000Z", price: { min: 12 } },
     ]);
-    expect(skating.slice(4)).toMatchObject(["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29",
+    expect(skating.slice(4, 12)).toMatchObject(["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29",
       "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"].map((date) => ({
       start: date + "T18:00:00.000Z", end: date + "T20:00:00.000Z", price: { min: 12 },
     })));
     expect(seasonalEvents(new Date(skating[0]!.end!)).some((e) => e.id === skating[0]!.id)).toBe(false);
+  });
+
+  it("bounds Ebersole's rechecked January sessions and uses the dated MLK Day opening", () => {
+    const now = new Date("2027-01-04T16:00:00Z");
+    const skating = seasonalEvents(now).filter(e => e.id.startsWith("ebersole-"));
+    expect(skating.map(e => e.id)).toEqual([
+      "ebersole-half-price:2027-01-08", "ebersole-late:2027-01-08",
+      "ebersole-afternoon:2027-01-09", "ebersole-afternoon:2027-01-10",
+      "ebersole-half-price:2027-01-15", "ebersole-late:2027-01-15",
+      "ebersole-afternoon:2027-01-16", "ebersole-afternoon:2027-01-17",
+      "ebersole-afternoon:2027-01-18",
+    ]);
+    expect(skating.at(-1)).toMatchObject({
+      start: "2027-01-18T18:00:00.000Z", end: "2027-01-18T20:00:00.000Z",
+      url: "https://fliphtml5.com/ghehn/obnv/#p=26",
+    });
+    expect(skating.every(e => e.admission === undefined && e.lateEntry === undefined)).toBe(true);
+    expect(skating.every(e => e.tip && e.tip.length <= 125)).toBe(true);
   });
 });
