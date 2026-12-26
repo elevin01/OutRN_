@@ -149,7 +149,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
           kinds: ["sports"], selfPaced: true, outdoors: true,
           tip: discount
             ? "$6 adult entry, $12 with rentals. Covered outdoor rink. Call 914-422-1390 for ice conditions and rentals."
-            : "Covered outdoor rink. $12 adult, $10 youth, $7 senior. Add $6 for skates ($18 per adult, $36 for two renting). Call 914-422-1390 for ice and rentals.",
+            : "Covered outdoor rink. $12 adult, $10 youth, $7 senior. Rentals +$6 ($18/adult, $36/two). Call 914-422-1390 for ice/rentals.",
           price: { min: discount ? 6 : 12, max: discount ? 12 : 18, currency: "USD" },
           evidence: mlkSkate ? "City of White Plains 2026–27 Recreation & Parks winter brochure, page 26: Jan 18 public skate 1–3 pm. https://fliphtml5.com/ghehn/obnv/"
             : "City of White Plains rink page and public session flyer confirm hours, adult admission and $6 rentals. https://www.cityofwhiteplains.com/ImageRepository/Document?documentId=12904",

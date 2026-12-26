@@ -132,5 +132,6 @@ describe("Westchester seasonal visits", () => {
       url: "https://fliphtml5.com/ghehn/obnv/#p=26",
     });
     expect(skating.every(e => e.admission === undefined && e.lateEntry === undefined)).toBe(true);
+    expect(skating.every(e => e.tip && e.tip.length <= 125)).toBe(true);
   });
 });
