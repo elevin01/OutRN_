@@ -501,6 +501,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // Use the announced Main/Church pedestrian gate (OSM node 254251578), not the stage at Main/Court.
+    show("white-plains-nye", "2026-12-31", 22 * 60, 24 * 60 + 30, {
+      place: { name: "New Year’s Eve Family Spectacular, Main & Church gate", lat: 41.0327347, lon: -73.7663456 },
+      title: "Hear live New Year’s Eve music in downtown White Plains",
+      kinds: ["live_music", "festivals"], outdoors: true, selfPaced: true, lateEntry: true, price: { free: true },
+      url: "https://www.cityofwhiteplains.com/CivicAlerts.aspx?AID=2263",
+      tip: "Enter at Main and Church. DJ at 10pm, McLean Avenue Band at 11pm. Check gate lines and street closures.",
+      evidence: "Dec 17 city announcement lists gated entry only starting at 10 pm, a DJ at 10, live band at 11 and the ball drop at midnight. " +
+        "Council packet p. 57 lists a 12:30 am end: https://www.cityofwhiteplains.com/AgendaCenter/ViewFile/Agenda/_11022026-2671#page=57. " +
+        "The City Recreation & Parks 2026 brochure lists this event among its free public special events: https://www.cityofwhiteplains.com/DocumentCenter/View/12275/2026-Sponsorship-Brochure_Fillable?bidId=",
+    });
+
     // The organizer links this Kendal Way trailhead pin, not the preserve's main entrance.
     show("rockwood-hall-history", "2027-01-02", 600, 720, {
       place: { name: "Rockwood Hall trailhead", lat: 41.111248, lon: -73.861897 },
@@ -574,8 +586,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
-    // Dec 20 check. The auditorium listings give audience ages, but no price or entry policy.
+    // The Trove desk distributes the Igloo program's tickets. Auditorium shows are separate.
     const library = { name: "White Plains Public Library", lat: 41.0303466, lon: -73.769955 }; // OSM way 329212157
+    show("wppl-arctic-search", "2027-01-02", 660, 690, {
+      place: library, title: "Spot Arctic animals on the library’s Igloo walls with the kids",
+      kinds: ["games"], forKids: true, childProgram: {}, admission: "ticket", lateEntry: false, price: { free: true },
+      url: "https://calendar.whiteplainslibrary.org/event/17211869",
+      tip: "For ages 2+ and family. Pick up free tickets at the Trove desk from 10:30am. Check space before leaving.",
+      evidence: "Dec 26 check. The library lists Up in the Arctic on Jan 2, 11–11:30 am, in the Igloo. The Trove desk starts distributing free tickets 30 minutes before the program; capacity and late entry are not stated.",
+    });
+    // Dec 20 check. These auditorium listings give audience ages, but no price or entry policy.
     show("wppl-kurt", "2026-12-28", 660, 705, {
       place: library, title: "Clap along to Mr. Kurt’s homemade gas can guitar",
       kinds: ["live_music"], forKids: true, lateEntry: false,
