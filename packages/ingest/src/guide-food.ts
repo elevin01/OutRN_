@@ -203,11 +203,15 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "whistling_rail", area: "bronxville", name: "Whistling Rail", category: "bar", subtype: "cocktail_bar",
     lat: 40.9413164, lon: -73.8351202, pin: "Bronxville capture, OpenStreetMap node 12179324756",
+    address: "2 Station Plaza, Bronxville, NY 10708", phone: "+1 914-600-8139",
     url: "https://www.bxvlcoffeehouse.com/whistling-rail.html",
     sources: ["https://www.bxvlcoffeehouse.com/"],
-    hours: "Th-Sa 17:30-24:00",
-    through: "2026-12-23", admission: "walk_in",
-    tip: "Look for the lantern at Bronxville station’s north entrance. Walk-ins only for tapas and cocktails. Last call 11:15pm.",
+    // The operator lists a separate New Year's Eve party and gives no New Year's Day hours.
+    hours: "Th-Sa 17:30-24:00; 2026 Dec 31 unknown; 2027 Jan 01 unknown",
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "walk_in",
+    tip: "Enter by the north-side station lantern for a seasonal cocktail or mocktail. Last call 11:15pm. Call for prices and seating.",
+    date: "Find the station lantern and pick a seasonal cocktail or mocktail for each other. Last call 11:15pm. Call for prices.",
+    solo: "Try a seasonal mocktail in the old station’s north room. Last call 11:15pm. Call for prices and seating.",
   },
   {
     key: "loreley_beer_garden", area: "les", name: "Loreley Beer Garden", category: "restaurant",
