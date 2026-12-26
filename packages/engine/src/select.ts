@@ -139,7 +139,7 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 export const FIRST_PAGE = 3;
 
 // A dish with a known price is useful when the meal total still needs checking.
-// In the evening it can also lead ahead of an unpriced snack or food pop-up.
+// At mealtimes it can also lead ahead of unpriced desserts or food pop-ups.
 function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
   const cap = ctx.budget;
   const lead = ordered[0];
@@ -148,10 +148,15 @@ function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
   const { candidate } = lead;
   const restaurant = candidate.kind === "venue" && candidate.category === "restaurant";
   if (!restaurant) {
-    const { hour } = localClock(ctx.now, ctx.timezone);
-    const snack = candidate.kind === "venue" && (candidate.category === "cafe" || candidate.category === "dessert");
+    const { hour, minutes } = localClock(ctx.now, ctx.timezone);
+    const lunch = minutes >= 11 * 60 + 30 && minutes < 14 * 60 + 30;
+    const dinner = hour >= 17 && hour < 22;
+    const dessert = candidate.kind === "venue" && candidate.category === "dessert";
+    const cafe = candidate.kind === "venue" && candidate.category === "cafe";
     const foodPopUp = candidate.kind === "occurrence" && candidateInterests(candidate, false).food === 1;
-    if (hour < 17 || hour >= 22 || (!snack && !foodPopUp)) return;
+    const lunchLead = lunch && (dessert || foodPopUp);
+    const dinnerLead = dinner && (cafe || dessert || foodPopUp);
+    if (!lunchLead && !dinnerLead) return;
   }
   const priced = (e: Evaluation) => {
     const tip = e.candidate.facts.outing_tip;
