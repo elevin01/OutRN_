@@ -473,13 +473,14 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
     if (o.status === "sold_out" || checked === "sold_out") return out("EVENT_SOLD_OUT");
     if (o.status === "ended" || (o.end && o.end <= ctx.now)) return out("EVENT_STARTED");
     const cutoff = o.entryCutoff ?? o.start;
-    // A walk-in pop-up in the open (a band on the lawn, a street fair, fireworks, a festival in the
-    // park) has no door: one can come after it starts and leave before it ends.
-    const walkInPopUp = c.category === "event_site" && (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
+    // A street fair or other open pop-up can be visited for part of its hours.
+    // A listed fixed-start session still needs the scheduled finish to fit.
+    const walkInPopUp = c.category === "event_site" && o.lateEntry !== false &&
+      (c.facts.admission?.value as { requirement?: unknown } | undefined)?.requirement === "walk_in";
     const selfPaced = !!o.end && (c.facts.event_kind?.value as { selfPaced?: boolean })?.selfPaced === true;
     // The posted start is not an entry deadline for a documented open window.
     latestArrival = dropIn ? o.entryCutoff : cutoff;
-    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff && o.lateEntry !== false
+    const canJoinLate = o.lateEntry === true || (walkInPopUp && !o.entryCutoff
       && (selfPaced || !leavesMeetingPoint(o.title)));
     if (arrival > cutoff) {
       if (dropIn && o.entryCutoff) return out("LAST_ENTRY_PASSED");

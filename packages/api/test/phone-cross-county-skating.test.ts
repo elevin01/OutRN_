@@ -32,3 +32,15 @@ it("keeps the organizer's next published skate date available to the same family
     price: { kind: "paid", minCents: 1200 },
   });
 });
+
+it("requires the whole timed skate session to fit a firm return deadline", () => {
+  const now = new Date("2026-12-26T12:35:00-05:00");
+  const skateWithReturn = (backBy: string) => search({ ...request, backBy }, now, [], policies, false)
+    .items.find(item => item.name === rink);
+
+  expect(skateWithReturn("2026-12-26T18:40:00.000Z")).toBeUndefined();
+  expect(skateWithReturn("2026-12-26T19:10:00.000Z")).toMatchObject({
+    event: { startsAt: "2026-12-26T18:00:00.000Z", endsAt: "2026-12-26T18:50:00.000Z" },
+    timing: { finishBy: "2026-12-26T18:50:00.000Z" },
+  });
+});
