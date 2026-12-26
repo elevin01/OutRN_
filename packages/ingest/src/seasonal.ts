@@ -35,7 +35,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Look for the light-up brick castle. Call 914-375-4700 to confirm the session and when the line closes.",
       evidence: "Dec 24 check. The Yonkers store lists free Santa photos from 10 am to 3 pm on Dec 24, 2026. Store holiday hours and map pin at https://stewleonards.com/stew-leonards-locations/yonkers-store/",
     }];
-    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area)];
+    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area), ...crestwoodWinterStation(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -178,6 +178,30 @@ export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
 }
 
+
+/** YPL lists the all-day craft station. Use the branch's full hours on the retained dates. */
+function crestwoodWinterStation(now: Date): EventInput[] {
+  const events: EventInput[] = [];
+  for (const [day, open, close] of [
+    ["2026-12-28", 600, 1020], ["2026-12-29", 720, 1200],
+  ] as const) {
+    const end = fromLocal(day, close, ZONE);
+    if (now >= end) continue;
+    events.push({
+      id: "crestwood-winter-station:" + day, start: fromLocal(day, open, ZONE).toISOString(), end: end.toISOString(),
+      place: { name: "Crestwood Library", lat: 40.9618194, lon: -73.8232742 }, // 16 Thompson St, city parcel 4.-4562-40
+      title: "Make a winter card with the kids at Crestwood Library",
+      kinds: ["art"], forKids: true, childProgram: { supervisionUnder: 9 },
+      selfPaced: true, lateEntry: true, admission: "walk_in", price: { free: true },
+      url: "https://www.ypl.org/event/winter-wonderland-holiday-activity-station-122743",
+      tip: "Cards in the Children’s Room during library hours. Under 9s need a caregiver aged 13+. Call 914-779-3774 for supplies.",
+      evidence: "Dec 26 check. All-day station through Dec 31. Hours: https://www.ypl.org/crestwood-library. " +
+        "Free public drop-in per https://www.ypl.org/policies/use-library-facilities. " +
+        "Supervision: https://www.ypl.org/policies/policy-use-childrens-departments",
+    });
+  }
+  return events;
+}
 
 /** Dec 25 recheck. Only regular market dates fully within center hours.
  * Skip the holiday exceptions and Sundays with conflicting closing times. */
