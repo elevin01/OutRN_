@@ -108,12 +108,11 @@ describe("guide ideas under a per-person cap", () => {
       expect(visit(c, 14.95, "date").text).toContain("$23.90");
       expect(visit(c, 14.95, "alone").text).not.toContain("$23.90");
     }
-    for (const day of [24, 25]) {
+    for (const day of [24, 25, 31]) {
       const c = meal(day);
       const ctx: RequestContext = { origin: c.point, now: c.asOf, timezone, mode: "walk", windowMinutes: 150 };
       expect(evaluateAll([c], ctx, new Map())[0]?.class).toBe("ineligible");
     }
-    expect(meal(31).facts).toEqual({});
   });
 
   it.each([
