@@ -113,7 +113,10 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     url: "https://www.restaurantji.com/ny/yonkers/the-corner-pocket-/",
     sources: ["https://www.poolhalls.org/bar/the-corner-pocket-yonkers-ny/",
       "https://maps.roadtrippers.com/us/yonkers/entertainment/the-corner-pocket-yonkers"],
-    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00", through: "2026-12-23", admission: "walk_in",
+    address: "453 McLean Ave, Yonkers, NY 10705",
+    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00" + holidayHours +
+      ", 2026 Dec 26 00:00-04:00 unknown, 2027 Jan 02 00:00-04:00 unknown",
+    through: "2027-01-10", admission: "walk_in",
     tip: "Play a race to three on McLean Ave, then switch to darts. Call 914-613-8322 for table rates, waits and door rules.",
     solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
   },

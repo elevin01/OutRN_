@@ -14,6 +14,12 @@ import {PlaceDetails} from '../../packages/contracts/src/index.ts';
 export const timezone = 'America/New_York';
 export const areas = [
   ['yonkers','Yonkers',40.936,-73.878,4500,'drive'],
+  // The phone selects the closest center. Leave room for boundary fixes
+  // near Wakefield, City Island and Eastchester without moving the origin.
+  ['bronx','The Bronx',40.852,-73.880,7000,'transit'],
+  ['mount_vernon','Mount Vernon',40.9126,-73.8375,4500,'drive'],
+  ['new_rochelle','New Rochelle',40.9115,-73.783,5600,'drive'],
+  ['scarsdale','Scarsdale',40.9895,-73.8083,3500,'drive'],
   ['bronxville','Bronxville',40.941,-73.835,2500,'drive'],
   ['white_plains','White Plains',41.034,-73.764,3000,'drive'],
   ['smithtown','Smithtown',40.8555,-73.1945,10500,'drive'],
