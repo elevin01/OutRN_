@@ -60,7 +60,15 @@ describe("Westchester seasonal visits", () => {
         admission: "walk_in", selfPaced: true, lateEntry: true, price: { min: 20, youthRate: { under: 20, amount: 15 } } },
       { id: "untermyer-lights:2027-01-01" },
     ]);
-    expect(on("2027-01-03")).toHaveLength(3);
+    for (const date of ["2027-01-02", "2027-01-03"]) {
+      expect(on(date).filter(e => e.id.startsWith("bowlero-family-unlimited:"))).toMatchObject([{
+        id: `bowlero-family-unlimited:${date}`, start: `${date}T16:00:00.000Z`, end: `${date}T20:00:00.000Z`,
+        selfPaced: true, lateEntry: true, price: { min: 22.99, max: null },
+      }]);
+    }
+    expect(visits.filter(e => e.id.startsWith("bowlero-family-unlimited:"))).toHaveLength(2);
+    expect(seasonalEvents(new Date("2027-01-03T20:00:00Z")).some(e => e.id.startsWith("bowlero-family-unlimited:"))).toBe(false);
+    expect(on("2027-01-03")).toHaveLength(4);
     expect(on("2027-01-04")).toEqual([]);
     expect(on("2027-01-17").map((e) => e.id)).toEqual(["world-builders:2027-01-17"]);
     expect(seasonalEvents(new Date("2027-01-17T22:00:00Z"))).toEqual([]);
