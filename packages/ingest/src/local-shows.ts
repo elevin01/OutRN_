@@ -271,6 +271,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Uncle Lefty’s lists free live music from 7 to 9 pm on Dec 29, 2026. https://www.uncleleftys.com/events/2026-12-29/",
     });
 
+    // 4545 Independence Avenue, OSM way 277073240. Use the full dinner-and-show block.
+    show("riverdale-temple-jazz", "2026-12-27", 18 * 60, 20 * 60 + 30, {
+      place: { name: "Riverdale Temple", lat: 40.89172, lon: -73.91285 },
+      title: "Hear the Jack Glottman Quartet play the American songbook",
+      kinds: ["live_music"], admission: "reservation", lateEntry: false, price: { min: 25, currency: "USD" },
+      url: "https://www.riverdaletemple.org/event/jazz-night_2026_1227.html",
+      tip: "Register for $25. Light dinner at 6, jazz at 6:30 in the ballroom. Check space before heading over.",
+      evidence: "Dec 26 check. Riverdale Temple lists a 6–8:30 pm event with dinner from 6–6:30, music at 6:30 and required $25 registration. No capacity or late entry stated.",
+    });
+
     // Riverdale is within the Yonkers capture. A fixed start makes no promise
     // of late admission, a free seat or a slot on the running order.
     for (const [date, slug] of [
