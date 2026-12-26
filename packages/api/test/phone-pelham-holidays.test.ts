@@ -29,7 +29,13 @@ it.each([
   },
 ] as const)("offers $title on its published date without claiming admission, cost or a seat", (event) => {
   const preference = { mood: event.mood, taste: [{ interest: event.interest, weight: 1 }] };
-  const pick = outings(event.at, preference)[0]!;
+  const page = outings(event.at, preference);
+  // On Thursday a confirmed free drop-in is ready immediately. Keep the family
+  // countdown on this page without raising it above the confirmed budget match.
+  if (event.interest === "festivals") {
+    expect(page[0]).toMatchObject({ placeName: "Wave Hill", status: "ready", price: { kind: "free" } });
+  }
+  const pick = page[event.interest === "festivals" ? 1 : 0]!;
   expect(pick.name).toContain(event.title);
   expect(pick).toMatchObject({
     placeName, status: "check_first", price: { kind: "unknown" }, ageLimit: null,

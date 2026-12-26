@@ -79,6 +79,7 @@ pnpm outrn ingest guide --area white_plains
 pnpm outrn ingest guide --area bronxville
 pnpm outrn ingest guide --area les
 pnpm outrn ingest guide --area yonkers
+pnpm outrn ingest guide --area bronx
 ```
 
 For a database that already has the earlier guide, rerun these imports once after upgrading.

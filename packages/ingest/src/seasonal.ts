@@ -1,3 +1,5 @@
+import { bronxPrograms } from "./bronx-programs.js";
+import { yonkersBreak } from "./yonkers-break.js";
 import { smithtownPrograms } from "./smithtown-programs.js";
 import { localShows } from "./local-shows.js";
 import { fromLocal, localClock } from "@outrn/core";
@@ -7,6 +9,8 @@ const ZONE = "America/New_York";
 
 /** Public calendars checked December 15, 2026. Each visit has its own end, even during a long exhibition. */
 export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
+  if (area === "bronx") return bronxPrograms(now);
+  if (area === "bronxville") return yonkersBreak(now, area);
   if (area === "smithtown") return smithtownPrograms(now);
   if (area === "yonkers") {
     const start = fromLocal("2027-01-01", 630, ZONE);
@@ -31,7 +35,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Look for the light-up brick castle. Call 914-375-4700 to confirm the session and when the line closes.",
       evidence: "Dec 24 check. The Yonkers store lists free Santa photos from 10 am to 3 pm on Dec 24, 2026. Store holiday hours and map pin at https://stewleonards.com/stew-leonards-locations/yonkers-store/",
     }];
-    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now)];
+    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];

@@ -42,7 +42,10 @@ export function search(body, now, feeds, policies, includeIndex) {
   if(Math.abs(+ctx.now-time)>86400000) throw invalid('at','Search for an outing within a day of now.');
   if(ctx.mode==='drive') {
     const h=localClock(ctx.now,timezone).hour;
-    ctx.parkingBufferMinutes=area.slug==='bronxville' ? (h>=18||h<6 ? 5 : 8) : 10;
+    // Mirror the downtown and street parking rules in the Westchester and Bronx migration.
+    if(area.slug==='bronx') ctx.parkingBufferMinutes=h>=1 && h<6 ? 10 : 15;
+    else if(area.slug==='bronxville') ctx.parkingBufferMinutes=h>=18 || h<6 ? 5 : 8;
+    else ctx.parkingBufferMinutes=area.slug==='scarsdale' ? 8 : 10;
   }
   // Match the engine’s longer reach for destination outings. Ordinary stops still use its local cap.
   const radius=maxReachMetres(ctx.mode,destinationMaxTravel(ctx.mode,ctx.windowMinutes),

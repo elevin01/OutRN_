@@ -6,6 +6,8 @@ This target serves the existing Expo web app and a same-origin subset of the v1 
 
 The recommendation engine and v1 schemas are shared with the database service. Only sourced guide entries and event calendars enter this pilot. Only a Netlify production build attempts initial reads. Previews and CI use the dated guide. A scheduled function attempts updates every four hours and retains only public event records. A failed source ages out at 12 hours. Venue hours have independent review deadlines. Check /v1/coverage for actual read times, active venues and dated events. Confirm feed support with live data before relying on a calendar. A successful empty calendar replaces older listings. No event booking or ticket quantity is inferred.
 
+The Bronx (Fordham–Belmont) defaults to transit. Yonkers, Bronxville, Mount Vernon, New Rochelle and Scarsdale default to driving. A manual choice starts at the center. With location enabled the phone picks the closest center and plans from the rounded device location. Listings are shared across town lines and limited by travel time. These beta areas are independent of database launch states.
+
 The function receives rounded location and taste weights for each search. Search state travels in POST bodies. No user records, search history or saved places go to blob storage. Detail pages give source schedules and links. No full OSM catalog, external map enrichment, live weather, aerial photography, or user reports in this deployment. Representative imagery stays labeled. For the full database service see ../README.md.
 
 ### Beta source controls

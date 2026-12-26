@@ -104,9 +104,12 @@ describe("Saturday night in Yonkers", () => {
       items.push(...result.items);
       expect(items.length).toBeLessThanOrEqual(90);
     }
-    expect(items.slice(0, 2).map(i => i.name)).toEqual(["Homefield Bowl", "GOLFZON Social Scarsdale"]);
-    expect(items.slice(0, 2).every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
-    expect(items[2]).toMatchObject({ name: "NYCE Gourmet Deli" });
+    // The renewed pool hall and the Bronx lane both fit before the counter stop.
+    expect(items.slice(0, 4).map(i => i.name)).toEqual([
+      "Homefield Bowl", "The Corner Pocket", "GOLFZON Social Scarsdale", "Bowlerland",
+    ]);
+    expect(items.slice(0, 4).every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
+    expect(items[4]).toMatchObject({ name: "NYCE Gourmet Deli" });
     expect(items.findIndex(i => i.name === "Bowlero White Plains")).toBeGreaterThanOrEqual(3);
     expect(items.find(i => i.name === "Bowlero White Plains")).toMatchObject({ status: "check_first" });
     expect(new Set(items.map(i => i.id)).size).toBe(items.length);

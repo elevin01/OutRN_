@@ -1,4 +1,4 @@
-import { ageOrHeight, contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
+import { adultCompanionRule, ageOrHeight, contentHash, haversineMetres, isDrinkTitle, isInterest, websiteUrl, type FactInput, type Interest, type LatLon } from "@outrn/core";
 import { assertSourceAllowed, audit, getArea, loadParkingRule, withTx, type Db, type Queryable } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { eventSiteFor, matchKey } from "@outrn/identity";
@@ -63,7 +63,7 @@ const EventInput = z
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
     /** A child needs an adult, without restricting adult-only parties. */
-    requiresAdultCompanion: z.literal(true).optional(),
+    requiresAdultCompanion: adultCompanionRule.optional(),
     /** A ticketed guide event that requires an adult and a child to enter together. */
     familyOnly: z.literal(true).optional(),
     ageOrHeight: ageOrHeight.optional(),
@@ -239,7 +239,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.forKids || e.familyOnly) out.push(pub("audience", { kids: true }, 0.8));
   if (e.ageOrHeight) out.push(pub("entry_rules", { ageOrHeight: e.ageOrHeight }, 0.9));
   if (e.familyOnly) out.push(pub("entry_rules", { familyOnly: true }, 0.9));
-  if (e.requiresAdultCompanion) out.push(pub("entry_rules", { requiresAdultCompanion: true }, 0.9));
+  if (e.requiresAdultCompanion) out.push(pub("entry_rules", { requiresAdultCompanion: e.requiresAdultCompanion }, 0.9));
   if (c.url) out.push(pub("website", { value: c.url }, 0.8));
   if (e.admission) out.push(pub("admission", { requirement: e.admission }, 0.8));
   if (e.price) out.push(pub("price", "free" in e.price ? { currency: "USD", free: true } : {

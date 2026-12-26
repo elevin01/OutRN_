@@ -113,7 +113,10 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     url: "https://www.restaurantji.com/ny/yonkers/the-corner-pocket-/",
     sources: ["https://www.poolhalls.org/bar/the-corner-pocket-yonkers-ny/",
       "https://maps.roadtrippers.com/us/yonkers/entertainment/the-corner-pocket-yonkers"],
-    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00", through: "2026-12-23", admission: "walk_in",
+    address: "453 McLean Ave, Yonkers, NY 10705",
+    hours: "Mo-Fr 11:00-04:00, Sa-Su 12:00-04:00" + holidayHours +
+      ", 2026 Dec 26 00:00-04:00 unknown, 2027 Jan 02 00:00-04:00 unknown",
+    through: "2027-01-10", admission: "walk_in",
     tip: "Play a race to three on McLean Ave, then switch to darts. Call 914-613-8322 for table rates, waits and door rules.",
     solo: "Ask who has the next rack at this McLean Ave pool bar. Call 914-613-8322 for the wait, cost and door rules.",
   },
@@ -150,6 +153,20 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     through: "2026-12-30", admission: "unknown", tipDays: [3, 4, 5, 6],
     tip: "Try the pub at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
     date: "Share a table at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
+  },
+  {
+    key: "extreme_archery_mamaroneck", area: "white_plains", name: "Extreme Archery", category: "activity", subtype: "archery",
+    lat: 40.9533604, lon: -73.7241878, pin: "801 E Boston Post Rd, WhereOrg street address for Bruno Wessel, same building",
+    address: "801 E Boston Post Rd, Mamaroneck, NY 10543", phone: "+1 914-777-7500",
+    url: "https://archerypro.shop/contact-us/",
+    sources: ["https://lessons.com/ny/new-rochelle/archery-lessons/extreme-archery",
+      "https://www.nyise.org/apps/news/article/870010?categoryId=5", "https://www.whereorg.com/bruno-wessel-inc-11820265"],
+    // Shop hours only bound a possible lesson. A separate appointment is required.
+    hours: "Mo,We 12:45-19:00, Tu,Th-Fr 11:00-19:00, Sa 11:00-17:00" + holidayHours,
+    reviewed: "2026-12-26", through: "2027-01-10", admission: "reservation", minimum: 30, typical: 30,
+    price: { min: 45 },
+    tip: "Call 914-777-7500 to book a 30-minute indoor archery lesson. Confirm the listed $45 rate with equipment before leaving.",
+    friends: "Ask 914-777-7500 about back-to-back lessons on the indoor range. Confirm equipment and rates before heading out.",
   },
   {
     key: "gotham_archery_manhattan", area: "les", name: "Gotham Archery Manhattan", category: "activity", subtype: "archery",

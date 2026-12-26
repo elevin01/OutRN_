@@ -12,7 +12,7 @@ import { dietLevelsOf, dietsFromNameOnly, hasFeature } from "./offers.js";
 import type { YouthRate } from "@outrn/core";
 import { parkingMinutesFor, parkingOpenFor } from "./parking.js";
 import { FOOD_CATEGORIES, hasDropInWindow, hasOutingTipAt, isCounterService, isTakeout, TAKEOUT_MINUTES, takeoutOf, visitFor } from "./visit.js";
-import type { AgeOrHeight } from "@outrn/core";
+import type { AdultCompanionRule, AgeOrHeight } from "@outrn/core";
 
 /**
  * Feasibility: can this person arrive, get in, and have enough useful time before the earlier
@@ -275,8 +275,9 @@ function evaluateVisit(c: Candidate, ctx: RequestContext, policy: CategoryPolicy
   if (entry?.familyOnly && (!minorInParty(ctx) || ctx.company === "alone")) return out("AGE_RESTRICTED");
   // A youngest age can rule out a solo visit, but cannot establish who is accompanying a child.
   const companion = c.facts.entry_rules;
-  if ((companion?.value as { requiresAdultCompanion?: true } | undefined)?.requiresAdultCompanion &&
-      (ctx.youngestAge === undefined || ctx.youngestAge < 18)) {
+  const rule = (companion?.value as { requiresAdultCompanion?: AdultCompanionRule } | undefined)?.requiresAdultCompanion;
+  const supervisionUnder = rule === true ? 18 : rule?.underAge;
+  if (supervisionUnder !== undefined && (ctx.youngestAge === undefined || ctx.youngestAge < supervisionUnder)) {
     if (ctx.company === "alone" && ctx.youngestAge !== undefined && companion?.evidenceClass === "published" && !companion.conflict) {
       return out("AGE_RESTRICTED");
     }
@@ -829,7 +830,7 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
 }
 
 function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
-  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; currency: string }>(c, "price");
+  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; extraPurchaseRequired?: true; currency: string }>(c, "price");
   if (!p) return { price: { text: "price unknown", isEstimate: false, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
   const v = p.value;
   if (v.free) return { price: { text: "free", isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: true };
@@ -844,10 +845,10 @@ function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"
   const max = v.max ?? v.min!;
   const usd = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
   // A starting price can rule out a ticket, but cannot guarantee a seat under the cap.
-  const startingPrice = c.kind === "occurrence" && v.max === undefined;
+  const startingPrice = (c.kind === "occurrence" || !!v.extraPurchaseRequired) && v.max === undefined;
   // The ticket alone consumes the cap. A required purchase makes the
   // outing unaffordable even when the venue does not post its menu.
-  if (startingPrice && ctx.budget === min && (v as { extraPurchaseRequired?: true }).extraPurchaseRequired) {
+  if (startingPrice && ctx.budget === min && v.extraPurchaseRequired) {
     return { price: { text: `from ${usd(min)}`, isEstimate: p.isEstimate, unknown: false }, ok: "no", free: false };
   }
   const text = startingPrice ? `from ${usd(min)}` : min === max ? usd(min) : `${usd(min)}–${usd(max)}`;

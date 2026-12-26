@@ -85,6 +85,7 @@ export const INTERESTS_OF_SUBTYPE: Readonly<Record<string, InterestStrengths>> =
   photo_booth: { art: 1, games: 0.5 },
   build_a_minifigure: { games: 1, art: 0.5 },
   golf_simulator: { sports: 1, games: 0.5 },
+  tennis: { sports: 1 },
   table_tennis: { sports: 1, games: 0.5 },
   pottery_painting: { art: 1, games: 0.5 },
   plaster_painting: { art: 1, games: 0.5 },

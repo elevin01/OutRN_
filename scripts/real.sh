@@ -134,7 +134,7 @@ for file in fixtures/live/*.json; do
 
   # The guide is offline. Load after ordinary identity resolution and before serving.
   case "$slug" in
-    white_plains|bronxville|les|yonkers) pnpm -s outrn ingest guide --area "$slug" ;;
+    white_plains|bronxville|les|yonkers|bronx) pnpm -s outrn ingest guide --area "$slug" ;;
   esac
 
   # `areas launch` refuses an area with no eligible venues; any other failure is a real one.
