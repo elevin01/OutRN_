@@ -287,6 +287,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
     }
 
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    // Dec 25 check. These two holiday weekends are listed in the museum's family calendar.
+    for (const date of ["2026-12-26", "2026-12-27", "2027-01-02", "2027-01-03"]) {
+      show("hrm-early-explorers", date, 720, 960, {
+        place: museum, title: "Read and play with little kids at Early Explorers",
+        // Designed for families with children up to five, not solo child visitors.
+        kinds: ["museums", "games"], forKids: true, audienceMaxAge: 5, childProgram: { supervisionUnder: 6 }, selfPaced: true, lateEntry: true,
+        admission: "ticket", price: { min: 15, currency: "USD" },
+        url: "https://www.hrm.org/events/early-explorers/",
+        tip: "With a caregiver: books and toys for ages 0–5 in the Greene Education Center. Entry $15 adults, $8 ages 3–18, free under 3.",
+        evidence: "The museum's family calendar lists each date 12–4 pm: https://www.hrm.org/calendar/?audience=families. The program is a dedicated family play space for children up to five, included with general admission. Prices: https://www.hrm.org/plan-your-visit/",
+      });
+    }
     // Dec 25 recheck. Only use dates listed on the museum's family calendar.
     for (const date of [
       "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31",
