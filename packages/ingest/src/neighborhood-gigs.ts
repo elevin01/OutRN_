@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–25, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–26, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -19,6 +19,28 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // Peck Slip Social, 36 Peck Slip; pin: https://maps.roadtrippers.com/us/new-york-ny/entertainment/peck-slip-social
+    gig("peck-slip-nye", "2026-12-31", 21 * 60, 23 * 60 + 59, {
+      place: { name: "Peck Slip Social", lat: 40.707562, lon: -74.001804 },
+      title: "Hear Sugar and the Highs at Peck Slip Social",
+      selfPaced: true, price: { free: true },
+      url: "https://www.peckslipsocial.com/events/c5zspazhkpkela8kmdf2acps5h998f",
+      tip: "No cover for the 9pm band. Call 212-217-0449 before leaving to check space, age rules and any minimum.",
+      evidence: "Dec 26 check. The venue lists Sugar and the Highs from 9 to 11:59 pm on New Year's Eve. " +
+        "The Seaport lists no cover: https://theseaport.nyc/events/holiday-season/. Capacity and admission after the start are unconfirmed.",
+    });
+
+    // Sour Mouse, 110 Delancey St; LES capture, OpenStreetMap node 11918630622.
+    gig("sour-mouse-scaries", "2027-01-02", 22 * 60, 25 * 60, {
+      place: { name: "Sour Mouse", lat: 40.7188557, lon: -73.9883675 },
+      title: "Hear the Scaries and live karaoke at Sour Mouse",
+      selfPaced: true, minAge: 21, price: { free: true },
+      url: "https://www.eventbrite.com/e/scaries-cover-band-live-karaoke-at-sour-mouse-free-tickets-2007039512209",
+      tip: "Free entry to listen, $5 to request a song. Bring ID (21+). Check RSVP, space and any drink minimum.",
+      evidence: "Dec 26 check. Sour Mouse's dated listing gives a 10 pm to 1 am live karaoke program, free entry, $5 per request and ages 21+. " +
+        "Listen to the band or request a song. The page does not confirm an RSVP requirement or admission after the start.",
+    });
+
     // Club Cumming, 505 E 6th St. LES capture, OpenStreetMap node 9147146733.
     const place = { name: "Club Cumming", lat: 40.7253473, lon: -73.9834179 };
     const calendar = "https://clubcummingnyc.com/schedule/";

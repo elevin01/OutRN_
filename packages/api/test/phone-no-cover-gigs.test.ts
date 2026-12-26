@@ -4,15 +4,27 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
+const delancey = { lat: 40.7185, lon: -73.9876 };
+const astorPlace = { lat: 40.73047, lon: -73.9892 };
+const peckSlip = { lat: 40.7088, lon: -74.0021 };
 
-function music(at: string, windowMinutes: number, youngestAge: number, maxCents: number, company = "friends") {
+function music({ at, windowMinutes, youngestAge = 21, maxCents = 0, company = "friends", origin = delancey, firmReturn = false }: {
+  at: string;
+  windowMinutes: number;
+  youngestAge?: number;
+  maxCents?: number;
+  company?: string;
+  origin?: typeof delancey;
+  firmReturn?: boolean;
+}) {
   const now = new Date(at + ":00-05:00");
   const read = (body: unknown) => RecommendationResponse.parse(search(body, now, [], policies, false));
   let response = read({
-    areaId: "les", origin: { lat: 40.7185, lon: -73.9876 }, travelMode: "walk",
+    areaId: "les", origin, travelMode: "walk",
     windowMinutes, company, youngestAge, eventsOnly: true, categories: ["live_music"],
     taste: [{ interest: "live_music", weight: 1 }],
     budget: maxCents ? { kind: "max", maxCents, currency: "USD" } : { kind: "free" },
+    ...(firmReturn && { backBy: new Date(+now + windowMinutes * 60_000).toISOString() }),
   });
   const items = [...response.items];
   while (response.page.nextCursor) {
@@ -24,22 +36,23 @@ function music(at: string, windowMinutes: number, youngestAge: number, maxCents:
 
 it.each([
   {
-    at: "2026-12-26T21:20", windowMinutes: 240, maxCents: 2000,
+    at: "2026-12-26T21:20", origin: delancey, windowMinutes: 240, maxCents: 2000,
     placeName: "Sugar Mouse", artist: "ZenHow",
     startsAt: "2026-12-27T03:00:00.000Z", endsAt: "2026-12-27T06:00:00.000Z",
     tooLateToLeave: "2026-12-26T21:45", otherDate: "2027-01-25T21:20",
   },
   {
-    at: "2027-01-02T21:25", windowMinutes: 285, maxCents: 2500,
+    at: "2027-01-02T21:25", origin: astorPlace, windowMinutes: 285, maxCents: 2500,
     placeName: "Sugar Mouse", artist: "Deadlicious",
     startsAt: "2027-01-03T03:30:00.000Z", endsAt: "2027-01-03T07:00:00.000Z",
-    tooLateToLeave: "2027-01-02T22:20", otherDate: "2027-01-03T21:25",
+    tooLateToLeave: "2027-01-02T22:25", otherDate: "2027-01-03T21:25",
   },
 ])("offers $artist for a Saturday music search without promising admission", ({
-  at, windowMinutes, maxCents, placeName, artist, startsAt, endsAt, tooLateToLeave, otherDate,
+  at, origin, windowMinutes, maxCents, placeName, artist, startsAt, endsAt, tooLateToLeave, otherDate,
 }) => {
   const here = (item: { placeName: string; name: string }) => item.placeName === placeName && item.name.includes(artist);
-  const gig = music(at, windowMinutes, 21, maxCents)[0];
+  const request = { at, origin, windowMinutes, maxCents };
+  const gig = music(request)[0];
   expect(gig).toMatchObject({
     placeName, name: expect.stringContaining(artist),
     status: "check_first", ageLimit: { minAge: 21 }, price: { kind: "free", evidence: "published" },
@@ -48,9 +61,43 @@ it.each([
   expect(gig?.copy.sentence).toContain("Free entry");
   expect(gig?.copy.sentence).toContain("drink minimum");
   expect(gig?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
-  expect(music(at, windowMinutes, 29, 0, "alone").some(here)).toBe(true);
-  expect(music(at, windowMinutes, 20, maxCents).some(here)).toBe(false);
-  expect(music(at, 120, 26, maxCents).some(here)).toBe(false);
-  expect(music(tooLateToLeave, windowMinutes, 26, maxCents).some(here)).toBe(false);
-  expect(music(otherDate, windowMinutes, 26, maxCents).some(here)).toBe(false);
+  expect(music({ ...request, youngestAge: 29, maxCents: 0, company: "alone" }).some(here)).toBe(true);
+  expect(music({ ...request, youngestAge: 20 }).some(here)).toBe(false);
+  expect(music({ ...request, windowMinutes: 120 }).some(here)).toBe(false);
+  expect(music({ ...request, at: tooLateToLeave }).some(here)).toBe(false);
+  expect(music({ ...request, at: otherDate }).some(here)).toBe(false);
+});
+
+it.each([
+  {
+    at: "2026-12-31T20:45", origin: peckSlip, windowMinutes: 120, maxCents: 1500, company: "date",
+    placeName: "Peck Slip Social", artist: "Sugar and the Highs", cost: "No cover for the 9pm band",
+    startsAt: "2027-01-01T02:00:00.000Z", endsAt: "2027-01-01T04:59:00.000Z",
+    finishBy: "2027-01-01T03:37:00.000Z", usefulMinutes: 97,
+    tooLateToLeave: "2026-12-31T21:06", otherDate: "2026-12-30T20:45",
+  },
+  {
+    at: "2027-01-02T21:40", origin: delancey, windowMinutes: 115, maxCents: 0, company: "friends",
+    placeName: "Sour Mouse", artist: "Scaries", cost: "Free entry to listen, $5 to request a song",
+    startsAt: "2027-01-03T03:00:00.000Z", endsAt: "2027-01-03T06:00:00.000Z",
+    finishBy: "2027-01-03T04:29:00.000Z", usefulMinutes: 89,
+    tooLateToLeave: "2027-01-02T22:06", otherDate: "2027-01-03T21:40",
+  },
+])("fits a shorter visit with $artist without confirming late admission", ({
+  at, origin, windowMinutes, maxCents, company, placeName, artist, cost, startsAt, endsAt, finishBy, usefulMinutes,
+  tooLateToLeave, otherDate,
+}) => {
+  const request = { at, origin, windowMinutes, maxCents, company, youngestAge: 25, firmReturn: true };
+  const gig = music(request)[0];
+  expect(gig).toMatchObject({
+    placeName, name: expect.stringContaining(artist), status: "check_first",
+    price: { kind: "free", evidence: "published" },
+    event: { startsAt, endsAt, lateEntry: null },
+    timing: { finishBy, usefulMinutes },
+  });
+  expect(gig?.copy.sentence).toContain(cost);
+  expect(gig?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  for (const change of [{ windowMinutes: 60 }, { youngestAge: 19 }, { at: tooLateToLeave }, { at: otherDate }]) {
+    expect(music({ ...request, ...change }).some(item => item.name.includes(artist))).toBe(false);
+  }
 });
