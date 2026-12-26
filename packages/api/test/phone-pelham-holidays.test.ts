@@ -33,9 +33,14 @@ it.each([
   // On Thursday a confirmed free drop-in is ready immediately. Keep the family
   // countdown on this page without raising it above the confirmed budget match.
   if (event.interest === "festivals") {
-    expect(page[0]).toMatchObject({ placeName: "Wave Hill", status: "ready", price: { kind: "free" } });
+    expect(page[0]).toMatchObject({ placeName: "Grinton I. Will Library", status: "ready", price: { kind: "free" } });
+    expect(page[1]).toMatchObject({ placeName: "Crestwood Library", status: "ready", price: { kind: "free" } });
+    expect(page[2]?.name).toContain(event.title);
+    const withoutStations = outings(event.at, { ...preference, dismissedIds: page.slice(0, 2).map(item => item.id) });
+    expect(withoutStations[0]).toMatchObject({ placeName: "Wave Hill", status: "ready", price: { kind: "free" } });
+    expect(withoutStations[1]?.name).toContain(event.title);
   }
-  const pick = page[event.interest === "festivals" ? 1 : 0]!;
+  const pick = page.find(item => item.name.includes(event.title))!;
   expect(pick.name).toContain(event.title);
   expect(pick).toMatchObject({
     placeName, status: "check_first", price: { kind: "unknown" }, ageLimit: null,
