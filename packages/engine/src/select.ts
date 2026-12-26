@@ -139,14 +139,20 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 export const FIRST_PAGE = 3;
 
 // A dish with a known price is useful when the meal total still needs checking.
-// Trade only the leading unpriced restaurant for a comparable nearby order.
-// Keep the other first-page activities and every candidate available on paging.
+// In the evening it can also lead ahead of an unpriced snack or food pop-up.
 function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
   const cap = ctx.budget;
   const lead = ordered[0];
   if (ctx.mood !== "food" || typeof cap !== "number" || !lead?.timing ||
-      lead.class !== "check_first" || lead.candidate.category !== "restaurant" ||
-      lead.candidate.kind !== "venue" || !lead.unresolved.includes("PRICE_UNKNOWN")) return;
+      lead.class !== "check_first" || !lead.unresolved.includes("PRICE_UNKNOWN")) return;
+  const { candidate } = lead;
+  const restaurant = candidate.kind === "venue" && candidate.category === "restaurant";
+  if (!restaurant) {
+    const { hour } = localClock(ctx.now, ctx.timezone);
+    const snack = candidate.kind === "venue" && (candidate.category === "cafe" || candidate.category === "dessert");
+    const foodPopUp = candidate.kind === "occurrence" && candidateInterests(candidate, false).food === 1;
+    if (hour < 17 || hour >= 22 || (!snack && !foodPopUp)) return;
+  }
   const priced = (e: Evaluation) => {
     const tip = e.candidate.facts.outing_tip;
     const cost = (tip?.value as { budget?: { perPerson: number } } | undefined)?.budget?.perPerson;
@@ -158,6 +164,7 @@ function preferPricedOrder(ordered: Evaluation[], ctx: RequestContext): void {
     e.class === lead.class && standing(e) === standing(lead) && !viewed(e, ctx) && goodFit(e) &&
     (e.scores.taste ?? 0.5) >= (lead.scores.taste ?? 0.5) && (!lead.tasteLead || e.tasteLead === lead.tasteLead) &&
     e.timing && +e.timing.departAt === +ctx.now && e.timing.travel.minutes <= nearby &&
+    (restaurant || e.timing.usefulMinutes >= e.timing.visit.typicalMinutes) &&
     !e.reasons.includes("CLOSES_SOON") && e.unresolved.every(code => code === "PRICE_UNKNOWN") && priced(e));
   if (index > 0) [ordered[0], ordered[index]] = [ordered[index]!, lead];
 }
