@@ -45,3 +45,23 @@ it("surfaces the half-hour Arctic hunt for a nearby family without promising tic
   expect(walking("2027-01-02T10:54", 60, request).some(item => item.name === arctic)).toBe(false);
   expect(walking("2027-01-03T10:30", 75, request).some(item => item.name === arctic)).toBe(false);
 });
+
+it("restores a free White Plains library visit after New Year’s Day with a firm return", () => {
+  const request = {
+    origin: { lat: 41.03, lon: -73.769 }, eventsOnly: false,
+    taste: [{ interest: "books", weight: 1 }],
+  };
+  const library = (at: string, company = "alone", youngestAge = 29) =>
+    walking(at, 75, { ...request, company, youngestAge }).find(item => item.name === "White Plains Public Library");
+  expect(library("2027-01-02T09:10", "family", 8)).toMatchObject({
+    status: "ready", price: { kind: "free" }, timing: { leaveAt: "2027-01-02T14:10:00.000Z" },
+  });
+  const [first] = walking("2027-01-04T18:35", 75, { ...request, company: "alone", youngestAge: 29 });
+  expect(first).toMatchObject({
+    name: "White Plains Public Library", status: "ready", price: { kind: "free" },
+    timing: { usefulMinutes: 61, finishBy: "2027-01-05T00:43:00.000Z" },
+  });
+  for (const at of ["2026-12-31T11:00", "2027-01-01T13:30", "2027-01-11T18:35"]) {
+    expect(library(at)).toBeUndefined();
+  }
+});

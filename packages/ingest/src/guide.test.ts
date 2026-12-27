@@ -72,10 +72,11 @@ describe("time-limited venue guide", () => {
     expect(evaluateHours(hours, at(18), zone, park).openNow).not.toBe(true);
   });
 
-  it("applies White Plains library's earlier opening from December 7 and respects holiday closures", () => {
+  it("keeps White Plains library's earlier opening into January and handles the New Year's exceptions", () => {
     const library = GUIDE.find((v) => v.key === "white_plains_library")!;
-    const open = (day: string, hour: number) =>
-      evaluateHours({ osm: library.hours }, fromLocal(`2026-12-${day}`, hour * 60, zone), zone, library).openNow;
+    const openOn = (day: string, hour: number) =>
+      evaluateHours({ osm: library.hours }, fromLocal(day, hour * 60, zone), zone, library).openNow;
+    const open = (day: string, hour: number) => openOn(`2026-12-${day}`, hour);
     expect(open("05", 9)).toBe(false);
     expect(open("05", 10)).toBe(true);
     for (const day of ["07", "21", "22", "23", "26", "30"]) expect(open(day, 9), day).toBe(true);
@@ -88,9 +89,15 @@ describe("time-limited venue guide", () => {
     expect(open("25", 12)).toBe(false);
     expect(open("27", 12)).toBe(false);
     expect(open("27", 13)).toBe(true);
-    const lastDay = guideFacts(library, "test", "run", fromLocal("2026-12-30", 720, zone));
+    expect(openOn("2026-12-31", 11)).toBeNull();
+    expect(openOn("2027-01-01", 11)).toBe(false);
+    expect(openOn("2027-01-02", 9)).toBe(true);
+    expect(openOn("2027-01-04", 19)).toBe(true);
+    expect(openOn("2027-01-10", 12)).toBe(false);
+    expect(openOn("2027-01-10", 13)).toBe(true);
+    const lastDay = guideFacts(library, "test", "run", fromLocal("2027-01-10", 720, zone));
     expect(lastDay.find((f) => f.attribute === "price")?.value).toMatchObject({ free: true });
-    expect(guideFacts(library, "test", "run", fromLocal("2026-12-31", 0, zone))).toEqual([]);
+    expect(guideFacts(library, "test", "run", fromLocal("2027-01-11", 0, zone))).toEqual([]);
   });
 
   it("keeps a directory on the card without treating it as the bar's website", () => {
