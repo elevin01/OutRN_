@@ -369,6 +369,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     nextSeason: {
       starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10",
       hours: chocolateHousePickupHours + ", 2027 Jan 02 00:00-00:45 unknown",
+      tip: pistachioCrepe,
     },
     // Rechecked the Yonkers pickup menu Dec 27. Budget for the entire order even when sharing.
     tipBudget: { perPerson: 15.99, alternatives: [
