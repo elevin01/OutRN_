@@ -77,11 +77,25 @@ it.each([
     tooLateToLeave: "2026-12-31T21:06", otherDate: "2026-12-30T20:45",
   },
   {
+    at: "2027-01-01T21:45", origin: delancey, windowMinutes: 115, maxCents: 1500, company: "date",
+    placeName: "Sour Mouse", artist: "Star69", cost: "Free entry for the 10pm cover band",
+    startsAt: "2027-01-02T03:00:00.000Z", endsAt: "2027-01-02T06:00:00.000Z",
+    finishBy: "2027-01-02T04:34:00.000Z", usefulMinutes: 94,
+    tooLateToLeave: "2027-01-01T22:06", otherDate: "2027-01-08T21:45",
+  },
+  {
     at: "2027-01-02T21:40", origin: delancey, windowMinutes: 115, maxCents: 0, company: "friends",
     placeName: "Sour Mouse", artist: "Scaries", cost: "Free entry to listen, $5 to request a song",
     startsAt: "2027-01-03T03:00:00.000Z", endsAt: "2027-01-03T06:00:00.000Z",
     finishBy: "2027-01-03T04:29:00.000Z", usefulMinutes: 89,
     tooLateToLeave: "2027-01-02T22:06", otherDate: "2027-01-03T21:40",
+  },
+  {
+    at: "2027-01-04T20:14", origin: delancey, windowMinutes: 110, maxCents: 0, company: "alone",
+    placeName: "Sour Mouse", artist: "Jazz in the Basement", cost: "No cover for the 8:30pm house set",
+    startsAt: "2027-01-05T01:30:00.000Z", endsAt: "2027-01-05T04:30:00.000Z",
+    finishBy: "2027-01-05T02:58:00.000Z", usefulMinutes: 88,
+    tooLateToLeave: "2027-01-04T21:32", otherDate: "2027-01-11T20:14",
   },
 ])("fits a shorter visit with $artist without confirming late admission", ({
   at, origin, windowMinutes, maxCents, company, placeName, artist, cost, startsAt, endsAt, finishBy, usefulMinutes,

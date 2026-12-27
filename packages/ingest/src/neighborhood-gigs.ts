@@ -31,14 +31,33 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
     });
 
     // Sour Mouse, 110 Delancey St; LES capture, OpenStreetMap node 11918630622.
+    const sourMouse = { name: "Sour Mouse", lat: 40.7188557, lon: -73.9883675 };
+    gig("sour-mouse-star69", "2027-01-01", 22 * 60, 25 * 60, {
+      place: sourMouse,
+      title: "Hear Star69 play ’90s rock and funk at Sour Mouse",
+      selfPaced: true, minAge: 21, price: { free: true },
+      url: "https://www.eventbrite.com/e/star69-cover-band-at-sour-mouse-free-tickets-2007050679611",
+      tip: "Free entry for the 10pm cover band. Bring ID (21+). Check RSVP, space and any drink minimum.",
+      evidence: "Dec 26 check. Sour Mouse's dated listing names Star69 and lists free entry 10 pm–1 am, ages 21+. " +
+        "The page does not confirm an RSVP requirement, capacity or admission after the start.",
+    });
     gig("sour-mouse-scaries", "2027-01-02", 22 * 60, 25 * 60, {
-      place: { name: "Sour Mouse", lat: 40.7188557, lon: -73.9883675 },
+      place: sourMouse,
       title: "Hear the Scaries and live karaoke at Sour Mouse",
       selfPaced: true, minAge: 21, price: { free: true },
       url: "https://www.eventbrite.com/e/scaries-cover-band-live-karaoke-at-sour-mouse-free-tickets-2007039512209",
       tip: "Free entry to listen, $5 to request a song. Bring ID (21+). Check RSVP, space and any drink minimum.",
       evidence: "Dec 26 check. Sour Mouse's dated listing gives a 10 pm to 1 am live karaoke program, free entry, $5 per request and ages 21+. " +
         "Listen to the band or request a song. The page does not confirm an RSVP requirement or admission after the start.",
+    });
+    gig("sour-mouse-jazz-basement", "2027-01-04", 20 * 60 + 30, 23 * 60 + 30, {
+      place: sourMouse,
+      title: "Hear the Jazz in the Basement house band at Sour Mouse",
+      selfPaced: true, minAge: 21, price: { free: true },
+      url: "https://www.eventbrite.com/e/jazz-in-the-basement-and-jam-at-sour-mouse-no-cover-tickets-2006876521700",
+      tip: "No cover for the 8:30pm house set. Open jam after 9:30 if time allows. Ages 21+. Check RSVP, space and any minimum.",
+      evidence: "Dec 26 check. Sour Mouse lists a Monday house band with Charles Colizza and Trevor Robertson, no cover, 21+, and an open jam after 9:30 pm. " +
+        "Robertson posts Jan 4, 8:30–11:30 pm at https://trevorrobertsonmusic.com/. Capacity and admission after the start are unconfirmed.",
     });
 
     // Club Cumming, 505 E 6th St. LES capture, OpenStreetMap node 9147146733.
