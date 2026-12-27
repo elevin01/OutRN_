@@ -35,7 +35,8 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       tip: "Look for the light-up brick castle. Call 914-375-4700 to confirm the session and when the line closes.",
       evidence: "Dec 24 check. The Yonkers store lists free Santa photos from 10 am to 3 pm on Dec 24, 2026. Store holiday hours and map pin at https://stewleonards.com/stew-leonards-locations/yonkers-store/",
     }];
-    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area), ...crestwoodWinterStation(now)];
+    return [...hike, ...santa, ...crossCounty(now), ...foodTrucks(now), ...yonkersBreak(now, area),
+      ...crestwoodWinterStation(now), ...untermyerFamilyCrafts(now)];
   }
   if (area !== "white_plains") return [];
   const events: EventInput[] = [];
@@ -176,6 +177,23 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
 export function guideEvents(now: Date, area = "white_plains"): EventInput[] {
   return [...seasonalEvents(now, area), ...localShows(now, area)]
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.id.localeCompare(b.id));
+}
+
+function untermyerFamilyCrafts(now: Date): EventInput[] {
+  return ["2026-12-27", "2027-01-03"].flatMap(date => {
+    const end = fromLocal(date, 18 * 60, ZONE);
+    if (now >= end) return [];
+    return [{
+      id: `untermyer-family-shakers:${date}`,
+      start: fromLocal(date, 16 * 60, ZONE).toISOString(), end: end.toISOString(),
+      place: { name: "Charles Cola Community Center", lat: 40.9660028, lon: -73.8859319 },
+      title: "Make a glow-in-the-dark musical shaker at Untermyer",
+      kinds: ["art"], forKids: true, childProgram: {}, selfPaced: true, lateEntry: true,
+      admission: "walk_in", price: { free: true }, url: "https://www.untermyergardens.org/for-kids.html",
+      tip: "Make and decorate a shaker indoors at the Cola Community Center, 945 North Broadway. Free, no reservation.",
+      evidence: "Dec 27 check. The conservancy lists the family craft 4–6 pm on Dec 27 and Jan 3. Facility pin and address: https://www.yonkersny.gov/Facilities/Facility/Details/Charles-Cola-Community-Center-23",
+    }];
+  });
 }
 
 
