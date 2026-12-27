@@ -175,3 +175,28 @@ it.each([
     expect(music({ ...request, ...change }).some(item => item.name.includes(artist))).toBe(false);
   }
 });
+
+it.each([
+  { date: "2026-12-30", utcDate: "2026-12-31", ticketId: "2006876714276" },
+  { date: "2027-01-06", utcDate: "2027-01-07", ticketId: "2006889875642" },
+])("fits the dated Russ Nolan quartet at Sour Mouse on $date", ({ date, utcDate, ticketId }) => {
+  const request = { at: date + "T19:42", windowMinutes: 95, company: "alone", youngestAge: 26, firmReturn: true };
+  const [pick] = music(request);
+  expect(pick).toMatchObject({
+    name: expect.stringContaining("Russ Nolan"), placeName: "Sour Mouse", status: "check_first",
+    ageLimit: { minAge: 21 }, price: { kind: "free", evidence: "published" },
+    event: { startsAt: utcDate + "T01:00:00.000Z", endsAt: utcDate + "T04:00:00.000Z", lateEntry: null },
+    actions: { websiteUrl: expect.stringContaining(ticketId) },
+    timing: { usefulMinutes: 71, finishBy: utcDate + "T02:11:00.000Z" },
+  });
+  expect(pick?.copy.sentence).toContain("Online RSVP closes at 7pm");
+  expect(pick?.copy.sentence).toContain("Check door entry without an RSVP");
+  expect(pick?.copy.sentence).toContain(date === "2026-12-30" ? "Artist lists $5 to participate" : "Ask about any drink minimum");
+  expect(pick?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  for (const change of [
+    { company: "friends", youngestAge: 20 }, { at: date + "T20:01" },
+    { windowMinutes: 50 }, { at: "2027-01-07T19:42" },
+  ]) {
+    expect(music({ ...request, ...change }).some(item => item.name.includes("Russ Nolan"))).toBe(false);
+  }
+});
