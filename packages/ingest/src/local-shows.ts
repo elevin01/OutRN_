@@ -93,6 +93,31 @@ export function localShows(now: Date, area?: string): EventInput[] {
     // Dec 21 check. 1500 Central Park Ave, Yonkers (Bronxville capture, OSM node 6670887082).
     // YPL lists an adult audience without specifying a minimum age or entry terms.
     const will = { name: "Grinton I. Will Library", lat: 40.9513524, lon: -73.8445525 };
+    const activityStation = (day: Date, key: string, title: string, url: string) => {
+      const date = day.toISOString().slice(0, 10);
+      const weekday = day.getUTCDay();
+      const open = weekday === 0 ? 720 : weekday === 4 ? 600 : 540;
+      const close = weekday >= 1 && weekday <= 4 && date !== "2026-12-31" ? 1200 : 1020;
+      show(key, date, open, close, {
+        place: will, title, kinds: ["art", "books"], forKids: true,
+        childProgram: { supervisionUnder: 9 }, selfPaced: true, lateEntry: true, admission: "walk_in", url,
+        tip: "Kids’ Activity Station. Under 9s need a caregiver aged 13+. School in session? School-aged kids need written permission.",
+        evidence: "Dec 27 check. YPL lists the drop-in crafts and seek-and-find during library visits, with no price stated. " +
+          "Branch hours: https://www.ypl.org/grinton-i-will-library. Holiday hours: https://www.ypl.org/node/39149. " +
+          "Supervision: https://www.ypl.org/policies/policy-use-childrens-departments.",
+      });
+    };
+    for (let day = 27; day <= 31; day++) {
+      activityStation(new Date(Date.UTC(2026, 11, day)), "will-winter-wonderland",
+        "Make holiday crafts and try the seek-and-find at Will Library",
+        "https://www.ypl.org/event/winter-wonderland-holiday-activity-station-121815");
+    }
+    for (let day = 2; day <= 31; day++) {
+      if (day === 18) continue; // Martin Luther King Jr. Day branch closure.
+      activityStation(new Date(Date.UTC(2027, 0, day)), "will-hibernation-station",
+        "Make winter-animal crafts and try the seek-and-find at Will Library",
+        "https://www.ypl.org/event/hibernation-station-activities-124373");
+    }
     // Dec 23 check. Each school-break session has its own YPL calendar entry.
     const willKids = {
       place: will, forKids: true, childProgram: { supervisionUnder: 9 }, lateEntry: false,

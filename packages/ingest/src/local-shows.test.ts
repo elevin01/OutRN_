@@ -19,11 +19,27 @@ describe("dated local programs", () => {
       expect(e.evidence).toBeTruthy();
       expect(e.kinds?.every(isInterest)).toBe(true);
       expect(e.tip!.length).toBeLessThanOrEqual(125);
-      expect(e.admission).not.toBe("walk_in");
+      if (!e.id.startsWith("show:will-winter-wonderland:") && !e.id.startsWith("show:will-hibernation-station:")) {
+        expect(e.admission).not.toBe("walk_in");
+      }
       const expiry = new Date(e.end ?? e.start);
       expect(localShows(new Date(+expiry - 1)).some((r) => r.id === e.id)).toBe(true);
       expect(localShows(expiry).some((r) => r.id === e.id)).toBe(false);
     }
+  });
+
+  it("bounds the two Will Library activity stations to published branch hours and holidays", () => {
+    const events = localShows(new Date("2026-12-27T13:00:00Z"), "yonkers").filter(row =>
+      row.id.startsWith("show:will-winter-wonderland:") || row.id.startsWith("show:will-hibernation-station:"));
+    expect(events).toHaveLength(34);
+    expect(events.map(row => row.start.slice(0, 10))).not.toContain("2027-01-18");
+    expect(events.find(row => row.start.startsWith("2026-12-31"))).toMatchObject({
+      start: "2026-12-31T15:00:00.000Z", end: "2026-12-31T22:00:00.000Z",
+    });
+    expect(events.at(-1)).toMatchObject({
+      start: "2027-01-31T17:00:00.000Z", end: "2027-01-31T22:00:00.000Z",
+    });
+    expect(events.every(row => row.admission === "walk_in" && row.price === undefined)).toBe(true);
   });
 
   it("marks every listing held in a bar, so an unstated age stays a question for a party with a minor", () => {

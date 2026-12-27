@@ -44,8 +44,34 @@ it("respects supervision, the full round trip and the end of school-break progra
   expect(will(day, { company: "friends", youngestAge: 24 })).toEqual([]);
   expect(will(day, { company: "alone", youngestAge: 8 })).toEqual([]);
   expect(will(day, { company: "alone", youngestAge: 9 })).toHaveLength(1);
-  expect(will(day, { minutes: 90 })).toEqual([]);
-  expect(will(day, { time: "14:29" })).toEqual([]);
-  expect(will(day, { time: "15:30" })).toEqual([]);
-  expect(will("2027-01-09")).toEqual([]);
+  for (const items of [
+    will(day, { minutes: 90 }), will(day, { time: "14:29" }), will(day, { time: "15:30" }), will("2027-01-09"),
+  ]) {
+    expect(items.map(item => item.name)).toEqual([expect.stringContaining("seek-and-find")]);
+  }
+});
+
+it("offers the weekday winter-animal drop-in for a short family outing without claiming a price", () => {
+  const pick = will("2027-01-04", { time: "17:45", minutes: 75 })[0];
+  expect(pick).toMatchObject({
+    name: expect.stringContaining("winter-animal crafts"),
+    status: "check_first", price: { kind: "unknown" }, timing: { usefulMinutes: 57 },
+    event: { dropIn: true, lateEntry: true },
+    actions: { websiteUrl: "https://www.ypl.org/event/hibernation-station-activities-124373" },
+  });
+  expect(pick?.copy.sentence).toContain("caregiver aged 13+");
+  expect(pick?.caveats.map(caveat => caveat.code)).toEqual(["PRICE_UNKNOWN"]);
+  expect(will("2027-01-04", { time: "17:45", minutes: 75, free: true })).toEqual([]);
+});
+
+it("omits the stations when the library is closed, the window is too short or the listing has ended", () => {
+  expect(will("2026-12-31", { time: "16:10", minutes: 75 })[0]?.timing).toMatchObject({
+    usefulMinutes: 41, finishBy: "2026-12-31T22:00:00.000Z",
+  });
+  for (const [day, time] of [
+    ["2026-12-31", "16:25"], ["2026-12-31", "17:05"], ["2027-01-01", "14:00"],
+    ["2027-01-18", "14:00"], ["2027-02-01", "14:00"],
+  ]) {
+    expect(will(day, { time, minutes: 75 })).toEqual([]);
+  }
 });
