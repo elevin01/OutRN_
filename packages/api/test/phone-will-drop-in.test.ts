@@ -24,6 +24,9 @@ it("finds a free on-site reading idea on foot without a library card or a timed 
   expect(family).toMatchObject({ status: "check_first", price: { kind: "free" } });
   expect(family?.copy.sentence).toContain("caregiver aged 13+");
   expect(will("2027-01-02T13:00", "alone", 8)).toBeUndefined();
+  const friends = will("2027-01-02T13:00", "friends", 8);
+  expect(friends).toMatchObject({ status: "check_first", price: { kind: "free" } });
+  expect(friends?.copy.sentence).toContain("caregiver aged 13+");
 });
 
 it.each(["alone", "family"])("shows the school's written-permission rule in %s visit copy", company => {

@@ -55,7 +55,7 @@ export const SHORT_GUIDE: GuideVenue[] = [
     requiresAdultCompanion: { underAge: 9 }, suggestedMinimum: 20, typical: 30,
     solo: "Read a magazine you’d never pick at home. No card needed. School-aged kids need written permission during school hours.",
     family: "Pick a book together. Under 9s need a caregiver aged 13+. School-aged kids need written permission during school hours.",
-    tip: "Swap books and read the first page together. School-aged kids need written permission during school hours.",
+    tip: "Swap books. Under 9s need a caregiver aged 13+. School-aged kids need written permission during school hours.",
   },
   {
     key: "bronxville_library", area: "bronxville", name: "Bronxville Public Library", category: "library", subtype: "art_collection",
