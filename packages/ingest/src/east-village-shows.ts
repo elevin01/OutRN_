@@ -80,6 +80,14 @@ export function addEastVillageShows(show: Show) {
 
   // Sugar Mouse, 47 3rd Ave, pin from the venue's event directions.
   const sugarMouse = { name: "Sugar Mouse", lat: 40.7308173, lon: -73.988621 };
+  show("sugar-mouse-blues-rockets", "2026-12-27", 16 * 60 + 30, 19 * 60 + 30, {
+    place: sugarMouse, title: "Hear the NY Blues Rockets lead an afternoon blues jam",
+    kinds: ["live_music"], atBar: true, minAge: 0, selfPaced: true, price: { free: true },
+    url: "https://www.eventbrite.com/e/weekly-blues-jam-ny-blues-rockets-tickets-2007037624563",
+    tip: "Free, all ages. Online RSVP closes at 3:30pm. Without an RSVP, check door entry before leaving. Ask about any drink minimum.",
+    evidence: "Dec 27 check. Sugar Mouse's dated Eventbrite listing gives 4:30–7:30 pm, free entry and all ages, with online RSVP closing at 3:30 pm. Door entry, capacity, drink minimum and late entry are unconfirmed. https://www.sugarmousenyc.com/faqs",
+  });
+
   show("sugar-mouse-zenhow", "2026-12-26", 22 * 60, 25 * 60, {
     place: sugarMouse, title: "Catch local violinist and MC ZenHow at Sugar Mouse",
     kinds: ["live_music"], atBar: true, minAge: 21,

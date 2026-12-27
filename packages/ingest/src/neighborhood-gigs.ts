@@ -49,6 +49,15 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
 
     // Sour Mouse, 110 Delancey St; LES capture, OpenStreetMap node 11918630622.
     const sourMouse = { name: "Sour Mouse", lat: 40.7188557, lon: -73.9883675 };
+    gig("sour-mouse-blues-rockets", "2026-12-29", 20 * 60 + 30, 23 * 60 + 59, {
+      place: sourMouse, title: "Catch the NY Blues Rockets downstairs at Sour Mouse",
+      selfPaced: true, minAge: 21, price: { free: true },
+      url: "https://www.eventbrite.com/e/live-music-ny-blues-rockets-at-sour-mouse-no-cover-tickets-2006874333154",
+      tip: "No cover, 21+. Online RSVP closes at 7:30pm. Without an RSVP, check door entry before leaving. Ask about any drink minimum.",
+      evidence: "Dec 27 check. Sour Mouse's dated Eventbrite listing gives 8:30–11:59 pm, no cover and ages 21+, with online RSVP closing at 7:30 pm. " +
+        "Door entry, capacity, drink minimum and late entry are unconfirmed.",
+    });
+
     gig("sour-mouse-star69", "2027-01-01", 22 * 60, 25 * 60, {
       place: sourMouse,
       title: "Hear Star69 play ’90s rock and funk at Sour Mouse",
