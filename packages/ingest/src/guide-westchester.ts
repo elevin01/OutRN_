@@ -117,7 +117,7 @@ export const WESTCHESTER: GuideVenue[] = [
     lat: 41.03824, lon: -73.80695, pin: "93 Knollwood Road, White Plains",
     address: "93 Knollwood Road, White Plains, NY 10607", phone: "+1 914-546-2283",
     url: "https://www.golfcave.com/locations/white-plains",
-    sources: ["https://www.golfcave.com/driving-range-and-golf-course-play", "https://www.golfcave.com/blog/trackman-games",
+    sources: ["https://www.golfcave.com/driving-range-and-golf-course-play", "https://www.golfcave.com/house-rules", "https://www.golfcave.com/blog/trackman-games",
       "https://maps.roadtrippers.com/us/white-plains-ny/sports/golfcave-white-plains-ny--0"],
     // Staffed hours only. No posted Christmas schedule. The FAQ requests an adult for under-18s.
     hours: "Mo-Su 09:00-21:15, 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
@@ -128,6 +128,12 @@ export const WESTCHESTER: GuideVenue[] = [
     date: "Book an hour for two. Steal each other’s flags in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
     family: "Take turns aiming at the nearest green in Capture the Flag. GolfCave asks anyone under 18 to bring an adult.",
     solo: "Book an hour of Closest to the Pin. Ask to borrow clubs. GolfCave asks anyone under 18 to bring an adult.",
+    // Dec 27 recheck. Regular staffed hours resume in the guide after the unverified New Year dates.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10", hours: "Mo-Su 09:00-21:15",
+      price: { unknown: true, roomHour: 75, roomCapacity: 6, roomHourIsMinimum: true },
+      tip: "Reserve a private bay for Capture the Flag. Confirm the hourly rate. GolfCave asks anyone under 18 to bring an adult.",
+    },
   },
   {
     key: "westchester_table_tennis", area: "white_plains", name: "Westchester Table Tennis Center",
