@@ -46,6 +46,11 @@ describe("time-limited venue guide", () => {
         } else expect(f.validUntil).toEqual(expiry);
       }
       expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
+      if (v.nextSeason) {
+        const later = guideFacts(v, "test", "replay", fromLocal(v.nextSeason.starts, 720, zone));
+        expect(later.length).toBeGreaterThan(5);
+        for (const f of later) expect(validateFactValue(f.attribute, f.value), v.key + "/next season/" + f.attribute).toBeNull();
+      }
     }
   });
 

@@ -150,7 +150,7 @@ export const WESTCHESTER: GuideVenue[] = [
     nextSeason: {
       reviewed: "2026-12-27", starts: "2027-01-02", through: "2027-01-10", hours: "Mo-Su 10:00-22:00",
       price: { min: 20, max: 20, youthRate: { under: 20, amount: 15 } },
-      tip: "Play a best-of-five. Enter on Vermilyea St. $20 adults, $15 under 20 at the desk. Paddles and balls included. Check table space.",
+      tip: "Play best-of-five. Vermilyea St entrance. $20 adults, $15 under 20 at desk. Paddles and balls included. Check table space.",
       solo: "Call 914-741-0738 to check for a table and practice partner. $20 adults, $15 under 20 at the desk. Borrow a paddle for free.",
     },
   },
