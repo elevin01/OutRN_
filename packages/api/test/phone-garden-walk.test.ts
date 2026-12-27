@@ -65,3 +65,36 @@ it("includes both participatory events when a Tuckahoe Road afternoon extends pa
     "Skate on Cross County’s pop-up synthetic rink", "Take a Walled Garden walk under 150,000 holiday lights",
   ]);
 });
+
+function crafts(at: string, windowMinutes: number, company = "family") {
+  const now = new Date(at + ":00-05:00");
+  return search({
+    areaId: "yonkers", origin: { lat: 40.970, lon: -73.882 }, travelMode: "walk",
+    windowMinutes, backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
+    company, youngestAge: company === "family" ? 8 : 25, mood: "culture",
+    eventsOnly: true, taste: [{ interest: "art", weight: 1 }], budget: { kind: "free" },
+  }, now, [], policies, false).items;
+}
+
+it.each([["2026-12-27", "16:05", 70, 42], ["2027-01-03", "16:20", 75, 47]] as const)(
+  "fits the published free indoor shaker craft on %s on a short family walk",
+  (day, time, window, usefulMinutes) => {
+    const pick = crafts(day + "T" + time, window)[0];
+    expect(pick).toMatchObject({
+      name: "Make a glow-in-the-dark musical shaker at Untermyer",
+      placeName: "Charles Cola Community Center", status: "ready", price: { kind: "free" },
+      event: { startsAt: day + "T21:00:00.000Z", endsAt: day + "T23:00:00.000Z", dropIn: true },
+      timing: { usefulMinutes },
+    });
+    expect(pick?.copy.sentence).toContain("Free, no reservation");
+    expect(pick?.copy.sentence).not.toContain("parade");
+  },
+);
+
+it("keeps the craft out of short, late, adult-only and unlisted searches", () => {
+  const includesCraft = (items: ReturnType<typeof crafts>) => items.some(item => item.name.includes("musical shaker"));
+  expect(includesCraft(crafts("2026-12-27T16:05", 50))).toBe(false);
+  expect(includesCraft(crafts("2026-12-27T17:32", 85))).toBe(false);
+  expect(includesCraft(crafts("2026-12-27T16:30", 85, "friends"))).toBe(false);
+  expect(includesCraft(crafts("2027-01-10T16:20", 75))).toBe(false);
+});
