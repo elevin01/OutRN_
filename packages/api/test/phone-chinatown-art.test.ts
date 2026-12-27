@@ -41,6 +41,28 @@ it("keeps the free drawing exhibition out of the holiday break and ends both gui
   }
 });
 
+it("offers The Drawing Center in a free wheelchair-accessible gallery search during published hours", () => {
+  const searchFromWooster = (at: string) => {
+    const now = new Date(at + ":00-05:00");
+    return RecommendationResponse.parse(search({
+      areaId: "les", origin: { lat: 40.72245, lon: -74.002906 }, travelMode: "walk",
+      company: "family", youngestAge: 8, windowMinutes: 80,
+      backBy: new Date(+now + 80 * 60_000).toISOString(),
+      categories: ["gallery"], features: ["wheelchair"], budget: { kind: "free" },
+    }, now, [], policies, false)).items;
+  };
+  for (const at of ["2027-01-02T13:00", "2027-01-06T13:00"]) {
+    const [pick] = searchFromWooster(at);
+    expect(pick).toMatchObject({
+      name: gallery, status: "ready", price: { kind: "free" },
+      features: expect.arrayContaining([expect.objectContaining({ id: "wheelchair" })]),
+    });
+    expect(pick?.copy.sentence).toContain("Form, Shadow, Motion");
+  }
+  expect(searchFromWooster("2027-01-01T13:00").some(item => item.name === gallery)).toBe(false);
+  expect(searchFromWooster("2027-01-27T13:00").some(item => item.name === gallery)).toBe(false);
+});
+
 it("lists Yu Rong’s print workshop once, with museum admission, space and return time checked", () => {
   const at = "2027-01-09T13:25";
   const workshop = art(at, 1500, true).find(i => i.placeName === museum)!;

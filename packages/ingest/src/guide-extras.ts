@@ -106,7 +106,12 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     key: "drawing_center", area: "les", name: "The Drawing Center", category: "gallery",
     lat: 40.72245, lon: -74.002906, pin: "https://maps.roadtrippers.com/us/new-york-ny/attractions/the-drawing-center",
     address: "35 Wooster St, New York, NY", url: "https://drawingcenter.org/visit",
-    sources: ["https://drawingcenter.org/exhibitions/form-shadow-motion"],
+    sources: [
+      "https://drawingcenter.org/exhibitions/form-shadow-motion",
+      "https://www.wxystudio.com/projects/the_drawing_center/",
+    ],
+    // The visitor page confirms accessible galleries and facilities, and the architect documents the entrance elevator.
+    wheelchair: "yes",
     // The holiday week's schedule doesn't establish regular Thursday or Friday hours.
     hours: "We,Sa,Su 12:00-18:00; Th-Fr unknown; 2026 Dec 24-31 off; 2027 Jan 01 off",
     reviewed: "2026-12-20", through: "2027-01-24", admission: "walk_in", price: { free: true },
