@@ -256,6 +256,12 @@ export function caveatNotes(e: Evaluation): Note[] {
     ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" }
       : eventScheduleDependsOnWeather(e.candidate) ? { HOURS_APPROXIMATE: "check with the organizer for weather-related schedule changes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
+  if (e.timing?.schoolPermission) {
+    const permission = "If school is in session, school-aged children need written permission from a parent, guardian or school";
+    own.ADMISSION_UNCONFIRMED = own.ADMISSION_UNCONFIRMED
+      ? `${own.ADMISSION_UNCONFIRMED}. ${permission}`
+      : permission;
+  }
   return e.unresolved.map((code) => ({
     code,
     text: own[code] ?? UNRESOLVED_TEXT[code] ?? code.toLowerCase().replace(/_/g, " "),

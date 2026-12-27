@@ -29,9 +29,21 @@ it("finds a free on-site reading idea on foot without a library card or a timed 
   expect(friends?.copy.sentence).toContain("caregiver aged 13+");
 });
 
-it.each(["alone", "family"])("shows the school's written-permission rule in %s visit copy", company => {
-  expect(will("2027-01-06T13:00", company, 10)?.copy.sentence)
-    .toContain("School-aged kids need written permission during school hours");
+it.each(["alone", "family", "friends"])("flags school-hours permission before starting a %s plan", company => {
+  expect(will("2027-01-06T13:00", company, 10)).toMatchObject({
+    status: "check_first", callToAction: "check", price: { kind: "free" },
+    caveats: expect.arrayContaining([expect.objectContaining({ code: "ADMISSION_UNCONFIRMED",
+      required: true, text: expect.stringContaining("written permission") })]),
+  });
+});
+
+it("uses arrival time and the local school calendar for the permission check", () => {
+  expect(will("2027-01-06T15:15", "alone", 16)?.status).toBe("check_first");
+  expect(will("2027-01-06T15:50", "alone", 16)?.status).toBe("ready");
+  for (const at of ["2026-12-30T13:00", "2027-01-02T13:00"]) {
+    expect(will(at, "alone", 16)?.status).toBe("ready");
+  }
+  expect(will("2027-01-06T13:00")?.status).toBe("ready");
 });
 
 it("caps the visit at the New Year's Eve closing and respects closures and return windows", () => {

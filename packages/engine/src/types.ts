@@ -273,6 +273,8 @@ export interface TimingBase {
   closesAtIsEstimate: boolean;
   /** Evening guardian rule relevant to this party. */
   guardianAfter?: { underAge: number; at: Date };
+  /** The planned arrival may require written permission for a school-aged visitor. */
+  schoolPermission?: true;
   /** Time this party must leave under a published age restriction. */
   ageCutoff?: Date;
   deadline: Date;

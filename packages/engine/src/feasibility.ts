@@ -1021,7 +1021,13 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
 
   // Admission
   const admStatus = fact<{ status: string }>(c, "admission_status");
-  const rules = fact<{ reviewAfter?: string; familyOnly?: true }>(c, "entry_rules");
+  const rules = fact<{ reviewAfter?: string; familyOnly?: true; schoolPermissionHours?: unknown }>(c, "entry_rules");
+  const schoolHours = rules?.value.schoolPermissionHours;
+  if (minorInParty(ctx) && isHoursValue(schoolHours) &&
+      evaluateHours(schoolHours, timing.arrival, c.timezone, c.point).openNow !== false) {
+    timing.schoolPermission = true;
+    if (!unresolved.includes("ADMISSION_UNCONFIRMED")) unresolved.push("ADMISSION_UNCONFIRMED");
+  }
   let cta: Evaluation["cta"] = "go";
   const req = adm?.value.requirement ?? "unknown";
   if (req === "ticket" || req === "reservation") {

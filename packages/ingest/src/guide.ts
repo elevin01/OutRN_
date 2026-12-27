@@ -79,6 +79,8 @@ export interface GuideVenue {
   requiresGroup?: true;
   /** Applies independently of a minimum age for entry. */
   requiresAdultCompanion?: AdultCompanionRule;
+  /** Local school sessions when a school-aged visitor must check written permission. */
+  schoolPermissionHours?: string;
   leadMinutes?: number;
 }
 
@@ -158,10 +160,11 @@ export function guideFacts(venue: GuideVenue, venueId: string, runId: string, no
   if (v.wheelchair) add("wheelchair", { value: v.wheelchair });
   if (v.subtype) add("subtype", { value: v.subtype });
   const { familyOnly, requiresGroup, requires21PlusGuest, requiresAdultBooker, leadMinutes, adultsFromHour } = v;
-  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.requiresAdultCompanion || v.minAge) {
+  if (familyOnly || requiresGroup || requires21PlusGuest || requiresAdultBooker || leadMinutes || adultsFromHour || v.requiresAdultCompanion || v.schoolPermissionHours || v.minAge) {
     add("entry_rules", {
       reviewAfter: until.toISOString(), ...(v.minAge && { ageFloor: v.minAge }),
       ...(v.requiresAdultCompanion && { requiresAdultCompanion: v.requiresAdultCompanion }),
+      ...(v.schoolPermissionHours && { schoolPermissionHours: { osm: v.schoolPermissionHours } }),
       ...(familyOnly && { familyOnly }), ...(requiresGroup && { requiresGroup }),
       ...(requires21PlusGuest && { requires21PlusGuest }), ...(requiresAdultBooker && { requiresAdultBooker }),
       ...(leadMinutes && { leadMinutes }), ...(adultsFromHour && { adultsFromHour }),

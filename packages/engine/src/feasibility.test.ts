@@ -3640,6 +3640,18 @@ describe("entry requirements for planned outings", () => {
     expect(one(c, solo).class).toBe("check_first");
   });
 
+  it("keeps the existing admission caveat when school permission also applies", () => {
+    const c = rules(venue({ category: "activity", admission: "walk_in" }), {
+      ageOrHeight: { years: 12, inches: 48 },
+      schoolPermissionHours: { osm: "2027 Jan 04-08 07:35-16:00" },
+    });
+    const result = one(c, ctx("2027-01-06 13:00", 180, { company: "family", youngestAge: 10 }));
+    expect(result).toMatchObject({ class: "check_first", cta: "check", timing: { schoolPermission: true } });
+    const admission = caveatNotes(result).find(note => note.code === "ADMISSION_UNCONFIRMED");
+    expect(admission?.text).toContain("48 inches tall");
+    expect(admission?.text).toContain("written permission");
+  });
+
   it("keeps a children's venue out of adult choices and retains the ticket check for families", () => {
     const c = rules(venue({ category: "museum", admission: "ticket" }), { familyOnly: true });
     expect(one(c, afternoon(180)).excludedBy).toBe("AGE_RESTRICTED");
