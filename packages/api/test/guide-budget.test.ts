@@ -417,13 +417,13 @@ describe("guide ideas under a per-person cap", () => {
     for (const [company, idea] of [["family", "strawberry banana"], ["date", "kunafa"], ["friends", "white chocolate"]] as const) {
       const item = drive("30T22:45", company);
       expect(item).toMatchObject({ status: "check_first", price: { kind: "unknown" },
-        timing: { closesAt: "2026-12-31T05:00:00.000Z" },
+        timing: { closesAt: "2026-12-31T04:45:00.000Z" },
         caveats: expect.arrayContaining([expect.objectContaining({ code: "PRICE_UNKNOWN", required: true })]) });
       expect(item?.copy.sentence).toContain(idea);
       expect(item?.copy.sentence).toContain("914-202-9558");
     }
     expect(drive("30T22:45", "family", "free")).toBeNull();
-    expect(drive("26T23:30")?.timing.closesAt).toBe("2026-12-27T06:00:00.000Z");
+    expect(drive("26T23:30")?.timing.closesAt).toBe("2026-12-27T05:45:00.000Z");
     for (const at of ["24T19:30", "25T19:30", "26T00:05", "30T23:30", "31T19:30"]) expect(drive(at), at).toBeNull();
   });
 
