@@ -646,8 +646,14 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   const narrowed = Boolean(ctx.categories?.length || ctx.cuisines?.length || ctx.diets?.length);
   const broad = !narrowed && !ctx.eventsOnly && ctx.visitStyle !== "takeout" && !ctx.features?.length;
   const cultureMoodOnly = broad && ctx.mood === "culture" && !ctx.taste?.size;
+  const cinemaOnly = !!ctx.categories?.length && ctx.categories.every((category) => category === "cinema");
+  // Keep R-rated films out of general suggestions for young children. A cinema search
+  // keeps the guardian warning so the family can decide on a specific screening.
+  const filterRestrictedFilms = !cinemaOnly && ctx.youngestAge !== undefined && ctx.youngestAge < 13;
   // Age warnings wait for the last pass, when we know whether the other record is shown.
-  const eligible = all.filter((e) => e.class !== "ineligible" && (narrowed || hasAgeDoubt(e) || !unverifiedOffHours(e))).sort(compareEvaluations);
+  const eligible = all.filter((e) => e.class !== "ineligible" &&
+    (!filterRestrictedFilms || !e.unresolved.includes("FILM_GUARDIAN_REQUIRED")) &&
+    (narrowed || hasAgeDoubt(e) || !unverifiedOffHours(e))).sort(compareEvaluations);
   const ordered: Evaluation[] = [];
   const taken = new Set<Evaluation>();
   const usedVenues = new Set<string>();
