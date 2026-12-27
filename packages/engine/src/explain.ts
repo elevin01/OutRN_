@@ -253,11 +253,15 @@ export function caveatNotes(e: Evaluation): Note[] {
       : "check that your group includes a 21+ guest and confirm entry" } : {}),
     ...(guardian && e.timing && e.timing.latestFinish > guardian.at ? { ADMISSION_UNCONFIRMED:
       `anyone under ${guardian.underAge} needs a parent or legal guardian after ${fmtTime(guardian.at, e.candidate.timezone)}${ticket ? ". Check tickets" : ""}` } : {}),
-    ...(e.timing?.schoolPermission ? { ADMISSION_UNCONFIRMED:
-      "If school is in session, school-aged children need written permission from a parent, guardian or school" } : {}),
     ...(e.candidate.kind === "occurrence" && !e.candidate.occurrence?.end ? { HOURS_APPROXIMATE: "end time unlisted, confirm when it finishes" }
       : eventScheduleDependsOnWeather(e.candidate) ? { HOURS_APPROXIMATE: "check with the organizer for weather-related schedule changes" } : {}),
     AGE_LIMIT_LIKELY: `probably ${age}+ only`, AGE_LIMIT_UNCERTAIN: `${age}+ only; check your group's ages`, ...(rain?.brief ? { RAIN_LIKELY: rain.brief } : {}) };
+  if (e.timing?.schoolPermission) {
+    const permission = "If school is in session, school-aged children need written permission from a parent, guardian or school";
+    own.ADMISSION_UNCONFIRMED = own.ADMISSION_UNCONFIRMED
+      ? `${own.ADMISSION_UNCONFIRMED}. ${permission}`
+      : permission;
+  }
   return e.unresolved.map((code) => ({
     code,
     text: own[code] ?? UNRESOLVED_TEXT[code] ?? code.toLowerCase().replace(/_/g, " "),
