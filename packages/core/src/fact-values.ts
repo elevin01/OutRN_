@@ -257,6 +257,7 @@ export const FACT_VALUE_SCHEMAS = {
     ageFloor: z.number().int().min(1).max(25).optional(),
     leadMinutes: z.number().int().min(1).max(120).optional(),
     requiresAdultCompanion: adultCompanionRule.optional(),
+    schoolPermissionHours: hours.optional(),
     familyOnly: z.literal(true).optional(),
     requiresGroup: z.literal(true).optional(),
     requires21PlusGuest: z.literal(true).optional(),
