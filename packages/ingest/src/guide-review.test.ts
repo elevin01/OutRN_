@@ -32,5 +32,7 @@ describe("offline local guide review", () => {
     expect(items.filter((r) => r.name === "Hudson River Museum")).toMatchObject([{ kind: "session", expired: true }]);
     const lights = items.find((r) => r.name.includes("Walled Garden"));
     expect(lights).toMatchObject({ kind: "season", expires: new Date("2027-01-04T01:00:00Z"), expired: false });
+    const tableTennis = items.find((r) => r.name === "Westchester Table Tennis Center");
+    expect(tableTennis).toMatchObject({ kind: "hours and tip", expires: new Date("2027-01-11T05:00:00Z"), expired: false });
   });
 });

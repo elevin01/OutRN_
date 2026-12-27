@@ -247,4 +247,25 @@ describe.skipIf(!available)("local guide replay", () => {
       { canonical_name: "Full Moon Pizza", publish_state: "excluded" },
     ]);
   }, 30_000);
+
+  it("reuses the existing table tennis venue when the published pass rates change", async () => {
+    const area = "white_plains";
+    const venue = async () => (await db.query(
+      `select v.id, v.facts_doc->'price'->'value' as price, v.facts_doc->'opening_hours'->'value' as hours
+        from source_entities s join entity_links l on l.source_entity_id=s.id and l.superseded_by is null
+        join venues v on v.id=l.venue_id
+        where s.source_id='local_guide' and s.external_id='westchester_table_tennis'`,
+    )).rows;
+    await ingestGuide(db, area, new Date("2026-12-30T22:00:00Z"));
+    const before = await venue();
+    expect(before).toMatchObject([{ price: { min: 15, youthRate: { amount: 12 } } }]);
+    await ingestGuide(db, area, new Date("2027-01-01T22:00:00Z"));
+    expect(await venue()).toEqual([{ id: before[0].id, price: null, hours: null }]);
+    const january = new Date("2027-01-02T22:00:00Z");
+    await ingestGuide(db, area, january);
+    expect(await venue()).toMatchObject([{
+      id: before[0].id, price: { min: 20, youthRate: { under: 20, amount: 15 } }, hours: { osm: "Mo-Su 10:00-22:00" },
+    }]);
+    expect(await ingestGuide(db, area, january)).toMatchObject({ inserted: 0, retired: 0 });
+  }, 30_000);
 });

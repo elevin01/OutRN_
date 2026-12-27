@@ -35,6 +35,8 @@ export interface GuideVenue {
   hours: string | null;
   /** Inclusive local last day for the published schedule. A replay cannot extend this. */
   through: string;
+  /** A published schedule and rate change, under the same venue identity. */
+  nextSeason?: Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & { starts: string };
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
@@ -81,13 +83,21 @@ const SOURCE = "local_guide";
 const ZONE = "America/New_York";
 const reviewedAt = (v: GuideVenue) => fromLocal(v.reviewed ?? "2026-12-15", 0, ZONE);
 
+export function guideVenueAt(venue: GuideVenue, now: Date): GuideVenue {
+  if (!venue.nextSeason) return venue;
+  const { nextSeason, ...current } = venue;
+  const { starts, ...next } = nextSeason;
+  return now < fromLocal(starts, 0, ZONE) ? current : { ...current, ...next };
+}
+
 // An article about a mural is a useful card link. Its publisher does not own the viewing spot.
 function guideWebsite(v: GuideVenue) {
   return v.subtype === "public_art" || v.subtype === "installation_art" ? null : ownSiteUrl(v.url);
 }
 
 /** Trace every card back to its own venue. No verification timestamp or live slot claim. */
-export function guideFacts(v: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
+export function guideFacts(venue: GuideVenue, venueId: string, runId: string, now: Date): FactInput[] {
+  const v = guideVenueAt(venue, now);
   if (v.guardianAfter && (!v.adultsFromHour || v.guardianAfter.hour >= v.adultsFromHour)) {
     throw new Error("Expected a guardian rule before 21+ hours for " + v.key);
   }
@@ -179,7 +189,8 @@ export async function ingestGuide(db: Db, areaSlug: string, now = new Date()) {
       let inserted = 0;
       const reviewPrefix = `pending:${areaSlug}:`;
       const restricted: { id: string; key: string }[] = [];
-      for (const v of entries) {
+      for (const entry of entries) {
+        const v = guideVenueAt(entry, now);
         const readAt = reviewedAt(v);
         if (now < readAt) continue;
         if (now >= fromLocal(v.through, 1440, ZONE)) {

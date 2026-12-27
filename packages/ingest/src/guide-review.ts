@@ -1,5 +1,6 @@
 import { fromLocal, localClock } from "@outrn/core";
 import { GUIDE } from "./guide-data.js";
+import { guideVenueAt } from "./guide.js";
 import { guideEvents } from "./seasonal.js";
 
 const ZONE = "America/New_York";
@@ -24,7 +25,8 @@ export function guideReview(now = new Date()) {
     if (item.expires <= cutoff) items.push({ ...item, expired: item.expires <= now });
   }
 
-  for (const v of GUIDE) {
+  for (const entry of GUIDE) {
+    const v = guideVenueAt(entry, now);
     const venue = { area: v.area, name: v.name, sources: [v.url, ...(v.sources ?? [])] };
     const expires = fromLocal(v.through, 1440, ZONE);
     add({ ...venue, kind: "hours and tip", expires });
