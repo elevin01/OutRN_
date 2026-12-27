@@ -1,5 +1,8 @@
 import type { GuideVenue } from "./guide.js";
 
+const LEGOLAND_WORKSHOP_TIP =
+  "Build a LEGO gingerbread house at the included Holiday Workshop. Adults need a child. Last entry 90 min before close.";
+
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
     key: "yonkers_past_present", area: "yonkers", name: "Yonkers Past & Present mural",
@@ -167,10 +170,15 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     // December calendar checked Dec 19. Dec 31 has its own Noon Year’s Eve program and rate.
     hours: "Mo-Fr 11:00-17:00; Sa-Su 10:00-19:00; 2026 Dec 24 10:00-19:00; 2026 Dec 25 off; 2026 Dec 26-30 10:00-19:00",
     through: "2026-12-30",
+    // Dec 27 recheck. The attraction tab (ID 1716) closes at 7; the store has separate hours.
+    nextSeason: {
+      starts: "2027-01-01", reviewed: "2026-12-27", through: "2027-01-03",
+      hours: "2027 Jan 01-03 10:00-19:00", price: { min: 27.99 }, tip: LEGOLAND_WORKSHOP_TIP,
+    },
     lastEntryOffset: 90,
     admission: "ticket",
     familyOnly: true,
-    tip: "Build a LEGO gingerbread house at the included Holiday Workshop. Adults need a child. Last entry 90 min before close.",
+    tip: LEGOLAND_WORKSHOP_TIP,
     // Dec 19 ticket page lists the regular same-day rate separately from advance tickets.
     price: { min: 27.99 },
     minimum: 120,
