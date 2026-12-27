@@ -779,6 +779,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // Same 170 Forsyth Street entrance as the Ki Smith Gallery guide.
+    show("ki-smith-malanga-reading", "2027-01-02", 16 * 60, 17 * 60 + 30, {
+      place: { name: "Ki Smith Gallery", lat: 40.7212881, lon: -73.9912165 },
+      title: "Hear Gerard Malanga read poetry at Ki Smith Gallery",
+      kinds: ["books", "art"], admission: "ticket", price: { min: 25.63, currency: "USD" },
+      url: "https://www.kismithgallery.com/event-details/poetry-reading-with-gerard-malanga-2",
+      tip: "Hear Malanga read from his new collection, then stay for the Q&A. $25.63 with the listed fee. Check tickets before leaving.",
+      evidence: "Dec 27 check. The gallery's current event listing gives Jan 2, 4–5:30 pm and $25 general admission plus a $0.63 service fee. " +
+        "The signed catalog is optional. Ticket inventory and late admission are unconfirmed. https://www.kismithgallery.com/events-2",
+    });
+
     // NYC Planning GeoSearch pin for the club's published address, 183 West 10th Street.
     const smalls = { name: "Smalls Jazz Club", lat: 40.734396, lon: -74.002705 };
     for (const [date, host, slug] of [
