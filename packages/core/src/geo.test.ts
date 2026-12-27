@@ -95,7 +95,7 @@ describe("travel estimates", () => {
     expect(crossesTheSound({ lat: 40.95, lon: -73.75 }, { lat: 40.9, lon: -73.7 })).toBe(false);
   });
 
-  it("from the Bronx shore east of the bridge the north shore is across too; the Bronx's own trips stay straight (PR #56 re-review)", () => {
+  it("distinguishes trips across Long Island Sound from travel within the Bronx (PR #56 re-review)", () => {
     const cityIsland: LatLon = { lat: 40.8468, lon: -73.7868 };
     const pelhamBay: LatLon = { lat: 40.8672, lon: -73.8101 };
     const throggsNeck: LatLon = { lat: 40.8198, lon: -73.8166 };
@@ -107,14 +107,32 @@ describe("travel estimates", () => {
       expect(crossesTheSound(from, to)).toBe(true);
       expect(tripMetres(from, to)).toBeGreaterThan(haversineMetres(from, to));
     }
-    for (const [from, to] of [
-      [cityIsland, pelhamBay],
-      [throggsNeck, cityIsland],
-      [pelhamBay, { lat: 40.9115, lon: -73.783 }], // New Rochelle
-    ] as const)
-      expect(tripMetres(from, to)).toBe(haversineMetres(from, to));
+    for (const mainland of [pelhamBay, throggsNeck]) {
+      expect(crossesTheSound(cityIsland, mainland)).toBe(false);
+      expect(tripMetres(cityIsland, mainland)).toBeGreaterThan(haversineMetres(cityIsland, mainland));
+    }
+    const newRochelle = { lat: 40.9115, lon: -73.783 };
+    expect(tripMetres(pelhamBay, newRochelle)).toBe(haversineMetres(pelhamBay, newRochelle));
     // The destinations job's filter is as it was: City Island is not across.
     expect(acrossTheSound(cityIsland)).toBe(false);
+  });
+
+  it("takes the bridge in either direction but keeps the island’s own short trips local", () => {
+    const island = { lat: 40.850, lon: -73.787 };
+    const cafe = { lat: 40.846339, lon: -73.7859764 };
+    const fort = { lat: 40.80556, lon: -73.79194 };
+    expect(tripMetres(island, cafe)).toBe(haversineMetres(island, cafe));
+    expect(tripMetres(island, fort)).toBeGreaterThan(9000);
+    expect(tripMetres(fort, island)).toBe(tripMetres(island, fort));
+    expect(estimateTravel(island, fort, "transit").minutes).toBeGreaterThan(35);
+    const walkway = { lat: 40.854568, lon: -73.791 };
+    const approach = { lat: 40.857, lon: -73.795 };
+    expect(tripMetres(walkway, approach)).toBeLessThan(500);
+    expect(estimateTravel(approach, walkway, "walk").minutes).toBeLessThan(10);
+    const tip = { lat: 40.838, lon: -73.783 };
+    const shore = { lat: 40.867, lon: -73.81 };
+    expect(tripMetres(tip, shore)).toBeGreaterThan(haversineMetres(tip, shore));
+    expect(tripMetres(tip, shore)).toBeLessThan(5000);
   });
 
   it("Yonkers to the Palisades needs a bridge even when the café looks close", () => {
