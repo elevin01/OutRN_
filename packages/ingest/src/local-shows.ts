@@ -230,10 +230,12 @@ export function localShows(now: Date, area?: string): EventInput[] {
     });
     show("noon-year", "2026-12-31", 12 * 60, 15 * 60, {
       place, atBar: true, title: "Count down to a 2 pm New Year’s Eve keg drop with the kids",
-      kinds: ["festivals"], admission: "reservation", minAge: 0, forKids: true,
+      kinds: ["festivals"], admission: "reservation", minAge: 0, forKids: true, price: { free: true },
       url: base + "family-noon-years-eve-1",
-      tip: "Pick the noon family party when you reserve a table. Check costs with the brewery before going.",
-      evidence: "Family Noon Year’s Eve, all ages. Noon to 3 pm with the countdown at 2. No admission price posted.",
+      tip: "Free entry. Reserve for the 2pm keg drop. Cancellations within 24 hours and no-shows cost $20 per guest.",
+      evidence: "Dec 27 check. The brewery lists an all-ages noon–3 pm family event with the countdown at 2 pm. Its linked booking page " +
+        "https://toast.app/r/yonkersbrewing/experiences/santa-brunch confirms free entry and a $20 per-guest late cancellation or no-show fee. " +
+        "Table availability and entry after noon are unconfirmed.",
     });
     // One ticket covers all seven countdowns. A shorter visit can catch the
     // first one, but the listing gives no assurance of entry after 6 pm.
