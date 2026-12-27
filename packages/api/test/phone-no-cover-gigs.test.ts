@@ -73,6 +73,28 @@ it.each([
 });
 
 it.each([
+  { date: "2027-01-03", endDate: "2027-01-04", ticketId: "2007037625566" },
+  { date: "2027-01-10", endDate: "2027-01-11", ticketId: "2007037626569" },
+])("offers the separately listed $date Sugar Mouse jam with the correct date link", ({ date, endDate, ticketId }) => {
+  const request = {
+    at: date + "T16:12", origin: astorPlace, windowMinutes: 90, company: "family", youngestAge: 10, firmReturn: true,
+  };
+  const [pick] = music(request);
+  expect(pick).toMatchObject({
+    placeName: "Sugar Mouse", name: expect.stringContaining("NY Blues Rockets"), status: "check_first",
+    price: { kind: "free", evidence: "published" }, ageLimit: null,
+    event: { startsAt: date + "T21:30:00.000Z", endsAt: endDate + "T00:30:00.000Z", lateEntry: null },
+    actions: { websiteUrl: expect.stringContaining(ticketId) }, timing: { usefulMinutes: 65 },
+  });
+  expect(pick?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  expect(pick?.copy.sentence).toContain("Online RSVP closes at 3:30pm");
+  expect(pick?.copy.sentence).toContain("check door entry before leaving");
+  for (const change of [{ at: date + "T16:28" }, { at: "2027-01-17T16:12" }]) {
+    expect(music({ ...request, ...change }).some(item => item.name.includes("NY Blues Rockets"))).toBe(false);
+  }
+});
+
+it.each([
   {
     at: "2026-12-26T21:20", origin: delancey, windowMinutes: 240, maxCents: 2000,
     placeName: "Sugar Mouse", artist: "ZenHow",
