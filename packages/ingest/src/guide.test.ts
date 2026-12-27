@@ -54,6 +54,18 @@ describe("time-limited venue guide", () => {
     }
   });
 
+  it("keeps Puzzle Parlour's paying-adult requirement across both reviewed seasons", () => {
+    const puzzle = GUIDE.find(v => v.key === "puzzle_parlour_white_plains")!;
+    for (const date of ["2026-12-27", "2027-01-02"]) {
+      const facts = guideFacts(puzzle, "puzzle", "test", fromLocal(date, 13 * 60, zone));
+      expect(facts.find(f => f.attribute === "entry_rules")?.value).toMatchObject({
+        requiresGroup: true, requiresAdultCompanion: { underAge: 15 }, leadMinutes: 15,
+      });
+      // Recommended age 10+ is not an admission age floor.
+      expect(facts.find(f => f.attribute === "age_limit")).toBeUndefined();
+    }
+  });
+
   it("treats the public Pier 26 boardwalk as outdoors for weather checks", () => {
     const pier = GUIDE.find(v => v.key === "hudson_river_pier_26")!;
     const facts = guideFacts(pier, "pier", "test", fromLocal("2026-12-27", 720, zone));

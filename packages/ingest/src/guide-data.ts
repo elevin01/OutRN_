@@ -181,7 +181,7 @@ export const GUIDE: GuideVenue[] = [
     through: "2026-12-30",
     admission: "reservation",
     tip: "Book for 2–8. Best for 10+. Ages 14 and under need a paying adult. Lowest rate for 6–8, plus tax. Arrive 15 min early.",
-    date: "Book a private escape for two. Arrive 15 min early. Prices rise after 5pm Fri and noon Sat, plus tax.",
+    date: "Private escape for two. Ages 14 and under need a paying adult. Arrive 15 min early. Peak Fri 5pm/Sat noon onward, plus tax.",
     price: puzzlePrice,
     // Dec 27 recheck. Reuse the posted weekly schedule after the unverified New Year holidays.
     nextSeason: {
@@ -189,7 +189,7 @@ export const GUIDE: GuideVenue[] = [
       hours: puzzleRegularHours, price: puzzlePrice,
       tip: "Try The Heist. Best for 10+. Ages 14 and under need a paying adult. Lowest rate for 6–8, plus tax. Arrive 15 min early.",
     },
-    minimum: 60, requiresGroup: true, leadMinutes: 15,
+    minimum: 60, requiresGroup: true, requiresAdultCompanion: { underAge: 15 }, leadMinutes: 15,
   },
   {
     key: "neuberger_museum_of_art",

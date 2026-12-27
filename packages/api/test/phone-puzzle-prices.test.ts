@@ -5,12 +5,12 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-function room(day: number | string, company = "friends", maxCents = 3000) {
+function room(day: number | string, company = "friends", maxCents = 3000, youngestAge = company === "family" ? 10 : 23) {
   const date = typeof day === "number" ? `2026-12-${day}` : day;
   const now = new Date(date + "T13:00:00-05:00");
   const body = {
     areaId: "white_plains", origin: { lat: 41.0295, lon: -73.766 }, travelMode: "walk",
-    company, youngestAge: company === "family" ? 10 : 23, categories: ["activity"],
+    company, youngestAge, categories: ["activity"],
     windowMinutes: 120, taste: [{ interest: "games", weight: 1 }],
     budget: { kind: "max", maxCents, currency: "USD" },
   };
@@ -72,6 +72,13 @@ it("restores the regular January sessions with the right pair and group prices",
     expect(room(blocked, "friends", 5500)).toBeUndefined();
   }
   expect(room(date, "alone", 5500)).toBeUndefined();
+});
+
+it("names the paying adult requirement even on a young pair's date recommendation", () => {
+  const game = room("2027-01-02", "date", 5500, 14);
+  expect(game?.status).toBe("check_first");
+  expect(game?.copy.sentence).toContain("Ages 14 and under need a paying adult.");
+  expect(game?.caveats.map(c => c.code)).toContain("ADMISSION_UNCONFIRMED");
 });
 
 it("rejects a group floor outside the published range", () => {
