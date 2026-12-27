@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–26, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–27, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -20,14 +20,31 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
 
   if (area === undefined || area === "les") {
     // Peck Slip Social, 36 Peck Slip; pin: https://maps.roadtrippers.com/us/new-york-ny/entertainment/peck-slip-social
+    const peckSlip = { name: "Peck Slip Social", lat: 40.707562, lon: -74.001804 };
+    gig("peck-slip-faustones", "2026-12-29", 19 * 60, 22 * 60, {
+      place: peckSlip, title: "Hear the Fabulous Faustones at Peck Slip Social",
+      selfPaced: true, url: "https://www.peckslipsocial.com/events/live-music-fabulous-faustones-2",
+      tip: "Catch the 7pm set at 36 Peck Slip. Call 212-217-0449 for the cover, any minimum, age rules and seats.",
+      evidence: "Dec 27 check. The venue posts the Fabulous Faustones from 7 to 10 pm on Dec 29. It does not give the cover, any minimum, age policy, capacity or late entry.",
+    });
     gig("peck-slip-nye", "2026-12-31", 21 * 60, 23 * 60 + 59, {
-      place: { name: "Peck Slip Social", lat: 40.707562, lon: -74.001804 },
+      place: peckSlip,
       title: "Hear Sugar and the Highs at Peck Slip Social",
       selfPaced: true, price: { free: true },
       url: "https://www.peckslipsocial.com/events/c5zspazhkpkela8kmdf2acps5h998f",
       tip: "No cover for the 9pm band. Call 212-217-0449 before leaving to check space, age rules and any minimum.",
       evidence: "Dec 26 check. The venue lists Sugar and the Highs from 9 to 11:59 pm on New Year's Eve. " +
         "The Seaport lists no cover: https://theseaport.nyc/events/holiday-season/. Capacity and admission after the start are unconfirmed.",
+    });
+
+    // 178 Second Avenue, NYC Planning Geosearch address point.
+    gig("pangea-hermida", "2026-12-27", 20 * 60 + 30, 22 * 60 + 30, {
+      place: { name: "Pangea", lat: 40.730478, lon: -73.985896 },
+      title: "Hear Gabriel Hermida play tango and flamenco guitar at Pangea",
+      selfPaced: true, url: "https://www.pangeanyc.com/show/front-lounge-anyway-stories-gabriel-hermida-friends-830pm-no-cover/",
+      tip: "No cover in the front lounge. Call 212-995-0900 about reservations, any food or drink minimum and age rules.",
+      evidence: "Dec 27 check. Pangea lists Gabriel Hermida and friends in the front lounge from 8:30 to 10:30 pm. " +
+        "It states no cover and gives a reservation phone, with no published front-lounge minimum, late entry or capacity.",
     });
 
     // Sour Mouse, 110 Delancey St; LES capture, OpenStreetMap node 11918630622.
