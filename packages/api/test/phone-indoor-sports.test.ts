@@ -45,6 +45,23 @@ it("rules out a bay below the hourly floor and keeps both solo and split startin
   expect(bay("date", 1750)?.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
 });
 
+it("rules out PingPod below the solo half-hour floor without quoting a specific slot", () => {
+  const now = new Date("2026-12-29T20:10:00-05:00");
+  const table = (maxCents: number, company: "alone" | "date" = "alone") => search({
+    areaId: "les", origin: { lat: 40.719, lon: -73.986 }, travelMode: "walk",
+    mood: "active", company, youngestAge: 27, windowMinutes: 75,
+    backBy: new Date(+now + 75 * 60_000).toISOString(),
+    budget: { kind: "max", maxCents, currency: "USD" },
+  }, now, [], policies, false).items.find(item => item.name === ping);
+  expect(table(500)).toBeUndefined();
+  expect(table(749)).toBeUndefined();
+  const possible = table(750)!;
+  expect(possible).toMatchObject({ status: "check_first", price: { kind: "paid", minCents: null, maxCents: null } });
+  expect(possible.caveats.map(c => c.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+  expect(possible.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+  expect(table(500, "date")?.status).toBe("check_first");
+});
+
 it("respects the shared table's 3am close, unknown holidays and guide expiry", () => {
   const names = (at: string) => active("friends", 19, 3000, at).map(i => i.name);
   expect(names("2026-12-20T00:15:00")).toContain(ping);

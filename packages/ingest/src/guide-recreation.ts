@@ -22,6 +22,8 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     hours: "Mo-Su 06:00-03:00" + holidayHours + ", 2026 Dec 26 00:00-03:00 unknown, 2027 Jan 02 00:00-03:00 unknown",
     reviewed: "2026-12-19", through: "2027-01-10", admission: "reservation", requiresAdultBooker: true,
     minimum: 30, typical: 30,
+    // Dec 26 pricing check: $15/hour chain-wide floor, in half-hour blocks. LES rates vary by table and time.
+    soloMinimum: 7.50,
     tip: "Book a half-hour ping-pong rally. Open Pod standard $30–48/hr per table. Register everyone. Use your phone to get in.",
     friends: "Play doubles on a shared-room table. Standard $30–48/hr for up to four. Reserve online and register everyone.",
     solo: "Practice serves for half an hour. Book an Open Pod table and check robot setup first. Paddles and balls included.",
