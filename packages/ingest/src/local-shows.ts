@@ -697,6 +697,22 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // NYC Planning Geosearch, 108 Greenwich Street. The early sets use a separate policy from the main act.
+    const oneFlightUp = { name: "One Flight Up", lat: 40.708613, lon: -74.013606 };
+    const keyedUp = "https://www.oneflightupjazz.com/live-music-calendar/ctgd53hbsys7cd4-xw9a8-ypszf-h6kcy-al5dl-lzl8t-n57ca-fzy2e-sg23j-";
+    for (const [date, slug] of [
+      ["2026-12-29", "52zg9"], ["2026-12-30", "52zg9-zywr6"],
+      ["2026-12-31", "52zg9-zywr6-l5e56"], ["2027-01-01", "9p258-nbegk"],
+    ] as const) {
+      show("one-flight-up-keyed-up", date, 16 * 60, 18 * 60, {
+        place: oneFlightUp, title: "Listen to the KEYED UP! jazz set above Greenwich Street",
+        kinds: ["live_music"], selfPaced: true, atBar: true, minAge: 0, requiresAdultCompanion: { underAge: 18 },
+        url: keyedUp + slug,
+        tip: "No cover. One drink minimum, including nonalcoholic. Minors need a parent and cannot sit at the bar. Check space.",
+        evidence: "Dec 27 check. The club lists these dates 4–6 pm without a cover. The FAQ lists the one-drink minimum and parental rule. Drink prices, seats and late admission unconfirmed. https://www.oneflightupjazz.com/faq",
+      });
+    }
+
     addEastVillageShows(show);
 
     // LES capture, OpenStreetMap node 6223203434. Early bird pricing ended Dec 2.

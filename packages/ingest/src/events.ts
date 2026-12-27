@@ -161,9 +161,9 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (e.familyOnly && (ctx.source !== "local_guide" || "venue" in e.place || e.admission !== "ticket" || !e.evidence || !e.tip)) {
     return fail("familyOnly: expected a ticketed guide site with a sourced entry rule and visitor instructions");
   }
-  if (e.requiresAdultCompanion && (ctx.source !== "local_guide" || "venue" in e.place || e.familyOnly ||
-    e.admission !== "ticket" || !e.evidence || !e.tip)) {
-    return fail("requiresAdultCompanion: expected a ticketed guide site with a distinct sourced rule and instructions");
+  if (e.requiresAdultCompanion && (ctx.source !== "local_guide" || "venue" in e.place || e.familyOnly || e.ageOrHeight ||
+    !e.url || !e.evidence || !e.tip)) {
+    return fail("requiresAdultCompanion: expected a guide site with a distinct sourced rule and instructions");
   }
   if (ctx.source === "founder" && !e.evidence) return fail("evidence: say how you know about this event");
   const start = new Date(e.start);
