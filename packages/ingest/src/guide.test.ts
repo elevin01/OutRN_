@@ -100,6 +100,22 @@ describe("time-limited venue guide", () => {
     expect(guideFacts(library, "test", "run", fromLocal("2027-01-11", 0, zone))).toEqual([]);
   });
 
+  it("uses the same source record and the published review date across the table tennis rate change", () => {
+    const venue = GUIDE.find((v) => v.key === "westchester_table_tennis")!;
+    const facts = (date: string) => guideFacts(venue, "table-tennis", "replay", fromLocal(date, 720, zone));
+    expect(facts("2026-12-30").find((f) => f.attribute === "price")).toMatchObject({
+      sourceRecord: venue.key, value: { min: 15, youthRate: { amount: 12 } },
+      validUntil: fromLocal("2026-12-31", 0, zone),
+    });
+    expect(facts("2026-12-31")).toEqual([]);
+    expect(facts("2027-01-01")).toEqual([]);
+    expect(facts("2027-01-02").find((f) => f.attribute === "price")).toMatchObject({
+      sourceRecord: venue.key, value: { min: 20, youthRate: { amount: 15 } },
+      fetchedAt: fromLocal("2026-12-27", 0, zone), validUntil: fromLocal("2027-01-11", 0, zone),
+    });
+    expect(facts("2027-01-11")).toEqual([]);
+  });
+
   it("keeps a directory on the card without treating it as the bar's website", () => {
     const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
     expect(ownSiteUrl(venue.url)).toBeNull();

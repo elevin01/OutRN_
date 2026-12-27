@@ -48,6 +48,36 @@ it("keeps the Pleasantville device origin for a short New Year's Day game", asyn
   expect(RecommendationResponse.parse(await tournament.json()).items).toEqual([]);
 });
 
+it("restores regular Pleasantville drop-in with January prices and the same venue link", async () => {
+  const options = {
+    areaId: "pleasantville", origin: pleasantville, company: "friends", mood: "active", categories: ["activity"],
+    budget: { kind: "max", maxCents: 2000, currency: "USD" },
+  } satisfies Partial<RecommendationRequest>;
+  const tennis = async (at: string, maxCents: number, overrides: Partial<RecommendationRequest> = {}) => {
+    const response = await request(at, { ...options, budget: { ...options.budget, maxCents }, ...overrides });
+    expect(response.status).toBe(200);
+    return RecommendationResponse.parse(await response.json()).items;
+  };
+  const [december] = await tennis("2026-12-30T17:00", 1500);
+  const [january] = await tennis("2027-01-02T17:00", 2000);
+  expect(december).toMatchObject({ name: "Westchester Table Tennis Center", price: { minCents: 1500, maxCents: 1500 } });
+  expect(january).toMatchObject({
+    kind: "venue", name: december!.name, placeId: december!.placeId, status: "ready",
+    price: { kind: "paid", minCents: 2000, maxCents: 2000 },
+    timing: { travel: { minutes: 7 }, usefulMinutes: 46 }, copy: { sentence: expect.stringContaining("Check table space") },
+  });
+  const [youth] = await tennis("2027-01-02T17:00", 1500, { company: "alone", youngestAge: 19 });
+  expect(youth).toMatchObject({ placeId: january!.placeId, price: { minCents: 1500, maxCents: 1500 } });
+  expect(youth?.copy.sentence).toContain("practice partner");
+  for (const items of [
+    await tennis("2027-01-02T17:00", 1999),
+    await tennis("2027-01-02T17:00", 1500, { company: "family", youngestAge: 11 }),
+    await tennis("2027-01-02T17:00", 2000, { eventsOnly: true }),
+    await tennis("2027-01-02T21:40", 2000),
+    await tennis("2027-01-11T17:00", 2000),
+  ]) expect(items.some(item => item.placeName === "Westchester Table Tennis Center" || item.name === "Westchester Table Tennis Center")).toBe(false);
+});
+
 it("fits an Irvington date before the game-library cutoff and rejects faraway device fixes", async () => {
   const options = {
     areaId: "irvington", origin: irvington, company: "date", categories: ["activity"],
