@@ -21,6 +21,8 @@ const puzzleRates: BookingRates = {
   standard: 44.99, peak: 49.99, groupPeakMinimum: 32.99, plusTax: true,
   peakAfterHour: [{ weekday: 5, hour: 17 }, { weekday: 6, hour: 12 }],
 };
+const puzzlePrice = { min: 28.99, max: 49.99, forTwo: puzzleRates };
+const puzzleRegularHours = "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00";
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
@@ -173,14 +175,21 @@ export const GUIDE: GuideVenue[] = [
     lon: -73.76612,
     pin: "131 Court St, between OpenStreetMap lots 724690168 and 724690072 (approx.)",
     url: "https://www.thepuzzleparlour.com/white-plains/contact/",
-    sources: ["https://www.thepuzzleparlour.com/white-plains/faq/", "https://www.thepuzzleparlour.com/white-plains/book-now/"],
-    hours: "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00; 2026 Dec 24-25 unknown",
+    sources: ["https://www.thepuzzleparlour.com/white-plains/faq/", "https://www.thepuzzleparlour.com/white-plains/book-now/",
+      "https://www.thepuzzleparlour.com/white-plains/rooms/"],
+    hours: puzzleRegularHours + "; 2026 Dec 24-25 unknown",
     through: "2026-12-30",
     admission: "reservation",
     tip: "Book for 2–8. Best for 10+. Ages 14 and under need a paying adult. Lowest rate for 6–8, plus tax. Arrive 15 min early.",
-    date: "Book a private escape for two. Arrive 15 min early. Prices rise after 5pm Fri and noon Sat, plus tax.",
-    price: { min: 28.99, max: 49.99, forTwo: puzzleRates },
-    minimum: 60, requiresGroup: true, leadMinutes: 15,
+    date: "Private escape for two. Ages 14 and under need a paying adult. Arrive 15 min early. Peak Fri 5pm/Sat noon onward, plus tax.",
+    price: puzzlePrice,
+    // Dec 27 recheck. Reuse the posted weekly schedule after the unverified New Year holidays.
+    nextSeason: {
+      reviewed: "2026-12-27", starts: "2027-01-02", through: "2027-01-10",
+      hours: puzzleRegularHours, price: puzzlePrice,
+      tip: "Try The Heist. Best for 10+. Ages 14 and under need a paying adult. Lowest rate for 6–8, plus tax. Arrive 15 min early.",
+    },
+    minimum: 60, requiresGroup: true, requiresAdultCompanion: { underAge: 15 }, leadMinutes: 15,
   },
   {
     key: "neuberger_museum_of_art",

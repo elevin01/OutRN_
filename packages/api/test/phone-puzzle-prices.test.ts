@@ -5,11 +5,12 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-function room(day: number, company = "friends", maxCents = 3000) {
-  const now = new Date(`2026-12-${day}T13:00:00-05:00`);
+function room(day: number | string, company = "friends", maxCents = 3000, youngestAge = company === "family" ? 10 : 23) {
+  const date = typeof day === "number" ? `2026-12-${day}` : day;
+  const now = new Date(date + "T13:00:00-05:00");
   const body = {
     areaId: "white_plains", origin: { lat: 41.0295, lon: -73.766 }, travelMode: "walk",
-    company, youngestAge: company === "family" ? 10 : 23, categories: ["activity"],
+    company, youngestAge, categories: ["activity"],
     windowMinutes: 120, taste: [{ interest: "games", weight: 1 }],
     budget: { kind: "max", maxCents, currency: "USD" },
   };
@@ -47,6 +48,37 @@ it("preserves exact pair rates, group-only access, holiday uncertainty and expir
     expect(game.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
   }
   for (const day of [20, 24, 25, 31]) expect(room(day, "friends", 5500)).toBeUndefined();
+});
+
+it("restores the regular January sessions with the right pair and group prices", () => {
+  const date = "2027-01-02";
+  expect(room(date, "date", 4998)).toBeUndefined();
+  expect(room(date, "date", 5500)).toMatchObject({
+    status: "check_first",
+    price: { minCents: 4999, maxCents: 4999 },
+    timing: { closesAt: "2027-01-03T04:00:00.000Z", visit: { minMinutes: 60 } },
+  });
+  expect(room("2027-01-03", "date", 4600)).toMatchObject({
+    status: "check_first", price: { minCents: 4499, maxCents: 4499 },
+    timing: { closesAt: "2027-01-04T01:00:00.000Z" },
+  });
+  const family = room(date, "family", 4000);
+  expect(family?.price).toMatchObject({ minCents: 3299, maxCents: 4999 });
+  expect(family?.copy.sentence).toContain("Ages 14 and under need a paying adult.");
+  expect(family?.caveats.map(caveat => caveat.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+  expect(family?.reasons.map(reason => reason.code)).not.toContain("FITS_BUDGET");
+  expect(room("2027-01-10", "friends", 5500)?.status).toBe("check_first");
+  for (const blocked of ["2026-12-31", "2027-01-01", "2027-01-04", "2027-01-12"]) {
+    expect(room(blocked, "friends", 5500)).toBeUndefined();
+  }
+  expect(room(date, "alone", 5500)).toBeUndefined();
+});
+
+it("names the paying adult requirement even on a young pair's date recommendation", () => {
+  const game = room("2027-01-02", "date", 5500, 14);
+  expect(game?.status).toBe("check_first");
+  expect(game?.copy.sentence).toContain("Ages 14 and under need a paying adult.");
+  expect(game?.caveats.map(c => c.code)).toContain("ADMISSION_UNCONFIRMED");
 });
 
 it("rejects a group floor outside the published range", () => {
