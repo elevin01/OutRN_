@@ -1,4 +1,4 @@
-import { ACTIVITY_OF_CATEGORY, type IdeaBudget, cuisineGroups, haversineMetres, localClock, matchKey, ownValue, websiteUrl } from "@outrn/core";
+import { ACTIVITY_OF_CATEGORY, type IdeaBudget, cuisineGroups, haversineMetres, localClock, matchKey, minutesBetween, ownValue, websiteUrl } from "@outrn/core";
 import type { Candidate, Evaluation, Relaxation, RequestContext, ResultClass, Shortlist } from "./types.js";
 import { compareEvaluations, fullRecreation, hasAgeDoubt, isLateNightHour, merit, quickMeal, standing } from "./score.js";
 import { subtypeOf } from "./daypart.js";
@@ -7,6 +7,7 @@ import { isOutdoor } from "./forecast.js";
 import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
 import { candidateInterests, TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
+import { hasDropInWindow } from "./visit.js";
 
 /**
  * Diversity and the fewer-than-three rule.
@@ -137,6 +138,19 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 
 /** Options on the first page. */
 export const FIRST_PAGE = 3;
+
+// A day-long children's station can fill an open slot. Give complete plans priority
+// when the trip and check-in already take more time than the typical drop-in.
+function longTripToUnpricedKidsDropIn(e: Evaluation): boolean {
+  const { candidate, timing } = e;
+  const event = candidate.occurrence;
+  const kids = (candidate.facts.audience?.value as { kids?: boolean } | undefined)?.kids;
+  if (!timing || !kids || !event?.end || !hasDropInWindow(candidate) ||
+    !e.unresolved.includes("PRICE_UNKNOWN") || minutesBetween(event.start, event.end) < 5 * 60) return false;
+  const gettingThere = minutesBetween(timing.departAt, timing.arrival);
+  const returning = timing.returnTravel?.minutes ?? timing.travel.minutes;
+  return gettingThere + returning > timing.visit.typicalMinutes;
+}
 
 // A dish with a known price is useful when the meal total still needs checking.
 // At mealtimes it can also lead ahead of unpriced desserts or food pop-ups.
@@ -679,6 +693,7 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   const likedIn = new Set(eligible.filter((e) => !viewed(e, ctx) && strongLike(e) && !hasAgeDoubt(e) && !kidsOnly(e, ctx)).map(standing));
   const admissible = (e: Evaluation, pass: Pass): boolean => {
     if ((pass.cls !== "any" && standing(e) !== pass.cls) || taken.has(e)) return false;
+    if (pass.cls !== "any" && ordered.length < FIRST_PAGE && longTripToUnpricedKidsDropIn(e)) return false;
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
     // variety, no class pass, no demotion of the rest puts it before what they can surely do.
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;
