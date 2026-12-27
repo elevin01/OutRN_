@@ -36,7 +36,10 @@ export interface GuideVenue {
   /** Inclusive local last day for the published schedule. A replay cannot extend this. */
   through: string;
   /** A published schedule and rate change, under the same venue identity. */
-  nextSeason?: Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & { starts: string };
+  nextSeason?: Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & {
+    starts: string;
+    admission?: GuideVenue["admission"];
+  };
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
