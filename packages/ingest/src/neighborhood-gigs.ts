@@ -67,6 +67,17 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       evidence: "Dec 26 check. Sour Mouse's dated listing gives a 10 pm to 1 am live karaoke program, free entry, $5 per request and ages 21+. " +
         "Listen to the band or request a song. The page does not confirm an RSVP requirement or admission after the start.",
     });
+    gig("sour-mouse-nye-scaries", "2026-12-31", 21 * 60, 27 * 60, {
+      place: sourMouse, title: "Go to Sour Mouse’s New Year’s Eve party",
+      kinds: ["nightlife"], selfPaced: true, minAge: 21, admission: "ticket",
+      price: { min: 14.75, currency: "USD" },
+      url: "https://www.eventbrite.com/e/new-years-eve-lower-east-side-tickets-2005426031244",
+      tip: "Ticket time 9pm. Scaries and DJ Nuisance. $14.75 general admission with fees, 21+. Check set times and tickets.",
+      evidence: "Dec 27 check. Sour Mouse's Eventbrite ticket window is 9 pm–3 am; the venue flyer gives 8 pm for the wider party. " +
+        "The organizer names the Scaries as the opening live band. The ticket picker shows $14.75 all-in General Admission, separate from group packages. " +
+        "Set timing, ticket stock on arrival and late entry are unconfirmed. https://www.eventbrite.com/checkout-external?eid=2005426031244",
+    });
+
     gig("sour-mouse-jazz-basement", "2027-01-04", 20 * 60 + 30, 23 * 60 + 30, {
       place: sourMouse,
       title: "Hear the Jazz in the Basement house band at Sour Mouse",
