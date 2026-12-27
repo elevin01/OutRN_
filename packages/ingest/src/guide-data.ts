@@ -23,6 +23,7 @@ const puzzleRates: BookingRates = {
 };
 const puzzlePrice = { min: 28.99, max: 49.99, forTwo: puzzleRates };
 const puzzleRegularHours = "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00";
+const gutterRegularHours = "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00";
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
@@ -46,7 +47,7 @@ export const GUIDE: GuideVenue[] = [
     url: "https://gutterbarbowl.com/lower-east-side",
     sources: ["https://gutterbarbowl.com/gutter-faq", "https://gutterbarbowl.com/les-party-info"],
     // Dec 18. No holiday schedule. Exclude late Christmas service too. Facts expire before New Year's Eve.
-    hours: "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00" +
+    hours: gutterRegularHours +
       ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
     through: "2026-12-30", admission: "walk_in", adultsFromHour: 19, requires21PlusGuest: true,
     minimum: 30,
@@ -56,6 +57,16 @@ export const GUIDE: GuideVenue[] = [
     date: "Split a half-hour lane and rent shoes. Check the wait. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
     solo: "Ask the wait for a half-hour lane with shoe rental. Solo bowlers must be 21+. Bring physical ID.",
     tip: "Half-hour lane $42 Sun–Wed, $50 Thu–Sat. Shoes $8 each. Physical ID. One 21+ guest required before 7pm, then 21+ only.",
+    // Regular hours, rates, ID and walk-in terms rechecked on the LES pages Dec 27.
+    // Skip the holiday dates and the Jan 1 overnight carryover. Lane availability needs a check.
+    // The venue does not say which rate applies during the overnight changes between tiers.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10",
+      hours: gutterRegularHours + ", Th,Su 00:00-04:00 unknown, 2027 Jan 02 00:00-04:00 unknown",
+      admission: "unknown",
+      tip: "Bowl a half-hour at 77 Essex. Walk in and check the lane wait. Bring physical ID. One 21+ guest before 7pm, then 21+ only.",
+      solo: "Try for three spares in a half-hour. Shoes are $8. Bring physical ID. Solo bowlers must be 21+. Check the lane wait.",
+    },
   },
   {
     key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "billiards",
