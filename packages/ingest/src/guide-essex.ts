@@ -89,9 +89,12 @@ export const ESSEX: GuideVenue[] = [
     key: "ki_smith_forsyth", area: "les", name: "Ki Smith Gallery", category: "gallery",
     lat: 40.7212881, lon: -73.9912165, pin: "170 Forsyth Street, LES capture, OpenStreetMap node 12852178435",
     url: "https://www.kismithgallery.com/",
-    sources: ["https://www.kismithgallery.com/about", "https://www.openstreetmap.org/node/12852178435"],
+    sources: ["https://www.kismithgallery.com/about",
+      "https://www.kismithgallery.com/event-details/poetry-reading-with-gerard-malanga-2",
+      "https://www.openstreetmap.org/node/12852178435"],
     // Exhibition dates do not establish holiday access. Leave the break unconfirmed.
-    hours: "We-Su 12:00-18:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown",
+    // The Jan 2 reading is ticketed. Ordinary gallery access during and after it is unconfirmed.
+    hours: "We-Su 12:00-18:00; 2026 Dec 24-31 unknown; 2027 Jan 01 unknown, 2027 Jan 02 16:00-18:00 unknown",
     through: "2027-01-03", admission: "unknown",
     tip: "Find a familiar face in Gerard Malanga’s 130 photos at 170 Forsyth. Catch part of his looping Film Notebooks.",
   },
