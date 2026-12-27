@@ -72,7 +72,7 @@ describe("time-limited venue guide", () => {
     expect(evaluateHours(hours, at(18), zone, park).openNow).not.toBe(true);
   });
 
-  it("keeps White Plains library's earlier opening into January and skips unresolved holidays", () => {
+  it("keeps White Plains library's earlier opening into January and handles the New Year's exceptions", () => {
     const library = GUIDE.find((v) => v.key === "white_plains_library")!;
     const openOn = (day: string, hour: number) =>
       evaluateHours({ osm: library.hours }, fromLocal(day, hour * 60, zone), zone, library).openNow;
@@ -90,7 +90,7 @@ describe("time-limited venue guide", () => {
     expect(open("27", 12)).toBe(false);
     expect(open("27", 13)).toBe(true);
     expect(openOn("2026-12-31", 11)).toBeNull();
-    expect(openOn("2027-01-01", 11)).toBeNull();
+    expect(openOn("2027-01-01", 11)).toBe(false);
     expect(openOn("2027-01-02", 9)).toBe(true);
     expect(openOn("2027-01-04", 19)).toBe(true);
     expect(openOn("2027-01-10", 12)).toBe(false);
