@@ -94,8 +94,9 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
       });
     }
 
-    // Use the cities' public skate calendars only, stopping before school holiday hours.
-    if (date >= "2026-12-15" && date <= "2026-12-23") {
+    // The city asks skaters to call for holiday hours. Schools reopen January 4.
+    const murrayJanuary = date >= "2027-01-05" && date <= "2027-01-10";
+    if (murrayJanuary || (date >= "2026-12-15" && date <= "2026-12-23")) {
       const skate = (session: string, open: number) => visit(`murray-${session}`, open, open + 120, {
         title: "Join a public ice skating session at Murray’s",
         place: { name: "Murray's Skating Center", lat: 40.9521942, lon: -73.8572165 }, // OSM node 6628677370
@@ -104,12 +105,14 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         selfPaced: true,
         tip: "Bring your own skates for $14 entry or pay $21 with rentals. Confirm the session and skate sizes before leaving.",
         price: { min: 14, max: 21, currency: "USD" },
-        evidence: "Dec 22 check. City of Yonkers lists $14 general admission and $7 skate rental. No rental inventory confirmed.",
+        evidence: murrayJanuary
+          ? "Dec 27 check. City of Yonkers publishes regular public sessions, $14 entry and $7 rentals. The city brochure flags Saturdays and holiday hours as subject to change. Confirm the session and rental sizes. https://www.yonkersny.gov/DocumentCenter/View/16980/FALL-GUIDE-2026"
+          : "Dec 22 check. City of Yonkers lists $14 general admission and $7 skate rental. No rental inventory confirmed.",
       });
       if (weekday >= 2 && weekday <= 5) skate("morning", 10 * 60);
-      if (weekday === 6) skate("afternoon", 12 * 60);
+      if (weekday === 6 && !murrayJanuary) skate("afternoon", 12 * 60);
       if (weekday === 0) skate("afternoon", 13 * 60);
-      if (weekday === 5 || weekday === 6) skate("evening", 20 * 60 + 30);
+      if (weekday === 5 || (weekday === 6 && !murrayJanuary)) skate("evening", 20 * 60 + 30);
     }
 
     // The New Year's Day window introduces the new day-pass rates.

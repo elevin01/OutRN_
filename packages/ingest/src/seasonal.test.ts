@@ -87,7 +87,7 @@ describe("Westchester seasonal visits", () => {
   });
 
   it("splits the rink's day and night sessions and makes no claim that skaters can walk in", () => {
-    const skating = visits.filter((e) => e.id.startsWith("murray-"));
+    const skating = visits.filter((e) => e.id.startsWith("murray-") && e.id.includes(":2026-"));
     expect(skating).toHaveLength(10);
     expect(skating.every((e) => e.admission === undefined)).toBe(true);
     expect(skating.slice(3)).toMatchObject([
@@ -99,6 +99,24 @@ describe("Westchester seasonal visits", () => {
       { start: "2026-12-22T15:00:00.000Z", end: "2026-12-22T17:00:00.000Z" },
       { start: "2026-12-23T15:00:00.000Z", end: "2026-12-23T17:00:00.000Z" },
     ]);
+  });
+
+  it("restores Murray's regular weekday and Sunday sessions after school recess", () => {
+    const sessions = visits.filter((e) => e.id.startsWith("murray-") && e.id.includes(":2027-"));
+    expect(sessions.map((e) => e.id)).toEqual([
+      "murray-morning:2027-01-05",
+      "murray-morning:2027-01-06",
+      "murray-morning:2027-01-07",
+      "murray-morning:2027-01-08",
+      "murray-evening:2027-01-08",
+      "murray-afternoon:2027-01-10",
+    ]);
+    expect(sessions[4]).toMatchObject({
+      start: "2027-01-09T01:30:00.000Z", end: "2027-01-09T03:30:00.000Z",
+      price: { min: 14, max: 21, currency: "USD" },
+    });
+    expect(sessions.every((e) => e.admission === undefined && e.lateEntry === undefined)).toBe(true);
+    expect(visits.some((e) => e.id.startsWith("murray-") && e.id.includes(":2026-12-29"))).toBe(false);
   });
 
   it("only includes unrestricted Ebersole sessions and ends the discount at the end of the hour", () => {

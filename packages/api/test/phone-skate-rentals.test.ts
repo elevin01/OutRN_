@@ -5,20 +5,22 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
 const sessions = [
-  { place: "Murray's Skating Center", slot: "22T09:35", entry: 1400, rental: 700, company: "family" },
-  { place: "Ebersole Ice Rink", slot: "26T12:30", entry: 1200, rental: 600, company: "date" },
-  { place: "Ebersole Ice Rink", slot: "18T17:10", entry: 600, rental: 600, company: "friends" },
+  { place: "Murray's Skating Center", slot: "2026-12-22T09:35", entry: 1400, rental: 700, company: "family" },
+  { place: "Murray's Skating Center", slot: "2027-01-08T20:15", entry: 1400, rental: 700, company: "family", travelMode: "walk" },
+  { place: "Ebersole Ice Rink", slot: "2026-12-26T12:30", entry: 1200, rental: 600, company: "date" },
+  { place: "Ebersole Ice Rink", slot: "2026-12-18T17:10", entry: 600, rental: 600, company: "friends" },
 ];
 
-it.each(sessions)("checks skate costs at $place on December $slot", ({ place, slot, entry, rental, company }) => {
+it.each(sessions)("checks skate costs at $place on $slot", ({ place, slot, entry, rental, company, travelMode = "drive" }) => {
   const family = company === "family";
-  const now = new Date(`2026-12-${slot}:00-05:00`);
+  const now = new Date(`${slot}:00-05:00`);
   const total = entry + rental;
+  const origin = family ? { lat: 40.955, lon: -73.854 } : { lat: 41.034, lon: -73.764 };
   function skate(maxCents: number) {
     const body = {
       areaId: family ? "yonkers" : "white_plains",
-      origin: family ? { lat: 40.955, lon: -73.854 } : { lat: 41.034, lon: -73.764 },
-      company, youngestAge: family ? 8 : 24, travelMode: "drive", windowMinutes: family ? 120 : 180,
+      origin: travelMode === "walk" ? { lat: 40.9529, lon: -73.8555 } : origin,
+      company, youngestAge: family ? 8 : 24, travelMode, windowMinutes: family ? 120 : 180,
       backBy: family ? new Date(+now + 120 * 60000).toISOString() : undefined,
       mood: "active", taste: [{ interest: "sports", weight: 1 }], eventsOnly: true,
       budget: { kind: "max", maxCents, currency: "USD" },
