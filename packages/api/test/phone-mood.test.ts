@@ -104,12 +104,12 @@ describe("Saturday night in Yonkers", () => {
       items.push(...result.items);
       expect(items.length).toBeLessThanOrEqual(90);
     }
-    // The renewed pool hall and the Bronx lane both fit before the counter stop.
-    expect(items.slice(0, 4).map(i => i.name)).toEqual([
-      "Homefield Bowl", "The Corner Pocket", "GOLFZON Social Scarsdale", "Bowlerland",
+    // The late sit-down meal and the second bowling alley fit before the quick counter stop.
+    expect(items.slice(0, 5).map(i => i.name)).toEqual([
+      "Homefield Bowl", "The Corner Pocket", "GOLFZON Social Scarsdale", "Crosstown Diner", "Bowlerland",
     ]);
-    expect(items.slice(0, 4).every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
-    expect(items[4]).toMatchObject({ name: "NYCE Gourmet Deli" });
+    expect(items.slice(0, 5).every(i => i.status === "ready" && i.timing.usefulMinutes >= 60)).toBe(true);
+    expect(items[5]).toMatchObject({ name: "NYCE Gourmet Deli" });
     expect(items.findIndex(i => i.name === "Bowlero White Plains")).toBeGreaterThanOrEqual(3);
     expect(items.find(i => i.name === "Bowlero White Plains")).toMatchObject({ status: "check_first" });
     expect(new Set(items.map(i => i.id)).size).toBe(items.length);
@@ -135,8 +135,10 @@ describe("Saturday night in Yonkers", () => {
   });
 
   it("preserves intent, saved preferences, brief breaks and dismissals", async () => {
-    for (const extra of [{ mood: "food" }, { windowMinutes: 60 }, { categories: ["restaurant"] },
-      { taste: [{ interest: "food", weight: 1 }] }]) {
+    const favorite = await picks("21:52", { ...plan, taste: [{ interest: "food", weight: 1 }] }, 26);
+    expect(favorite.items.slice(0, 2).map(item => item.name)).toEqual(["Crosstown Diner", "NYCE Gourmet Deli"]);
+    expect(favorite.items[0]?.reasons.map(r => r.code)).toContain("TASTE_MATCH");
+    for (const extra of [{ mood: "food" }, { windowMinutes: 60 }, { categories: ["restaurant"] }]) {
       expect((await picks("21:52", { ...plan, ...extra }, 26)).items[0]?.name).toBe("NYCE Gourmet Deli");
     }
     const active = await picks("21:52", { ...plan, mood: "active", taste: [{ interest: "food", weight: 1 }] });

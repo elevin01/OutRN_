@@ -72,7 +72,8 @@ it("gives Active a daylight route and indoor play without substituting saved foo
 
 it("blocks holiday closures and the unconfirmed overnight periods after them", () => {
   for (const venue of GUIDE.filter(v => v.area === "bronx" || v.key === "corner_pocket_yonkers")) {
-    if (venue.category === "park") continue;
+    // The two public walking routes use a daylight window, independent of holiday business hours.
+    if (venue.hours === "Mo-Su sunrise-sunset") continue;
     for (const date of ["2026-12-31T14:00", "2026-12-31T21:00", "2027-01-01T15:00", "2027-01-02T00:15"]) {
       const when = new Date(date + ":00-05:00");
       const result = evaluateHours({ osm: venue.hours }, when, "America/New_York", venue);
@@ -89,8 +90,10 @@ it.each([["16:00", 3999], ["19:30", 4299]] as const)(
         ...(maxCents && { budget: { kind: "max", currency: "USD", maxCents } }),
       }).items.find(i => i.name.includes("Sky Zone"));
     expect(jump("alone", 12)).toBeUndefined();
-    expect(jump("family", 12)?.status).toBe("check_first");
-    expect(jump("alone", 13)?.status).toBe("check_first");
+    for (const offer of [jump("family", 12), jump("alone", 13), jump("alone", 17)]) {
+      expect(offer?.status).toBe("check_first");
+      expect(offer?.copy.sentence).toContain("parent or guardian signs the waiver for under-18s and stays for under-13s");
+    }
     expect(jump("alone", 25, cents)).toBeUndefined();
     const check = jump("alone", 25, cents + 500)!;
     expect(check.caveats.map(c => c.code)).toContain("PRICE_UNKNOWN");
@@ -112,4 +115,41 @@ it("keeps Throggs Neck in range for drivers and checks indoor archery appointmen
     actions: { phone: "+1 914-777-7500" },
   });
   expect(lesson("16:55")).toBeUndefined();
+});
+
+it("plans from SUNY Maritime on default transit without a shortcut to City Island", () => {
+  const origin = { lat: 40.805, lon: -73.796 };
+  for (const time of ["10:00", "14:45", "17:30", "19:30", "21:30"]) {
+    const page = picks(time, { origin });
+    expect(page.request).toMatchObject({ origin, travelMode: "transit", travelModeIsDefault: true });
+    expect(new Set(page.items.map(i => i.placeId)).size).toBe(3);
+    expect(page.items.some(i => /Clipper Coffee|Seafood City|City Island Bridge/.test(i.name))).toBe(false);
+  }
+  const visit = (time: string) => picks(time, { origin, categories: ["museum"], windowMinutes: 60 }).items
+    .find(i => i.name.includes("Fort Schuyler"));
+  expect(visit("10:00")).toMatchObject({ price: { kind: "free" } });
+  expect(visit("16:05")).toBeUndefined();
+  const sunday = RecommendationResponse.parse(search({ areaId: "bronx", origin, windowMinutes: 60 },
+    new Date("2026-12-27T10:00:00-05:00"), [], policies, false));
+  expect(sunday.items.some(i => i.name.includes("Fort Schuyler"))).toBe(false);
+  expect(sunday.items.some(i => i.name === "My Bakery Double Cafe")).toBe(true);
+});
+
+it("offers nearby stops in short Pelham Bay and City Island windows, with the bridge walk only in daylight", () => {
+  const pelham = { origin: { lat: 40.852, lon: -73.827 }, windowMinutes: 60 };
+  for (const time of ["19:30", "21:30"]) {
+    const page = picks(time, pelham);
+    expect(page.items).toHaveLength(3);
+    expect(page.items.find(i => i.name === "Shamrock Inn")).toMatchObject({
+      status: "check_first", actions: { phone: "+1 347-281-8165" },
+    });
+  }
+  const island = { areaId: "new_rochelle", origin: { lat: 40.850, lon: -73.787 }, windowMinutes: 60 };
+  const morning = picks("10:00", island);
+  expect(morning.items.map(i => i.name)).toEqual(expect.arrayContaining(["Clipper Coffee", "City Island Bridge walk"]));
+  for (const time of ["17:30", "19:30", "21:30"]) {
+    const names = picks(time, island).items.map(i => i.name);
+    expect(names).toContain("Seafood City");
+    expect(names).not.toContain("City Island Bridge walk");
+  }
 });

@@ -124,12 +124,41 @@ function soundMetres(from: LatLon, to: LatLon): number {
  * may itself cross Long Island Sound. Each leg is at least the great-circle distance,
  * so the search radius from maxReachMetres still covers every reachable place.
  */
-export function tripMetres(from: LatLon, to: LatLon): number {
+function mainlandMetres(from: LatLon, to: LatLon): number {
   const bank = hudsonBank(from);
   if (!bank || bank * hudsonBank(to) >= 0) return soundMetres(from, to);
   const [west, east] = bank < 0 ? [from, to] : [to, from];
   const via = (bridge: LatLon) => haversineMetres(west, bridge) + soundMetres(bridge, east);
   return Math.min(via(GEORGE_WASHINGTON), via(MARIO_CUOMO));
+}
+
+// The City Island Road bridge is the island's only road and pedestrian access.
+// Approximate the island with its inhabited bounds including rounded GPS fixes.
+// Trips south to Pelham Bay and Throggs Neck also go around Eastchester Bay.
+// https://www.nyc.gov/html/dot/downloads/pdf/bridgerpt06_2.pdf#page=45
+// https://bustime.mta.info/?search=Bx29
+const CITY_ISLAND_SOUTH = 40.837;
+const CITY_ISLAND_EAST = -73.779;
+const CITY_ISLAND_BRIDGE: LatLon = { lat: 40.85626, lon: -73.79329 };
+const PELHAM_BRIDGE: LatLon = { lat: 40.86204, lon: -73.81582 };
+
+function onCityIsland(p: LatLon): boolean {
+  return p.lat >= CITY_ISLAND_SOUTH && p.lat <= CITY_ISLAND_BRIDGE.lat && p.lon >= CITY_ISLAND_BRIDGE.lon && p.lon <= CITY_ISLAND_EAST;
+}
+
+export function tripMetres(from: LatLon, to: LatLon): number {
+  const startsOnIsland = onCityIsland(from);
+  if (startsOnIsland === onCityIsland(to)) return mainlandMetres(from, to);
+  const [island, other] = startsOnIsland ? [from, to] : [to, from];
+  const exit = haversineMetres(island, CITY_ISLAND_BRIDGE);
+  // The mainland approach at Rodman's Neck is still on the park side of
+  // Eastchester Bay. Only its western shore and trips south need Pelham Bridge.
+  const westShore = other.lat < PELHAM_BRIDGE.lat && other.lon <= PELHAM_BRIDGE.lon;
+  const south = other.lat < CITY_ISLAND_SOUTH && other.lon <= CITY_ISLAND_EAST;
+  if (westShore || south || crossesTheSound(island, other)) {
+    return exit + haversineMetres(CITY_ISLAND_BRIDGE, PELHAM_BRIDGE) + mainlandMetres(PELHAM_BRIDGE, other);
+  }
+  return exit + mainlandMetres(CITY_ISLAND_BRIDGE, other);
 }
 
 export type TravelMode = "walk" | "drive" | "transit";

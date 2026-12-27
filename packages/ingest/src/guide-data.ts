@@ -1,6 +1,9 @@
 import type { BookingRates } from "@outrn/core";
 import type { GuideVenue } from "./guide.js";
 
+import { CITY_ISLAND } from "./guide-city-island.js";
+import { PELHAM_BAY } from "./guide-pelham-bay.js";
+import { THROGGS_NECK } from "./guide-throggs-neck.js";
 import { SOUTH_BRONX } from "./guide-south-bronx.js";
 import { BRONX_ACTIVE } from "./guide-bronx-active.js";
 import { BRONX } from "./guide-bronx.js";
@@ -31,6 +34,9 @@ export const GUIDE: GuideVenue[] = [
   ...SMITHTOWN,
   ...BRONX,
   ...BRONX_ACTIVE,
+  ...CITY_ISLAND,
+  ...PELHAM_BAY,
+  ...THROGGS_NECK,
   ...SOUTH_BRONX,
   {
     key: "gutter_les", area: "les", name: "The Gutter L.E.S.", category: "bar", subtype: "bowling_bar",

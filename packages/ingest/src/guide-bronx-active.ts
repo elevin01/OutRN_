@@ -32,8 +32,8 @@ export const BRONX_ACTIVE: GuideVenue[] = [
     hours: "Mo-Th 16:00-21:00, Fr 13:00-20:00, Sa 10:00-20:00, Su 10:00-21:00" + holidayExceptions,
     admission: "ticket", minimum: 120, typical: 120, price: { min: 39.99, extraPurchaseRequired: true },
     requiresAdultCompanion: { underAge: 13 },
-    tip: "Jump for two hours from $39.99. Bring or buy SkySocks and sign a waiver. Under 13s need a parent or guardian.",
-    family: "Try the trampolines together. Two hours $39.99 each. Check SkySocks cost, waivers and height rules. Supervise under-13s.",
+    tip: "Two hours from $39.99. Bring or buy SkySocks. A parent or guardian signs the waiver for under-18s and stays for under-13s.",
+    family: "SkySocks required. Check height limits. A parent or guardian signs the waiver for under-18s and stays for under-13s.",
   },
   {
     key: "stadium_pickleball", area: "bronx", name: "Stadium Tennis Center at Mill Pond Park",
