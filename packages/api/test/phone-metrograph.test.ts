@@ -103,3 +103,49 @@ it("keeps Carol's R-rating admission check for a family with a 16-year-old", () 
   expect(pick.name).toBe("Film: Carol (DCP)");
   expect(pick.caveats).toContainEqual(expect.objectContaining({ code: "FILM_GUARDIAN_REQUIRED" }));
 });
+
+it("puts the exact January family film in a walkable return-by window", () => {
+  const family = { company: "family", youngestAge: 7, origin: { lat: 40.7158, lon: -73.9907 } };
+  const dubbed = movies("2027-01-01T10:55", {
+    ...family, windowMinutes: 135, backBy: "2027-01-01T18:10:00.000Z",
+  })[0];
+  expect(dubbed).toMatchObject({
+    name: "Film: My Neighbor Totoro", status: "check_first",
+    event: { startsAt: "2027-01-01T16:10:00.000Z", endsAt: null, lateEntry: false },
+    price: { kind: "paid", minCents: 2000, maxCents: null },
+  });
+  expect(dubbed?.copy.sentence).toContain("English dubbed");
+  expect(dubbed?.copy.sentence).toContain("check final fees and seats");
+  expect(dubbed?.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+
+  const short = movies("2027-01-02T10:47", {
+    ...family, windowMinutes: 112, backBy: "2027-01-02T17:39:00.000Z",
+  })[0];
+  expect(short).toMatchObject({ name: "Film: The Land Before Time", status: "check_first" });
+  expect(short?.copy.sentence).toContain("69 min film");
+  expect(movies("2027-01-10T10:45", family)[0]?.copy.sentence).toContain("Japanese with subtitles");
+  expect(movies("2027-01-09T10:45", family)).toHaveLength(0);
+});
+
+it("offers an exact 35mm date matinee and checks age, budget and reachability for the evening film", () => {
+  const near = { origin: { lat: 40.7158, lon: -73.9907 }, windowMinutes: 135 };
+  const matinee = movies("2027-01-03T13:31", near)[0];
+  expect(matinee).toMatchObject({
+    name: "Film: Tabu: A Story of the South Seas", status: "check_first",
+    event: { startsAt: "2027-01-03T18:45:00.000Z", endsAt: null },
+  });
+  expect(matinee?.copy.sentence).toContain("1931 silent romance (35mm)");
+
+  const at = "2027-01-02T18:00";
+  const adult = { ...near, company: "alone", youngestAge: 26 };
+  expect(movies(at, adult)[0]).toMatchObject({
+    name: "Film: Assault on Precinct 13", status: "check_first",
+    event: { startsAt: "2027-01-02T23:15:00.000Z", endsAt: null },
+  });
+  expect(movies(at, { ...adult, youngestAge: 16 })).toHaveLength(0);
+  expect(movies(at, { ...near, company: "family", youngestAge: 16 })[0]?.caveats)
+    .toContainEqual(expect.objectContaining({ code: "FILM_GUARDIAN_REQUIRED" }));
+  expect(movies(at, { ...adult, budget: { kind: "max", maxCents: 1999, currency: "USD" } })).toHaveLength(0);
+  expect(movies(at, { ...adult, backBy: "2027-01-03T00:30:00.000Z" })).toHaveLength(0);
+  expect(movies("2027-01-02T18:14", adult)).toHaveLength(0);
+});
