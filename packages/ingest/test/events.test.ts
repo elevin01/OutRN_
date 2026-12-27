@@ -5,6 +5,7 @@ import { testDatabaseAvailable, reset } from "@outrn/db";
 import { writeFacts, materializeSubjects } from "@outrn/facts";
 import { ingestEvents } from "../src/events.js";
 import { addFounderVenue, resolveVenueRef } from "../src/founder.js";
+import { localShows } from "../src/local-shows.js";
 import { ingestOsmArea } from "../src/pipeline.js";
 
 /** Events from a file, against a real Postgres + PostGIS (outrn_test, reset per file). */
@@ -88,6 +89,21 @@ describe.skipIf(!available)("events from a file", () => {
     expect(await entry()).toBeNull();
     await ingest(event);
     expect(await entry()).toBe(false);
+  });
+
+  it("imports a sourced companion rule independently of ticketing", async () => {
+    const now = new Date("2026-12-29T15:00:00Z");
+    const published = localShows(now, "les").find(event => event.id === "show:one-flight-up-keyed-up:2026-12-29:960")!;
+    const ingest = (source: string, row: Record<string, unknown>) => ingestEvents(db, { source, events: [row] }, { areaSlug: "les", now });
+    const accepted = await ingest("local_guide", published);
+    expect([accepted.written, accepted.rejected]).toEqual([1, []]);
+    const [occ] = await occurrence("local_guide:" + published.id);
+    expect((await fact("occurrence", occ!.id, "entry_rules"))?.value).toEqual({ requiresAdultCompanion: { underAge: 18 } });
+    expect(await fact("occurrence", occ!.id, "admission")).toBeUndefined();
+    for (const [source, row] of [["founder", published], ["local_guide", { ...published, url: undefined }]] as const) {
+      const review = await ingest(source, row);
+      expect(review.rejected[0]?.reason).toContain("requiresAdultCompanion");
+    }
   });
 
   it("persists a drop-in last admission and clears it when the same listing no longer includes it", async () => {
