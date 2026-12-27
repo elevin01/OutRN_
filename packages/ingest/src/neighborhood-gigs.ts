@@ -57,6 +57,22 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
       evidence: "Dec 27 check. Sour Mouse's dated Eventbrite listing gives 8:30–11:59 pm, no cover and ages 21+, with online RSVP closing at 7:30 pm. " +
         "Door entry, capacity, drink minimum and late entry are unconfirmed.",
     });
+    for (const [date, id] of [
+      ["2026-12-30", "2006876714276"],
+      ["2027-01-06", "2006889875642"],
+    ] as const) {
+      const participationFeeListed = date === "2026-12-30";
+      gig("sour-mouse-russ-nolan", date, 20 * 60, 23 * 60, {
+        place: sourMouse, title: "Hear saxophonist Russ Nolan’s live jazz at Sour Mouse",
+        selfPaced: true, minAge: 21, price: { free: true },
+        url: "https://www.eventbrite.com/e/russ-nolan-jazz-trio-and-jam-at-sour-mouse-no-cover-tickets-" + id,
+        tip: "No cover, 21+. Online RSVP closes at 7pm. Check door entry without an RSVP. " +
+          (participationFeeListed ? "Artist lists $5 to participate." : "Ask about any drink minimum."),
+        evidence: "Dec 27 check. Each dated Sour Mouse listing gives live jazz and a jam from 8 to 11 pm, no cover and ages 21+. " +
+          "The organizer's checkout lists a $0 admission RSVP and the offer closes at 7 pm. Door entry, capacity, drink minimum and late entry are unconfirmed." +
+          (participationFeeListed ? " The artist separately lists a $5 participation fee for Dec 30 at https://russnolan.com/gigs/." : ""),
+      });
+    }
 
     gig("sour-mouse-star69", "2027-01-01", 22 * 60, 25 * 60, {
       place: sourMouse,
