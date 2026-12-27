@@ -770,10 +770,11 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["2027-01-23"], 19, 35, "Try Lot 5 on McKeel after 6.");
     show("janeway", "2027-01-03", 20 * 60, 22 * 60, {
       place, title: "Sit in or listen at David Janeway’s open jazz jam",
-      kinds: ["live_music"], minAge: 0, price: { free: true },
+      kinds: ["live_music"], minAge: 0,
       url: "https://jazzforumarts.org/jam-sessions/",
-      tip: "Students and pros can play with the trio. Listeners are welcome too. Confirm the holiday weekend schedule.",
-      evidence: `First Sunday monthly, 8 to 10 pm, moves a week if that Sunday is a holiday. Free, no food minimum. ${policy}`,
+      tip: "No cover. Artist lists a $10 minimum. Club lists none. Call 914-631-1000 to confirm cost and space.",
+      evidence: `Dec 27 check. The club lists no cover or minimum for monthly jams. ${policy} ` +
+        "The artist confirms Jan 3, 8–10 pm, and lists no cover with a $10 minimum. https://www.davidjaneway.com/tour/2026/12/16/david-janeway-trio-at-jazz-forum",
     });
   }
 

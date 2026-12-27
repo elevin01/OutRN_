@@ -50,6 +50,26 @@ it("omits the sing-along without enough budget or time, for kids, and after its 
   expect(hasShow(await irvingtonOutings("2027-01-10T18:55", 150))).toBe(false);
 });
 
+it("shows the Tarrytown jazz jam with a cost check and keeps it out of free searches", async () => {
+  const jam = (budget: RecommendationRequest["budget"], at = "2027-01-03T19:25", minutes = 185) =>
+    irvingtonOutings(at, minutes, {
+      origin: { lat: 41.075, lon: -73.861 }, travelMode: "walk", company: "friends", eventsOnly: true,
+      taste: [{ interest: "live_music", weight: 1 }], budget,
+    }).then(items => items.slice(0, 3).find(item => item.name.includes("David Janeway")));
+  const max = { kind: "max", maxCents: 2000, currency: "USD" } as const;
+  const pick = await jam(max);
+  expect(pick).toMatchObject({
+    status: "check_first", price: { kind: "unknown" },
+    event: { startsAt: "2027-01-04T01:00:00.000Z", endsAt: "2027-01-04T03:00:00.000Z", lateEntry: null },
+  });
+  expect(pick?.copy.sentence).toContain("$10");
+  expect(pick?.caveats.map(caveat => caveat.code)).toContain("PRICE_UNKNOWN");
+  expect(await jam({ kind: "free" })).toBeUndefined();
+  expect(await jam(max, "2027-01-03T19:25", 70)).toBeUndefined();
+  expect(await jam(max, "2027-01-03T19:58")).toBeUndefined();
+  expect(await jam(max, "2027-01-10T19:25")).toBeUndefined();
+});
+
 function music(time: string, maxCents: number, youngestAge = 23, windowMinutes = 240) {
   const results = search({
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, windowMinutes, eventsOnly: true,
