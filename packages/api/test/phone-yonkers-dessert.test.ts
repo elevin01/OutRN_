@@ -4,13 +4,13 @@ import { search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
-function dessert(maxCents: number, company = "alone", slot = "21T21:00") {
+function dessert(maxCents: number, company = "alone", slot = "2026-12-21T21:00") {
   const body = {
     areaId: "yonkers", origin: { lat: 40.953, lon: -73.858 }, travelMode: "walk",
     mood: "food", company, youngestAge: company === "family" ? 9 : 23, windowMinutes: 75,
     budget: maxCents ? { kind: "max", currency: "USD", maxCents } : { kind: "free" },
   };
-  const now = new Date(`2026-12-${slot}:00-05:00`);
+  const now = new Date(`${slot}:00-05:00`);
   const page = RecommendationResponse.parse(search(body, now, [], policies, false));
   return page.items.find(i => i.name === "Chocolate House Yonkers");
 }
@@ -37,6 +37,22 @@ it("respects exact menu thresholds and restores group ideas when the order fits"
   expect(dessert(0)).toBeUndefined();
 });
 
-it.each(["20T21:00", "24T21:00", "25T21:00", "31T21:00"])("skips unreviewed, holiday and expired dates at %s", slot => {
+it.each([
+  "2026-12-20T21:00", "2026-12-24T21:00", "2026-12-25T21:00", "2026-12-31T21:00",
+  "2027-01-01T21:00", "2027-01-02T00:04", "2027-01-05T12:15", "2027-01-05T23:36", "2027-01-11T14:15",
+])("skips dates and times outside checked pickup hours at %s", slot => {
   expect(dessert(500, "alone", slot)).toBeUndefined();
+});
+
+it("restores a short walk for dessert with the regular pickup hours after New Year", () => {
+  const date = dessert(2000, "date", "2027-01-02T13:30");
+  expect(date).toMatchObject({ status: "check_first", price: { kind: "unknown" } });
+  expect(date?.copy.sentence).toContain("$15.99 on ChowNow before tax");
+  expect(date?.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+  const weekday = dessert(500, "alone", "2027-01-05T14:15");
+  expect(weekday?.copy.sentence).toContain("$4.29 on ChowNow before tax");
+  const beforeOpening = dessert(500, "alone", "2027-01-05T13:15");
+  expect(beforeOpening?.copy.sentence).toContain("opens at 2pm");
+  expect(beforeOpening?.timing.arriveAt).toBe("2027-01-05T19:00:00.000Z");
+  expect(dessert(0, "family", "2027-01-05T14:15")).toBeUndefined();
 });
