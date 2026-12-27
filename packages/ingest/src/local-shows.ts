@@ -766,6 +766,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // NYC Planning GeoSearch pin for the club's published address, 183 West 10th Street.
+    const smalls = { name: "Smalls Jazz Club", lat: 40.734396, lon: -74.002705 };
+    for (const [date, host, slug] of [
+      ["2027-01-02", "Tyler Mitchell", "35000-smalls-afternoon-jam-session-hosted-by-tyler-mitchell"],
+      ["2027-01-03", "the Ryo Sasaki Quartet", "35133-smalls-afternoon-jam-session-hosted-by-ryo-sasaki-quartet"],
+      ["2027-01-09", "David Sandman", "35143-smalls-afternoon-jam-session-hosted-by-david-sandman"],
+      ["2027-01-10", "the Ryo Sasaki Quartet", "35144-smalls-afternoon-jam-session-hosted-by-ryo-sasaki-quartet"],
+    ] as const) {
+      show("smalls-afternoon-jam", date, 14 * 60, 17 * 60 + 15, {
+        place: smalls, title: `Hear ${host} lead an afternoon jazz jam`,
+        kinds: ["live_music"], atBar: true, minAge: 0, selfPaced: true,
+        url: "https://www.smallslive.com/events/" + slug + "/",
+        tip: "No cover. One drink each per set (nonalcoholic OK). No advance booking. Check prices and seats. Very young kids discouraged.",
+        evidence: "Dec 27 check. Smalls lists an open jam from 2 to 5:15 pm without a cover or advance reservations. " +
+          "The ticket FAQ welcomes all ages, discourages bringing very young children, and requires one drink per person per set. " +
+          "Drink prices, seating and late arrival are unconfirmed. https://www.smallslive.com/tickets/",
+      });
+    }
+
     // NYC Planning Geosearch, 108 Greenwich Street. The early sets use a separate policy from the main act.
     const oneFlightUp = { name: "One Flight Up", lat: 40.708613, lon: -74.013606 };
     const keyedUp = "https://www.oneflightupjazz.com/live-music-calendar/ctgd53hbsys7cd4-xw9a8-ypszf-h6kcy-al5dl-lzl8t-n57ca-fzy2e-sg23j-";
