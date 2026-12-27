@@ -128,11 +128,13 @@ function isDrinkEvent(c: Candidate): boolean {
   return isDrinkTitle(c.occurrence?.title ?? c.name);
 }
 
-/** A pop-up can be a live set even when the pin belongs to a café or an event site.
- * Keep the host category for all other checks, including age and admission. */
+/** A filter can match a venue's activity or an event's program.
+ * Age, admission and ranking still use the host category. */
 function matchesCategory(c: Candidate, wanted: Category[]): boolean {
   if (wanted.includes(c.category)) return true;
-  if (c.kind !== "occurrence") return false;
+  if (c.kind !== "occurrence") {
+    return wanted.includes("bowling") && c.category === "bar" && subtypeOf(c) === "bowling_bar";
+  }
   const tags = (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests;
   if (!Array.isArray(tags)) return false;
   if (wanted.includes("live_music") && tags.includes("live_music")) return true;
