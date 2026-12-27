@@ -1,6 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
 const pistachioCrepe = "Pistachio Lovers crêpe with white chocolate ($13.49 on ChowNow before tax). Call 914-202-9558 for price and last orders.";
+const chocolateHousePickupHours = "Mo-Th 14:00-23:45, Fr-Sa 13:00-00:45, Su 12:00-23:45";
 
 export const FOOD_GUIDE: GuideVenue[] = [
   {
@@ -362,12 +363,15 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://direct.chownow.com/order/29911/locations/61552",
       "https://chocolatehouseus.com/menu-chocolatehouse.pdf", "https://www.corner.inc/place/pLHM5rLSaCo1",
       "https://www.google.com/maps/search/?api=1&query=40.953369,-73.8577572&query_place_id=ChIJ8YpxRgDtwokR7hhTmoEvNCE"],
-    // Dec 21. Yonkers branch hours only. No posted last order or in-store prices.
-    // Friday service normally spills into Saturday. Don't assume that on Christmas night.
-    hours: "Mo-Th 13:00-24:00, Fr-Sa 13:00-01:00, Su 12:00-24:00" +
-      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-01:00 unknown",
+    // The Yonkers pickup listing has narrower weekday and late-night hours. Holiday hours are unverified.
+    hours: chocolateHousePickupHours + ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-00:45 unknown",
     reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
-    // Dec 21 Yonkers pickup menu. Budget for the entire order even when sharing.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10",
+      hours: chocolateHousePickupHours + ", 2027 Jan 02 00:00-00:45 unknown",
+      tip: pistachioCrepe,
+    },
+    // Rechecked the Yonkers pickup menu Dec 27. Budget for the entire order even when sharing.
     tipBudget: { perPerson: 15.99, alternatives: [
       { perPerson: 13.49, text: pistachioCrepe },
       { perPerson: 11.99, text: "Try a strawberry banana Nutella crêpe ($11.99 on ChowNow before tax). Check counter price and last orders." },

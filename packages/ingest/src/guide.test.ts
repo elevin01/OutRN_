@@ -133,6 +133,27 @@ describe("time-limited venue guide", () => {
     expect(facts("2027-01-11")).toEqual([]);
   });
 
+  it("bounds Chocolate House's renewed pickup schedule, including the unverified holiday carryover", () => {
+    const shop = GUIDE.find((v) => v.key === "chocolate_house_yonkers")!;
+    const facts = (date: string, minutes = 720) => guideFacts(shop, "chocolate-house", "replay", fromLocal(date, minutes, zone));
+    expect(facts("2026-12-30").find(f => f.attribute === "opening_hours")?.validUntil).toEqual(fromLocal("2026-12-31", 0, zone));
+    for (const day of ["2026-12-31", "2027-01-01", "2027-01-11"]) expect(facts(day)).toEqual([]);
+    const renewed = facts("2027-01-02");
+    const opening = renewed.find(f => f.attribute === "opening_hours")!;
+    expect(opening).toMatchObject({ sourceRecord: shop.key, fetchedAt: fromLocal("2026-12-27", 0, zone), validUntil: fromLocal("2027-01-11", 0, zone) });
+    const hours = opening.value as { osm: string };
+    const open = (day: string, minutes: number) => evaluateHours(hours, fromLocal(day, minutes, zone), zone, shop).openNow;
+    expect(open("2027-01-02", 15)).toBeNull();
+    expect(open("2027-01-02", 13 * 60)).toBe(true);
+    expect(open("2027-01-05", 13 * 60 + 59)).toBe(false);
+    expect(open("2027-01-05", 14 * 60)).toBe(true);
+    expect(open("2027-01-05", 23 * 60 + 45)).toBe(false);
+    expect(open("2027-01-09", 44)).toBe(true);
+    expect(open("2027-01-09", 45)).toBe(false);
+    expect(renewed.find(f => f.attribute === "admission")?.value).toEqual({ requirement: "unknown" });
+    expect(renewed.find(f => f.attribute === "price")).toBeUndefined();
+  });
+
   it("keeps a directory on the card without treating it as the bar's website", () => {
     const venue = GUIDE.find((v) => v.key === "corner_pocket_yonkers")!;
     expect(ownSiteUrl(venue.url)).toBeNull();
