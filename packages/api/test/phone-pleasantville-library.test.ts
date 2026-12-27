@@ -52,7 +52,7 @@ it("fits both adult game nights into short walks with a firm return and leaves e
   expect(late.some(item => item.name === gameNight)).toBe(false);
 });
 
-it("finds the free toddler playdate only for its published age range", async () => {
+it("finds the free toddler playdate within its published age range with a caregiver", async () => {
   const [first] = await visit("2027-01-08T11:08", 72, { company: "family", youngestAge: 3 });
   expect(first).toMatchObject({
     name: playdate, placeName: library, status: "ready", price: { kind: "free", evidence: "published" },
@@ -64,6 +64,8 @@ it("finds the free toddler playdate only for its published age range", async () 
     const items = await visit("2027-01-08T11:08", 72, { company: "family", youngestAge: age });
     expect(items.some(item => item.name === playdate)).toBe(false);
   }
+  const alone = await visit("2027-01-08T11:08", 72, { company: "alone", youngestAge: 4 });
+  expect(alone.some(item => item.name === playdate)).toBe(false);
 });
 
 it("offers the January family craft drop-in inside its listing and return window", async () => {
@@ -74,7 +76,8 @@ it("offers the January family craft drop-in inside its listing and return window
     event: { startsAt: "2027-01-09T19:00:00.000Z", endsAt: "2027-01-09T21:00:00.000Z", dropIn: true, lateEntry: true },
     timing: { usefulMinutes: 55, finishBy: "2027-01-09T20:16:00.000Z" },
   });
-  expect(first?.copy.sentence).toContain("Supplies and related books provided.");
+  expect(first?.copy.sentence).toContain("supplies and books provided");
+  expect(first?.copy.sentence).toContain("Keep children who need supervision with a caregiver.");
   for (const at of ["2027-01-09T15:45", "2027-01-09T16:00", "2027-01-16T14:12"]) {
     const items = await visit(at, 73, request);
     expect(items.some(item => item.name === crafts)).toBe(false);
