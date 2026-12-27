@@ -42,6 +42,22 @@ export const SHORT_GUIDE: GuideVenue[] = [
     tip: "Pick a book for each other at One Larkin Center. Read the first page, then swap by the Hudson River windows.",
   },
   {
+    key: "yonkers_will_library", area: "yonkers", name: "Grinton I. Will Library", category: "library",
+    lat: 40.9513524, lon: -73.8445525, pin: "1500 Central Park Avenue, OpenStreetMap node 6670887082",
+    address: "1500 Central Park Avenue, Yonkers, NY 10710", phone: "914-771-9616",
+    url: "https://www.ypl.org/grinton-i-will-library",
+    sources: ["https://www.ypl.org/policies/privacy-policy", "https://www.ypl.org/events/week/2026/12/31",
+      "https://www.ypl.org/policies/policy-use-childrens-departments", "https://www.openstreetmap.org/node/6670887082"],
+    // On-site reading only. The published New Year notice applies to every branch.
+    hours: "Mo-We 09:00-20:00; Th 10:00-20:00; Fr-Sa 09:00-17:00; Su 12:00-17:00; " +
+      "2026 Dec 31 10:00-17:00; 2027 Jan 01 off",
+    reviewed: "2026-12-27", through: "2027-01-10", admission: "walk_in", price: { free: true },
+    requiresAdultCompanion: { underAge: 9 }, suggestedMinimum: 20, typical: 30,
+    solo: "Read a magazine you’d never pick at home. No card needed. School-aged kids need written permission during school hours.",
+    family: "Pick a book together. Under 9s need a caregiver aged 13+. School-aged kids need written permission during school hours.",
+    tip: "Swap books. Under 9s need a caregiver aged 13+. School-aged kids need written permission during school hours.",
+  },
+  {
     key: "bronxville_library", area: "bronxville", name: "Bronxville Public Library", category: "library", subtype: "art_collection",
     address: "201 Pondfield Road, Bronxville, NY 10708", phone: "914-337-7680", lastEntryOffset: 5,
     lat: 40.9358914, lon: -73.8306626, pin: "Bronxville capture, OpenStreetMap way 469494034",
