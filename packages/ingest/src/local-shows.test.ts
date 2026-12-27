@@ -19,7 +19,7 @@ describe("dated local programs", () => {
       expect(e.evidence).toBeTruthy();
       expect(e.kinds?.every(isInterest)).toBe(true);
       expect(e.tip!.length).toBeLessThanOrEqual(125);
-      if (!e.id.startsWith("show:will-winter-wonderland:") && !e.id.startsWith("show:will-hibernation-station:")) {
+      if (!/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday):/.test(e.id)) {
         expect(e.admission).not.toBe("walk_in");
       }
       const expiry = new Date(e.end ?? e.start);

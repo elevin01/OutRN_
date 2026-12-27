@@ -537,6 +537,37 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    // The listed programs are at the Main Library, not the Valhalla branch.
+    const mountPleasant = { name: "Mount Pleasant Public Library", lat: 41.135376, lon: -73.78589 };
+    show("mppl-mahjong", "2026-12-28", 1095, 1230, {
+      place: mountPleasant, title: "Play mahjong with a group at Mount Pleasant Library",
+      kinds: ["games"], forAdults: true, selfPaced: true, price: { free: true },
+      url: "https://mountpleasant.librarycalendar.com/event/mahjongg-monday-11229",
+      tip: "Bring a current mahjong card. Come solo or bring your group of four. No instruction. Check Community Room entry.",
+      evidence: "Dec 27 check. Main Library lists free adult open play from 6:15–8:30 pm at 350 Bedford Rd. The building's regular hours end at 8 pm, so entry after the event starts is unconfirmed. Pin: https://maps.me/catalog/recreation/amenity-library/united-states-of-america/pleasantville-158853923/",
+    });
+    show("mppl-game-night", "2026-12-29", 1110, 1230, {
+      place: mountPleasant, title: "Play Rummikub or try adult coloring at Mount Pleasant Library",
+      kinds: ["games", "art"], forAdults: true, selfPaced: true, price: { free: true },
+      url: "https://mountpleasant.librarycalendar.com/event/game-night-and-adult-coloring-11331",
+      tip: "Use the library's board games or bring one to share. Coloring supplies provided. Check Community Room entry.",
+      evidence: "Dec 27 check. Main Library lists the adult event from 6:30–8:30 pm. Entry after the event starts is unconfirmed because regular building hours end at 8 pm. Free, no library card per https://mountpleasantlibrary.org/index.php/about/news/199-upcoming-programs-for-adults.",
+    });
+    show("mppl-playdate", "2027-01-08", 660, 720, {
+      place: mountPleasant, title: "Play with blocks and puppets at a library playdate",
+      kinds: ["games"], forKids: true, childProgram: {}, minAge: 1, audienceMaxAge: 5, selfPaced: true, lateEntry: true,
+      admission: "walk_in", price: { free: true }, url: "https://mountpleasant.librarycalendar.com/event/library-playdate-16938",
+      tip: "Ages 1–5 with a caregiver in the Main Library Children's Room. Free drop-in, no library card.",
+      evidence: "Dec 27 check. Main Library lists a drop-in 11 am–noon with blocks and puppets for ages 1–5. No registration. Program fees and drop-in terms: https://mountpleasantlibrary.org/index.php/children/upcoming-programs. Supervision policy: https://mountpleasantlibrary.org/images/policies/unsupervised_children.pdf.",
+    });
+    show("mppl-crafterday", "2027-01-09", 840, 960, {
+      place: mountPleasant, title: "Make a seasonal craft with the kids at Crafterday",
+      kinds: ["art"], forKids: true, childProgram: {}, selfPaced: true, lateEntry: true,
+      admission: "walk_in", price: { free: true }, url: "https://mountpleasant.librarycalendar.com/event/crafterday-17382",
+      tip: "Free drop-in in the Main Library Children's Room. Supplies and related books provided. No library card needed.",
+      evidence: "Dec 27 check. Main Library lists an all-ages family craft drop-in 2–4 pm with supplies and books. No registration. Price and age details: https://mountpleasantlibrary.org/index.php/children/upcoming-programs.",
+    });
+
     // Use the announced Main/Church pedestrian gate (OSM node 254251578), not the stage at Main/Court.
     show("white-plains-nye", "2026-12-31", 22 * 60, 24 * 60 + 30, {
       place: { name: "New Year’s Eve Family Spectacular, Main & Church gate", lat: 41.0327347, lon: -73.7663456 },
