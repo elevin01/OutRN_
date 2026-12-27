@@ -17,12 +17,12 @@ describe("offline local guide review", () => {
     expect(entryAt(expires)?.expired).toBe(true);
   });
 
-  it("reports the last public session once and preserves its source after the schedule has ended", () => {
-    const before = guideReview(new Date("2026-12-23T16:59:59Z"));
+  it("reports the last renewed public session once and preserves its source after the schedule has ended", () => {
+    const end = new Date("2027-01-10T20:00:00Z");
+    const before = guideReview(new Date(+end - 1000));
     const skating = (r: { kind: string; sources: string[] }) => r.kind === "season" && r.sources.includes("https://www.yonkersny.gov/463/Public-Skating");
     const seasons = before.items.filter(skating);
     expect(seasons).toHaveLength(1);
-    const end = new Date("2026-12-23T17:00:00Z");
     expect(seasons[0]).toMatchObject({ expired: false, expires: end, sources: ["https://www.yonkersny.gov/463/Public-Skating"] });
     expect(guideReview(end).items.find(skating)?.expired).toBe(true);
   });
