@@ -82,6 +82,13 @@ it("offers the January family craft drop-in inside its listing and return window
     const items = await visit(at, 73, request);
     expect(items.some(item => item.name === crafts)).toBe(false);
   }
+  // The library advises against leaving elementary-age children alone; the solo guard is not an admission age.
+  for (const age of [0, 4, 7, 11]) {
+    const alone = await visit("2027-01-09T14:12", 73, { company: "alone", youngestAge: age });
+    expect(alone.some(item => item.name === crafts)).toBe(false);
+  }
+  const teen = await visit("2027-01-09T14:12", 73, { company: "alone", youngestAge: 14 });
+  expect(teen.some(item => item.name === crafts)).toBe(true);
   const date = await visit("2027-01-09T14:12", 73, { company: "date", youngestAge: 27 });
   expect(date.some(item => item.name === crafts)).toBe(false);
 });

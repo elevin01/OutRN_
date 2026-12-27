@@ -562,12 +562,13 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Ages 1–5 with a caregiver in the Main Library Children's Room. Free drop-in, no library card.",
       evidence: "Dec 27 check. Main Library lists a free drop-in 11 am–noon for ages 1–5. The library advises supervision for elementary-age children. https://mountpleasantlibrary.org/index.php/children/upcoming-programs https://mountpleasantlibrary.org/images/policies/unsupervised_children.pdf",
     });
+    // Apply a conservative solo recommendation guard for elementary-age children, not a published numerical admission rule.
     show("mppl-crafterday", "2027-01-09", 840, 960, {
       place: mountPleasant, title: "Make a seasonal craft with the kids at Crafterday",
-      kinds: ["art"], forKids: true, childProgram: {}, selfPaced: true, lateEntry: true,
+      kinds: ["art"], forKids: true, childProgram: { supervisionUnder: 12 }, selfPaced: true, lateEntry: true,
       admission: "walk_in", price: { free: true }, url: "https://mountpleasant.librarycalendar.com/event/crafterday-17382",
       tip: "Children's Room: free drop-in, no card, supplies and books provided. Keep children who need supervision with a caregiver.",
-      evidence: "Dec 27 check. Main Library lists an all-ages family craft drop-in 2–4 pm with supplies and books. No registration. Price and age: https://mountpleasantlibrary.org/index.php/children/upcoming-programs. Supervision: https://mountpleasantlibrary.org/images/policies/unsupervised_children.pdf.",
+      evidence: "Dec 27 check. Main Library lists an all-ages family craft drop-in 2–4 pm with supplies and books. No registration. Price and age: https://mountpleasantlibrary.org/index.php/children/upcoming-programs. The library advises supervision for elementary-age children and does not publish a numerical cutoff. https://mountpleasantlibrary.org/images/policies/unsupervised_children.pdf.",
     });
 
     // Use the announced Main/Church pedestrian gate (OSM node 254251578), not the stage at Main/Court.
