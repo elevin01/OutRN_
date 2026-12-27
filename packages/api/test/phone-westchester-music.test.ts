@@ -1,10 +1,55 @@
 import { expect, it } from "vitest";
-import { RecommendationResponse } from "@outrn/contracts";
-import { search } from "../../../deploy/beta/api.mjs";
+import { RecommendationResponse, type RecommendationRequest } from "@outrn/contracts";
+import { handler, search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 import { guideEvents } from "../../ingest/src/seasonal.js";
 
 const policies = new Map(readPolicies());
+const broadway = "Sing Broadway songs together at The Ark";
+
+async function irvingtonOutings(at: string, windowMinutes: number, overrides: Partial<RecommendationRequest> = {}) {
+  const now = new Date(at + ":00-05:00");
+  const serve = handler(policies, async () => [], () => now);
+  const response = await serve(new Request("https://example.org/v1/recommendations", {
+    method: "POST",
+    body: JSON.stringify({
+      areaId: "irvington", origin: { lat: 41.0396, lon: -73.8727 }, travelMode: "drive",
+      company: "date", youngestAge: 42, taste: [{ interest: "theatre", weight: 1 }],
+      budget: { kind: "max", maxCents: 3600, currency: "USD" },
+      windowMinutes, backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
+      ...overrides,
+    }),
+  }));
+  expect(response.status).toBe(200);
+  return RecommendationResponse.parse(await response.json()).items;
+}
+
+it("offers a Broadway sing-along among the first three Irvington date suggestions", async () => {
+  const items = await irvingtonOutings("2027-01-09T18:55", 150);
+  const show = items.slice(0, 3).find(item => item.name === broadway);
+  expect(show).toMatchObject({
+    placeName: "The Ark at Shames JCC", status: "check_first", interests: ["theatre"],
+    event: { startsAt: "2027-01-10T00:30:00.000Z", endsAt: "2027-01-10T02:00:00.000Z", lateEntry: null },
+    price: { kind: "paid", minCents: 2500, maxCents: null, per: "person", evidence: "published" },
+    actions: { websiteUrl: "https://register.thearkevents.org/events/EVT1153" },
+    timing: { usefulMinutes: 90, finishBy: "2027-01-10T02:00:00.000Z" },
+  });
+  expect(show?.copy.sentence).toContain("original cast recordings");
+  expect(show?.reasons.map(reason => reason.code)).toContain("TASTE_MATCH");
+  expect(show?.caveats.map(caveat => caveat.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+});
+
+it("omits the sing-along without enough budget or time, for kids, and after its date", async () => {
+  const at = "2027-01-09T18:55";
+  const hasShow = (items: Awaited<ReturnType<typeof irvingtonOutings>>) =>
+    items.some(item => item.name === broadway);
+  expect(hasShow(await irvingtonOutings(at, 150, { budget: { kind: "max", maxCents: 2499, currency: "USD" } }))).toBe(false);
+  expect(hasShow(await irvingtonOutings(at, 90))).toBe(false);
+  expect(hasShow(await irvingtonOutings(at, 150, { company: "family", youngestAge: 10 }))).toBe(false);
+  expect(hasShow(await irvingtonOutings("2027-01-09T19:30", 150))).toBe(false);
+  expect(hasShow(await irvingtonOutings("2027-01-10T18:55", 150))).toBe(false);
+});
+
 function music(time: string, maxCents: number, youngestAge = 23, windowMinutes = 240) {
   const results = search({
     areaId: "white_plains", origin: { lat: 41.034, lon: -73.764 }, windowMinutes, eventsOnly: true,

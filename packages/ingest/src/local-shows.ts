@@ -717,6 +717,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Register free for the first-floor workshop. Doors at 11:55. Parking costs extra.",
       evidence: "ArtsWestchester lists two family projects in the Peckham Gallery from noon to 2 pm, subject to change. https://www.eventbrite.com/e/1998381597152",
     });
+    // Shames JCC campus pin: https://maps.roadtrippers.com/us/tarrytown-ny/sports/harold-elaine-shames-jcc-on-the-hudson
+    show("ark-broadway-sing-along", "2027-01-09", 19 * 60 + 30, 21 * 60, {
+      place: { name: "The Ark at Shames JCC", lat: 41.06162, lon: -73.86295 },
+      title: "Sing Broadway songs together at The Ark",
+      kinds: ["theatre"], forAdults: true, admission: "ticket",
+      price: { min: 25, max: null, currency: "USD" },
+      url: "https://register.thearkevents.org/events/EVT1153",
+      tip: "Sing with the original cast recordings and lyrics on screen. Book ahead. $25 for nonmembers. Check fees and seats.",
+      evidence: "Dec 27 check. The Ark registration and Shames JCC both list Jan 9, 7:30–9 pm, with a $25 nonmember ticket. " +
+        "Shames JCC lists Adult Enrichment as the program category. Fees, seats and late entry unconfirmed. " +
+        "https://www.shamesjcc.org/event/gotta-sing-broadway-classics/",
+    });
     // 1 Dixon Lane, Tarrytown, OSM way 1241846413.
     const place = { name: "Jazz Forum, Tarrytown", lat: 41.0778, lon: -73.85893 };
     const policy = "https://jazzforumarts.org/plan-your-visit/";
