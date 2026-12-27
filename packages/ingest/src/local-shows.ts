@@ -177,6 +177,14 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Your own ukulele is required. Beginners welcome in the Will Teen Area. Call 914-771-9616 to check cost and entry.",
       evidence: "Yonkers Public Library lists the adult Ukulele Monthly Meetup from 12:45 to 2:45 pm. Bring your own instrument.",
     });
+    show("will-jazz-rehearsal", "2027-01-06", 18 * 60, 20 * 60, {
+      place: will, title: "Hear Will Library’s 17-piece jazz band rehearse",
+      kinds: ["live_music"], forAdults: true, selfPaced: true,
+      url: "https://www.ypl.org/event/library-jazz-band-rehearsal-120863",
+      tip: "Listen for saxes, trumpets and trombones in Will Auditorium. Doors at 5:30pm. Call 914-771-9616 about cost and entry.",
+      evidence: "Dec 27 check. YPL’s on-site adult listing invites listeners to the rehearsal, with doors at 5:30 pm and music from 6 to 8 pm. " +
+        "No price, seat availability or admission after the start published.",
+    });
 
     // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
     // https://www.yonkersny.gov/DocumentCenter/View/16027/2026-Tentative-Assessment-Roll-Section-8-PDF#page=373
