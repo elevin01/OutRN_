@@ -22,6 +22,8 @@ export const areas = [
   ['scarsdale','Scarsdale',40.9895,-73.8083,3500,'drive'],
   ['bronxville','Bronxville',40.941,-73.835,2500,'drive'],
   ['white_plains','White Plains',41.034,-73.764,3000,'drive'],
+  ['pleasantville','Pleasantville',41.134,-73.793,2500,'drive'],
+  ['irvington','Irvington',41.039,-73.868,3000,'drive'],
   ['smithtown','Smithtown',40.8555,-73.1945,10500,'drive'],
   ['les','Lower East Side',40.7185,-73.988,1500,'walk']
 ].map(([slug,name,lat,lon,radius_m,travel_mode]) =>
