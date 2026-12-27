@@ -36,6 +36,44 @@ function music({ at, windowMinutes, youngestAge = 21, maxCents = 0, company = "f
 
 it.each([
   {
+    at: "2026-12-27T16:12", origin: astorPlace, windowMinutes: 90, company: "family", youngestAge: 10,
+    placeName: "Sugar Mouse", ageLimit: null, startsAt: "2026-12-27T21:30:00.000Z", endsAt: "2026-12-28T00:30:00.000Z",
+    usefulMinutes: 65, early: "2026-12-27T15:25", rsvpCutoff: "3:30pm",
+    tooLate: "2026-12-27T16:28", unlisted: "2026-12-28T16:12",
+  },
+  {
+    at: "2026-12-29T20:12", origin: delancey, windowMinutes: 100, company: "friends", youngestAge: 25,
+    placeName: "Sour Mouse", ageLimit: { minAge: 21 }, startsAt: "2026-12-30T01:30:00.000Z", endsAt: "2026-12-30T04:59:00.000Z",
+    usefulMinutes: 76, early: "2026-12-29T19:25", rsvpCutoff: "7:30pm",
+    tooLate: "2026-12-29T20:28", unlisted: "2026-12-31T20:45",
+  },
+])("fits the NY Blues Rockets at $placeName before a firm return", ({
+  at, origin, windowMinutes, company, youngestAge, placeName, ageLimit, startsAt, endsAt, usefulMinutes,
+  early, rsvpCutoff, tooLate, unlisted,
+}) => {
+  const request = { at, origin, windowMinutes, company, youngestAge, firmReturn: true };
+  const [pick] = music(request);
+  expect(pick).toMatchObject({
+    placeName, name: expect.stringContaining("NY Blues Rockets"), status: "check_first",
+    ageLimit, price: { kind: "free", evidence: "published" },
+    event: { startsAt, endsAt, lateEntry: null }, timing: { usefulMinutes },
+  });
+  expect(pick?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  expect(pick?.copy.sentence).toContain(`Online RSVP closes at ${rsvpCutoff}`);
+  expect(pick?.copy.sentence).toContain("check door entry before leaving");
+  expect(pick?.copy.sentence).toContain("drink minimum");
+  const beforeRsvpCutoff = music({ ...request, at: early, windowMinutes: 150 }).find(item => item.name.includes("NY Blues Rockets"));
+  expect(beforeRsvpCutoff).toMatchObject({ status: "check_first" });
+  for (const change of [{ windowMinutes: 45 }, { at: tooLate }, { at: unlisted }]) {
+    expect(music({ ...request, ...change }).some(item => item.name.includes("NY Blues Rockets"))).toBe(false);
+  }
+  if (placeName === "Sour Mouse") {
+    expect(music({ ...request, youngestAge: 20 }).some(item => item.name.includes("NY Blues Rockets"))).toBe(false);
+  }
+});
+
+it.each([
+  {
     at: "2026-12-26T21:20", origin: delancey, windowMinutes: 240, maxCents: 2000,
     placeName: "Sugar Mouse", artist: "ZenHow",
     startsAt: "2026-12-27T03:00:00.000Z", endsAt: "2026-12-27T06:00:00.000Z",
