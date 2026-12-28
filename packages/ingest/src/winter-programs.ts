@@ -15,6 +15,21 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
       start: at.toISOString(), end: end?.toISOString() ?? null });
   }
   if (!area || area === "yonkers") {
+    // 379 McLean Avenue, the map pin on the studio’s booking page. Choose the first
+    // dated meetings of the three weekday slots on the drop-in product selector.
+    for (const [day, start] of [
+      ["2027-01-05", 12 * 60], ["2027-01-05", 18 * 60], ["2027-01-07", 11 * 60],
+    ] as const) {
+      add("yonkers-pottery-drop-in", day, start, 150, {
+        place: { name: "Yonkers Pottery Studio", lat: 40.9101391, lon: -73.8891747 },
+        title: "Try wheel throwing or handbuilding at Yonkers Pottery Studio",
+        kinds: ["art"], minAge: 16, admission: "reservation", lateEntry: false,
+        price: { min: 85, max: null, currency: "USD" }, extraPurchaseRequired: true,
+        url: "https://yonkerspottery.com/classes/class-payment/#!/Drop-In-Pottery-Class/p/76142290",
+        tip: "16+. $85 plus clay and firing. Bring tools or buy a $25 kit. Call 646-316-0554 to confirm a spot. Arrive early.",
+        evidence: "Dec 28 check. The single-session product lists $85 and Tue noon, Tue 6 pm, Thu 11 am. The schedule dates these 2.5-hour classes at https://yonkerspottery.com/classes/class-schedule/. Supplies and age terms: https://yonkerspottery.com/classes/drop-in-class/. Capacity and materials total are unconfirmed.",
+      });
+    }
     add("toy-drive", "2026-12-19", 1080, null, {
       title: "Rock for a Reason benefit show · doors at 6",
       place: { name: "Simple Motive Brewing Co.", lat: 40.945384, lon: -73.882089 },
