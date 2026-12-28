@@ -77,6 +77,26 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     family: "Try arcade basketball. Check 25+ guardian rules, curfew and game card prices at 914-380-8500 before leaving.",
   },
   {
+    key: "encore_esports", area: "new_rochelle", name: "Encore Esports", category: "arcade",
+    lat: 40.907885, lon: -73.782581, pin: "538 Main St, New Rochelle Downtown BID directory map",
+    address: "538 Main St, second floor, New Rochelle, NY 10801", phone: "646-203-8087",
+    url: "https://encoregaming.us/encore_contact.html",
+    sources: ["https://encoregaming.us/", "https://encoregaming.us/encore_games", "https://encoregaming.us/encore_events.html",
+      "https://newrochelledowntown.com/directory-new_rochelle/listing/encore-sports/"],
+    // The posted Mon/Wed evening brackets and undated Saturday regional may affect open play.
+    // Keep those windows and the New Year carryover uncertain.
+    hours: "Mo,We 15:00-18:00, Tu,Th,Su 15:00-24:00, Fr 15:00-02:00, " +
+      "Mo 18:00-24:00 unknown, We 18:00-02:00 unknown, Sa 15:00-02:00 unknown, " +
+      "2026 Dec 31 unknown, 2027 Jan 01 unknown, 2027 Jan 02 00:00-02:00 unknown",
+    reviewed: "2026-12-28", through: "2027-01-10", admission: "unknown", suggestedMinimum: 30, typical: 45,
+    price: { min: 15, max: 15 },
+    tip: "Play Mario Kart on Switch. $15 walk-in pass per player. Call about stations and age rules. Division St stairs.",
+    friends: "Race a Mario Kart cup. $15 walk-in pass per player. Call about stations and age rules. Division St stairs.",
+    date: "Bowl against each other in Nintendo Switch Sports. $15 each. Call about stations and age rules. Division St stairs.",
+    solo: "Run Mario Kart time trials. $15 day pass. Call about stations and age rules. Division St stairs.",
+    family: "Try Mario Kart on Switch. $15 each. Call about minors, guardians and available stations. Division St stairs.",
+  },
+  {
     key: "olibar_karaoke", area: "yonkers", name: "Saturday karaoke at Olibar", category: "bar", subtype: "karaoke",
     lat: 40.9072004, lon: -73.7846001, pin: "House The Party map marker at 583 Main St",
     address: "583 Main St, New Rochelle, NY 10801", phone: "914-813-8426",
