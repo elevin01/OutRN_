@@ -1,5 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
+const life4CutsTip = "Act out a four-frame silent movie. These are H Mart’s store hours. Call to check if the booth works and ask the price.";
+
 export const WESTCHESTER: GuideVenue[] = [
   {
     key: "lenoir_preserve", area: "yonkers", name: "Lenoir Preserve", category: "park",
@@ -71,8 +73,13 @@ export const WESTCHESTER: GuideVenue[] = [
     // H Mart publishes store hours only. Confirm the walk-up machine is in service before heading over.
     hours: "Mo-Su 08:00-22:00; 2026 Dec 24-25 unknown", reviewed: "2026-12-21", through: "2026-12-30",
     admission: "unknown", suggestedMinimum: 10, typical: 15,
-    tip: "Act out a four-frame silent movie. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
+    tip: life4CutsTip,
     solo: "Shoot four poses like a flipbook. These are H Mart’s store hours. Call to check if the booth works and ask the price.",
+    // Life4Cuts still lists this booth. H Mart supplies regular store hours only, so skip the unverified New Year dates.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10", hours: "Mo-Su 08:00-22:00",
+      tip: life4CutsTip,
+    },
   },
   {
     key: "lego_westchester", area: "white_plains", name: "LEGO Store at The Westchester",
