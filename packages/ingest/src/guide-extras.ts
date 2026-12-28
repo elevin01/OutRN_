@@ -2,6 +2,8 @@ import type { GuideVenue } from "./guide.js";
 
 const LEGOLAND_WORKSHOP_TIP =
   "Build a LEGO gingerbread house at the included Holiday Workshop. Adults need a child. Last entry 90 min before close.";
+const LEGOLAND_RACE_TIP =
+  "Build a LEGO race car and try the test track. Bring a child and an adult. Check timed ticket prices and availability.";
 const SWEET_PICKLE_HOURS = "Mo-Sa 10:00-21:00; Su 10:00-20:00";
 const SWEET_PICKLE_TIP =
   "At 47 Orchard, find a used book with a great first line. Book or record donations for pickles are Tue–Wed only.";
@@ -174,6 +176,9 @@ export const EXTRA_GUIDE: GuideVenue[] = [
       "https://www.legolanddiscoverycenter.com/westchester/tickets-passes/",
       "https://ridgehill.com/retail/legoland/",
       "https://www.legolanddiscoverycenter.com/westchester/whats-inside/events/holiday/",
+      "https://www.legolanddiscoverycenter.com/westchester/whats-inside/attractions-overview/lego-racers-build-test/",
+      "https://westchester-support.legolanddiscoverycenter.com/hc/en-us/articles/115003064851-Can-I-buy-tickets-for-a-same-day-visit",
+      "https://westchester-support.legolanddiscoverycenter.com/hc/en-us/articles/115003087752-Can-children-visit-LEGOLAND-Discovery-Center-Westchester-without-an-adult",
     ],
     // December calendar checked Dec 19. Dec 31 has its own Noon Year’s Eve program and rate.
     hours: "Mo-Fr 11:00-17:00; Sa-Su 10:00-19:00; 2026 Dec 24 10:00-19:00; 2026 Dec 25 off; 2026 Dec 26-30 10:00-19:00",
@@ -182,6 +187,16 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     nextSeason: {
       starts: "2027-01-01", reviewed: "2026-12-27", through: "2027-01-03",
       hours: "2027 Jan 01-03 10:00-19:00", price: { min: 27.99 }, tip: LEGOLAND_WORKSHOP_TIP,
+      // Dec 28: advance the attraction calendar to January. Last entry is 90 minutes before close.
+      // Standard Entry starts at $24.99 on Jan 4–8 and $27.99 on Jan 9–10. The selected ticket can cost more.
+      nextSeason: {
+        starts: "2027-01-04", reviewed: "2026-12-28", through: "2027-01-08",
+        hours: "2027 Jan 04-08 11:00-17:00", price: { unknown: true, min: 24.99 }, tip: LEGOLAND_RACE_TIP,
+        nextSeason: {
+          starts: "2027-01-09", reviewed: "2026-12-28", through: "2027-01-10",
+          hours: "2027 Jan 09-10 10:00-19:00", price: { unknown: true, min: 27.99 }, tip: LEGOLAND_RACE_TIP,
+        },
+      },
     },
     lastEntryOffset: 90,
     admission: "ticket",

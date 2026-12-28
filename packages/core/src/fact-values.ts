@@ -93,6 +93,7 @@ const price = z
     paid: z.boolean().optional(),
     /** Lower bound for one visitor only. Neither a quote nor a group rate. */
     soloMinimum: z.number().positive().max(10000).multipleOf(0.01).optional(),
+    /** With unknown USD per-person pricing, the published minimum can rule out a budget. */
     min: z.number().nonnegative().optional(),
     max: z.number().nonnegative().optional(),
     /** Lower and upper per-person rates for the same outing, before and after gear rental. */

@@ -40,6 +40,7 @@ describe("detail page facts", () => {
     expect(formatFactValue("scheduled_closure", { at: "2026-11-10T05:00:00.000Z" }, false, TZ)).toBe("Closes permanently Nov 10, 2026"); // local midnight
     expect(formatFactValue("admission", { requirement: "reservation_available" })).toBe("Walk in; reservations taken");
     expect(formatFactValue("price", { min: 10, max: 20, currency: "USD", basis: "per_person" }, true)).toBe("~$10–20 per person");
+    expect(formatFactValue("price", { unknown: true, min: 24.99, currency: "USD", basis: "per_person" })).toBe("Paid, amount unknown");
     expect(formatFactValue("price", { currency: "USD", free: true }, true)).toBe("Usually free");
     expect(formatFactValue("opening_hours", { weekly: [{ weekday: 1, startMin: 16 * 60, endMin: 28 * 60 }] })).toBe("Mon 4pm–4am");
     expect(formatFactValue("mystery", { a: 1 })).not.toMatch(/[{}"]/);

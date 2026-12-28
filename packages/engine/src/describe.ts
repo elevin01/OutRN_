@@ -152,6 +152,7 @@ export function formatFactValue(attribute: string, value: unknown, isEstimate = 
       return sentenceCase(String(v["status"] ?? "unknown"));
     case "price": {
       if (v["free"] === true) return isEstimate ? "Usually free" : "Free";
+      if (v["unknown"] === true && typeof v["min"] === "number") return "Paid, amount unknown";
       const min = typeof v["min"] === "number" ? v["min"] : undefined;
       const max = typeof v["max"] === "number" ? v["max"] : undefined;
       if (min !== undefined || max !== undefined) {

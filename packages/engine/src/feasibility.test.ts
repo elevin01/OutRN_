@@ -489,6 +489,24 @@ it("only uses a published, uncontested project minimum to exclude a studio", () 
   expect(one(c, x).unresolved).toContain("PRICE_UNKNOWN");
 });
 
+it("uses a current published per-person USD floor only to exclude unaffordable outings", () => {
+  const value = { unknown: true, min: 25, currency: "USD", basis: "per_person" };
+  const c = venue({ category: "activity", admission: "ticket", price: value });
+  const price = c.facts.price!;
+  const x = ctx("2026-10-03 14:00", 180, { company: "family", budget: 22 });
+  expect(one(c, x).excludedBy).toBe("OVER_BUDGET");
+  for (const override of [
+    { evidenceClass: "estimate" }, { conflict: true }, { validUntil: new Date(+x.now + 1000) },
+    { value: { ...value, currency: "EUR" } }, { value: { ...value, basis: "per_group" } },
+  ] as const) {
+    c.facts.price = { ...price, ...override };
+    expect(one(c, x)).toMatchObject({ class: "check_first", unresolved: expect.arrayContaining(["PRICE_UNKNOWN"]) });
+  }
+  c.facts.price = { ...price, value: { unknown: true, soloMinimum: 25, currency: "USD", basis: "per_person" } };
+  expect(one(c, { ...x, company: "alone" }).excludedBy).toBe("OVER_BUDGET");
+  expect(one(c, x).class).toBe("check_first");
+});
+
 describe("feasibility: fixed-start occurrences", () => {
   const start = fromLocal("2026-10-03", 20 * 60, TZ);
   const end = fromLocal("2026-10-03", 22 * 60, TZ);

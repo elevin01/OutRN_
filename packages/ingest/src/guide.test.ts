@@ -49,11 +49,14 @@ describe("time-limited venue guide", () => {
       if (!v.nextSeason || expires < fromLocal(v.nextSeason.starts, 0, zone)) {
         expect(guideFacts(v, "test", "replay", expires)).toEqual([]);
       }
-      if (v.nextSeason) {
-        const later = guideFacts(v, "test", "replay", fromLocal(v.nextSeason.starts, 720, zone));
+      for (let season = v.nextSeason; season; season = season.nextSeason) {
+        const later = guideFacts(v, "test", "replay", fromLocal(season.starts, 720, zone));
         expect(later.length).toBeGreaterThan(5);
         for (const f of later) expect(validateFactValue(f.attribute, f.value), v.key + "/next season/" + f.attribute).toBeNull();
-        expect(guideFacts(v, "test", "replay", fromLocal(v.nextSeason.through, 1440, zone))).toEqual([]);
+        const end = fromLocal(season.through, 1440, zone);
+        if (!season.nextSeason || end < fromLocal(season.nextSeason.starts, 0, zone)) {
+          expect(guideFacts(v, "test", "replay", end)).toEqual([]);
+        }
       }
     }
   });

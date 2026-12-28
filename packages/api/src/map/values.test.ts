@@ -20,6 +20,8 @@ describe("fact values → contract values", () => {
     expect(priceOf({ value: { min: 15, max: 35.5, currency: "USD" }, evidenceClass: "published" })).toEqual({ kind: "paid", minCents: 1500, maxCents: 3550, currency: "USD", per: "person", tier: null, evidence: "published" });
     // No amount and not free: paid, amount unknown.
     expect(priceOf({ value: { unknown: true }, evidenceClass: "observation" })).toMatchObject({ kind: "paid", minCents: null, maxCents: null, evidence: "reported" });
+    expect(priceOf({ value: { unknown: true, min: 24.99, currency: "USD", basis: "per_person" }, evidenceClass: "published" }))
+      .toMatchObject({ kind: "paid", minCents: null, maxCents: null, evidence: "published" });
   });
 
   it("drops 'all ages' (0) but keeps an estimated limit as an estimate", () => {
