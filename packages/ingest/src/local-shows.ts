@@ -757,6 +757,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Register free for the first-floor workshop. Doors at 11:55. Parking costs extra.",
       evidence: "ArtsWestchester lists two family projects in the Peckham Gallery from noon to 2 pm, subject to change. https://www.eventbrite.com/e/1998381597152",
     });
+    // 12 W Main St, Elmsford. Address pin from https://www.whereorg.com/rini-s-restaurant-31217427
+    show("rinis-streets-of-the-bronx", "2027-01-09", 19 * 60, 22 * 60, {
+      place: { name: "Rini’s Restaurant & Wine Bar", lat: 41.05537, lon: -73.82094 },
+      title: "Hear the Streets of the Bronx Band over dinner at Rini’s",
+      kinds: ["live_music"],
+      url: "https://rinisrestaurant.com/page/our-events",
+      tip: "No cover with dinner. Call 914-592-6799 to ask about a table, dinner prices and age rules.",
+      evidence: "Dec 28 check. Rini’s lists Butch Barbella’s Streets of the Bronx Band on Jan 9, 7–10 pm, at 12 W Main St, Elmsford. " +
+        "The restaurant recommends reservations and lists no cover with dinner. Meal minimum, seating, age rules and late entry are unconfirmed.",
+    });
     // Shames JCC campus pin: https://maps.roadtrippers.com/us/tarrytown-ny/sports/harold-elaine-shames-jcc-on-the-hudson
     show("ark-broadway-sing-along", "2027-01-09", 19 * 60 + 30, 21 * 60, {
       place: { name: "The Ark at Shames JCC", lat: 41.06162, lon: -73.86295 },

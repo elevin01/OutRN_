@@ -50,6 +50,30 @@ it("omits the sing-along without enough budget or time, for kids, and after its 
   expect(hasShow(await irvingtonOutings("2027-01-10T18:55", 150))).toBe(false);
 });
 
+it("fits the Elmsford dinner set without calling it free or promising a table", async () => {
+  const at = "2027-01-09T18:30";
+  const search = (time: string, minutes: number, budget: RecommendationRequest["budget"]) =>
+    irvingtonOutings(time, minutes, {
+      origin: { lat: 41.053, lon: -73.823 }, travelMode: "walk", eventsOnly: true, company: "friends",
+      taste: [{ interest: "live_music", weight: 1 }], budget,
+    });
+  const isDinnerSet = (item: Awaited<ReturnType<typeof search>>[number]) =>
+    item.placeName === "Rini’s Restaurant & Wine Bar";
+  const cap = { kind: "max", maxCents: 4500, currency: "USD" } as const;
+  const pick = (await search(at, 230, cap)).slice(0, 3).find(isDinnerSet);
+  expect(pick).toMatchObject({
+    name: "Hear the Streets of the Bronx Band over dinner at Rini’s", status: "check_first",
+    event: { startsAt: "2027-01-10T00:00:00.000Z", endsAt: "2027-01-10T03:00:00.000Z", lateEntry: null },
+    price: { kind: "unknown" }, timing: { finishBy: "2027-01-10T03:00:00.000Z" },
+  });
+  expect(pick?.copy.sentence).toContain("No cover with dinner");
+  expect(pick?.caveats.map(caveat => caveat.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"]));
+  expect((await search(at, 230, { kind: "free" })).some(isDinnerSet)).toBe(false);
+  expect((await search(at, 180, cap)).some(isDinnerSet)).toBe(false);
+  expect((await search("2027-01-09T18:58", 230, cap)).some(isDinnerSet)).toBe(false);
+  expect((await search("2027-01-10T18:30", 230, cap)).some(isDinnerSet)).toBe(false);
+});
+
 it("shows the Tarrytown jazz jam with a cost check and keeps it out of free searches", async () => {
   const jam = (budget: RecommendationRequest["budget"], at = "2027-01-03T19:25", minutes = 185) =>
     irvingtonOutings(at, minutes, {
