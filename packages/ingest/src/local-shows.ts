@@ -576,6 +576,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "white_plains") {
+    show("rye-treefingers", "2027-01-10", 16 * 60, 17 * 60, {
+      place: { name: "The Rye Arts Center", lat: 40.97793, lon: -73.68316 },
+      title: "Hear Treefingers play violin and upright bass in Rye",
+      kinds: ["live_music"], price: { free: true },
+      url: "https://artswestchester.org/events/tree-fingers/",
+      tip: "Hear Lauren Jenkins and Mike Roninson put a new spin on familiar songs. Call 914-967-0700 to check entry and seats.",
+      evidence: "Dec 28 check. The Rye Arts Center calendar lists Treefingers Jan 10, 4–5 pm: https://www.ryeartscenter.org/. " +
+        "The presenter’s ArtsWestchester listing confirms free admission and 51 Milton Rd. Entry, seats and late arrival unconfirmed. " +
+        "Pin: https://www.openstreetmap.org/way/1393093518.",
+    });
+
     // The listed programs are at the Main Library, not the Valhalla branch.
     const mountPleasant = { name: "Mount Pleasant Public Library", lat: 41.135376, lon: -73.78589 };
     show("mppl-mahjong", "2026-12-28", 1095, 1230, {
