@@ -13,7 +13,7 @@ import { guideEvents } from "./seasonal.js";
 
 export interface GuideVenue {
   key: string;
-  area: "white_plains" | "bronxville" | "les" | "yonkers" | "smithtown" | "bronx" | "tarrytown";
+  area: "white_plains" | "bronxville" | "les" | "yonkers" | "smithtown" | "bronx" | "tarrytown" | "new_rochelle";
   reviewed?: string;
   destination?: { kind: DestinationKind; note: string };
   name: string;
