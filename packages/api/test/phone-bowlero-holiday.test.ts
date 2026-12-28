@@ -54,6 +54,21 @@ it("keeps the Christmas evening lane as an option in Yonkers when the posted gam
   expect(lane?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
 });
 
+it("rejects a low cap when the same posted game rate applies across midnight", async () => {
+  const request = { ...whitePlains, company: "family", youngestAge: 7, mood: "active", windowMinutes: 135,
+    backBy: "2026-12-27T01:25:00-05:00" };
+  const at = "2026-12-26T23:10";
+  const capped = await picks(at, 1000, request);
+  expect(capped.some(item => item.name === bowlero)).toBe(false);
+
+  const lane = (await picks(at, 2298, request)).find(item => item.name === bowlero);
+  expect(lane).toMatchObject({
+    status: "check_first", price: { kind: "paid", minCents: 2298, maxCents: 2298, per: "person", evidence: "estimate" },
+  });
+  expect(lane?.caveats.map(note => note.code)).toContain("GAME_RATE_UNCONFIRMED");
+  expect(lane?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
+});
+
 it("lists the January family bowling special without promising the charge or a lane", async () => {
   const request = { ...whitePlains, company: "family", youngestAge: 7, mood: "active", windowMinutes: 120, eventsOnly: true };
   const findSpecial = (items: Awaited<ReturnType<typeof picks>>) => items.find(item => item.placeName === bowlero);

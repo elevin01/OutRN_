@@ -859,6 +859,39 @@ describe("feasibility: travel, deadlines, budget, access", () => {
     expect(fits.reasons).toContain("FITS_BUDGET");
   });
 
+  it("uses a uniform game rate for feasible starts on either side of midnight", () => {
+    const gameRates = Array.from({ length: 7 }, () => ({ cents: 2298, change: { hour: 18, cents: 2298 } }));
+    const c = venue({ category: "activity", hours: "Mo-Su 12:00-02:00", admission: "walk_in",
+      price: { unknown: true, currency: "USD", basis: "per_person", gameRates, gameRatesMayVary: true } });
+    for (const at of ["2026-12-26 23:35", "2026-12-27 00:05"]) {
+      const x = ctx(at, 130, { company: "friends", budget: 22.97 });
+      expect(one(c, x).excludedBy).toBe("OVER_BUDGET");
+      const fits = one(c, { ...x, budget: 22.98 });
+      expect(fits.price).toMatchObject({ text: "$22.98", isEstimate: true, unknown: false });
+      expect(fits.unresolved).toContain("GAME_RATE_UNCONFIRMED");
+      expect(fits.reasons).not.toContain("FITS_BUDGET");
+    }
+  });
+
+  it("keeps changing or expiring overnight game rates unconfirmed", () => {
+    const x = ctx("2026-12-26 23:35", 130, { company: "friends", budget: 10 });
+    const gameRates = Array.from({ length: 7 }, () => ({ cents: 2298 }));
+    const venueWithRates = (rates: typeof gameRates) => venue({ category: "activity", hours: "Mo-Su 12:00-02:00",
+      admission: "walk_in", price: { unknown: true, currency: "USD", basis: "per_person", gameRates: rates } });
+    const weekdayChange = venueWithRates([{ cents: 2598 }, ...gameRates.slice(1)]);
+    const hourlyChange = { cents: 2298, change: { hour: 18, cents: 2598 } };
+    const eveningChange = venueWithRates([hourlyChange, ...gameRates.slice(1)]);
+    const expiring = venueWithRates(gameRates);
+    expiring.facts.price!.validUntil = fromLocal("2026-12-27", 0, TZ);
+    for (const c of [weekdayChange, eveningChange, expiring]) {
+      const result = one(c, x);
+      expect(result.class).toBe("check_first");
+      expect(result.price.unknown).toBe(true);
+      expect(result.unresolved).toContain("PRICE_UNKNOWN");
+      expect(result.reasons).not.toContain("FITS_BUDGET");
+    }
+  });
+
   it("budget 'free' excludes unknown-price venues rather than guessing", () => {
     const e = one(venue({ category: "cafe" }), ctx("2026-10-03 15:00", 120, { budget: "free" }));
     expect(e.excludedBy).toBe("NOT_FREE");
