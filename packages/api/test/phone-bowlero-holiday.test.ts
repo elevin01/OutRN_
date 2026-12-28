@@ -88,6 +88,7 @@ it("offers one game on the two published January evenings with the charge and la
       price: { kind: "paid", minCents: 2298, maxCents: 2298, per: "person", evidence: "estimate" },
     });
     expect(lane?.copy.sentence).toContain("confirm the rate and lane wait");
+    expect(lane?.copy.sentence).toContain("Ask about age rules");
     expect(+new Date(lane!.timing.finishBy)).toBeLessThan(+new Date(backBy));
     expect((await picks(at, 2297, { ...request, backBy })).some(item => item.placeName === bowlero)).toBe(false);
   }
