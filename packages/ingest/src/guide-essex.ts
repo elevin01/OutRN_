@@ -1,6 +1,8 @@
 import type { GuideVenue } from "./guide.js";
 
 const vanessasChinatownTip = "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.";
+const charmHours = "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30, Fr unknown";
+const charmTip = "Call for the full bracelet price and pickup time. At 145 Orchard, pick a charm that reminds you of each other.";
 
 // Short visits from Essex Market. The times are planning estimates.
 // Hours for the hall cover browsing only. Vendor schedules and purchases are separate.
@@ -150,12 +152,16 @@ export const ESSEX: GuideVenue[] = [
     sources: ["https://lowereastside.com/shopping/brooklyn-charm/", "https://www.corner.inc/place/pLZznotU8HkD",
       "https://free-hotspot.com/ny-wifi/manhattan/145-orchard-st/"],
     // The store's LES listing omits Friday. Greenpoint's custom-order rules do not establish LES availability.
-    hours: "Mo-Th 12:00-19:00; Sa-Su 11:00-18:30, Fr unknown" +
-      ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
+    hours: charmHours + ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown",
     reviewed: "2026-12-23", through: "2027-01-03", admission: "unknown",
     suggestedMinimum: 35, typical: 50,
-    tip: "Call for the full bracelet price and pickup time. At 145 Orchard, pick a charm that reminds you of each other.",
+    tip: charmTip,
     solo: "Call for the full necklace price and pickup time. At 145 Orchard, pick a charm that captures your day.",
+    // Dec 28 recheck of the Orchard Street branch. Friday and order timing remain unconfirmed.
+    nextSeason: {
+      starts: "2027-01-04", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: charmHours, tip: charmTip,
+    },
   },
   {
     key: "ramen_ishida_ludlow", area: "les", name: "Ramen Ishida", category: "restaurant",

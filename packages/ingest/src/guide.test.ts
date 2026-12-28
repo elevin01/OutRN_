@@ -18,7 +18,7 @@ describe("time-limited venue guide", () => {
     const facts = guideFacts(charm, "charm", "test", at("2026-12-27"));
     expect(facts.find((fact) => fact.attribute === "admission")?.value).toEqual({ requirement: "unknown" });
     expect(facts.find((fact) => fact.attribute === "price")).toBeUndefined();
-    expect(guideFacts(charm, "charm", "test", at("2027-01-04"))).toEqual([]);
+    expect(guideFacts(charm, "charm", "test", at("2027-01-11"))).toEqual([]);
   });
 
   it("makes every recommendation traceable, parses its hours and expires without a new check", () => {
@@ -45,11 +45,15 @@ describe("time-limited venue guide", () => {
           expect(f.value).toMatchObject({ reviewAfter: expiry.toISOString() });
         } else expect(f.validUntil).toEqual(expiry);
       }
-      expect(guideFacts(v, "test", "replay", fromLocal(v.through, 1440, zone))).toEqual([]);
+      const expires = fromLocal(v.through, 1440, zone);
+      if (!v.nextSeason || expires < fromLocal(v.nextSeason.starts, 0, zone)) {
+        expect(guideFacts(v, "test", "replay", expires)).toEqual([]);
+      }
       if (v.nextSeason) {
         const later = guideFacts(v, "test", "replay", fromLocal(v.nextSeason.starts, 720, zone));
         expect(later.length).toBeGreaterThan(5);
         for (const f of later) expect(validateFactValue(f.attribute, f.value), v.key + "/next season/" + f.attribute).toBeNull();
+        expect(guideFacts(v, "test", "replay", fromLocal(v.nextSeason.through, 1440, zone))).toEqual([]);
       }
     }
   });
