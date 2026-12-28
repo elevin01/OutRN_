@@ -967,6 +967,8 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["kiss-me-under-the-streetlamp-the-streetlamp", "2026-12-22", 21, 21, 14, "Kiss Me Under The Streetlamp: The Streetlamp", "With Fodi and Julian Mikijaniec."],
       ["big-shrimp-visions-album-release-party", "2026-12-26", 21, 21, 20, "Big Shrimp: Visions Album Release Party", "Catch the album launch."],
       ["djr", "2026-12-30", 18, 16, 12, "DJR", "Hear Circle Drive and 2/14 too."],
+      // Checked Dec 28 against the venue event page and its linked Ticketmaster listing.
+      ["alan-vuong", "2027-01-08", 18, 16, 20, "Alan Vuong", "Hear Make Out City and Morning Silk too."],
     ] as const) {
       show(slug, date, doors * 60, null, {
         place: { name: "Mercury Lounge", lat: 40.721998, lon: -73.986842 },
