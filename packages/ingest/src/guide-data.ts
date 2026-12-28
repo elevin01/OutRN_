@@ -127,7 +127,9 @@ export const GUIDE: GuideVenue[] = [
     lon: -73.7838,
     pin: "Bowlero directions destination, 47 Tarrytown Rd",
     url: "https://www.bowlero.com/location/bowlero-white-plains",
-    sources: ["https://www.bowlero.com/location/bowlero-white-plains/pricing"],
+    sources: ["https://www.bowlero.com/location/bowlero-white-plains/pricing",
+      "https://www.bowlero.com/location/bowlero-white-plains/specials",
+      "https://www.bowlero.com/location/bowlero-white-plains/arcade"],
     // Dec 23 recheck: the location's dated hours still apply. Stop before the New Year's Eve packages.
     hours: "Mo-Th 16:00-24:00; Fr 15:00-01:00, Sa 11:00-01:00, Su 11:00-23:00; " +
       "2026 Dec 21-24 11:00-24:00; 2026 Dec 25 14:00-24:00; 2026 Dec 26 11:00-01:00, 2026 Dec 27-30 11:00-24:00",
@@ -135,9 +137,16 @@ export const GUIDE: GuideVenue[] = [
     // Dec 25 recheck: one walk-in game is listed at $15.99 at all times, plus $6.99 rental shoes.
     // The location says rates can vary by date and arrival time. Confirm the rate and lane wait.
     price: { unknown: true, gameRatesMayVary: true, gameRates: Array.from({ length: 7 }, () => ({ cents: 2298 })) },
-    solo: "Try for three spares in one game. Listed $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
-    family: "Let the kids choose a team name. Listed $22.98 each with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
-    tip: "Play one walk-in game. Best last frame wins. $22.98 listed with shoes. Call 914-948-2677 to confirm the rate and lane wait.",
+    solo: "Bowl for three spares. $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait. Ask about age rules.",
+    family: "Let the kids choose a team name. $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait. Ask about age rules.",
+    tip: "Play one game. $22.98 listed with shoes. Call 914-948-2677 to confirm the rate and lane wait. Ask about age rules.",
+    // Dec 28 recheck: use the Jan 2–3 special-hours listing after the 11 am–3 pm family deal.
+    // Keep the estimate within one pricing day. The location is advertising a rebrand.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-03",
+      hours: "Sa-Su 15:00-24:00",
+      tip: "Try a rematch. Listed $22.98 with shoes. Call 914-948-2677 to confirm the rate and lane wait. Ask about age rules.",
+    },
   },
   {
     key: "hudson_river_museum",

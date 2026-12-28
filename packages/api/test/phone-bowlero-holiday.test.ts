@@ -76,3 +76,29 @@ it("lists the January family bowling special without promising the charge or a l
   const [first] = await picks("2027-01-03T13:20", 2299, { ...request, backBy: "2027-01-03T15:20:00-05:00" });
   expect(first?.placeName).toBe(bowlero);
 });
+
+it("offers one game on the two published January evenings with the charge and lane wait to check", async () => {
+  const request = { ...whitePlains, company: "family", youngestAge: 7, mood: "active", windowMinutes: 135 };
+  for (const day of ["02", "03"]) {
+    const backBy = `2027-01-${day}T20:55:00-05:00`;
+    const at = `2027-01-${day}T18:40`;
+    const lane = (await picks(at, 2500, { ...request, backBy })).find(item => item.placeName === bowlero);
+    expect(lane, day).toMatchObject({
+      kind: "venue", event: null, status: "check_first",
+      price: { kind: "paid", minCents: 2298, maxCents: 2298, per: "person", evidence: "estimate" },
+    });
+    expect(lane?.copy.sentence).toContain("confirm the rate and lane wait");
+    expect(lane?.copy.sentence).toContain("Ask about age rules");
+    expect(+new Date(lane!.timing.finishBy)).toBeLessThan(+new Date(backBy));
+    expect((await picks(at, 2297, { ...request, backBy })).some(item => item.placeName === bowlero)).toBe(false);
+  }
+  for (const at of ["2026-12-31T18:40", "2027-01-01T18:40", "2027-01-04T18:40", "2027-01-03T23:35"]) {
+    expect((await picks(at, 2500, request)).some(item => item.placeName === bowlero), at).toBe(false);
+  }
+  const saturday = "2027-01-02T23:10";
+  const backBy = "2027-01-03T01:25:00-05:00";
+  for (const budget of [1000, 2297]) {
+    expect((await picks(saturday, budget, { ...request, backBy })).some(item => item.placeName === bowlero)).toBe(false);
+  }
+  expect((await picks("2027-01-03T00:10", 2500, request)).some(item => item.placeName === bowlero)).toBe(false);
+});
