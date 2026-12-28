@@ -834,15 +834,18 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   return { ...p, value: { currency: "USD", basis: "per_person", min, max } };
 }
 
-function priceOf(c: Candidate, ctx: RequestContext): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
-  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; extraPurchaseRequired?: true; currency: string }>(c, "price");
+function priceOf(c: Candidate, ctx: RequestContext, arrival = ctx.now): { price: Evaluation["price"]; ok: "yes" | "no" | "unknown"; free: boolean } {
+  const p = fact<{ min?: number; max?: number; free?: boolean; unknown?: boolean; soloMinimum?: number; extraPurchaseRequired?: true; currency: string; basis?: string }>(c, "price");
   if (!p) return { price: { text: "price unknown", isEstimate: false, unknown: true }, ok: ctx.budget === undefined ? "yes" : "unknown", free: false };
   const v = p.value;
   if (v.free) return { price: { text: "free", isEstimate: p.isEstimate, unknown: false }, ok: "yes", free: true };
   if (v.unknown || (v.min === undefined && v.max === undefined)) {
     // The visitor might not qualify for the lowest rate. Only use it to rule out an unaffordable visit.
-    const tooMuch = ctx.company === "alone" && typeof ctx.budget === "number" && v.soloMinimum !== undefined &&
-      ctx.budget < v.soloMinimum && c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
+    const validUntil = c.facts.price?.validUntil;
+    const floor = v.basis === "per_person" && v.currency === "USD" && (!validUntil || validUntil > arrival) ? v.min : undefined;
+    const minimum = ctx.company === "alone" ? v.soloMinimum ?? floor : floor;
+    const tooMuch = typeof ctx.budget === "number" && minimum !== undefined &&
+      ctx.budget < minimum && c.facts.price?.evidenceClass === "published" && !c.facts.price.conflict;
     return { price: { text: "paid, amount unknown", isEstimate: p.isEstimate, unknown: true },
       ok: tooMuch ? "no" : ctx.budget === undefined ? "yes" : "unknown", free: false };
   }
@@ -981,7 +984,7 @@ function finish(c: Candidate, ctx: RequestContext, reasons: ReasonCode[], unreso
   }
 
   // Budget
-  const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx);
+  const pr = priceOf(visitPrice ? { ...c, facts: { ...c.facts, price: visitPrice } } : c, ctx, base.arrival);
   // Admission and rental ranges may depend on what the party needs or qualifies for.
   // Keep a more specific slot or group quote when available.
   const adm = fact<{ requirement: string }>(c, "admission");

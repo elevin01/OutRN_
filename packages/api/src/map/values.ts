@@ -16,12 +16,13 @@ const cents = (dollars: unknown): number | null => (typeof dollars === "number" 
 /** Same reading as the engine's price gate: no amount and not free means "paid, amount unknown". */
 export function priceOf(fact: { value: unknown; evidenceClass: EvidenceClass } | undefined): Price {
   if (!fact) return { kind: "unknown" };
-  const v = (fact.value ?? {}) as { free?: boolean; min?: number; max?: number; currency?: string; basis?: string; tier?: number };
+  const v = (fact.value ?? {}) as { free?: boolean; unknown?: boolean; min?: number; max?: number; currency?: string; basis?: string; tier?: number };
   const evidence = evidenceOf(fact.evidenceClass);
   if (v.free === true) return { kind: "free", evidence };
   const currency = typeof v.currency === "string" && /^[A-Z]{3}$/.test(v.currency) ? v.currency : "USD";
   const tier = typeof v.tier === "number" && v.tier >= 1 && v.tier <= 4 ? v.tier : null;
-  return { kind: "paid", minCents: cents(v.min), maxCents: cents(v.max), currency, per: v.basis === "per_group" ? "group" : "person", tier, evidence };
+  return { kind: "paid", minCents: v.unknown ? null : cents(v.min), maxCents: v.unknown ? null : cents(v.max),
+    currency, per: v.basis === "per_group" ? "group" : "person", tier, evidence };
 }
 
 export function ageLimitFrom(fact: { value: unknown; evidenceClass: EvidenceClass } | undefined): AgeLimit | null {

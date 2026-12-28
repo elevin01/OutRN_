@@ -11,6 +11,12 @@ import { applyGuideClosures } from "./guide-closures.js";
 import { GUIDE } from "./guide-data.js";
 import { guideEvents } from "./seasonal.js";
 
+type GuideSeason = Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & {
+  starts: string;
+  admission?: GuideVenue["admission"];
+  nextSeason?: GuideSeason;
+};
+
 export interface GuideVenue {
   key: string;
   area: "white_plains" | "bronxville" | "les" | "yonkers" | "smithtown" | "bronx" | "tarrytown" | "new_rochelle";
@@ -36,10 +42,7 @@ export interface GuideVenue {
   /** Inclusive local last day for the published schedule. A replay cannot extend this. */
   through: string;
   /** A published schedule and rate change, under the same venue identity. */
-  nextSeason?: Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & {
-    starts: string;
-    admission?: GuideVenue["admission"];
-  };
+  nextSeason?: GuideSeason;
   admission: "walk_in" | "reservation_available" | "reservation" | "ticket" | "unknown";
   tip: string;
   tipBudget?: IdeaBudget;
@@ -56,6 +59,7 @@ export interface GuideVenue {
   minAge?: number;
   price?: { free: true } | { unknown: true; gameRates: GameRates; gameRatesMayVary?: true } | { unknown: true; lane: LaneRates }
     | { unknown: true; roomHour: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak }
+    | { unknown: true; min: number }
     | { min: number; max?: number; extraPurchaseRequired?: true; rangeIncludesRental?: true; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
   }; youthRate?: YouthRate };
@@ -92,7 +96,7 @@ export function guideVenueAt(venue: GuideVenue, now: Date): GuideVenue {
   if (!venue.nextSeason) return venue;
   const { nextSeason, ...current } = venue;
   const { starts, ...next } = nextSeason;
-  return now < fromLocal(starts, 0, ZONE) ? current : { ...current, ...next };
+  return now < fromLocal(starts, 0, ZONE) ? current : guideVenueAt({ ...current, ...next }, now);
 }
 
 // An article about a mural is a useful card link. Its publisher does not own the viewing spot.

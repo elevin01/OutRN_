@@ -154,12 +154,12 @@ export function reasonNotes(e: Evaluation, tz: string, company?: RequestContext[
   if (has("OUTING_IDEA") && idea?.text) {
     const session = sessionForVisit(e.candidate, t, tz, budget);
     const price = e.candidate.facts.price;
-    const amount = price?.value as { basis?: string; min?: number; currency?: string } | undefined;
+    const amount = price?.value as { basis?: string; min?: number; currency?: string; unknown?: boolean } | undefined;
     // The budget is still per person. Price a pair only from an explicit
     // per-person rate, never a group price, inferred cost, or menu item.
     let pair = "";
     if (company === "date" && price?.evidenceClass === "published" && !price.conflict &&
-        amount?.basis === "per_person" && amount.currency === "USD" && amount.min && amount.min > 0) {
+        amount?.basis === "per_person" && amount.currency === "USD" && !amount.unknown && amount.min && amount.min > 0) {
       const total = Math.round((amount.min + (session?.extra ?? 0)) * 100) * 2;
       const dollars = (total / 100).toFixed(total % 100 ? 2 : 0);
       pair = session?.extra ? ` From $${dollars} for two with the show.` : ` From $${dollars} for two.`;
