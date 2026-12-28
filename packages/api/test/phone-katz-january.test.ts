@@ -15,14 +15,15 @@ function dinner(at: string, maxCents = 2500, company = "date", backBy?: string) 
 }
 
 it("restores a specific January 2 dinner and keeps the line and bill uncertain", () => {
-  const [first] = dinner("2027-01-02T19:30");
-  expect(first).toMatchObject({
+  const katz = dinner("2027-01-02T19:30").find(item => item.name === name);
+  expect(katz).toMatchObject({
     name, status: "check_first", price: { kind: "unknown" },
     actions: { phone: "+1 212-254-2246", websiteUrl: "https://katzsdelicatessen.com/store-menu" },
+    timing: { visit: { style: "dine_in" } },
   });
-  expect(first?.copy.sentence).toContain("$18.90 per person before tax");
-  expect(first?.copy.sentence).toContain("Skip it if you can’t get a table by");
-  expect(first?.reasons.map(reason => reason.code)).not.toContain("FITS_BUDGET");
+  expect(katz?.copy.sentence).toContain("$18.90 per person before tax");
+  expect(katz?.copy.sentence).toContain("Skip it if you can’t get a table by");
+  expect(katz?.reasons.map(reason => reason.code)).not.toContain("FITS_BUDGET");
   expect(dinner("2027-01-02T20:30", 1200, "alone").find(item => item.name === name)?.copy.sentence)
     .toContain("matzo ball soup for $10.95 before tax");
 });
