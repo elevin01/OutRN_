@@ -165,6 +165,29 @@ export const FOOD_GUIDE: GuideVenue[] = [
     date: "Swap bites of Buffalo chicken and spinach-cheese rolls (Slice lists $9.50 each before tax). Check the counter price.",
   },
   {
+    key: "cestras_pizza_new_rochelle", area: "new_rochelle", name: "Cestra’s Pizza 4",
+    category: "restaurant", subtype: "counter_service", cuisines: ["pizza", "italian"],
+    lat: 40.906021, lon: -73.785702, pin: "Esri PointAddress for 624 Main Street, inside the 622 Main Street county parcel",
+    address: "624 Main Street, New Rochelle, NY 10801", phone: "+1 914-636-0800",
+    url: "https://eatcestras.com/", sources: [
+      "https://eatcestras.com/about",
+      "https://newrochelledowntown.com/directory-new_rochelle/listing/cestras-pizza-4/",
+      "https://www.restaurantji.com/ny/new-rochelle/the-big-slice-pizzeria-/",
+      "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=624+Main+St%2C+New+Rochelle%2C+NY+10801&f=json&outFields=Addr_type%2CMatch_addr",
+    ],
+    menu: { url: "https://eatcestras.com/menu", items: [
+      { name: "Cheese slice", cents: 369 }, { name: "Chocolate chip cookie", cents: 250 },
+    ] },
+    // Use regular hours after New Year's Day and the later Sunday opening from Restaurantji.
+    hours: "2027 Jan 02-10 Mo-We 11:00-21:00; 2027 Jan 02-10 Th-Sa 11:00-22:00; 2027 Jan 02-10 Su 12:00-21:00",
+    reviewed: "2026-12-28", through: "2027-01-10", admission: "walk_in",
+    tipBudget: { perPerson: 3.69, alternatives: [{
+      perPerson: 2.50, text: "Ask for a chocolate chip cookie ($2.50 before tax on the menu). Call to check counter price and wait.",
+    }] },
+    tip: "Pick up a New York cheese slice ($3.69 before tax on the menu) at 624 Main. Call to check counter price and wait.",
+    family: "Let the kids pick a cheese slice to go ($3.69 each before tax on the menu). Call to check counter price and wait.",
+  },
+  {
     key: "capis_pizza", area: "yonkers", name: "Capi's Pizza", category: "restaurant", subtype: "counter_service",
     lat: 40.935561, lon: -73.886514, pin: "Pizza Explorer map pin at 87 Yonkers Avenue",
     url: "https://www.ubereats.com/store/capis-pizza-corp/juwOCVWHQRK89OpMAm5_iA",
