@@ -1,5 +1,8 @@
 import type { GuideVenue } from "./guide.js";
 
+const TRANSOM_HOURS = "Mo-Sa 11:00-18:00; Su 11:00-16:00";
+const TRANSOM_TIP = "At 23 Main St, browse the local folklore titles and choose a Sleepy Hollow story to read next.";
+
 // Self-guided stops without scheduled starts or required session lengths.
 // Durations budget time to see the named works or try a single play area.
 export const QUICK_GUIDE: GuideVenue[] = [
@@ -22,6 +25,26 @@ export const QUICK_GUIDE: GuideVenue[] = [
     solo: "At 250 W Main St, follow the paved esplanade. Stop for a photo of the Cuomo Bridge before turning back.",
     family: "From 250 W Main St, see who can spot the bridge towers first along the paved esplanade, then retrace the path.",
     date: "Start at 250 W Main St. Take the paved esplanade and pick a favorite view of the Cuomo Bridge before turning back.",
+  },
+  {
+    key: "transom_bookshop", area: "tarrytown", name: "Transom Bookshop", category: "bookshop",
+    lat: 41.076707, lon: -73.859389, pin: "23 Main Street storefront, Roadtrippers directions pin",
+    address: "23 Main St, Tarrytown, NY 10591", phone: "+1 914-848-4232",
+    url: "https://www.transombookshop.com/",
+    sources: [
+      "https://www.transombookshop.com/sleepy-hollow-fact-and-fiction",
+      "https://www.transombookshop.com/frequently-asked-questions",
+      "https://nyslittree.org/locations/transom-bookshop/",
+      "https://maps.roadtrippers.com/us/tarrytown-ny/shopping/transom-bookshop",
+    ],
+    // The shop lists 7 pm on Fri/Sat. Restrict the guide to hours shared by both regular schedules.
+    // New Year's Eve and New Year's Day hours aren't confirmed.
+    reviewed: "2026-12-28", through: "2026-12-30", hours: TRANSOM_HOURS, admission: "walk_in",
+    nextSeason: { starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10", hours: TRANSOM_HOURS, tip: TRANSOM_TIP },
+    suggestedMinimum: 15, typical: 25, tip: TRANSOM_TIP,
+    solo: "At 23 Main St, browse the Sleepy Hollow folklore picks. Choose one you haven't heard of and read the jacket.",
+    family: "At 23 Main St, let each child pick a cover from the kids’ shelves and invent a title before reading it.",
+    date: "At 23 Main St, find a local folklore title for each other. Swap books and compare jacket descriptions.",
   },
   {
     key: "city_center_atrium_art", area: "white_plains", name: "City Center atrium art", category: "gallery", subtype: "installation_art",
