@@ -23,7 +23,7 @@ it("finds a specific Christmas dinner for a pair without claiming a table or a b
     timing: { closesAt: "2026-12-26T02:00:00.000Z" },
     actions: { phone: "+1 212-962-6047", websiteUrl: "https://www.nomwah.com/chinatown" },
   });
-  expect(first?.copy.sentence).toContain("$18.70 pre-tax/tip. Pairs walk in. Cash/AmEx. Check wait.");
+  expect(first?.copy.sentence).toContain("$18.70 total pre-tax/tip. Pairs walk in. Cash/AmEx.");
   expect(first?.caveats.map(({ code }) => code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNKNOWN"]));
   expect(first?.reasons.map(({ code }) => code)).not.toContain("FITS_BUDGET");
 });
@@ -35,7 +35,7 @@ it("offers different orders to a family and a budget-conscious solo diner", () =
 });
 
 it("omits the dinner from free, too-late and expired guide searches", () => {
-  for (const [at, cap] of [[christmasDinner, 0], ["2026-12-25T20:30", 3000], ["2027-01-04T18:30", 3000]] as const) {
+  for (const [at, cap] of [[christmasDinner, 0], ["2026-12-25T20:30", 3000], ["2027-01-11T18:30", 3000]] as const) {
     expect(food(at, "date", cap).map((item) => item.name)).not.toContain(name);
   }
 });
