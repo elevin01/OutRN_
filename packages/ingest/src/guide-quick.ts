@@ -4,6 +4,26 @@ import type { GuideVenue } from "./guide.js";
 // Durations budget time to see the named works or try a single play area.
 export const QUICK_GUIDE: GuideVenue[] = [
   {
+    key: "scenic_hudson_riverwalk_tarrytown", area: "tarrytown", name: "Scenic Hudson RiverWalk Park at Tarrytown",
+    category: "park", lat: 41.0771748, lon: -73.8678065,
+    pin: "Scenic Hudson Directions pin at the 250 W Main St waterfront esplanade",
+    address: "250 W Main St, Tarrytown, NY 10591",
+    url: "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/scenic-hudson-riverwalk-park-at-tarrytown/",
+    sources: [
+      "https://www.tarrytownny.gov/1303/Parks-Recreation-Department",
+      "https://ecode360.com/10674385",
+      "https://www.tarrytownny.gov/DocumentCenter/View/2664/Green-Infrastructure-in-Tarrytown#page=5",
+      "https://www.scenichudson.org/explore-the-valley/our-parks/",
+    ],
+    // The village code's regular park hours cover daylight here. The 11 p.m. exception is for the Pierson Park trail.
+    hours: "Mo-Su sunrise-sunset", reviewed: "2026-12-27", through: "2027-01-10", admission: "walk_in",
+    suggestedMinimum: 15, typical: 25, price: { free: true },
+    tip: "Take the paved walking path from 250 W Main St toward the Cuomo Bridge. Turn around and retrace the waterfront path.",
+    solo: "At 250 W Main St, follow the paved esplanade. Stop for a photo of the Cuomo Bridge before turning back.",
+    family: "From 250 W Main St, see who can spot the bridge towers first along the paved esplanade, then retrace the path.",
+    date: "Start at 250 W Main St. Take the paved esplanade and pick a favorite view of the Cuomo Bridge before turning back.",
+  },
+  {
     key: "city_center_atrium_art", area: "white_plains", name: "City Center atrium art", category: "gallery", subtype: "installation_art",
     lat: 41.032479, lon: -73.764874, pin: "City Center, 237 Martine Ave. Google ChIJ7V5OJTeUwokRUdHqpMpb6mk",
     url: "https://artswestchester.org/public-art-projects-at-the-city-center-recently-unveiled/",
