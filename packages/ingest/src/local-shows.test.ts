@@ -6,7 +6,7 @@ import { eventInputSchema } from "./events.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
 import { guideReview } from "./guide-review.js";
 
-const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown", "bronx"];
+const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown", "bronx", "new_rochelle"];
 const now = new Date("2026-12-15T19:00:00Z");
 
 describe("dated local programs", () => {
@@ -101,6 +101,7 @@ describe("dated local programs", () => {
       { area: "yonkers", lat: 40.936, lon: -73.878, radius_m: 4500, travel_mode: "drive" },
       { area: "bronxville", lat: 40.941, lon: -73.835, radius_m: 1500, travel_mode: "drive" },
       { area: "bronx", lat: 40.852, lon: -73.880, radius_m: 6000, travel_mode: "transit" },
+      { area: "new_rochelle", lat: 40.9115, lon: -73.783, radius_m: 3500, travel_mode: "drive" },
       { area: "les", lat: 40.7185, lon: -73.988, radius_m: 1500, travel_mode: "walk" },
     ] as const;
     for (const center of centers) {

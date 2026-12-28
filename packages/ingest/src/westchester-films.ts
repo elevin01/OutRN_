@@ -17,6 +17,28 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
       id: `film:${key}:${date}:${at}`, start: start.toISOString(), end: end?.toISOString() ?? null,
     });
   }
+  if (area === undefined || area === "new_rochelle") {
+    // 33 Le Count Place, OpenStreetMap node 1419725355. Regal advertises $7.99 Encore
+    // admission, with final fees and seats still to check. Use Regal's own runtimes.
+    const place = { name: "Regal New Roc", lat: 40.91104, lon: -73.77966 };
+    const matinees = [
+      { key: "land-before-time", title: "The Land Before Time", dates: ["2027-01-02", "2027-01-03"],
+        at: 11 * 60 + 5, listedTime: "11:05 am", rating: "G", runtime: 69 },
+      { key: "iron-giant", title: "The Iron Giant", dates: ["2027-01-09", "2027-01-10"],
+        at: 11 * 60 + 35, listedTime: "11:35 am", rating: "PG", runtime: 86 },
+    ] as const;
+    for (const { key, title, dates, at, listedTime, rating, runtime } of matinees) {
+      for (const date of dates) {
+        screening(`new-roc-${key}`, date, at, null, {
+          place, title: `Film: ${title}`, admission: "ticket", forKids: true, contentRating: rating,
+          url: `https://www.fandango.com/regal-new-roc-4dx-imax-and-rpx-aanlc/theater-page?date=${date}`,
+          price: { min: 7.99, max: null, currency: "USD" }, typicalMinutes: runtime + 20,
+          tip: `${rating}, ${runtime} min film. $7.99 base ticket. Allow time for previews and check fees and seats.`,
+          evidence: `Checked Dec 28. Regal New Roc lists ${date} and ${runtime} min. Tribute lists the ${listedTime} standard showing. Regal Encore advertises $7.99 admission. https://www.regmovies.com/theatres/regal-new-roc-0297 https://www.regmovies.com/classic-movies https://www.tributemovies.com/cinema/New-York/New-Rochelle/Regal-New-Roc-4DX-IMAX--RPX/10887/`,
+        });
+      }
+    }
+  }
   if (area === undefined || area === "bronxville") {
     // Bronxville capture, OpenStreetMap node 6952593996, 84 Kraft Avenue.
     const place = { name: "The Picture House", lat: 40.9402626, lon: -73.8343812 };

@@ -35,4 +35,14 @@ describe("offline local guide review", () => {
     const tableTennis = items.find((r) => r.name === "Westchester Table Tennis Center");
     expect(tableTennis).toMatchObject({ kind: "hours and tip", expires: new Date("2027-01-11T05:00:00Z"), expired: false });
   });
+
+  it("keeps the dated New Rochelle matinee link available for review after its start", () => {
+    const start = new Date("2027-01-10T16:35:00Z");
+    const link = "https://www.fandango.com/regal-new-roc-4dx-imax-and-rpx-aanlc/theater-page?date=2027-01-10";
+    const entry = (at: Date) => guideReview(at).items.find(item => item.sources.includes(link));
+    expect(entry(new Date(+start - 1))).toMatchObject({
+      area: "new_rochelle", kind: "season", name: "Film: The Iron Giant", expires: start, expired: false,
+    });
+    expect(entry(start)?.expired).toBe(true);
+  });
 });
