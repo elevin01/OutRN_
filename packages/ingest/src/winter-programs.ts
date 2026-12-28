@@ -121,6 +121,16 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
     laser("2026-12-31", 930, "lazirvana-nirvana", "Nirvana", 54);
   }
   if (!area || area === "white_plains") {
+    add("wcec-game-night", "2027-01-15", 18 * 60 + 30, 210, {
+      place: { name: "Westchester Community for Ethical Culture", lat: 40.988593, lon: -73.745883 },
+      title: "Join a board-game table at White Plains Game Night",
+      kinds: ["games"], minAge: 0, selfPaced: true,
+      url: "https://www.meetup.com/westchester-community-for-ethical-culture/events/317553993/",
+      tip: "Learn a strategy or word game at 7 Saxon Woods Rd. All ages. RSVP and check cost and the current date before leaving.",
+      evidence: "Dec 28 check. The host's occurrence and group calendar show Jan 15, 6:30–10 pm, superseding older Jan 8 cross-posts. " +
+        "Visitors can bring games or learn at a table. RSVP helps with headcount. Entry cost, space and late arrival are unconfirmed. " +
+        "Address and directions pin: https://ethicalsocietywestchester.org/contact-us/",
+    });
     const place = { name: "Emelin Theatre", lat: 40.9492597, lon: -73.7340167 };
     // Only the five individual performance pages checked Dec 19. The season
     // overview lists both times together and cannot verify a sixth session.
