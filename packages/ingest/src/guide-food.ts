@@ -220,6 +220,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
     lat: 40.7213361, lon: -73.9928125, pin: "LES capture, OpenStreetMap node 4745476137",
     address: "7 Rivington Street, New York, NY 10002", phone: "+1 212-253-7077",
     url: "https://www.loreleynyc.com/", sources: ["https://www.loreleynyc.com/menu",
+      "https://www.loreleynyc.com/menu/giant-oktoberfest-pretzel",
       "https://www.loreleynyc.com/events", "https://www.loreleynyc.com/heated-winter-wonderland",
       "https://www.loreleynyc.com/where-to-find-shareable-bites-lower-east-side",
       "https://www.openstreetmap.org/node/4745476137"],
@@ -232,7 +233,8 @@ export const FOOD_GUIDE: GuideVenue[] = [
     kitchenHours: "Mo-Th 12:00-23:00; Fr-Sa 12:00-24:00; Su 12:00-23:00; 2026 Dec 24-25 unknown",
     through: "2026-12-30", admission: "reservation_available",
     minAge: 0,
-    tip: "Walk through the heated Winter Wonderland, then try the $16 giant pretzel. Call about seating.",
+    tipBudget: { perPerson: 16 },
+    tip: "Walk through the heated Winter Wonderland. Try the $16 giant pretzel before tax and tip. Call about seating.",
   },
   {
     key: "katzs_delicatessen", area: "les", name: "Katz's Delicatessen", category: "restaurant",
