@@ -749,6 +749,28 @@ export function localShows(now: Date, area?: string): EventInput[] {
         "Shames JCC lists Adult Enrichment as the program category. Fees, seats and late entry unconfirmed. " +
         "https://www.shamesjcc.org/event/gotta-sing-broadway-classics/",
     });
+    // The former station building east of the tracks, not the park entrance. OSM way 315501360.
+    const writersCenter = { name: "Hudson Valley Writers Center", lat: 41.0946, lon: -73.86948 };
+    show("hvwc-open-write", "2027-01-09", 19 * 60 + 30, 21 * 60 + 30, {
+      place: writersCenter, title: "Draft and swap stories at Open Write",
+      kinds: ["books"], admission: "ticket", lateEntry: false,
+      price: { min: 10.25, currency: "USD" },
+      url: "https://www.writerscenter.org/event-details/open-write-in-person-via-zoom-23",
+      tip: "Choose the in-person ticket, $10.25 with fee. Use the former Philipse Manor station building east of the tracks.",
+      evidence: "Dec 28 check. The organizer lists Jan 9, 7:30–9:30 pm, writing and story swapping, with separate in-person and Zoom tickets. " +
+        "Nonmember in-person admission is $10 plus a $0.25 fee. Seat availability and late entry aren't confirmed. " +
+        "https://www.writerscenter.org/get-here",
+    });
+    show("hvwc-open-mic-audience", "2027-01-15", 19 * 60 + 30, 22 * 60, {
+      place: writersCenter, title: "Hear local writers read in the old Philipse Manor station",
+      kinds: ["books"], admission: "reservation", lateEntry: false, price: { free: true },
+      url: "https://www.writerscenter.org/event-details/open-mic-in-person-via-zoom-25",
+      tip: "Check for a free in-person audience seat. Doors at 7:20pm in the former station east of the tracks.",
+      evidence: "Dec 28 check. The organizer lists Jan 15, 7:30–10 pm, with doors at 7:20 and limited free in-person audience tickets. " +
+        "This listing is for listeners. Performer tickets are separate and close Jan 14. " +
+        "https://www.writerscenter.org/get-here",
+    });
+
     // 1 Dixon Lane, Tarrytown, OSM way 1241846413.
     const place = { name: "Jazz Forum, Tarrytown", lat: 41.0778, lon: -73.85893 };
     const policy = "https://jazzforumarts.org/plan-your-visit/";
