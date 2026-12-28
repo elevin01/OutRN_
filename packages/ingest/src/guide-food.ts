@@ -26,7 +26,10 @@ export const FOOD_GUIDE: GuideVenue[] = [
     key: "east_harbor_yonkers", area: "bronxville", name: "East Harbor Seafood Restaurant", category: "restaurant",
     lat: 40.9524076, lon: -73.8435761, pin: "Bronxville capture, OpenStreetMap node 6393154641",
     address: "1560 Central Park Ave, Yonkers, NY 10710", phone: "+1 914-961-0100",
-    url: "https://www.eastharboryonkersny.com/", sources: ["https://www.openstreetmap.org/node/6393154641"],
+    url: "https://www.eastharboryonkersny.com/", sources: [
+      "https://www.openstreetmap.org/node/6393154641",
+      "https://find-open.com/yonkers/east-harbor-seafood-restaurant-722512",
+    ],
     cuisines: ["chinese", "sushi"],
     menu: { url: "https://order.eastharboryonkersny.com/order/chinese-menu/menu", items: [
       { name: "Pork dumplings (6)", cents: 675 }, { name: "Small chicken lo mein", cents: 850 },
@@ -36,6 +39,12 @@ export const FOOD_GUIDE: GuideVenue[] = [
     through: "2026-12-30", admission: "walk_in",
     tipBudget: { perPerson: 8.50 },
     tip: "Try the small chicken lo mein for $8.50 before tax. Ask about the separate sushi menu if you want to share.",
+    // The public listings agree from 11:30 am. New Year hours and table availability are unconfirmed.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: "Mo-Th 11:30-22:00; Fr-Sa 11:30-22:30; Su 11:30-21:30", admission: "unknown",
+      tip: "Try the small chicken lo mein ($8.50 before tax on the pickup menu). Call to check table space and dine-in prices.",
+    },
   },
   {
     key: "tuckd_away", area: "bronxville", name: "Tuck'd Away Bar and Grill", category: "restaurant",
