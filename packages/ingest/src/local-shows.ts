@@ -185,6 +185,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Dec 27 check. YPL’s on-site adult listing invites listeners to the rehearsal, with doors at 5:30 pm and music from 6 to 8 pm. " +
         "No price, seat availability or admission after the start published.",
     });
+    // Match the library’s babies/toddlers audience for discovery using its 0–5 Storytime Rug band.
+    // https://www.ypl.org/event/storytime-will-92083
+    show("will-robert-guitar", "2027-01-08", 675, 705, {
+      place: will, title: "Move to live music with Robert the Guitar Guy at Will Library",
+      kinds: ["live_music"], forKids: true, childProgram: { supervisionUnder: 9 }, audienceMaxAge: 5, lateEntry: false,
+      url: "https://www.ypl.org/event/live-will-robert-guitar-guy-116792",
+      tip: "Babies and toddlers: join in at the Children’s Storytime Rug. No registration. Call 914-771-9616 to check cost and space.",
+      evidence: "Dec 27 check. YPL lists live music and movement for babies and toddlers at 11:15–11:45 am, with no registration. " +
+        "Price and space not stated. Supervision: https://www.ypl.org/policies/policy-use-childrens-departments",
+    });
 
     // Dec 18 check. West Center Church parcel 5.-5630-1 (EPSG:2260, 673755 E, 769684 N).
     // https://www.yonkersny.gov/DocumentCenter/View/16027/2026-Tentative-Assessment-Roll-Section-8-PDF#page=373
@@ -295,8 +305,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
-    // Dec 22 check. Same pin as yonkers_riverfront_library at One Larkin Center.
-    // https://www.ypl.org/policies/policy-use-childrens-departments
+    // Same pin as yonkers_riverfront_library at One Larkin Center. Use the branch’s Kids band
+    // for discovery, up to 12: https://www.ypl.org/events/week/2026/04/07
+    show("riverfront-music-zev", "2027-01-07", 675, 720, {
+      place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
+      title: "Hear Zev play original kids’ music at Riverfront Library",
+      kinds: ["live_music"], forKids: true, childProgram: { supervisionUnder: 9 }, audienceMaxAge: 12, lateEntry: false,
+      url: "https://www.ypl.org/event/music-zev-114905",
+      tip: "Original kids’ music in The Cove, 2nd floor. Call 914-375-7940 to check cost, entry and school-hours permission.",
+      evidence: "Dec 27 check. YPL lists 11:15 am–noon for babies, toddlers and kids at One Larkin Center. " +
+        "Price, registration and space not stated. Supervision and school-hours policy: https://www.ypl.org/policies/policy-use-childrens-departments",
+    });
+    // Dec 22 check. https://www.ypl.org/policies/policy-use-childrens-departments
     show("riverfront-zumba", "2026-12-28", 18 * 60, 18 * 60 + 45, {
       place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
       title: "Try Zumba for Kids with Solyaris Ledesma",
