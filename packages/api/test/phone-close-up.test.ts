@@ -6,12 +6,14 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 const policies = new Map(readPolicies());
 const name = "Hear Kush Abadey lead a jazz quartet at Close Up";
 
-function jazz(at: string, { maxCents = 6000, company = "date", youngestAge = 28, windowMinutes = 120 } = {}) {
+function jazz(at: string, { maxCents = 6000, company = "date", youngestAge = 28, windowMinutes = 120, backBy }: {
+  maxCents?: number; company?: string; youngestAge?: number; windowMinutes?: number; backBy?: string;
+} = {}) {
   const now = new Date(`${at}:00-05:00`);
   const read = (body: unknown) => RecommendationResponse.parse(search(body, now, [], policies, false));
   let page = read({
     areaId: "les", origin: { lat: 40.7185, lon: -73.9876 }, travelMode: "walk",
-    windowMinutes, company, youngestAge, eventsOnly: true,
+    windowMinutes, backBy, company, youngestAge, eventsOnly: true,
     categories: ["live_music"], taste: [{ interest: "live_music", weight: 1 }],
     budget: maxCents ? { kind: "max", maxCents, currency: "USD" } : { kind: "free" },
   });
@@ -55,4 +57,34 @@ it("omits the quartet when there is no time to go, the price cannot fit, or the 
   for (const at of ["2027-01-01T19:20", "2027-01-02T19:58", "2027-01-02T21:58", "2027-01-03T19:20"]) {
     expect(jazz(at).map((item) => item.name)).not.toContain(name);
   }
+});
+
+const jacob = "Hear Jacob Sacks lead an improvised jazz quintet at Close Up";
+
+it.each([
+  ["19:12", "family", 13, "00:30", "01:30", "01:55"],
+  ["20:29", "friends", 26, "02:00", "03:00", "03:14"],
+] as const)("offers the reachable Jan 4 Jacob Sacks set from %s for %s", (time, company, youngestAge, start, end, back) => {
+  const items = jazz(`2027-01-04T${time}`, { company, youngestAge, maxCents: 4500, backBy: `2027-01-05T${back}:00.000Z` });
+  const show = items.slice(0, 3).find((item) => item.name === jacob);
+  expect(items.filter((item) => item.name === jacob)).toHaveLength(1);
+  expect(show).toMatchObject({
+    placeName: "Close Up", status: "check_first",
+    price: { kind: "paid", minCents: 2708, maxCents: null, per: "person" },
+    actions: { websiteUrl: "https://www.viewcy.com/event/jacob_sacks__chet_do" },
+    event: {
+      startsAt: `2027-01-05T${start}:00.000Z`, endsAt: `2027-01-05T${end}:00.000Z`, lateEntry: null,
+    },
+  });
+  expect(show?.copy.sentence).toContain("$27.08 with fees plus one drink");
+  expect(show?.caveats.map((caveat) => caveat.code)).toEqual(expect.arrayContaining(["PRICE_UNKNOWN", "ADMISSION_UNCONFIRMED"]));
+  expect(show?.reasons.map((reason) => reason.code)).not.toContain("FITS_BUDGET");
+});
+
+it("does not assume a drink price, late entry, or a second date for the Jacob Sacks sets", () => {
+  const at = "2027-01-04T19:12";
+  for (const maxCents of [0, 2707, 2708]) expect(jazz(at, { maxCents }).map((item) => item.name)).not.toContain(jacob);
+  expect(jazz(at, { backBy: "2027-01-05T01:28:00.000Z" }).map((item) => item.name)).not.toContain(jacob);
+  expect(jazz("2027-01-04T19:29", { windowMinutes: 110 }).map((item) => item.name)).not.toContain(jacob);
+  expect(jazz("2027-01-05T19:12").map((item) => item.name)).not.toContain(jacob);
 });

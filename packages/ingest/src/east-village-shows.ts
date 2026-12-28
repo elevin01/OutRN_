@@ -77,6 +77,16 @@ export function addEastVillageShows(show: Show) {
       evidence: "Checked Dec 25. Close Up lists all-ages sets from 8 to 9 and 10 to 11 pm. Both Viewcy ticket pages list $37.49 with fees, first-come seating and standing room. Late entry is unconfirmed. The venue requires one drink: https://www.closeupnyc.com/calendar",
     });
   }
+  for (const start of [19 * 60 + 30, 21 * 60]) {
+    show("close-up-jacob-sacks", "2027-01-04", start, start + 60, {
+      place: closeUp, title: "Hear Jacob Sacks lead an improvised jazz quintet at Close Up",
+      kinds: ["live_music"], atBar: true, minAge: 0, admission: "ticket",
+      price: { min: 27.08, max: null, currency: "USD" }, extraPurchaseRequired: true,
+      url: "https://www.viewcy.com/event/jacob_sacks__chet_do",
+      tip: "Hear sax and trombone with Sacks on piano. All ages. $27.08 with fees plus one drink. Check tickets. Seats first come.",
+      evidence: "Checked Dec 28. Close Up’s Viewcy lists Jan 4 sets at 7:30–8:30 and 9–10 pm. Both checkouts show all ages and $27.08 with fees, with first-come seats and some standing room. Venue requires one drink: https://www.closeupnyc.com/calendar. Capacity and late entry unconfirmed.",
+    });
+  }
 
   // Sugar Mouse, 47 3rd Ave, pin from the venue's event directions.
   const sugarMouse = { name: "Sugar Mouse", lat: 40.7308173, lon: -73.988621 };
