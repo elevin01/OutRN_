@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { RecommendationResponse } from "@outrn/contracts";
-import { search } from "../../../deploy/beta/api.mjs";
+import { handler, search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
@@ -40,4 +40,42 @@ it("honors an independent calendar cancellation even for a short artist name", (
   };
   const feed = { time: Date.parse("2026-12-30T17:15:00-05:00"), source: "calendars", events: [cancelled] };
   expect(mercury("30T17:15", 21, 1500, [feed])).toEqual([]);
+});
+
+async function alanVuong(at: string, youngestAge = 16, maxCents = 2000, windowMinutes = 180) {
+  const now = new Date(at + ":00-05:00");
+  const serve = handler(policies, async () => [], () => now);
+  const response = await serve(new Request("https://example.test/v1/recommendations", {
+    method: "POST", body: JSON.stringify({
+      areaId: "les", origin: { lat: 40.7185, lon: -73.988 }, travelMode: "walk",
+      company: "friends", youngestAge, mood: "culture", taste: [{ interest: "live_music", weight: 1 }],
+      budget: { kind: "max", maxCents, currency: "USD" }, windowMinutes,
+      backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
+    }),
+  }));
+  expect(response.status).toBe(200);
+  return RecommendationResponse.parse(await response.json()).items.find(i => i.name === "Alan Vuong");
+}
+
+it("offers the January bill to nearby friends aged 16+ with time to check tickets", async () => {
+  const pick = await alanVuong("2027-01-08T17:15");
+  expect(pick).toMatchObject({
+    placeName: "Mercury Lounge", status: "check_first", interests: ["live_music"],
+    event: { startsAt: "2027-01-08T23:00:00.000Z", endsAt: null, lateEntry: false },
+    price: { minCents: 2000, maxCents: null }, ageLimit: { minAge: 16 },
+  });
+  expect(pick?.copy.sentence).toMatch(/Make Out City and Morning Silk.*Doors at 6 pm.*photo ID.*Check tickets and fees/);
+});
+
+it("omits the January bill for younger friends, a lower cap, a missed arrival, or a short return", async () => {
+  for (const [at, age, cents, minutes] of [
+    ["2027-01-08T17:15", 15, 2000, 180],
+    ["2027-01-08T17:15", 16, 1999, 180],
+    ["2027-01-08T17:58", 16, 2000, 180],
+    ["2027-01-08T17:15", 16, 2000, 60],
+    ["2027-01-07T17:15", 16, 2000, 180],
+    ["2027-01-09T17:15", 16, 2000, 180],
+  ] as const) {
+    expect(await alanVuong(at, age, cents, minutes), `${at} ${age} ${cents} ${minutes}`).toBeUndefined();
+  }
 });
