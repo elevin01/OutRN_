@@ -59,3 +59,41 @@ it("keeps too-late starts, short returns, free searches and unlisted dates out",
     expect((await page(at, options)).items.some(item => item.name === title), at).toBe(false);
   }
 });
+
+const encoreEvenings = [
+  { day: "2027-01-03", at: "18:25", later: "18:26", windowMinutes: 195, short: 170,
+    name: "2001: A Space Odyssey", start: "23:35", finishBy: "2027-01-04T02:18:00.000Z", copy: "143 min", offDate: "2027-01-04" },
+  { day: "2027-01-10", at: "18:10", later: "18:11", windowMinutes: 155, short: 135,
+    name: "Rear Window", start: "23:20", finishBy: "2027-01-11T01:32:00.000Z", copy: "Check suitability for younger kids", offDate: "2027-01-11" },
+] as const;
+
+it.each(encoreEvenings)("offers $name on its dated Encore evening with the base price and time to check", async entry => {
+  const { items } = await page(`${entry.day}T${entry.at}`, { windowMinutes: entry.windowMinutes });
+  const movie = items.find(item => item.name === `Film: ${entry.name}`);
+  expect(movie).toMatchObject({
+    placeName: "Regal New Roc", status: "check_first", ageLimit: null,
+    price: { kind: "paid", minCents: 799, maxCents: null },
+    event: { startsAt: `${entry.day}T${entry.start}:00.000Z`, endsAt: null, lateEntry: false },
+    timing: { finishBy: entry.finishBy },
+    actions: { websiteUrl: `https://www.fandango.com/regal-new-roc-4dx-imax-and-rpx-aanlc/theater-page?date=${entry.day}` },
+  });
+  expect(movie?.copy.sentence).toContain(entry.copy);
+  expect(movie?.caveats.map(note => note.code)).toEqual(expect.arrayContaining([
+    "ADMISSION_UNCONFIRMED", "HOURS_APPROXIMATE", "PRICE_UNKNOWN",
+  ]));
+  expect(movie?.reasons.map(note => note.code)).not.toContain("FITS_BUDGET");
+});
+
+it.each(encoreEvenings)("keeps $name out when arrival, return, budget or date do not fit", async entry => {
+  const cases = [
+    [`${entry.day}T${entry.later}`, {}],
+    [`${entry.day}T${entry.at}`, { windowMinutes: entry.short }],
+    [`${entry.day}T${entry.at}`, { budget: { kind: "free" } }],
+    [`${entry.day}T${entry.at}`, { budget: { kind: "max", maxCents: 798, currency: "USD" } }],
+    [`${entry.offDate}T${entry.at}`, {}],
+  ] satisfies Array<[string, Partial<RecommendationRequest>]>;
+  for (const [at, options] of cases) {
+    const { items } = await page(at, { windowMinutes: entry.windowMinutes, ...options });
+    expect(items.some(item => item.name === `Film: ${entry.name}`), at).toBe(false);
+  }
+});

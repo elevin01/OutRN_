@@ -51,6 +51,27 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
         });
       }
     }
+
+    const encoreEvenings = [
+      { key: "space-odyssey", title: "2001: A Space Odyssey", date: "2027-01-03", at: 18 * 60 + 35,
+        rating: "G", runtime: 143,
+        tip: "G, Regal lists 143 min. $7.99 base ticket. Allow time for previews and check fees and seats.",
+        evidence: "Tribute (Fandango ticketing) and BigScreen list the Jan 3 6:35 pm standard show and G rating. Regal lists 143 min, longer than the guides. https://www.bigscreen.com/Marquee.php?showdate=2027-01-03&theater=6565" },
+      { key: "rear-window", title: "Rear Window", date: "2027-01-10", at: 18 * 60 + 20,
+        rating: "PG", runtime: 112,
+        tip: "PG suspense, 112 min. Check suitability for younger kids, fees and seats. $7.99 base ticket; allow time for previews.",
+        evidence: "Tribute (Fandango ticketing) lists the Jan 10 6:20 pm standard show and PG rating. Regal lists 112 min and cautions for young children. https://www.regmovies.com/movies/enc27-rear-window-ho00023439" },
+    ] as const;
+    for (const { key, title, date, at, rating, runtime, tip, evidence } of encoreEvenings) {
+      screening(`new-roc-${key}`, date, at, null, {
+        place, title: `Film: ${title}`, admission: "ticket", contentRating: rating,
+        url: `${fandango}?date=${date}`,
+        price: { min: 7.99, max: null, currency: "USD" }, typicalMinutes: runtime + 20, tip,
+        evidence: `Checked Dec 28. Regal lists the dated Encore engagement and $7.99 series admission. ${evidence} ` +
+          "No exact finish, fees or seat availability confirmed. https://www.regmovies.com/theatres/regal-new-roc-0297 " +
+          "https://www.regmovies.com/classic-movies https://www.tributemovies.com/cinema/New-York/New-Rochelle/Regal-New-Roc-4DX-IMAX--RPX/10887/",
+      });
+    }
   }
   if (area === undefined || area === "bronxville") {
     // Bronxville capture, OpenStreetMap node 6952593996, 84 Kraft Avenue.
