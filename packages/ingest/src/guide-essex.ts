@@ -1,5 +1,7 @@
 import type { GuideVenue } from "./guide.js";
 
+const vanessasChinatownTip = "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.";
+
 // Short visits from Essex Market. The times are planning estimates.
 // Hours for the hall cover browsing only. Vendor schedules and purchases are separate.
 // Autophoto admission covers the exhibition, never the optional recording or photo strips.
@@ -18,7 +20,13 @@ export const ESSEX: GuideVenue[] = [
     date: "Split two orders of eight, chive-pork and cabbage-pork ($13 on Uber Eats before tax). Call to check the counter price.",
     friends: "Compare pork dumplings with chive or cabbage ($6.50 on Uber Eats before tax for eight). Check the counter price.",
     family: "Try eight cabbage and pork dumplings ($6.50 on Uber Eats before tax). Call to check the wait and counter price.",
-    tip: "Ask for eight chive and pork dumplings ($6.50 on Uber Eats before tax). Call to check the line and counter price.",
+    tip: vanessasChinatownTip,
+    // Dec 28 recheck: retain the store page's narrower hours and the labeled delivery quote.
+    // No posted New Year schedule or confirmed counter price.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: "Mo-Su 11:00-21:00", admission: "unknown", tip: vanessasChinatownTip,
+    },
   },
   {
     key: "essex_market", area: "les", name: "Essex Market", category: "market",
