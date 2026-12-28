@@ -272,6 +272,15 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Doors at 5:50. Bring ID and check mat requirements and ticket fees. Ages 18+ for class, 21+ for beer.",
       evidence: "https://www.yonkersbrewing.com/events lists $28 for the 6–7 pm event. Eventbrite confirms ages 18+ and doors.",
     });
+    show("drag-race-premiere", "2027-01-08", 19 * 60, 23 * 60, {
+      place, atBar: true, title: "Join Angel Elektra and Shay D’Pines for a Drag Race watch party",
+      kinds: ["nightlife"], admission: "reservation", selfPaced: true, price: { free: true },
+      url: "https://toast.app/r/yonkersbrewing/experiences/drag-show-with-angel-elektra-shay-d-pines",
+      tip: "Free entry. Reserve a table. $20 per guest for no-show or cancellation within 24h. Call 914-226-8327 about age rules.",
+      evidence: "Dec 28 check. Yonkers Brewing’s booking lists the hosted watch party from 7–11 pm, free entry, and tables held " +
+        "for two hours. The $20 per-guest cancellation fee applies to no-shows or cancellations under 24 hours. " +
+        "The venue does not publish age rules, a specific screening start, seats or late admission.",
+    });
     show("westford", "2027-01-09", 19 * 60, 19 * 60 + 50, {
       place, atBar: true, title: "Watch John Westford perform close-up magic at your table",
       kinds: ["theatre", "comedy"], admission: "ticket", price: { min: 27.90, currency: "USD" },
