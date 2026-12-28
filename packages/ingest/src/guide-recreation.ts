@@ -145,16 +145,24 @@ export const RECREATION_GUIDE: GuideVenue[] = [
   {
     key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
     lat: 40.93453, lon: -73.90172, pin: "72 Main St, Yonkers, on the waterfront",
+    address: "72 Main St, Yonkers, NY 10701", phone: "914-226-8644",
     url: "https://www.franceybradys.com/events/",
     sources: ["https://www.franceybradys.com/location/francey-bradys/",
       "https://www.franceybradys.com/event/wednesday-karaoke/", "https://www.franceybradys.com/event/thursday-dj/",
       "https://www.franceybradys.com/event/friday-dj/", "https://www.franceybradys.com/event/saturday-dj/",
+      "https://www.opentable.com/r/francey-bradys-yonkers",
       "https://www.northamericanassociation.com/yonkers/biz/francey-bradys-72-main-st/"],
     // Dec 18 check. No dated sets or holiday hours, including the overnight stretch after Christmas.
     hours: "Mo-Su 11:00-04:00, 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown, 2026 Dec 31 unknown",
     through: "2026-12-30", admission: "unknown", tipDays: [3, 4, 5, 6],
     tip: "Try the pub at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
     date: "Share a table at 72 Main. Call 914-226-8644 for cover, ages and whether Wed karaoke or Thu–Sat DJs overlap your visit.",
+    // Keep the overlap with the booking page. New Year service and specific sets are unconfirmed.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: "Su-Th 11:00-01:30, Fr-Sa 11:00-04:00, 2027 Jan 02 00:00-04:00 unknown",
+      tip: "Call 914-226-8644 for cover, ages and whether the usual Wed karaoke or Thu–Sat DJs are on.",
+    },
   },
   {
     key: "extreme_archery_mamaroneck", area: "white_plains", name: "Extreme Archery", category: "activity", subtype: "archery",
