@@ -24,6 +24,7 @@ const puzzleRates: BookingRates = {
 const puzzlePrice = { min: 28.99, max: 49.99, forTwo: puzzleRates };
 const puzzleRegularHours = "Tu-Th 12:00-21:30; Fr-Sa 12:00-23:00; Su 12:00-20:00";
 const gutterRegularHours = "Mo-Th 16:00-04:00, Fr 14:00-04:00, Sa-Su 12:00-04:00";
+const sourMouseRegularHours = "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00";
 
 export const GUIDE: GuideVenue[] = [
   ...EXTRA_GUIDE,
@@ -71,15 +72,27 @@ export const GUIDE: GuideVenue[] = [
   {
     key: "sour_mouse", area: "les", name: "Sour Mouse", category: "bar", subtype: "billiards",
     lat: 40.7188557, lon: -73.9883675, pin: "LES capture, OpenStreetMap node 11918630622",
-    url: "https://www.sourmousenyc.com/play", sources: ["https://www.sourmousenyc.com/contact"],
+    address: "110 Delancey St, Lower Level, New York, NY 10002", phone: "+1 973-951-4145",
+    url: "https://www.sourmousenyc.com/play", sources: [
+      "https://www.sourmousenyc.com/contact", "https://www.sourmousenyc.com/about",
+      "https://www.eventbrite.com/e/scaries-cover-band-live-karaoke-at-sour-mouse-free-tickets-2007039512209",
+    ],
     // Dec 18. The games page gives the stricter 8 pm cutoff. The footer only mentions Thu–Sat.
-    hours: "Mo-Th 16:00-01:00, Fr 16:00-04:00, Sa 15:00-04:00, Su 15:00-01:00" +
-      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
+    hours: sourMouseRegularHours + ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-04:00 unknown",
     through: "2026-12-30", admission: "walk_in", adultsFromHour: 20,
     solo: "Practice a solo rack. Call 973-951-4145 about minimums. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. 21+ after 8pm.",
     date: "Try one-on-one pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 for other rates. 21+ after 8pm.",
     friends: "Rotate partners at pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 about waits. 21+ after 8pm.",
     tip: "Try a race to three at pool. $25/table/hr Sun–Thu, $35 Fri–Sat 9pm–close. Call 973-951-4145 for rates. 21+ after 8pm.",
+    // Dec 28. First-come game tables and regular hours are published. Skip the New Year
+    // carryover and leave game access during and after the Scaries show unconfirmed.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: sourMouseRegularHours + ", 2027 Jan 02 00:00-04:00 unknown, 2027 Jan 02 22:00-24:00 unknown, 2027 Jan 03 00:00-04:00 unknown",
+      admission: "unknown",
+      tip: "Race to three at pool. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 to check the wait. 21+ after 8pm.",
+      solo: "Practice a solo rack. $25/table/hr Sun–Thu, $35 Fri–Sat from 9pm. Call 973-951-4145 for minimums. 21+ after 8pm.",
+    },
   },
   {
     key: "monster_mini_golf_yonkers",
