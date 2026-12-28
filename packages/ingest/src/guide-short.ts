@@ -2,6 +2,29 @@ import type { GuideVenue } from "./guide.js";
 
 export const SHORT_GUIDE: GuideVenue[] = [
   {
+    key: "new_rochelle_main_library", area: "new_rochelle", name: "New Rochelle Public Library",
+    category: "library", subtype: "art_collection",
+    lat: 40.9097454, lon: -73.7825150, pin: "1 Library Plaza, same Main Library pin as the Ossie Davis Theater programs",
+    address: "1 Library Plaza, New Rochelle, NY 10801", phone: "914-632-7878",
+    url: "https://www.newrochellelibrary.org/about/location-hours",
+    sources: [
+      "https://www.newrochellelibrary.org/event/new-years-eve-early-closing-100-pm-82571",
+      "https://www.newrochellelibrary.org/media/518#page=1",
+      "https://www.newrochellelibrary.org/lumen-winter-gallery",
+      "https://www.newrochellelibrary.org/media/355#page=12",
+      "https://www.newrochellelibrary.org/policies/code-conduct",
+    ],
+    // Self-guided art in the public lobby. No exhibition ticket or reserved room is part of the idea.
+    hours: "Mo-Tu,Th 09:00-20:00; We 10:00-18:00; Fr-Sa 09:00-17:00; Su 13:00-17:00; " +
+      "2026 Dec 31 09:00-13:00; 2027 Jan 01 off",
+    reviewed: "2026-12-28", through: "2027-01-10", admission: "walk_in", price: { free: true },
+    requiresAdultCompanion: { underAge: 10 }, suggestedMinimum: 15, typical: 20,
+    tip: "Compare the lobby banners and the tile wall by the Ossie Davis Theater at 1 Library Plaza.",
+    solo: "Look for the tile wall by the Ossie Davis Theater. Pick one shape and sketch it in five minutes.",
+    date: "Look up at the lobby banners together. Each pick a favorite color and find it in the tile wall by the theater.",
+    family: "Find a shape in the tile wall by the theater and give a clue for the kids to find it. Stay with children under 10.",
+  },
+  {
     key: "periwinkle_books", area: "bronxville", name: "Periwinkle Books", category: "bookshop",
     lat: 40.940289, lon: -73.833588, pin: "76 Pondfield Road, Bronxville",
     address: "76 Pondfield Road, Bronxville, NY 10708", phone: "+1 914-215-5115",
