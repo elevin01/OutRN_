@@ -124,10 +124,16 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     // Even the senior and league rates cost $26 for a solo hour before shoes. The cheaper
     // Saturday special requires at least two, and sources disagree on the split.
     soloMinimum: 26,
+    // Keep the two-person cash example ($74.50 at peak) within the per-person cap.
+    tipBudget: { perPerson: 37.25, alternatives: [{
+      perPerson: 0,
+      text: "Try for a spare in your first game. Call 914-969-5592 to check open lanes, rates and shoe rental.",
+      solo: "With your own shoes, ask about the $26 cash rate for seniors or Homefield league members. Call 914-969-5592 to check.",
+    }] },
     friends: "Four sharing an hour with shoes pay $21.25–22.50 each at regular cash rates. Call 914-969-5592 for lanes and specials.",
     date: "Regular cash rate for two is $69.50–74.50 with shoes for an hour. Ask 914-969-5592 about specials and card rates.",
-    solo: "Cash lanes $54–59/hr, $26 for seniors or Homefield league members. Shoes $7.75 extra. Call 914-969-5592 to check.",
-    tip: "Call 914-969-5592 for an open lane. $54–59/hr per lane cash, plus $7.75 for shoes each. Card costs more.",
+    solo: "Ask about the $26 cash rate for seniors or Homefield league members. Shoes $7.75 extra. Call 914-969-5592.",
+    tip: "Try a one-game rematch. Call 914-969-5592 to check the hourly lane rate, open lanes and shoe rental.",
   },
   {
     key: "corner_pocket_yonkers", area: "yonkers", name: "The Corner Pocket", category: "bar", subtype: "billiards",
