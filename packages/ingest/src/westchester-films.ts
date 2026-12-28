@@ -18,9 +18,22 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
     });
   }
   if (area === undefined || area === "new_rochelle") {
-    // 33 Le Count Place, OpenStreetMap node 1419725355. Regal advertises $7.99 Encore
-    // admission, with final fees and seats still to check. Use Regal's own runtimes.
+    // 33 Le Count Place, OpenStreetMap node 1419725355. Use Regal's own runtimes.
     const place = { name: "Regal New Roc", lat: 40.91104, lon: -73.77966 };
+    const fandango = "https://www.fandango.com/regal-new-roc-4dx-imax-and-rpx-aanlc/theater-page";
+    for (const date of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
+      screening("new-roc-angry-birds", date, 19 * 60 + 10, null, {
+        place, title: "Film: The Angry Birds Movie 3", admission: "ticket", forKids: true, contentRating: "PG",
+        url: `${fandango}?date=${date}`, typicalMinutes: 118,
+        tip: "PG, 98 min film. Allow time for previews and check price and seats before leaving.",
+        evidence: `Checked Dec 28. Regal lists 98 min. Tribute and BigScreen list the PG film's 7:10 pm standard show on ${date}. ` +
+          "No ticket price, seat stock or exact finish confirmed. https://www.regmovies.com/theatres/regal-new-roc-0297 " +
+          "https://www.regmovies.com/movies/the-angry-birds-movie-3-ho00022016 " +
+          "https://www.tributemovies.com/cinema/New-York/New-Rochelle/Regal-New-Roc-4DX-IMAX--RPX/10887/ " +
+          `https://www.bigscreen.com/Marquee.php?showdate=${date}&theater=6565`,
+      });
+    }
+    // Regal advertises $7.99 Encore admission, with final fees and seats still to check.
     const matinees = [
       { key: "land-before-time", title: "The Land Before Time", dates: ["2027-01-02", "2027-01-03"],
         at: 11 * 60 + 5, listedTime: "11:05 am", rating: "G", runtime: 69 },
@@ -31,7 +44,7 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
       for (const date of dates) {
         screening(`new-roc-${key}`, date, at, null, {
           place, title: `Film: ${title}`, admission: "ticket", forKids: true, contentRating: rating,
-          url: `https://www.fandango.com/regal-new-roc-4dx-imax-and-rpx-aanlc/theater-page?date=${date}`,
+          url: `${fandango}?date=${date}`,
           price: { min: 7.99, max: null, currency: "USD" }, typicalMinutes: runtime + 20,
           tip: `${rating}, ${runtime} min film. $7.99 base ticket. Allow time for previews and check fees and seats.`,
           evidence: `Checked Dec 28. Regal New Roc lists ${date} and ${runtime} min. Tribute lists the ${listedTime} standard showing. Regal Encore advertises $7.99 admission. https://www.regmovies.com/theatres/regal-new-roc-0297 https://www.regmovies.com/classic-movies https://www.tributemovies.com/cinema/New-York/New-Rochelle/Regal-New-Roc-4DX-IMAX--RPX/10887/`,
