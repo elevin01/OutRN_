@@ -13,7 +13,11 @@ export const BRONX_ACTIVE: GuideVenue[] = [
     sources: ["https://www.nyjtl.org/caryleeds/contact/", "https://mapcarta.com/W1554877862"],
     hours: "Mo-Fr 07:00-22:00, Sa-Su 06:00-22:00" + holidayExceptions,
     admission: "reservation", requiresGroup: true, suggestedMinimum: 60, typical: 60,
-    // One court, multiple weekday and weekend bands. Never quote a per-player rate.
+    // Conservative indoor court floor across the published rate bands.
+    price: {
+      unknown: true, roomHour: 36, roomHourIsMinimum: true,
+      roomHourPeak: { amount: 45, fromHourByDay: [8, 9, 9, 9, 9, 9, 8] },
+    },
     tip: "Rally under the Crotona Park bubble. Book a court for $36–105/hr. Weekend evenings from 6pm are $45/hr. Check gear.",
     friends: "Play doubles indoors at Crotona Park. Reserve a court for $36–105/hr, or $45/hr from 6pm on weekends. Bring racquets.",
   },
