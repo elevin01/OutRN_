@@ -139,6 +139,20 @@ function incidental(e: Evaluation, ctx: RequestContext): boolean {
 /** Options on the first page. */
 export const FIRST_PAGE = 3;
 
+// With enough time for a real outing, don't reserve a leading slot for an
+// unconfirmed micro-activity when the round trip takes longer than the visit.
+// It remains available on later pages (or in a sparse search), and nearby
+// short-break ideas retain their normal rank.
+function longTripToUnconfirmedShortActivity(e: Evaluation, ctx: RequestContext): boolean {
+  const { candidate, timing } = e;
+  if (candidate.category !== "activity" || e.class !== "check_first" || !timing ||
+      !shortStop(e, ctx) || !e.unresolved.includes("ADMISSION_UNKNOWN") ||
+      !e.unresolved.includes("PRICE_UNKNOWN")) return false;
+  const gettingThere = minutesBetween(timing.departAt, timing.arrival);
+  const returning = timing.returnTravel?.minutes ?? timing.travel.minutes;
+  return gettingThere + returning > timing.visit.typicalMinutes;
+}
+
 // A day-long children's station can fill an open slot. Give complete plans priority
 // when the trip and check-in already take more time than the typical drop-in.
 function longTripToUnpricedKidsDropIn(e: Evaluation): boolean {
@@ -699,7 +713,8 @@ export function orderForDisplay(all: Evaluation[], ctx: RequestContext): Evaluat
   const likedIn = new Set(eligible.filter((e) => !viewed(e, ctx) && strongLike(e) && !hasAgeDoubt(e) && !kidsOnly(e, ctx)).map(standing));
   const admissible = (e: Evaluation, pass: Pass): boolean => {
     if ((pass.cls !== "any" && standing(e) !== pass.cls) || taken.has(e)) return false;
-    if (pass.cls !== "any" && ordered.length < FIRST_PAGE && longTripToUnpricedKidsDropIn(e)) return false;
+    if (pass.cls !== "any" && ordered.length < FIRST_PAGE &&
+        (longTripToUnpricedKidsDropIn(e) || longTripToUnconfirmedShortActivity(e, ctx))) return false;
     // A doubt the party may go in at all (a bar with a child along) waits for the last pass: no
     // variety, no class pass, no demotion of the rest puts it before what they can surely do.
     if (pass.cls !== "any" && hasAgeDoubt(e)) return false;

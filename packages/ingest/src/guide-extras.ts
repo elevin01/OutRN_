@@ -2,6 +2,9 @@ import type { GuideVenue } from "./guide.js";
 
 const LEGOLAND_WORKSHOP_TIP =
   "Build a LEGO gingerbread house at the included Holiday Workshop. Adults need a child. Last entry 90 min before close.";
+const SWEET_PICKLE_HOURS = "Mo-Sa 10:00-21:00; Su 10:00-20:00";
+const SWEET_PICKLE_TIP =
+  "At 47 Orchard, find a used book with a great first line. Book or record donations for pickles are Tue–Wed only.";
 
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
@@ -287,11 +290,16 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     key: "sweet_pickle_books", area: "les", name: "Sweet Pickle Books", category: "bookshop",
     lat: 40.7164085, lon: -73.9912406, pin: "LES capture, OpenStreetMap node 13095285102",
     url: "https://www.sweetpicklebooks.com/about/",
-    sources: ["https://www.openstreetmap.org/node/13095285102"],
+    sources: ["https://www.openstreetmap.org/node/13095285102", "https://nyslittree.org/locations/sweet-pickle-books/"],
     // Dec 24 recheck: the shop limits donations to Tuesday and Wednesday, not browsing.
-    hours: "Mo-Sa 10:00-21:00; Su 10:00-20:00, 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
+    hours: SWEET_PICKLE_HOURS + ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
     through: "2026-12-30", admission: "walk_in",
-    tip: "At 47 Orchard, find a used book with a great first line. Book or record donations for pickles are Tue–Wed only.",
+    // Dec 27 recheck: the visitor page confirms regular hours and donation days. New Year hours remain unverified.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-27", through: "2027-01-10",
+      hours: SWEET_PICKLE_HOURS, tip: SWEET_PICKLE_TIP,
+    },
+    tip: SWEET_PICKLE_TIP,
     solo: "At 47 Orchard, look for a used book with a handwritten dedication. Book or record donations for pickles are Tue–Wed only.",
     date: "At 47 Orchard, pick a used book for each other. Book or record donations for pickles are Tue–Wed only.",
   },

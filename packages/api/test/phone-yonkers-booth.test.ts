@@ -49,3 +49,22 @@ it.each([
 ])("skips unverified or too-late visits at %s", slot => {
   expect(booth(slot)).toBeUndefined();
 });
+
+it("keeps a distant unconfirmed 15-minute photo stop behind longer family art outings, but still offers it on subsequent pages", () => {
+  const at = new Date("2027-01-02T15:20:00-05:00");
+  const first = search({
+    areaId: "white_plains", origin: { lat: 41, lon: -73.752 }, travelMode: "drive",
+    windowMinutes: 150, company: "family", youngestAge: 8, mood: "culture", categories: ["activity"],
+    taste: [{ interest: "art", weight: 1 }], budget: { kind: "max", maxCents: 4500, currency: "USD" },
+  }, at, [], policies, false);
+  const name = "Life4Cuts at H Mart Yonkers";
+  expect(first.items.some(item => item.name === "MADE – My Art + Design Experience")).toBe(true);
+  expect(first.items.some(item => item.name === name)).toBe(false);
+  let page = first;
+  const remaining: string[] = [];
+  while (page.page.nextCursor) {
+    page = search({ cursor: page.page.nextCursor }, at, [], policies, false);
+    remaining.push(...page.items.filter(item => item.name === name).map(item => item.status));
+  }
+  expect(remaining).toEqual(["check_first"]);
+});
