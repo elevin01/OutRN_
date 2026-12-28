@@ -778,9 +778,12 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   const firstClock = localClock(t.arrival, c.timezone);
   const lastClock = localClock(last, c.timezone);
   if (v.gameRates) {
-    // After midnight the posted weekday may refer to the prior business day.
-    if (firstClock.date !== lastClock.date || firstClock.hour < 6 || (p.validUntil && last >= p.validUntil)) return;
+    if (p.validUntil && last >= p.validUntil) return;
     const day = v.gameRates[firstClock.weekday]!;
+    // After midnight the posted day may mean the prior business day. A uniform schedule has the same rate either way.
+    const overnight = firstClock.date !== lastClock.date || firstClock.hour < 6;
+    if (overnight && !v.gameRates.every(({ cents, change }) =>
+      cents === day.cents && (!change || change.cents === day.cents))) return;
     const rate = (hour: number) => (day.change && hour >= day.change.hour ? day.change.cents : day.cents) / 100;
     const firstRate = rate(firstClock.hour);
     const lastRate = rate(lastClock.hour);
