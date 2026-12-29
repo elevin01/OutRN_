@@ -7,6 +7,24 @@ const TRANSOM_TIP = "At 23 Main St, browse the local folklore titles and choose 
 // Durations budget time to see the named works or try a single play area.
 export const QUICK_GUIDE: GuideVenue[] = [
   {
+    key: "dobbs_ferry_waterfront", area: "yonkers", name: "Dobbs Ferry Waterfront Park", category: "park",
+    lat: 41.012986, lon: -73.880194,
+    pin: "November 2026 public park history plaque photo, just beyond the High Street bridge on the river side",
+    url: "https://ecode360.com/50023523",
+    sources: [
+      "https://www.dobbsferry.gov/sites/g/files/vyhlif3031/f/pages/df_lwrppost.pdf#page=68",
+      "https://www.dfwaterfrontpark.org/",
+      "https://commons.wikimedia.org/wiki/File:Historic_Plaque_at_Waterfront_Park_in_Dobbs_Ferry,_New_York.jpg",
+    ],
+    // The hours exception is for this park. Limit the outing to its public river path.
+    hours: "Mo-Su 05:00-23:00", reviewed: "2026-12-29", through: "2027-01-07", admission: "walk_in",
+    requiresAdultCompanion: { underAge: 18 }, suggestedMinimum: 15, typical: 25, price: { free: true },
+    tip: "Cross the High Street bridge sidewalk to the Hudson walking path by the history plaque. Skip it if icy or flooded.",
+    solo: "Cross High Street bridge to the history plaque. Follow the Hudson path and turn back. Skip it if icy or flooded.",
+    friends: "Cross High Street bridge and walk the Hudson path together. Groups of 12+ need a permit. Skip it if icy or flooded.",
+    family: "Cross High Street bridge to the Hudson path. Adults supervise under-18s. Skip the walk if the path is icy or flooded.",
+  },
+  {
     key: "scenic_hudson_riverwalk_tarrytown", area: "tarrytown", name: "Scenic Hudson RiverWalk Park at Tarrytown",
     category: "park", lat: 41.0771748, lon: -73.8678065,
     pin: "Scenic Hudson Directions pin at the 250 W Main St waterfront esplanade",
