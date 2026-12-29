@@ -1,7 +1,7 @@
 import type { BookingRates } from "@outrn/core";
 import { matchesMood } from "./mood.js";
 import { dayPart, subtypeOf } from "./daypart.js";
-import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type RoomHourPeak } from "@outrn/core";
+import { addMinutes, CUISINE_CATEGORIES, cuisineMatches, isDrinkTitle, servesDiet, DEFAULT_MAX_TRAVEL_MINUTES, DEFAULT_PARKING_BUFFER_MINUTES, estimateTravel, fromLocal, localClock, minutesBetween, ownValue, PROGRAMME_CATEGORIES, websiteUrl, type Attribute, type Category, type GameRates, type LaneRates, type OpenInterval, type ReducedAdmission, type Restroom, type RoomHourPeak, type RoomHourSchedule } from "@outrn/core";
 import { evaluateHours, isHoursValue } from "@outrn/facts";
 import SunCalc from "suncalc";
 import { destinationOf, isStreetArt, maxTravelFor, openDawnToDusk } from "./destination.js";
@@ -745,7 +745,7 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
   if (c.kind !== "venue" || p?.evidenceClass !== "published" || p.conflict) return;
   const v = p.value as {
     reducedAdmission?: ReducedAdmission; lane?: LaneRates; gameRates?: GameRates; gameRatesMayVary?: true;
-    roomHour?: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak;
+    roomHour?: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; roomHourSchedule?: RoomHourSchedule;
     forTwo?: { standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[] };
   };
   const rates = ctx.company === "date" ? v.forTwo : undefined;
@@ -760,6 +760,18 @@ function priceForParty(c: Candidate, ctx: RequestContext, t: TimingBase) {
       const last = localClock(addMinutes(t.latestFinish, -60), c.timezone);
       if (first.date === last.date && first.hour >= v.roomHourPeak.fromHourByDay[first.weekday]!) {
         floor = v.roomHourPeak.amount;
+      }
+    }
+    if (v.roomHourSchedule) {
+      // Use the cheapest band any feasible visit could touch, solely to exclude.
+      // A booking that crosses a rate change may cost more than this floor.
+      const first = localClock(t.arrival, c.timezone);
+      const last = localClock(new Date(+t.latestFinish - 1), c.timezone);
+      if (first.date === last.date) {
+        const day = v.roomHourSchedule[first.weekday]!;
+        const overlapping = day.filter(({ fromHour }, index) =>
+          fromHour <= last.hour && (day[index + 1]?.fromHour ?? 24) > first.hour);
+        floor = Math.min(...overlapping.map(({ amount }) => amount));
       }
     }
     const amount = players ? floor / players : Math.ceil(Math.round(floor * 100) / roomPlayers) / 100;
