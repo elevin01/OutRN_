@@ -56,11 +56,13 @@ it("respects the pickup price examples, carryout cutoff and reviewed dates", asy
   expect((await dinner(at, 899)).item?.copy.sentence ?? "").not.toMatch(/\$(?:9|11)\b/);
   expect((await dinner(at, 0)).item).toBeUndefined();
 
-  for (const [day, closesAt] of [
+  for (const [day, pickupCutoff] of [
     ["2027-01-06", "2027-01-07T02:15:00.000Z"], ["2027-01-08", "2027-01-09T03:15:00.000Z"],
   ]) {
     const dinnerTime = await dinner(day + "T18:30", 1500, 190);
-    expect(dinnerTime.item?.timing.closesAt).toBe(closesAt);
+    expect(dinnerTime.item?.timing.closesAt).toBeNull();
+    expect(Date.parse(dinnerTime.item!.timing.finishBy)).toBeLessThanOrEqual(Date.parse(pickupCutoff));
+    expect((await dinnerTime.getDetails()).hoursNow).toMatchObject({ state: "open", closesAt: null });
   }
   for (const stamp of ["2026-12-31T17:05", "2027-01-01T17:05", "2027-01-06T21:17", "2027-01-11T17:05"]) {
     expect((await dinner(stamp)).item, stamp).toBeUndefined();

@@ -67,7 +67,9 @@ export const FOOD_GUIDE: GuideVenue[] = [
     // carryout cutoffs and different prices. Dine-in hours, table waits and last orders remain unconfirmed.
     nextSeason: {
       starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
-      hours: "2027 Jan 02-10 Su-Th 12:00-21:15; 2027 Jan 02-10 Fr-Sa 12:00-22:15", admission: "unknown",
+      hours: '2027 Jan 02-10 Su-Th 12:00-21:15 open "Pickup hours"; 2027 Jan 02-10 Fr-Sa 12:00-22:15 open "Pickup hours"' +
+        ' || 2027 Jan 02-10 unknown "Dine-in hours unconfirmed"',
+      admission: "unknown",
       url: "https://www.tuckdawaygrill.com/",
       menu: { url: "https://www.tuckdawaygrill.com/", items: [
         { name: "Bone-in jumbo wings (6), pickup", cents: 1100 }, { name: "Tomato soup, pickup", cents: 900 },
