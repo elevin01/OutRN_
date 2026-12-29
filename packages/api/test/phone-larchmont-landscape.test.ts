@@ -5,6 +5,7 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
 const gallery = "Mamaroneck Artists Guild";
+const culture: RecommendationRequest["categories"] = ["museum", "gallery", "arts_centre", "attraction", "library"];
 
 async function localArt(at: string, options: Partial<RecommendationRequest> = {}) {
   const now = new Date(at + ":00-05:00");
@@ -13,7 +14,7 @@ async function localArt(at: string, options: Partial<RecommendationRequest> = {}
   const request: RecommendationRequest = {
     areaId: "new_rochelle", origin: { lat: 40.931, lon: -73.762 }, travelMode: "walk",
     company: "date", youngestAge: 26, windowMinutes, backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
-    budget: { kind: "free" }, taste: [{ interest: "art", weight: 1 }], ...options,
+    budget: { kind: "free" }, taste: [{ interest: "art", weight: 1 }], categories: culture, ...options,
   };
   const response = await serve(new Request("https://example.test/v1/recommendations", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
@@ -26,7 +27,7 @@ it.each([
   ["2027-01-05", "alone", 25],
   ["2027-01-09", "date", 26],
   ["2027-01-23", "family", 9],
-] as const)("offers a timed, free Larchmont gallery visit on %s", async (day, company, youngestAge) => {
+] as const)("finds a timed, free Larchmont gallery visit under Art & culture on %s", async (day, company, youngestAge) => {
   const { items, request } = await localArt(day + "T14:00", { company, youngestAge });
   const card = items.slice(0, 3).find(item => item.placeName === gallery);
   expect(card).toMatchObject({
@@ -48,4 +49,12 @@ it("omits the exhibit on closed days, after the run and when a visit would overr
   }
   const { items } = await localArt("2027-01-05T14:00", { windowMinutes: 30, origin: { lat: 40.9115, lon: -73.783 } });
   expect(items.some(item => item.placeName === gallery)).toBe(false);
+});
+
+it("matches the exhibit under Gallery and Culture without treating it as a museum or play session", async () => {
+  const at = "2027-01-09T14:00";
+  const includesGallery = (page: Awaited<ReturnType<typeof localArt>>) => page.items.some(item => item.placeName === gallery);
+  expect(includesGallery(await localArt(at, { categories: ["gallery"], eventsOnly: true }))).toBe(true);
+  expect(includesGallery(await localArt(at, { categories: [], mood: "culture" }))).toBe(true);
+  expect(includesGallery(await localArt(at, { categories: ["museum", "activity"] }))).toBe(false);
 });

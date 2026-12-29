@@ -11,6 +11,14 @@ const now = new Date("2026-12-15T19:00:00Z");
 const oneFlightUpJam = "show:one-flight-up-late-jam:2027-01-09:1320";
 
 describe("dated local programs", () => {
+  it("accepts a gallery classification with an art kind and source evidence", () => {
+    const exhibition = localShows(now, "new_rochelle").find(event => event.id.startsWith("show:mag-chasing-horizons:"));
+    expect(eventInputSchema.parse(exhibition).programCategory).toBe("gallery");
+    for (const missing of [{ kinds: ["games"] }, { evidence: undefined }, { url: undefined }]) {
+      expect(eventInputSchema.safeParse({ ...exhibition, ...missing }).success).toBe(false);
+    }
+  });
+
   it("keeps each event in one area and imports it alongside that area's existing sessions", () => {
     const records = areas.flatMap((area) => guideEvents(now, area));
     expect(records).toHaveLength(localShows(now).length + areas.flatMap((a) => seasonalEvents(now, a)).length);

@@ -8,14 +8,17 @@ const timezone = "America/New_York";
 const policy: CategoryPolicy = { category:"event_site", minUsefulMinutes:0, admissionBufferMinutes:5,
   kitchenCloseOffsetMinutes:null, lastEntryDefaultMinutes:null, activityType:"entertainment" };
 
-function check(title:string, interests:string[], category:Category, status:"scheduled"|"cancelled"|"sold_out"="scheduled") {
+function check(
+  title: string, interests: string[], category: Category,
+  status: "scheduled" | "cancelled" | "sold_out" = "scheduled", programCategory?: "gallery",
+) {
   const start = new Date("2026-12-22T23:30Z");
   const id = "performer";
   const show: Candidate = {
     id, name:title, kind:"occurrence", category:"event_site", point, timezone, venueId:"host",
     excluded:false, hasLandmarkId:false, boost:0,
     occurrence:{id,title,start,end:new Date(+start+3600000),lateEntry:false,entryCutoff:null,status},
-    facts:{event_kind:{value:{interests},evidenceClass:"published",independentSources:1,validUntil:null,confidence:0.9}},
+    facts:{event_kind:{value:{interests, programCategory},evidenceClass:"published",independentSources:1,validUntil:null,confidence:0.9}},
   };
   return evaluateFeasibility(show, {now:new Date(+start-1800000),windowMinutes:180,origin:point,mode:"walk",timezone,categories:[category]},policy);
 }
@@ -31,6 +34,13 @@ it("distinguishes a participatory session from a spectator event",()=>{
   expect(check("Open studio workshop",["art"],"activity").class).not.toBe("ineligible");
   expect(check("Watch the skating exhibition",["sports"],"activity").excludedBy).toBe("NOT_REQUESTED");
   expect(check("Jazz trio",["live_music"],"activity").excludedBy).toBe("NOT_REQUESTED");
+});
+
+it("uses documented gallery classification and keeps ordinary art programs and cancellations out", () => {
+  expect(check("Explore color and form", ["art"], "gallery", "scheduled", "gallery").class).not.toBe("ineligible");
+  expect(check("Explore color and form", ["art"], "gallery", "sold_out", "gallery").class).toBe("ineligible");
+  expect(check("Open studio workshop", ["art"], "gallery").excludedBy).toBe("NOT_REQUESTED");
+  expect(check("Landscape exhibition", ["art"], "gallery").excludedBy).toBe("NOT_REQUESTED");
 });
 
 it.each([

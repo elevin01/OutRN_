@@ -32,7 +32,7 @@ describe("unlisted phone pilot",()=>{
       const clock=()=>new Date("2027-01-02T"+time+"-05:00");
       const run=handler(new Map(readPolicies()),async()=>[],clock);
       const result=await run(new Request(origin+"recommendations",{method:"POST",
-        body:JSON.stringify({...plan,areaId:"white_plains",eventsOnly:true})}));
+        body:JSON.stringify({...plan,areaId:"white_plains",categories:["gallery"],eventsOnly:true})}));
       const page=RecommendationResponse.parse(await result.json());
       return page.items.find(i=>i.name.includes("World Builders"));
     };

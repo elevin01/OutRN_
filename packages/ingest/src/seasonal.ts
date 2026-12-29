@@ -55,7 +55,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
     }
 
     // World Builders runs Oct 17 through Jan 17. Include only the public gallery hours.
-    // The exhibition notice checked Dec 16 confirms reopening Jan 2.
+    // The gallery notice rechecked Dec 29 confirms reopening Jan 2.
     const galleryClosed = date === "2026-11-26" || (date >= "2026-12-24" && date < "2027-01-02");
     if (date <= "2027-01-17" && (weekday === 0 || weekday >= 3) && !galleryClosed) {
       visit("world-builders", 12 * 60, 17 * 60, {
@@ -63,6 +63,7 @@ export function seasonalEvents(now: Date, area = "white_plains"): EventInput[] {
         place: { name: "ArtsWestchester, Peckham Gallery", lat: 41.031625, lon: -73.76606 },
         url: "https://artswestchester.org/gallery-exhibit/world-builders/",
         kinds: ["art"],
+        programCategory: "gallery",
         selfPaced: true,
         lateEntry: true,
         tip: "See art about AI surveillance in a former bank. Free entry. City Center Garage at 237 Martine has $1.25/hr meters.",
