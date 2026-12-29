@@ -2,6 +2,8 @@ import type { GuideVenue } from "./guide.js";
 
 const pistachioCrepe = "Pistachio Lovers crêpe with white chocolate ($13.49 on ChowNow before tax). Call 914-202-9558 for price and last orders.";
 const chocolateHousePickupHours = "Mo-Th 14:00-23:45, Fr-Sa 13:00-00:45, Su 12:00-23:45";
+const lostBoroughHours = "Su-Th 11:00-21:00; Fr-Sa 11:00-22:00";
+const lostBoroughTip = "Ask about a scoop of Bizcocho with guava jam to go. Call 914-810-4604 for hours and prices.";
 
 export const FOOD_GUIDE: GuideVenue[] = [
   {
@@ -100,9 +102,14 @@ export const FOOD_GUIDE: GuideVenue[] = [
     sources: ["https://lostboroughicecream.com/menu", "https://restaurant.voyage/business/lost-borough-ice-cream-yonkers",
       "https://www.atly.com/location/LostBoroughIceCream"],
     // Dec 18 check. Walk-ins welcome, but no holiday schedule or posted scoop prices. Flavors rotate.
-    hours: "Su-Th 11:00-21:00; Fr-Sa 11:00-22:00; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown",
+    hours: lostBoroughHours + "; 2026 Dec 24-25 unknown; 2026 Dec 31 unknown",
     through: "2026-12-30", admission: "walk_in",
-    tip: "Ask about a scoop of Bizcocho with guava jam to go. Call 914-810-4604 for hours and prices.",
+    tip: lostBoroughTip,
+    // Dec 29: the operator still lists walk-ins and these regular hours. Holiday hours and scoop prices are unposted.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-29", through: "2027-01-12",
+      hours: lostBoroughHours, tip: lostBoroughTip,
+    },
     date: "Pick a scoop for each other. Ask about Morir Soñando with orange and vanilla. Call 914-810-4604 for hours and prices.",
     friends: "Compare Blackout! and Bizcocho if both are in the case. Call 914-810-4604 for hours and prices.",
     family: "Let the kids pick a scoop to go or ask about seasonal hot chocolate. Call 914-810-4604 for hours and prices.",
