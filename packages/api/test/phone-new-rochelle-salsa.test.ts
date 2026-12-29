@@ -24,12 +24,12 @@ async function nearbySalsa(at: string, overrides: Partial<RecommendationRequest>
 }
 
 const dates: [string, string, string, Partial<RecommendationRequest>][] = [
-  ["07", "08", "317880720/", { company: "date" }],
+  ["07", "08", "317880720/", { company: "date", mood: "active" }],
   ["14", "15", "317962000/?eventOrigin=group_upcoming_events", {
-    company: "friends", budget: { kind: "max", maxCents: 1200, currency: "USD" },
+    company: "friends", categories: ["activity"], budget: { kind: "max", maxCents: 1200, currency: "USD" },
   }],
   ["21", "22", "zgvqptykccbcc/?eventOrigin=group_upcoming_events", {
-    company: "alone", eventsOnly: true, taste: [{ interest: "sports", weight: 1 }],
+    company: "alone", mood: "active", categories: ["activity"], eventsOnly: true, taste: [{ interest: "sports", weight: 1 }],
   }],
 ];
 
@@ -37,7 +37,7 @@ it.each(dates)("offers the dated free salsa lesson on January %s", async (day, n
   const page = await nearbySalsa(`2027-01-${day}T19:20`, { ...overrides });
   const item = page.items.slice(0, 3).find(pick => pick.placeName === venue);
   expect(item).toMatchObject({
-    name: "Learn salsa On2 at NoMa Social", status: "check_first", kind: "event",
+    name: "Take a salsa On2 lesson at NoMa Social", status: "check_first", kind: "event",
     price: { kind: "free", evidence: "published" },
     timing: { usefulMinutes: 60, finishBy: `2027-01-${nextDay}T02:00:00.000Z` },
     event: {
@@ -56,7 +56,7 @@ it.each(dates)("offers the dated free salsa lesson on January %s", async (day, n
 it("keeps under-21 parties, late arrivals and infeasible return windows off the card", async () => {
   const checks: [string, Partial<RecommendationRequest>?][] = [
     ["2027-01-06T19:20"],
-    ["2027-01-07T19:20", { company: "friends", youngestAge: 20 }],
+    ["2027-01-07T19:20", { company: "friends", youngestAge: 20, mood: "active", categories: ["activity"] }],
     ["2027-01-07T19:20", { company: "family", youngestAge: 12 }],
     ["2027-01-07T19:35", { windowMinutes: 60 }],
     ["2027-01-07T20:05"],
