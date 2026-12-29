@@ -7,6 +7,7 @@ const LEGOLAND_RACE_TIP =
 const SWEET_PICKLE_HOURS = "Mo-Sa 10:00-21:00; Su 10:00-20:00";
 const SWEET_PICKLE_TIP =
   "At 47 Orchard, find a used book with a great first line. Book or record donations for pickles are Tue–Wed only.";
+const PIER_57_APPROACH = "Use the south gate by City Winery. The roof entrance faces Little Island.";
 
 export const EXTRA_GUIDE: GuideVenue[] = [
   {
@@ -94,6 +95,24 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     solo: "Walk Pier 26 from the woodland to the elevated walkway above the salt marsh. Stay on the public upper path.",
     family: "Walk Pier 26 and count how many habitats you can spot. Look down at the marsh from the upper walkway.",
     date: "Walk the Pier 26 boardwalk out to the upper overlook. Pick a skyline detail for each other to find on the way back.",
+  },
+  {
+    key: "pier_57_rooftop", area: "les", name: "Pier 57 Rooftop Park", category: "waterfront",
+    lat: 40.7428914, lon: -74.0091627, pin: "South gate off the Hudson River Park esplanade, OpenStreetMap node 11278764209",
+    address: "25 11th Ave at W 15th St, New York, NY", url: "https://pier57nyc.com/rooftop/",
+    sources: [
+      "https://pier57nyc.com/location/", "https://hudsonriverpark.org/locations/pier-57/", "https://hudsonriverpark.org/advisories/",
+      "https://www.openstreetmap.org/node/11278764209", "https://www.openstreetmap.org/node/9686821922",
+      "https://citywinery.com/blogs/on-tap/new-years-eve-at-city-winery-2027",
+    ],
+    // Public roof only. The ticketed New Year's Eve rooftop party leaves holiday park access unconfirmed.
+    hours: "Mo-Su 00:00-01:00,06:00-24:00, 2026 Dec 31 unknown, 2027 Jan 01 unknown, 2027 Jan 02 00:00-01:00 unknown",
+    reviewed: "2026-12-29", through: "2027-01-10", admission: "walk_in", price: { free: true },
+    suggestedMinimum: 20, typical: 30,
+    tip: `${PIER_57_APPROACH} Follow the rooftop walking paths for harbor views.`,
+    solo: `${PIER_57_APPROACH} Walk a lap and look south toward the harbor.`,
+    date: `${PIER_57_APPROACH} Pick a skyline light for each other to find.`,
+    family: `${PIER_57_APPROACH} See who spots the island’s concrete pots first.`,
   },
   {
     key: "moca_centre", area: "les", name: "Museum of Chinese in America", category: "museum",
