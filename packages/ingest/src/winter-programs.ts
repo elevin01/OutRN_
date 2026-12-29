@@ -45,18 +45,25 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
       tip: "Holiday jazz and a food drive at 583 Warburton Ave. Call 914-231-5802 about cover, seating and door rules.",
       evidence: "The venue lists the trio on Dec 22 from 7 to 9 pm. No cover price stated.",
     });
+    const cafe = { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 };
     for (const [day, slot, length, slug, title, kind] of [
       ["2026-12-19", 1290, 90, "the-conversation", "Hear The Conversation in Riverdale", "live_music"],
       ["2026-12-21", 1200, 60, "childs-christmas-in-wales", "See A Child’s Christmas in Wales", "theatre"],
       ["2026-12-27", 1200, 120, "david-newman-3", "Catch David Newman in Riverdale", "live_music"],
-      ["2026-12-31", 1200, null, "johnny-sevens-nye-extravaganza", "Ring in the new year with Johnny Seven", "live_music"],
       ["2027-01-30", 1200, 120, "on-dope-1", "Hear On Dope at An Beal Bocht", "live_music"],
     ] as const) add(slug, day, slot, length, {
-      place: { name: "An Beal Bocht Cafe", lat: 40.887373, lon: -73.904950 },
+      place: cafe,
       atBar: true, kinds: [kind], title,
       url: "https://www.anbealbochtcafe.com/events-programs/" + slug,
       tip: "Call 718-884-7127 about seats, cover and entry rules. The café is at 445 W 238th St.",
       evidence: "Individual performance page on the café calendar. No assumptions about weekly repeats.",
+    });
+    add("johnny-sevens-nye-extravaganza", "2026-12-31", 22 * 60, null, {
+      place: cafe, title: "Hear Johnny Seven at An Beal Bocht’s NYE party", atBar: true, kinds: ["live_music"],
+      url: "https://www.anbealbochtcafe.com/events-programs/johnny-sevens-nye-extravaganza",
+      tip: "Music starts at 10 pm. Call 718-884-7127 about cover, entry, seats and finish. 445 W 238th St.",
+      evidence: "Dec 29 recheck. The individual listing and https://www.anbealbochtcafe.com/events-programs agree on 10 pm, " +
+        "superseding the earlier 8 pm listing. The description leaves the finish open. Cover, door rules and capacity are unconfirmed.",
     });
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
     for (const day of ["2027-01-02", "2027-01-03"]) {
