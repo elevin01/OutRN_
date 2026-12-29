@@ -11,8 +11,9 @@ import { applyGuideClosures } from "./guide-closures.js";
 import { GUIDE } from "./guide-data.js";
 import { guideEvents } from "./seasonal.js";
 
-type GuideSeason = Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo"> & {
+type GuideSeason = Pick<GuideVenue, "reviewed" | "through" | "hours" | "price" | "tip" | "solo" | "tipBudget" | "menu"> & {
   starts: string;
+  url?: GuideVenue["url"];
   admission?: GuideVenue["admission"];
   nextSeason?: GuideSeason;
 };
