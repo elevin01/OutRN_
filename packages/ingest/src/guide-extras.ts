@@ -136,6 +136,22 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     family: "Use the West Street glass pavilion. Count the tall palms and see who spots the marble staircase first.",
   },
   {
+    key: "skyscraper_museum", area: "les", name: "The Skyscraper Museum", category: "museum",
+    lat: 40.705711, lon: -74.017478, pin: "39 Battery Place, NYC Planning GeoSearch address point",
+    address: "39 Battery Place, New York, NY 10280", phone: "+1 212-945-6324",
+    url: "https://www.skyscraper.org/visit/",
+    sources: [
+      "https://www.skyscraper.org/", "https://www.skyscraper.org/permanent-exhibition/",
+      "https://ticketstripe.com/organizer/9061344841354512", "https://ticketstripe.com/events/5345109941461322",
+    ],
+    // The current holiday notice confirms Jan 2 hours, free entry and walk-ins.
+    // Dec 29 check: Timed tickets are normally recommended. No Jan 2 slots were listed, and walk-in space is unconfirmed.
+    hours: "2027 Jan 02 12:00-18:00", reviewed: "2026-12-29", through: "2027-01-02",
+    admission: "unknown", price: { free: true }, lastEntryOffset: 30, suggestedMinimum: 20, typical: 35,
+    tip: "Find the Empire State Building in Chesko’s model. Walk-ins usually welcome. Call to confirm Jan 2 walk-in space.",
+    family: "Spot the Empire State Building in miniature first. Walk-ins usually welcome. Call to confirm Jan 2 walk-in space.",
+  },
+  {
     key: "moca_centre", area: "les", name: "Museum of Chinese in America", category: "museum",
     lat: 40.71946, lon: -73.99916, pin: "OpenStreetMap way 1233699772, https://mapcarta.com/W1233699772",
     address: "215 Centre St, New York, NY", url: "https://www.mocanyc.org/visit/plan-your-visit/",
