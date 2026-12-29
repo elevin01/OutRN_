@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
-import { RecommendationResponse } from "@outrn/contracts";
-import { search } from "../../../deploy/beta/api.mjs";
+import { RecommendationResponse, type RecommendationRequest } from "@outrn/contracts";
+import { handler, search } from "../../../deploy/beta/api.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
 
 const policies = new Map(readPolicies());
 const name = "Hear Greg Maryland play an acoustic set at Book Club Bar";
 const januaryName = "Hear Patty Keough play an acoustic set at Book Club Bar";
+const adamCordero = "Hear Adam Cordero play an acoustic set at Book Club Bar";
 
 function music(at: string, company: "alone" | "date" | "family", youngestAge: number, windowMinutes = 180) {
   const now = new Date(at + ":00-05:00");
@@ -51,4 +52,52 @@ it("leaves out the January set when too late, too short, or outside the verified
   }
   expect(music("2027-01-03T19:15", "alone", 23, 70).map((item) => item.name)).not.toContain(januaryName);
   expect(music("2027-01-03T19:15", "family", 12).map((item) => item.name)).not.toContain(januaryName);
+});
+
+async function januaryMusic(at: string, options: Partial<RecommendationRequest> = {}) {
+  const now = new Date(at + ":00-05:00");
+  const windowMinutes = options.windowMinutes ?? 90;
+  const request: RecommendationRequest = {
+    areaId: "les", origin: { lat: 40.7238, lon: -73.9834 }, travelMode: "walk",
+    windowMinutes, backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
+    company: "date", youngestAge: 26, eventsOnly: true,
+    categories: ["live_music"], taste: [{ interest: "live_music", weight: 1 }],
+    budget: { kind: "free" }, ...options,
+  };
+  const response = await handler(policies, async () => [], () => now)(new Request("https://example.test/v1/recommendations", {
+    method: "POST", body: JSON.stringify(request),
+  }));
+  expect(response.status).toBe(200);
+  return RecommendationResponse.parse(await response.json());
+}
+
+it("offers the updated Jan 10 performer for a partial free outing with a firm return", async () => {
+  const { items, request } = await januaryMusic("2027-01-10T19:43");
+  const card = items[0];
+  expect(card).toMatchObject({
+    name: adamCordero, placeName: "Book Club Bar", status: "check_first", price: { kind: "free", evidence: "published" },
+    event: { startsAt: "2027-01-11T01:00:00.000Z", endsAt: "2027-01-11T03:00:00.000Z", lateEntry: null },
+    actions: { websiteUrl: "https://www.bookclubbar.com/events/6819820270110" },
+  });
+  expect(card?.event?.dropIn).toBeUndefined();
+  expect(card?.copy.sentence).toContain("No ticket. Check space, age rules and any drink minimum before leaving.");
+  expect(card?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  expect(Date.parse(card!.timing.finishBy) + card!.timing.travel.minutes * 60_000)
+    .toBeLessThanOrEqual(Date.parse(request.backBy!));
+  expect(Date.parse(card!.timing.finishBy)).toBeLessThan(Date.parse(card!.event!.endsAt!));
+});
+
+it("omits the Jan 10 set when travel, age policy, or the date is unsuitable", async () => {
+  const scenarios: [string, Partial<RecommendationRequest>?][] = [
+    ["2027-01-09T19:43"],
+    ["2027-01-10T19:43", { company: "family", youngestAge: 12 }],
+    ["2027-01-10T19:54"],
+    ["2027-01-10T20:15"],
+    ["2027-01-11T19:43"],
+    ["2027-01-17T19:43"],
+  ];
+  for (const [at, options] of scenarios) {
+    const { items } = await januaryMusic(at, options);
+    expect(items.some(item => item.name === adamCordero), at).toBe(false);
+  }
 });
