@@ -4,7 +4,7 @@ import { compareEvaluations, fullRecreation, hasAgeDoubt, isLateNightHour, merit
 import { subtypeOf } from "./daypart.js";
 import { isStreetArt, recreationKind } from "./destination.js";
 import { isOutdoor } from "./forecast.js";
-import { daylightOn, deadlineOf, minorInParty } from "./feasibility.js";
+import { daylightOn, deadlineOf, minorInParty, partyYoungest } from "./feasibility.js";
 import { candidateInterests, TASTE } from "./taste.js";
 import { ENGINE_VERSION, WEIGHTS_VERSION } from "./types.js";
 import { hasDropInWindow } from "./visit.js";
@@ -644,10 +644,14 @@ function outsideAudience(e: Evaluation, ctx: RequestContext): boolean {
   if (e.candidate.kind !== "occurrence") return false;
   const audience = e.candidate.facts.audience;
   if (audience?.evidenceClass !== "published" || audience.conflict) return false;
-  const { adults, maxAge, childProgram } = audience.value as {
-    adults?: boolean; maxAge?: number; childProgram?: { supervisionUnder?: number };
+  const { adults, teensAndAdults, maxAge, childProgram } = audience.value as {
+    adults?: boolean; teensAndAdults?: boolean; maxAge?: number; childProgram?: { supervisionUnder?: number };
   };
   if (adults === true) return minorInParty(ctx);
+  if (teensAndAdults === true) {
+    const youngest = partyYoungest(ctx);
+    return youngest === "minor" || (youngest !== undefined && youngest < 13);
+  }
   // A family-friendly label alone doesn't require a child participant.
   if (childProgram && !minorInParty(ctx)) return true;
   if (ctx.youngestAge === undefined) return false;

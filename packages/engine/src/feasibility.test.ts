@@ -3094,6 +3094,24 @@ describe("pop-ups: an event site is nothing but its events", () => {
     expect(results({ company: "family" }).ordered).toHaveLength(1);
   });
 
+  it("matches a teen and adult program's published audience using the usual family age default", () => {
+    const c = show("Dome meditation", ["museums"]);
+    c.facts.audience = { value: { teensAndAdults: true }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
+    const results = (youngestAge?: number, company: RequestContext["company"] = "family") =>
+      recommend([c], ctx("2026-10-03 20:00", 180, { company, youngestAge }), POLICIES);
+    expect(results().ordered).toHaveLength(0);
+    expect(results(undefined, "friends").ordered).toHaveLength(1);
+    expect(results(13).ordered).toHaveLength(1);
+    const younger = results(12);
+    expect(younger.ordered).toHaveLength(0);
+    expect(younger.all[0]!.excludedBy).toBeNull();
+    c.facts.audience.conflict = true;
+    expect(results(12).ordered).toHaveLength(1);
+    c.facts.audience.conflict = false;
+    c.facts.audience.evidenceClass = "estimate";
+    expect(results(12).ordered).toHaveLength(1);
+  });
+
   it("reserves child-directed classes for a party with a minor but keeps general family-friendly shows", () => {
     const c = show("Dance class", ["sports"]);
     c.facts.audience = { value: { kids: true, childProgram: { supervisionUnder: 9 } }, confidence: 0.8, evidenceClass: "published", validUntil: null, independentSources: 1 };
