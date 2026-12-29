@@ -873,6 +873,23 @@ export function localShows(now: Date, area?: string): EventInput[] {
         "The signed catalog is optional. Ticket inventory and late admission are unconfirmed. https://www.kismithgallery.com/events-2",
     });
 
+    // NYC Planning GeoSearch address point for 13 Monroe Street, Manhattan.
+    const musicGallery = { name: "Downtown Music Gallery", lat: 40.711663, lon: -73.995927 };
+    for (const [start, title, detail] of [
+      [18 * 60 + 30, "Hear KnCurrent at Downtown Music Gallery", "Listen for Cooper-Moore on diddley bo."],
+      [19 * 60 + 30, "Hear the Jeff Miles trio at Downtown Music Gallery", "Hear guitar with Evan Palmer on bass and James Paul Nadien on drums."],
+      [20 * 60 + 30, "Hear the Max Johnson trio at Downtown Music Gallery", "Hear bass with Alden Hellmouth on sax and Connors Parks on drums."],
+    ] as const) {
+      show("downtown-music-gallery-free-sets", "2027-01-05", start, null, {
+        place: musicGallery, title, kinds: ["live_music"], price: { free: true },
+        typicalMinutes: 60, url: "https://downtownmusicgallery.com/shows.php",
+        tip: `${detail} Free at 13 Monroe St. Check space, age rules and finish.`,
+        evidence: "Dec 28 check. The operator lists three free in-store sets at 6:30, 7:30 and 8:30 pm on Jan 5. " +
+          "One hour is a planning estimate based on the scheduled spacing. Entry, age rules and set end are unconfirmed. " +
+          "Dated venue newsletter: https://downtownmusicgallery.com/newsletter_detail.php?newsID=6221",
+      });
+    }
+
     // NYC Planning GeoSearch pin for the club's published address, 183 West 10th Street.
     const smalls = { name: "Smalls Jazz Club", lat: 40.734396, lon: -74.002705 };
     for (const [date, host, slug] of [
