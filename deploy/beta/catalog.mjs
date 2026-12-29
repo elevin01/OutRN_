@@ -12,6 +12,12 @@ import {labelOf} from '../../packages/api/src/config.ts';
 import {PlaceDetails} from '../../packages/contracts/src/index.ts';
 
 export const timezone = 'America/New_York';
+// Cover rounded fixes at the public south gate and along the pier rooftop.
+// https://pier57nyc.com/rooftop/ and https://www.openstreetmap.org/node/9680980728
+export const pier57OriginCatchments = [
+  {lat:40.7428914,lon:-74.0091627,radiusM:150},
+  {lat:40.74355,lon:-74.01081,radiusM:120},
+];
 export const areas = [
   ['yonkers','Yonkers',40.936,-73.878,4500,'drive'],
   // The phone selects the closest center. Leave room for boundary fixes

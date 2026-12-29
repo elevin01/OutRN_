@@ -13,6 +13,8 @@ import { invalid } from "../errors.js";
 /** Engine knobs the CLI and backtests may set; not part of the public contract. */
 export interface InternalOverrides {
   origin?: LatLon;
+  /** Additional verified starting points for the caller's area catalogue. */
+  originCatchments?: readonly (LatLon & { radiusM: number })[];
   backBy?: Date;
   maxTravelMinutes?: number;
   requireWheelchair?: boolean;
@@ -91,7 +93,9 @@ export function resolveAreaRequest(area: ServiceAreaRow, request: Recommendation
   const mode = request.travelMode ?? area.travel_mode;
   const center = { lat: Number(area.lat), lon: Number(area.lon) };
   const deviceOrigin = request.origin ? roundOrigin(request.origin) : undefined;
-  if (deviceOrigin && haversineMetres(deviceOrigin, center) > (area.radius_m ?? 1500) + ORIGIN_SLACK_M) {
+  if (deviceOrigin
+    && haversineMetres(deviceOrigin, center) > (area.radius_m ?? 1500) + ORIGIN_SLACK_M
+    && !overrides.originCatchments?.some(point => haversineMetres(deviceOrigin, point) <= point.radiusM)) {
     throw invalid("origin", `outside ${area.name}; choose the area you are in`);
   }
   const backBy = request.backBy ? new Date(request.backBy) : undefined;
