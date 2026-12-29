@@ -4,7 +4,7 @@ import type { EventInput } from "./events.js";
 const ZONE = "America/New_York";
 type Listing = Omit<EventInput, "id" | "start" | "end" | "atBar">;
 
-/** House calendars and ticket pages checked Dec 15–27, 2026. Each room is a bar,
+/** House calendars and ticket pages checked Dec 15–29, 2026. Each room is a bar,
  * including the daytime family shows. Never infer ticket stock or a repeat. */
 export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   const events: EventInput[] = [];
@@ -19,6 +19,19 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // 101 Avenue A, NYC Planning Geosearch address point.
+    gig("night-club-101-nye-vinyl", "2026-12-31", 20 * 60, 28 * 60, {
+      place: { name: "Night Club 101", lat: 40.725862, lon: -73.984038 },
+      title: "Dance to vinyl disco for New Year’s Eve at Night Club 101",
+      kinds: ["nightlife"], selfPaced: true, minAge: 21, admission: "reservation",
+      price: { free: true },
+      url: "https://ra.co/events/2613607",
+      tip: "Downstairs disco and new wave. RSVP free, bring ID (21+). Check space and later admission.",
+      evidence: "Dec 29 check. Lower East Record Club lists the downstairs party Dec 31, 8 pm–4 am, free RSVP and ages 21+. " +
+        "The venue operator confirms $0 and 21+ through the same ticket link: https://www.knittingfactory.com/tm-event/no-cover-after-dark-nye-edition/. " +
+        "RSVP stock and later admission are unconfirmed.",
+    });
+
     // Peck Slip Social, 36 Peck Slip; pin: https://maps.roadtrippers.com/us/new-york-ny/entertainment/peck-slip-social
     const peckSlip = { name: "Peck Slip Social", lat: 40.707562, lon: -74.001804 };
     gig("peck-slip-faustones", "2026-12-29", 19 * 60, 22 * 60, {
