@@ -47,7 +47,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
       show("mag-chasing-horizons", `2027-01-${String(day).padStart(2, "0")}`, 12 * 60, 17 * 60, {
         place: { name: "Mamaroneck Artists Guild", lat: 40.931134, lon: -73.761033 },
         title: "Compare landscapes at Chasing the Horizons in Larchmont",
-        kinds: ["art"], price: { free: true }, selfPaced: true, lateEntry: true,
+        kinds: ["art"], programCategory: "gallery", price: { free: true }, selfPaced: true, lateEntry: true,
         url: "https://www.mamaroneckartistsguild.org/",
         tip: "At 1987 Palmer Ave, pick a realistic landscape and an abstract one. See how each artist makes the horizon feel far away.",
         evidence: "Dec 29 check. The Guild posts a Jan 5 reopening, Jan 5–23 exhibition and Tue–Sat noon–5 gallery hours. " +

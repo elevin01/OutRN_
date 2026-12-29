@@ -60,6 +60,8 @@ const EventInput = z
     url: z.string().max(2000).optional(),
     /** What it is, as interest ids (live_music, festivals…). */
     kinds: z.array(z.string()).min(1).max(4).optional(),
+    /** The organizer identifies the program itself as a gallery exhibition. */
+    programCategory: z.literal("gallery").optional(),
     /** Made for children, as the source says ("Best for Kids"). */
     forKids: z.literal(true).optional(),
     /** A child needs an adult, without restricting adult-only parties. */
@@ -112,6 +114,8 @@ const EventInput = z
     "entryCutoff: expected a published last admission between the drop-in opening and closing")
   .refine((e) => !e.contentRating || e.kinds?.includes("film"),
     "contentRating: expected a film event")
+  .refine((e) => !e.programCategory || (e.kinds?.includes("art") && e.url && e.evidence),
+    "programCategory: a gallery exhibition needs an art kind, source link and evidence")
   .refine((e) => !e.weatherDependent || (e.outdoors && e.kinds?.length && e.url && e.evidence),
     "weatherDependent: expected an outdoor event with a kind, source link and evidence")
   .refine((e) => !e.extraPurchaseRequired || (e.price && "min" in e.price && e.price.max === null),
@@ -221,6 +225,7 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   const out: FactInput[] = [];
   if (c.kinds.length) out.push(pub("event_kind", {
     interests: c.kinds,
+    ...(e.programCategory && { programCategory: e.programCategory }),
     ...(e.selfPaced && { selfPaced: true }),
     ...(e.weatherDependent && { weatherDependent: true }),
   }, 0.8));

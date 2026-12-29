@@ -135,8 +135,10 @@ function matchesCategory(c: Candidate, wanted: Category[]): boolean {
   if (c.kind !== "occurrence") {
     return wanted.includes("bowling") && c.category === "bar" && subtypeOf(c) === "bowling_bar";
   }
-  const tags = (c.facts.event_kind?.value as { interests?: unknown } | undefined)?.interests;
+  const kind = c.facts.event_kind?.value as { interests?: unknown; programCategory?: unknown } | undefined;
+  const tags = kind?.interests;
   if (!Array.isArray(tags)) return false;
+  if (wanted.includes("gallery") && kind?.programCategory === "gallery" && tags.includes("art")) return true;
   if (wanted.includes("live_music") && tags.includes("live_music")) return true;
   if (wanted.includes("theatre") && tags.includes("theatre")) return true;
   if (wanted.includes("cinema") && tags.includes("film")) return true;

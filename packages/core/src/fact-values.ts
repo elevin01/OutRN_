@@ -261,8 +261,10 @@ export const FACT_VALUE_SCHEMAS = {
   }).strict(),
   event_kind: z.object({
     interests: z.array(z.string().refine(isInterest, "not an interest")).min(1).max(4),
+    programCategory: z.literal("gallery").optional(),
     selfPaced: z.literal(true).optional(), weatherDependent: z.literal(true).optional(),
-  }).strict(),
+  }).strict().refine(kind => !kind.programCategory || kind.interests.includes("art"),
+    "gallery programs need the art interest"),
   // Why, in a line ("carriage roads around a lake"): lower case, to sit in a sentence on the card.
   entry_rules: z.object({
     ageOrHeight: ageOrHeight.optional(),
