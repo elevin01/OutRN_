@@ -115,6 +115,27 @@ export const EXTRA_GUIDE: GuideVenue[] = [
     family: `${PIER_57_APPROACH} See who spots the island’s concrete pots first.`,
   },
   {
+    key: "brookfield_winter_garden", area: "les", name: "Winter Garden at Brookfield Place", category: "attraction",
+    lat: 40.7130541, lon: -74.0145685, pin: "West Street glass pavilion entrance, OpenStreetMap node 8281922502",
+    url: "https://www.bfplny.com/attractions/the-winter-garden/",
+    sources: [
+      "https://www.bfplny.com/faq/", "https://freestuffnyc.com/place/od-winter-garden",
+      "https://pcparch.com/work/brookfield-place", "https://www.openstreetmap.org/node/8281922502",
+      "https://www.panynj.gov/wtc/en/local/learn-about-wtc/oculus-transportation-hub.html",
+      "https://media.bpca.ny.gov/wp-content/uploads/2026/11/09125344/BPC-Resiliency-Projects-CB1-Update-11.5.26.pdf#page=12",
+    ],
+    // The atrium is open 24/7. Limit the guide to the ordinary public approach by avoiding the
+    // WTC overnight access restrictions and the marina-side construction. Holiday access is unverified.
+    hours: "Mo-Su 00:00-01:00,05:00-24:00, Mo-Su 01:00-05:00 unknown" +
+      ", 2026 Dec 31 unknown, 2027 Jan 01 unknown, 2027 Jan 02 00:00-01:00 unknown",
+    reviewed: "2026-12-29", through: "2027-01-10", admission: "walk_in", price: { free: true },
+    suggestedMinimum: 15, typical: 25,
+    tip: "Enter through the West Street glass pavilion. Loop through the palms and look up at the vaulted glass roof.",
+    solo: "Enter through the West Street glass pavilion. Find where the palms line up under the glass vault.",
+    date: "Enter through the West Street glass pavilion. Take a lap under the palms and each pick a favorite angle.",
+    family: "Use the West Street glass pavilion. Count the tall palms and see who spots the marble staircase first.",
+  },
+  {
     key: "moca_centre", area: "les", name: "Museum of Chinese in America", category: "museum",
     lat: 40.71946, lon: -73.99916, pin: "OpenStreetMap way 1233699772, https://mapcarta.com/W1233699772",
     address: "215 Centre St, New York, NY", url: "https://www.mocanyc.org/visit/plan-your-visit/",
