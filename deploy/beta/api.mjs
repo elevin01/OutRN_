@@ -8,7 +8,7 @@ import {resolveAreaRequest} from '../../packages/api/src/service/context.ts';
 import {toItem} from '../../packages/api/src/map/item.ts';
 import {pageOf} from '../../packages/api/src/service/recommendations.ts';
 import {photoCredit} from './venue-photos.mjs';
-import {areas, catalogue, credits, details, lifetime, stableId, timezone, venuePhotos} from './catalog.mjs';
+import {areas, catalogue, credits, details, lifetime, pier57OriginCatchments, stableId, timezone, venuePhotos} from './catalog.mjs';
 
 const ttl = SNAPSHOT_TTL_MINUTES*60000;
 const response = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'}});
@@ -37,7 +37,9 @@ export function search(body, now, feeds, policies, includeIndex) {
   const area=areas.find(a=>a.slug===request.areaId);
   if(!area) throw invalid('areaId','Choose a supported area.');
   const generatedAt=new Date(time);
-  const plan=resolveAreaRequest(area,request,generatedAt);
+  const plan=resolveAreaRequest(area,request,generatedAt,{
+    originCatchments:area.slug==='les'?pier57OriginCatchments:undefined,
+  });
   const {ctx,resolved}=plan;
   if(Math.abs(+ctx.now-time)>86400000) throw invalid('at','Search for an outing within a day of now.');
   if(ctx.mode==='drive') {
