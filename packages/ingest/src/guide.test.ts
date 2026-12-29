@@ -131,7 +131,11 @@ describe("time-limited venue guide", () => {
       sourceRecord: venue.key, value: { min: 15, youthRate: { amount: 12 } },
       validUntil: fromLocal("2026-12-31", 0, zone),
     });
-    expect(facts("2026-12-31")).toEqual([]);
+    expect(facts("2026-12-31").find((f) => f.attribute === "price")).toMatchObject({
+      sourceRecord: venue.key, value: { min: 15, youthRate: { amount: 12 } },
+      fetchedAt: fromLocal("2026-12-29", 0, zone), validUntil: fromLocal("2027-01-01", 0, zone),
+    });
+    expect(facts("2026-12-31").find((f) => f.attribute === "admission")?.value).toEqual({ requirement: "unknown" });
     expect(facts("2027-01-01")).toEqual([]);
     expect(facts("2027-01-02").find((f) => f.attribute === "price")).toMatchObject({
       sourceRecord: venue.key, value: { min: 20, youthRate: { amount: 15 } },

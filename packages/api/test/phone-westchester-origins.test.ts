@@ -78,6 +78,40 @@ it("restores regular Pleasantville drop-in with January prices and the same venu
   ]) expect(items.some(item => item.placeName === "Westchester Table Tennis Center" || item.name === "Westchester Table Tennis Center")).toBe(false);
 });
 
+it("offers the listed day-pass rates on December 31 with an open-play check", async () => {
+  const options = {
+    areaId: "pleasantville", origin: pleasantville, mood: "active", categories: ["activity"],
+  } satisfies Partial<RecommendationRequest>;
+  for (const [company, youngestAge, maxCents] of [["family", 8, 1500], ["alone", 19, 1200]] as const) {
+    const response = await request("2026-12-31T14:00", {
+      ...options, company, youngestAge, budget: { kind: "max", maxCents, currency: "USD" },
+    });
+    const { items } = RecommendationResponse.parse(await response.json());
+    expect(items[0]).toMatchObject({
+      name: "Westchester Table Tennis Center", kind: "venue", status: "check_first",
+      price: { kind: "paid", minCents: maxCents, maxCents },
+      copy: { sentence: expect.stringContaining("open play before the 8pm party") },
+    });
+    expect(items[0]?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNKNOWN");
+  }
+});
+
+it("keeps December 31 day passes away from the evening party and out of strict-free searches", async () => {
+  const options = { areaId: "pleasantville", origin: pleasantville, company: "date", mood: "active" } satisfies Partial<RecommendationRequest>;
+  const dayPass = async (at: string, budget: RecommendationRequest["budget"]) => {
+    const response = await request(at, { ...options, budget });
+    const { items } = RecommendationResponse.parse(await response.json());
+    return items.find(item => item.name === "Westchester Table Tennis Center");
+  };
+  const budget = { kind: "max", maxCents: 1500, currency: "USD" } as const;
+  const early = await dayPass("2026-12-31T19:00", budget);
+  expect(early?.timing.finishBy).toBe("2027-01-01T01:00:00.000Z");
+  expect(early?.timing.closesAt).toBeNull();
+  expect(await dayPass("2026-12-31T19:35", budget)).toBeUndefined();
+  expect(await dayPass("2026-12-31T20:30", budget)).toBeUndefined();
+  expect(await dayPass("2026-12-31T14:00", { kind: "free" })).toBeUndefined();
+});
+
 it("fits an Irvington date before the game-library cutoff and rejects faraway device fixes", async () => {
   const options = {
     areaId: "irvington", origin: irvington, company: "date", categories: ["activity"],
