@@ -918,6 +918,40 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // 99 Gansevoort Street, NYC Planning GeoSearch address point.
+    const whitney = { name: "Whitney Museum of American Art", lat: 40.739636, lon: -74.008938 };
+    const whitneyFridays = "https://whitney.org/visit/free-admission/free-friday-nights";
+    for (const tour of [
+      {
+        key: "lichtenstein", artist: "Roy Lichtenstein", floor: 5, hour: 19,
+        url: "https://whitney.org/events/15-min-tour-lichtenstein",
+      },
+      {
+        key: "minnie-evans", artist: "Minnie Evans", floor: 8, hour: 20,
+        url: "https://whitney.org/events/minnie-evans-15-min-tours",
+      },
+    ]) {
+      for (const minute of [tour.hour * 60, tour.hour * 60 + 30]) {
+        show(`whitney-${tour.key}-tour`, "2027-01-01", minute, null, {
+          place: whitney, title: `See ${tour.artist}’s art on a short Whitney tour`,
+          kinds: ["art", "museums"], admission: "ticket", price: { free: true },
+          typicalMinutes: 20, url: whitneyFridays,
+          tip: `Floor ${tour.floor}. Get a free museum ticket. The 15–20 min tour has 20 first-come spots. Check the time and arrive early.`,
+          evidence: `Dec 29 check. The museum’s dated Jan 1 Free Friday calendar lists this tour: ${whitneyFridays}. ` +
+            `The tour page lists 15–20 minutes and 20 first-come spots with museum admission: ${tour.url}. A free museum ticket is required. ` +
+            "The recommendation allows 20 minutes for the tour. Admission inventory and late entry are unconfirmed.",
+        });
+      }
+    }
+    show("whitney-free-friday-djs", "2027-01-08", 18 * 60, 22 * 60, {
+      place: whitney, title: "Hear Kieren Taylor open the Whitney’s Friday DJ night",
+      kinds: ["nightlife"], admission: "ticket", price: { free: true }, selfPaced: true,
+      url: "https://whitney.org/events/dj-sets-kieren-taylor-astro-raw",
+      tip: "Lobby sets start at 6pm (Kieren Taylor) and 8pm (Astro Raw). Get a free museum ticket. Check capacity before leaving.",
+      evidence: "Dec 29 check. The Whitney lists the Jan 8 lobby program from 6 to 10 pm and each DJ’s start time. " +
+        `Free museum entry requires a ticket and capacity is limited: ${whitneyFridays}. Individual set ends, ticket stock and late entry are unconfirmed.`,
+    });
+
     // Same 170 Forsyth Street entrance as the Ki Smith Gallery guide.
     show("ki-smith-malanga-reading", "2027-01-02", 16 * 60, 17 * 60 + 30, {
       place: { name: "Ki Smith Gallery", lat: 40.7212881, lon: -73.9912165 },
