@@ -73,9 +73,9 @@ describe("time-limited venue guide", () => {
     }
   });
 
-  it("treats the public Pier 26 boardwalk as outdoors for weather checks", () => {
-    const pier = GUIDE.find(v => v.key === "hudson_river_pier_26")!;
-    const facts = guideFacts(pier, "pier", "test", fromLocal("2026-12-27", 720, zone));
+  it.each(["hudson_river_pier_26", "dobbs_ferry_waterfront"])("treats the public %s walk as outdoors for weather checks", key => {
+    const venue = GUIDE.find(v => v.key === key)!;
+    const facts = guideFacts(venue, key, "test", fromLocal("2026-12-29", 720, zone));
     expect(facts.find(f => f.attribute === "indoor_outdoor")?.value).toEqual({ value: "outdoor" });
   });
 
