@@ -248,12 +248,12 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     lat: 41.029735, lon: -73.763529, pin: "197 E Post Rd, White Plains. Yelp pSp6AEBy6XU2r2VhrhW9tw",
     address: "197 E Post Rd, White Plains, NY 10601", phone: "+1 914-607-2200",
     url: "https://www.hardluckpool.com/pool-tables",
-    sources: ["https://www.hardluckpool.com/", "https://www.hardluckpool.com/contact"],
-    // Dec 26 recheck. The venue says it opens on both New Year's holidays without giving times.
-    // Keep holiday hours and the overnight stretch after them unknown.
+    sources: ["https://www.hardluckpool.com/", "https://www.hardluckpool.com/about", "https://www.hardluckpool.com/contact"],
+    // Dec 29: the operator confirms regular Thursday hours for New Year's Eve.
+    // Jan 1's separate session and its overnight hours are still unposted.
     hours: "Mo-Th 15:00-01:00, Fr-Sa 12:00-02:00, Su 12:00-01:00" +
-      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-02:00 unknown, 2026 Dec 31 unknown" +
-      ", 2027 Jan 01 unknown, 2027 Jan 02 00:00-02:00 unknown",
+      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-02:00 unknown, 2026 Dec 31 00:00-15:00 unknown" +
+      ", 2027 Jan 01 unknown, 2027 Jan 02 00:00-02:00 unknown, 2026 Dec 31 15:00-25:00",
     through: "2027-01-10", admission: "unknown",
     date: "Play best of three and try a bank shot on the same nine-foot table. Call 914-607-2200 for rates, ages and the wait.",
     friends: "Take turns calling shots on a nine-foot table. Call 914-607-2200 for rates, age rules and the wait.",

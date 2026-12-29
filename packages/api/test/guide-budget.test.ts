@@ -75,10 +75,8 @@ describe("guide ideas under a per-person cap", () => {
     expect(outing(crepes, 26, "22:15")).toBeNull();
     expect(outing(pool, 26, "00:15")).toBeNull();
     expect(outing(pool, 27, "00:15")).not.toBeNull();
-    for (const day of [24, 25, 31]) {
-      expect(outing(pool, day)).toBeNull();
-      expect(outing(crepes, day)).toBeNull();
-    }
+    for (const day of [24, 25]) expect(outing(pool, day)).toBeNull();
+    for (const day of [24, 25, 31]) expect(outing(crepes, day)).toBeNull();
   });
 
   it("drops an unaffordable order and its time and ranking benefits, without excluding the restaurant", () => {
