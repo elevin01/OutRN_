@@ -22,6 +22,25 @@ export function localShows(now: Date, area?: string): EventInput[] {
     });
   }
 
+  if (area === undefined || area === "new_rochelle") {
+    // NoMa Social is inside Hotel NoMa at 1 Radisson Plaza. Hotel pin:
+    // https://www.addressschool.com/company/2371781/hotel-noma-trademark-collection-by-wyndham
+    const noma = { name: "NoMa Social", lat: 40.9139654, lon: -73.7779417 };
+    for (const [day, source] of [
+      ["07", "317880720/"],
+      ["14", "317962000/?eventOrigin=group_upcoming_events"],
+      ["21", "zgvqptykccbcc/?eventOrigin=group_upcoming_events"],
+    ]) {
+      show("noma-salsa-lesson", `2027-01-${day}`, 20 * 60, 21 * 60, {
+        place: noma, title: "Learn salsa On2 at NoMa Social",
+        kinds: ["sports", "nightlife"], atBar: true, minAge: 21, lateEntry: false, price: { free: true },
+        url: `https://www.meetup.com/salsa-398/events/${source}`,
+        tip: "Beginner On2 with Audrey or intermediate with Nelson Flores. Listed 21+. Call 914-439-4532 to confirm age and class space.",
+        evidence: "Dec 29 check. The organizer lists two free 8–9 pm lessons, followed by a separate DJ social, and provides a reservations phone. Class space, walk-in and late entry are unconfirmed. The listing at https://stepoutsocials.com/event-salsa-thursdays-ny1-143 gives 21+ for Salsa Thursdays.",
+      });
+    }
+  }
+
   if (area === undefined || area === "bronxville") {
     // 2 Station Plaza, Bronxville capture, OpenStreetMap node 12179324756.
     show("whistling-rail-nye", "2026-12-31", 22 * 60 + 30, null, {
