@@ -45,6 +45,29 @@ export const QUICK_GUIDE: GuideVenue[] = [
     date: "Start at 250 W Main St. Take the paved esplanade and pick a favorite view of the Cuomo Bridge before turning back.",
   },
   {
+    key: "pierson_park_riverwalk_tarrytown", area: "tarrytown", name: "Pierson Park RiverWalk", category: "park",
+    lat: 41.0772294, lon: -73.8686198,
+    pin: "West end of West Main Street, OSM node 2575941690 on the footway connecting to the paved RiverWalk",
+    url: "https://ecode360.com/10674385",
+    sources: [
+      "https://www.tarrytownny.gov/1303/Parks-Recreation-Department",
+      "https://www.tarrytownny.gov/village-trustees/agenda/board-of-trustees-work-session-agenda-wdoc-9-16-15#page=33",
+      "https://www.openstreetmap.org/way/248402333",
+      "https://www.openstreetmap.org/way/248402340",
+      "https://www.openstreetmap.org/way/248402341",
+    ],
+    // §221-1 closes the path from Andre Brook to the village border at 11 pm.
+    // This route covers evening visits. Earlier hours are outside the recommendation window,
+    // so leave them unknown here to avoid treating 6 pm as the trail's opening time.
+    hours: "Mo-Su 18:00-23:00, Mo-Su 05:00-18:00 unknown",
+    reviewed: "2026-12-29", through: "2027-01-10", admission: "walk_in",
+    price: { free: true }, suggestedMinimum: 15, typical: 25,
+    tip: "At the end of W Main St, follow the paved walking path north. Turn back where it bends inland. Skip it if icy.",
+    solo: "From W Main St’s end, look out over the Hudson from the path north. Turn back at the inland bend. Skip it if icy.",
+    date: "From W Main St’s end, walk north and pick a spot to pause together. Turn back at the inland bend. Skip it if icy.",
+    family: "From W Main St’s end, walk north. See who can spot the inland bend first, then turn around. Skip it if icy.",
+  },
+  {
     key: "transom_bookshop", area: "tarrytown", name: "Transom Bookshop", category: "bookshop",
     lat: 41.076707, lon: -73.859389, pin: "23 Main Street storefront, Roadtrippers directions pin",
     address: "23 Main St, Tarrytown, NY 10591", phone: "+1 914-848-4232",
