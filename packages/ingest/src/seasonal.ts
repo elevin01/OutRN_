@@ -224,11 +224,11 @@ function crestwoodWinterStation(now: Date): EventInput[] {
   return events;
 }
 
-/** Dec 25 recheck. Only regular market dates fully within center hours.
- * Skip the holiday exceptions and Sundays with conflicting closing times. */
+/** The market and center hours overlap for these full sessions. The dated Jan 1
+ * listing confirms New Year's Day. Keep dates with conflicting closing times out. */
 function foodTrucks(now: Date): EventInput[] {
   const rows: EventInput[] = [];
-  for (const day of ["2026-12-23", "2026-12-26", "2026-12-30", "2027-01-02"]) {
+  for (const day of ["2026-12-23", "2026-12-26", "2026-12-30", "2027-01-01", "2027-01-02"]) {
     const end = fromLocal(day, 20 * 60, ZONE);
     if (now >= end) continue;
     rows.push({
@@ -236,9 +236,10 @@ function foodTrucks(now: Date): EventInput[] {
       title: "Try Cross County’s holiday food trucks on The Green",
       place: { name: "Cross County Center, The Green", lat: 40.92689, lon: -73.85303 },
       url: "https://www.crosscountycenter.com/event/44317-holiday-food-truck-market",
-      kinds: ["food", "markets"], outdoors: true, selfPaced: true, lateEntry: true, admission: "walk_in",
+      kinds: ["food", "markets"], outdoors: true, weatherDependent: true, selfPaced: true, lateEntry: true, admission: "walk_in",
       tip: "Look for El Patio’s Dominican food or Matrix on the Go’s Jamaican menu. Check trucks, prices and weather before leaving.",
-      evidence: "The center lists food trucks open for lunch and dinner from noon to 8 pm, weather permitting. No extended hours assumed. Center hours at https://www.crosscountycenter.com/hours",
+      evidence: "Dec 29 check. The center lists noon–8 pm, weather permitting. Center hours at https://www.crosscountycenter.com/hours. " +
+        "Dated New Year's Day listing: https://riverjournalonline.com/event/cross-county-center-holiday-food-truck-market/2027-01-01/",
     });
   }
   return rows;
@@ -258,7 +259,7 @@ function crossCounty(now: Date): EventInput[] {
     const end = new Date(+start + 50 * 60_000);
     if (now >= end) continue;
     // Keep the original session IDs so older listings cannot revive the cancelled date.
-    const cancelled = day === "2026-12-24";
+    const cancelled = day === "2026-12-24" || day === "2026-12-28";
     rows.push({
       id: "cross-rink:" + day + ":" + hour, start: start.toISOString(), end: end.toISOString(),
       ...(cancelled && { status: "cancelled" }),
@@ -268,7 +269,7 @@ function crossCounty(now: Date): EventInput[] {
       kinds: ["sports"], price: { min: 12, currency: "USD" }, outdoors: true, weatherDependent: true, admission: "walk_in", lateEntry: false,
       ageOrHeight: { years: 5, inches: 42 },
       tip: "Skates included. Card only. Ages 5+ or 42 inches tall. Check weather closures and arrive before the hour.",
-      evidence: (cancelled ? "Dec 23 check. Cross County Center marks its Dec 24 noon–4 pm skating schedule cancelled. "
+      evidence: (cancelled ? `Dec 29 check. The center marks ${day} noon–4 pm cancelled. `
         : "Ages 5+ or 42 inches tall. Hourly 50-minute walk-ins, weather permitting. ") +
         "https://www.crosscountycenter.com/event/32117-pop-up-ice-skating-rink",
     });

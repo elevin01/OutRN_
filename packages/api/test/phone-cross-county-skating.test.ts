@@ -13,9 +13,9 @@ const request = {
   mood: "active", budget: { kind: "max", maxCents: 1500, currency: "USD" },
 };
 
-it("keeps Christmas Eve skating out of phone results even when a stale feed still lists it", () => {
-  const now = new Date("2026-12-24T11:30:00-05:00");
-  const cancelled = guideEvents(now, "yonkers").filter(e => e.id.startsWith("cross-rink:2026-12-24:"));
+it.each(["2026-12-24", "2026-12-28"])("keeps a cancelled %s skate out even when a stale feed lists it", day => {
+  const now = new Date(day + "T11:30:00-05:00");
+  const cancelled = guideEvents(now, "yonkers").filter(e => e.id.startsWith(`cross-rink:${day}:`));
   expect(cancelled).toHaveLength(4);
   const staleEvents = cancelled.map(e => ({ ...e, id: `calendar-${e.id}`, status: "scheduled" }));
   const feeds = [{ source: "calendars", time: +now, events: staleEvents }];

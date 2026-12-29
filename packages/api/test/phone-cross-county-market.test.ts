@@ -35,10 +35,10 @@ it("suggests a short lunchtime drop-in instead of treating noon as a fixed start
   expect(item?.plan.find(step => step.kind === "arrive")?.text).not.toContain("joining late");
 });
 
-it("uses only confirmed regular market days and expires at close", () => {
+it("uses only confirmed market days and expires at close", () => {
   const rows = (at: string) => seasonalEvents(new Date(at), "yonkers").filter(e => e.id.startsWith("cross-food-trucks:"));
   expect(rows("2026-12-20T23:00:00Z").map(e => e.start.slice(0, 10))).toEqual([
-    "2026-12-23", "2026-12-26", "2026-12-30", "2027-01-02",
+    "2026-12-23", "2026-12-26", "2026-12-30", "2027-01-01", "2027-01-02",
   ]);
   expect(rows("2027-01-03T01:00:00Z")).toEqual([]);
 });

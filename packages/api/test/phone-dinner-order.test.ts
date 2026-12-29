@@ -69,3 +69,22 @@ it("preserves lunch market preferences, event-only intent, tight returns and aft
   expect(food("13:20", yonkers, { windowMinutes: 60 }).items[0]?.name).toBe(dessert);
   expect(food("15:20", yonkers).items[0]?.name).toBe(dessert);
 });
+
+it("offers the posted New Year's Day truck market without confirming weather, prices or truck stock", () => {
+  const trucks = "Try Cross County’s holiday food trucks on The Green";
+  const day = "2027-01-01";
+  const settings = { eventsOnly: true, taste: [{ interest: "markets", weight: 1 }] } satisfies Partial<RecommendationRequest>;
+  const nearby = { ...yonkers, origin: { lat: 40.928, lon: -73.852 } };
+  const pick = food("17:10", nearby, settings, day).items[0];
+  expect(pick).toMatchObject({
+    name: trucks, status: "check_first", price: { kind: "unknown" },
+    event: { startsAt: "2027-01-01T17:00:00.000Z", endsAt: "2027-01-02T01:00:00.000Z", dropIn: true },
+  });
+  expect(pick?.caveats.map(c => c.code)).toContain("HOURS_APPROXIMATE");
+  expect(pick?.reasons.map(r => r.code)).not.toContain("FITS_BUDGET");
+  expect(food("20:05", nearby, settings, day).items.map(i => i.name)).not.toContain(trucks);
+  expect(food("17:10", nearby, { ...settings, budget: { kind: "free" } }, day).items.map(i => i.name)).not.toContain(trucks);
+  for (const offDate of ["2026-12-31", "2027-01-03", "2027-01-04"]) {
+    expect(food("17:10", nearby, settings, offDate).items.map(i => i.name)).not.toContain(trucks);
+  }
+});
