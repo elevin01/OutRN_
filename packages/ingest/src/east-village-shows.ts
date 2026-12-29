@@ -64,6 +64,16 @@ export function addEastVillageShows(show: Show) {
     tip: "Browse the shelves before the acoustic set at the back. Free, no ticket. Arrive early for a seat.",
     evidence: "Checked Dec 25. Book Club Bar lists Patty Keough from 8 to 10 pm at its East Village shop, free and non-ticketed. No event-specific age policy, seats or late entry confirmed. https://www.bookclubbar.com/events",
   });
+  show("book-club-adam-cordero", "2027-01-10", 20 * 60, 22 * 60, {
+    place: bookClub,
+    title: "Hear Adam Cordero play an acoustic set at Book Club Bar",
+    kinds: ["live_music"], atBar: true, selfPaced: true,
+    price: { free: true }, url: "https://www.bookclubbar.com/events/6819820270110",
+    tip: "Free acoustic set in the back of 197 E 3rd St. No ticket. Check space, age rules and any drink minimum before leaving.",
+    evidence: "Checked Dec 29. The venue's current dated listing names Adam Cordero for Jan 10, 8–10 pm, free and non-ticketed. " +
+      "The performance is in the rear of the East Village store, which stays open for browsing. " +
+      "Seats, age rules, drink minimum and late entry are unconfirmed. Venue FAQ: https://www.bookclubbar.com/faq.",
+  });
 
   // 154 Orchard St, pin from the event page's map.
   const closeUp = { name: "Close Up", lat: 40.72082, lon: -73.98874 };
