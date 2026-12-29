@@ -39,6 +39,22 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "Dec 29 check. The organizer lists two free 8–9 pm lessons, followed by a separate DJ social, and provides a reservations phone. Class space, walk-in and late entry are unconfirmed. The listing at https://stepoutsocials.com/event-salsa-thursdays-ny1-143 gives 21+ for Salsa Thursdays.",
       });
     }
+
+    // 1987 Palmer Avenue, Larchmont. Address match from the US Census Geocoder.
+    for (let day = 5; day <= 23; day++) {
+      const weekday = new Date(Date.UTC(2027, 0, day)).getUTCDay();
+      if (weekday < 2) continue;
+      show("mag-chasing-horizons", `2027-01-${String(day).padStart(2, "0")}`, 12 * 60, 17 * 60, {
+        place: { name: "Mamaroneck Artists Guild", lat: 40.931134, lon: -73.761033 },
+        title: "Compare landscapes at Chasing the Horizons in Larchmont",
+        kinds: ["art"], price: { free: true }, selfPaced: true, lateEntry: true,
+        url: "https://www.mamaroneckartistsguild.org/",
+        tip: "At 1987 Palmer Ave, pick a realistic landscape and an abstract one. See how each artist makes the horizon feel far away.",
+        evidence: "Dec 29 check. The Guild posts a Jan 5 reopening, Jan 5–23 exhibition and Tue–Sat noon–5 gallery hours. " +
+          "Its ArtsWestchester listing marks the exhibition free and describes realistic and abstract landscapes. " +
+          "https://artswestchester.org/events/chasing-the-horizon-exploring-the-landscape/",
+      });
+    }
   }
 
   if (area === undefined || area === "bronxville") {
