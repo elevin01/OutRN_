@@ -47,7 +47,7 @@ it.each([true, false])("applies the $12 under-20 pass only for a known solo play
 it("restores December drop-in only outside the tournament and clinic hours", () => {
   const visit = (at: string) => tennis(at, 1500, 23, "friends", false);
   for (const at of ["2026-12-24T13:00", "2026-12-25T13:00", "2026-12-27T13:00", "2026-12-28T13:00",
-    "2026-12-29T12:00", "2026-12-30T12:00", "2026-12-31T18:30", "2027-01-02T16:30"]) {
+    "2026-12-29T12:00", "2026-12-30T12:00", "2026-12-31T20:30", "2027-01-02T16:30"]) {
     expect(visit(at), at).toBeUndefined();
   }
   for (const at of ["2026-12-25T18:20", "2026-12-26T13:00", "2026-12-27T18:20", "2026-12-28T18:20",
