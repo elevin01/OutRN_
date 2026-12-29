@@ -32,7 +32,7 @@ export function localShows(now: Date, area?: string): EventInput[] {
       ["21", "zgvqptykccbcc/?eventOrigin=group_upcoming_events"],
     ]) {
       show("noma-salsa-lesson", `2027-01-${day}`, 20 * 60, 21 * 60, {
-        place: noma, title: "Learn salsa On2 at NoMa Social",
+        place: noma, title: "Take a salsa On2 lesson at NoMa Social",
         kinds: ["sports", "nightlife"], atBar: true, minAge: 21, lateEntry: false, price: { free: true },
         url: `https://www.meetup.com/salsa-398/events/${source}`,
         tip: "Beginner On2 with Audrey or intermediate with Nelson Flores. Listed 21+. Call 914-439-4532 to confirm age and class space.",
