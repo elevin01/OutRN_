@@ -314,6 +314,17 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // One Larkin Center, same Riverfront Library entrance as the venue guide.
+    show("riverfront-bookmaking", "2027-01-06", 18 * 60, 19 * 60 + 45, {
+      place: { name: "Riverfront Library", lat: 40.93621, lon: -73.90127 },
+      title: "Make a book from recycled paper at Riverfront Library",
+      kinds: ["art", "books"], forAdults: true, minAge: 19, admission: "reservation", lateEntry: false,
+      price: { free: true }, url: "https://www.ypl.org/event/books-books-books-once-month-bookmaking-118572",
+      tip: "Try a folded book using recycled paper. Supplies provided on the 4th floor. 19+. Check registration before leaving.",
+      evidence: "Dec 28 check. The individual event lists Jan 6, 6–7:45 pm, supplied materials and eligibility over age 18. " +
+        "Registration closes at 6 pm, with no seat or late admission confirmed. Free gallery programs: https://www.ypl.org/artgallery",
+    });
+
     // Same pin as yonkers_riverfront_library at One Larkin Center. Use the branch’s Kids band
     // for discovery, up to 12: https://www.ypl.org/events/week/2026/04/07
     show("riverfront-music-zev", "2027-01-07", 675, 720, {
