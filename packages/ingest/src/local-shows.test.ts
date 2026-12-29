@@ -8,6 +8,7 @@ import { guideReview } from "./guide-review.js";
 
 const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown", "bronx", "new_rochelle"];
 const now = new Date("2026-12-15T19:00:00Z");
+const oneFlightUpJam = "show:one-flight-up-late-jam:2027-01-09:1320";
 
 describe("dated local programs", () => {
   it("keeps each event in one area and imports it alongside that area's existing sessions", () => {
@@ -19,13 +20,26 @@ describe("dated local programs", () => {
       expect(e.evidence).toBeTruthy();
       expect(e.kinds?.every(isInterest)).toBe(true);
       expect(e.tip!.length).toBeLessThanOrEqual(125);
-      if (!/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday|tash-winter-market):/.test(e.id)) {
+      if (e.id !== oneFlightUpJam &&
+          !/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday|tash-winter-market):/.test(e.id)) {
         expect(e.admission).not.toBe("walk_in");
       }
       const expiry = new Date(e.end ?? e.start);
       expect(localShows(new Date(+expiry - 1)).some((r) => r.id === e.id)).toBe(true);
       expect(localShows(expiry).some((r) => r.id === e.id)).toBe(false);
     }
+  });
+
+  it("lists only the January 9 One Flight Up jam as a walk-in with a required drink and no known total", () => {
+    const gigs = guideEvents(now, "les").filter(event => event.id.startsWith("show:one-flight-up-late-jam:"));
+    expect(gigs).toMatchObject([{
+      id: oneFlightUpJam, start: "2027-01-10T03:00:00.000Z", end: "2027-01-10T04:30:00.000Z",
+      kinds: ["live_music"], admission: "walk_in", selfPaced: true, lateEntry: true,
+      minAge: 0, requiresAdultCompanion: { underAge: 18 },
+      tip: expect.stringContaining("One drink minimum"),
+    }]);
+    const jam = eventInputSchema.parse(gigs[0]);
+    expect(jam.price).toBeUndefined();
   });
 
   it("lists the January TaSH market as an indoor drop-in with no published price", () => {
