@@ -2,6 +2,16 @@ import type { GuideVenue } from "./guide.js";
 
 const holidayExceptions = ", 2026 Dec 31 unknown, 2027 Jan 01 unknown";
 
+// The first rate starts when the courts open. Earlier hours cannot pass the opening-hours gate.
+const caryLeedsWeekday = [
+  { fromHour: 0, amount: 36 }, { fromHour: 9, amount: 50 },
+  { fromHour: 16, amount: 105 }, { fromHour: 19, amount: 88 },
+];
+const caryLeedsWeekend = [
+  { fromHour: 0, amount: 40 }, { fromHour: 8, amount: 80 }, { fromHour: 9, amount: 105 },
+  { fromHour: 13, amount: 80 }, { fromHour: 18, amount: 45 },
+];
+
 /** Public indoor bookings. Venue hours bound a possible visit, never the live inventory. */
 export const BRONX_ACTIVE: GuideVenue[] = [
   {
@@ -13,10 +23,11 @@ export const BRONX_ACTIVE: GuideVenue[] = [
     sources: ["https://www.nyjtl.org/caryleeds/contact/", "https://mapcarta.com/W1554877862"],
     hours: "Mo-Fr 07:00-22:00, Sa-Su 06:00-22:00" + holidayExceptions,
     admission: "reservation", requiresGroup: true, suggestedMinimum: 60, typical: 60,
-    // Conservative indoor court floor across the published rate bands.
+    // Published winter court rates rule out an insufficient cap. A specific booking still needs a check.
     price: {
       unknown: true, roomHour: 36, roomHourIsMinimum: true,
-      roomHourPeak: { amount: 45, fromHourByDay: [8, 9, 9, 9, 9, 9, 8] },
+      roomHourSchedule: [caryLeedsWeekend, caryLeedsWeekday, caryLeedsWeekday, caryLeedsWeekday,
+        caryLeedsWeekday, caryLeedsWeekday, caryLeedsWeekend],
     },
     tip: "Rally under the Crotona Park bubble. Book a court for $36–105/hr. Weekend evenings from 6pm are $45/hr. Check gear.",
     friends: "Play doubles indoors at Crotona Park. Reserve a court for $36–105/hr, or $45/hr from 6pm on weekends. Bring racquets.",

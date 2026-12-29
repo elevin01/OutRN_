@@ -35,6 +35,20 @@ describe("fact value schemas", () => {
     }
   });
 
+  it("validates complete ordered rental schedules without changing flat or peak pricing", () => {
+    const day = [{ fromHour: 0, amount: 36 }, { fromHour: 16, amount: 105 }, { fromHour: 19, amount: 88 }];
+    const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 36, roomHourIsMinimum: true };
+    expect(validateFactValue("price", { ...price, roomHourSchedule: Array(7).fill(day) })).toBeNull();
+    for (const invalid of [[...day].reverse(), day.slice(1), [...day, day.at(-1)!]]) {
+      expect(validateFactValue("price", { ...price, roomHourSchedule: Array(7).fill(invalid) })).not.toBeNull();
+    }
+    expect(validateFactValue("price", { ...price, roomHourSchedule: Array(6).fill(day) })).not.toBeNull();
+    expect(validateFactValue("price", { ...price, roomHour: 35, roomHourSchedule: Array(7).fill(day) })).not.toBeNull();
+    expect(validateFactValue("price", { ...price, roomHourIsMinimum: undefined, roomHourSchedule: Array(7).fill(day) })).not.toBeNull();
+    expect(validateFactValue("price", { ...price, roomHourSchedule: Array(7).fill(day),
+      roomHourPeak: { amount: 105, fromHourByDay: Array(7).fill(16) } })).not.toBeNull();
+  });
+
   it("keeps room rentals separate from fixed prices and bowling rates", () => {
     const price = { currency: "USD", basis: "per_person", unknown: true, roomHour: 75 };
     expect(validateFactValue("price", { ...price, roomHourIsMinimum: true })).toBeNull();

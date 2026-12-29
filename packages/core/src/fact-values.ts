@@ -53,6 +53,15 @@ const roomHourPeak = z.object({
 }).strict();
 export type RoomHourPeak = z.infer<typeof roomHourPeak>;
 
+// Complete local days, Sunday first. Each rate holds until the next change.
+const roomHourSchedule = z.array(z.array(z.object({
+  fromHour: z.number().int().min(0).max(23),
+  amount: z.number().positive().multipleOf(0.02),
+}).strict()).min(1).max(24).refine((day) =>
+  day[0]?.fromHour === 0 && day.every((band, index) => index === 0 || band.fromHour > day[index - 1]!.fromHour),
+  "room rate bands must start at midnight and increase by local hour")).length(7);
+export type RoomHourSchedule = z.infer<typeof roomHourSchedule>;
+
 // One half-hour lane, Sunday first. Shoe rental is per player.
 const laneRates = z.object({
   halfHourByDay: z.array(z.number().positive()).length(7),
@@ -110,6 +119,7 @@ const price = z
     /** A starting rate can rule out a booking but cannot confirm its final price. */
     roomHourIsMinimum: z.literal(true).optional(),
     roomHourPeak: roomHourPeak.optional(),
+    roomHourSchedule: roomHourSchedule.optional(),
     reducedAdmission: reducedAdmission.optional(),
     /** Per-person rates when booking for two. Peak hours are local to the venue. */
     forTwo: z.object({
@@ -143,6 +153,9 @@ const price = z
   .refine((p) => !p.roomHourIsMinimum || !!p.roomHour, "a starting room rate needs an hourly amount")
   .refine((p) => !p.roomHourPeak || (p.roomHourIsMinimum && p.roomHour && p.roomHourPeak.amount > p.roomHour),
     "a peak floor needs a lower starting room rate")
+  .refine((p) => !p.roomHourSchedule || (p.roomHourIsMinimum && !p.roomHourPeak &&
+    Math.min(...p.roomHourSchedule.flat().map(({ amount }) => amount)) === p.roomHour),
+    "scheduled room floors must match the base rate and cannot use a separate peak")
   .refine((p) => !p.roomHour || (p.unknown && !p.free && !p.lane && p.basis === "per_person" && p.currency === "USD" &&
     p.min === undefined && p.max === undefined), "room rates need a party size before quoting per person")
   .refine((p) => !p.lane || (p.unknown && !p.free && p.basis === "per_person" && p.currency === "USD" &&

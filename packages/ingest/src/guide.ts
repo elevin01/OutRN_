@@ -2,7 +2,7 @@ import { ACTIVITY_OF_CATEGORY, contentHash, fromLocal, websiteUrl, type Category
 import { assertSourceAllowed, getArea, withTx, type Db } from "@outrn/db";
 import { materializeSubjects, retractSourceFactsExcept, writeFacts } from "@outrn/facts";
 import { matchKey, resolveOne } from "@outrn/identity";
-import type { RoomHourPeak } from "@outrn/core";
+import type { RoomHourPeak, RoomHourSchedule } from "@outrn/core";
 import { finishRun, startRun } from "@outrn/sources";
 import type { AdultCompanionRule, YouthRate } from "@outrn/core";
 import { ingestEvents } from "./events.js";
@@ -58,7 +58,7 @@ export interface GuideVenue {
   wheelchair?: "yes" | "limited" | "no";
   minAge?: number;
   price?: { free: true } | { unknown: true; gameRates: GameRates; gameRatesMayVary?: true } | { unknown: true; lane: LaneRates }
-    | { unknown: true; roomHour: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak }
+    | { unknown: true; roomHour: number; roomCapacity?: number; roomHourIsMinimum?: true; roomHourPeak?: RoomHourPeak; roomHourSchedule?: RoomHourSchedule }
     | { unknown: true; min: number }
     | { min: number; max?: number; extraPurchaseRequired?: true; rangeIncludesRental?: true; reducedAdmission?: ReducedAdmission; forTwo?: {
     standard: number; peak: number; peakAfterHour: { weekday: number; hour: number }[];
