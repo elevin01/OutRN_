@@ -890,6 +890,16 @@ export function localShows(now: Date, area?: string): EventInput[] {
       });
     }
 
+    // NYC Planning GeoSearch pin for the Assembly Hall entrance at 239 Thompson Street.
+    show("peoples-voice-acoustic", "2027-01-09", 20 * 60, 23 * 60, {
+      place: { name: "Peoples’ Voice Cafe at Judson Assembly Hall", lat: 40.730046, lon: -73.998787 },
+      title: "Hear J.M. Clifford and Lydia Sylvia Martin & Friends play acoustic folk and bluegrass",
+      kinds: ["live_music"], url: "https://www.judson.org/calendar/peoples-voice-cafe-1-9-27",
+      tip: "Doors 7:15, 239 Thompson. Alcohol-free. $20 suggested, $12 students/youth, less if needed. Walk in. Check space.",
+      evidence: "Dec 29 check. Judson lists Jan 9, 8–11 pm in the Assembly Hall. The organizer’s flyer confirms the acoustic bill, 7:15 doors, " +
+        "and flexible contributions. Seats, age rules and late entry are unconfirmed. https://www.peoplesvoicecafe.org/pvcjan27.pdf",
+    });
+
     // NYC Planning GeoSearch pin for the club's published address, 183 West 10th Street.
     const smalls = { name: "Smalls Jazz Club", lat: 40.734396, lon: -74.002705 };
     for (const [date, host, slug] of [
