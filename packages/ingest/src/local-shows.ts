@@ -778,6 +778,19 @@ export function localShows(now: Date, area?: string): EventInput[] {
       evidence: "Dec 28 check. Rini’s lists Butch Barbella’s Streets of the Bronx Band on Jan 9, 7–10 pm, at 12 W Main St, Elmsford. " +
         "The restaurant recommends reservations and lists no cover with dinner. Meal minimum, seating, age rules and late entry are unconfirmed.",
     });
+    // Winter school pin, OpenStreetMap way 1556795754. Patriots Park is the summer location.
+    for (const date of ["2027-01-09", "2027-01-16", "2027-01-23", "2027-01-30"]) {
+      show("tash-winter-market", date, 9 * 60, 12 * 60 + 30, {
+        place: { name: "John Paulding School", lat: 41.08198, lon: -73.8575 },
+        title: "Browse the indoor TaSH winter market",
+        kinds: ["markets", "food"], selfPaced: true, lateEntry: true, admission: "walk_in",
+        url: "https://tashfarmersmarket.org/hours-directions-parking-winter-2",
+        tip: "Pick a seasonal ingredient for dinner. Inside John Paulding School, 154 N Broadway. Check the week's vendors and prices.",
+        evidence: "Dec 29 check. The market organizer lists the indoor winter hours as Saturdays 9 am–12:30 pm from Jan 9. " +
+          "Entry prices, item prices and vendor stock are not published on the hours page. School address: https://jp.tufsd.org/our-school123",
+      });
+    }
+
     // Shames JCC campus pin: https://maps.roadtrippers.com/us/tarrytown-ny/sports/harold-elaine-shames-jcc-on-the-hudson
     show("ark-broadway-sing-along", "2027-01-09", 19 * 60 + 30, 21 * 60, {
       place: { name: "The Ark at Shames JCC", lat: 41.06162, lon: -73.86295 },
