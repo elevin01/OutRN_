@@ -310,6 +310,7 @@ export const FACT_VALUE_SCHEMAS = {
       childProgram: z.object({ supervisionUnder: z.number().int().min(1).max(18).optional() }).strict().optional(),
     }).strict(),
     z.object({ adults: z.literal(true) }).strict(),
+    z.object({ teensAndAdults: z.literal(true) }).strict(),
   ]),
   popularity: z.object({ score: z.number().min(0).max(1), source: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), rank: z.number().int().min(1).max(1000).optional() }).strict(),
   crowd_level: oneOf(["quiet", "moderate", "busy"]),

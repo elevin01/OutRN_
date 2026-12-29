@@ -81,8 +81,11 @@ describe("fact value schemas", () => {
     ]) expect(validateFactValue("price", { ...price, ...over })).not.toBeNull();
   });
 
-  it("keeps adult programs distinct from children's audience ranges", () => {
+  it("keeps intended audiences distinct from admission rules", () => {
     expect(validateFactValue("audience", { adults: true })).toBeNull();
+    expect(validateFactValue("audience", { teensAndAdults: true })).toBeNull();
+    expect(validateFactValue("audience", { teensAndAdults: true, minAge: 13 })).not.toBeNull();
+    expect(validateFactValue("audience", { teensAndAdults: true, adults: true })).not.toBeNull();
     expect(validateFactValue("audience", { kids: true, maxAge: 8 })).toBeNull();
     expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: 9 } })).toBeNull();
     expect(validateFactValue("audience", { kids: true, childProgram: { supervisionUnder: -1 } })).not.toBeNull();

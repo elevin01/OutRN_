@@ -59,6 +59,19 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
       evidence: "Individual performance page on the café calendar. No assumptions about weekly repeats.",
     });
     const museum = { name: "Hudson River Museum", lat: 40.95422, lon: -73.89635 };
+    for (const day of ["2027-01-02", "2027-01-03"]) {
+      add("hrm-exquisite-patterns", day, 10 * 60 + 30, 30, {
+        place: museum, title: "Meditate under stars and abstract patterns in the planetarium",
+        kinds: ["museums", "art"], forTeensAndAdults: true, admission: "ticket",
+        price: { min: 15, currency: "USD", youthRate: { under: 19, amount: 8 } },
+        url: "https://www.hrm.org/events/exquisite-patterns-meditation-under-the-dome/",
+        tip: "For adults and teens. Museum entry covers it ($8 ages 13–18 at standard rate). Register ahead and confirm early entry.",
+        evidence: "Dec 29 check. The event page and https://www.hrm.org/calendar/ list 10:30 am both days. " +
+          "The 30-minute program takes place before the museum opens and is included with admission. " +
+          "Standard adult and youth admission: https://www.hrm.org/plan-your-visit/. " +
+          "Capacity and late admission for this program are unconfirmed.",
+      });
+    }
     add("sound", "2027-01-08", 1020, 180, {
       place: museum, title: "Explore Aquatic Sound Journey beneath Maya Lin’s sculpture",
       kinds: ["live_music"], selfPaced: true, lateEntry: true, price: { free: true },

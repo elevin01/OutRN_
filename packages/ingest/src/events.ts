@@ -83,6 +83,8 @@ const EventInput = z
     childProgram: z.object({ supervisionUnder: z.number().int().min(1).max(18).optional() }).strict().optional(),
     /** The guide's source targets adults without necessarily restricting admission. */
     forAdults: z.literal(true).optional(),
+    /** The guide's source targets teens and adults without necessarily restricting admission. */
+    forTeensAndAdults: z.literal(true).optional(),
     /** Minimum age to get in, as the event states it. */
     minAge: z.number().int().min(0).max(25).optional(),
     /** A film's US MPA rating, separate from venue-specific admission rules. */
@@ -184,6 +186,9 @@ async function check(q: Queryable, raw: unknown, index: number, ctx: { source: s
   if (e.forAdults && (e.forKids || e.familyOnly || ctx.source !== "local_guide" || !url || !e.evidence)) {
     return fail("forAdults: expected a sourced guide program for adults");
   }
+  if (e.forTeensAndAdults && (e.forAdults || e.forKids || e.familyOnly || ctx.source !== "local_guide" || !url || !e.evidence)) {
+    return fail("forTeensAndAdults: expected a sourced guide program for teens and adults");
+  }
   const kinds = e.kinds ?? [];
   const unknown = kinds.filter((k) => !isInterest(k));
   if (unknown.length) return fail(`kinds: not interests: ${unknown.join(", ")}`);
@@ -234,6 +239,8 @@ export function eventFacts(c: Checked, occurrenceId: string, atSite: boolean, so
   if (e.outdoors) out.push(pub("indoor_outdoor", { value: "outdoor" }, 0.8));
   if (e.forAdults) {
     out.push(pub("audience", { adults: true }, 0.8));
+  } else if (sourceId === "local_guide" && e.forTeensAndAdults) {
+    out.push(pub("audience", { teensAndAdults: true }, 0.8));
   } else if (e.childProgram || e.audienceMaxAge !== undefined) {
     out.push(pub("audience", {
       kids: true,
