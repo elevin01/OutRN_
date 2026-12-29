@@ -321,6 +321,14 @@ export function localShows(now: Date, area?: string): EventInput[] {
       tip: "Doors at 7 for first-come seating, comedy at 8:30. VIP costs $200 for four. Check fees and age rules.",
       evidence: "The brewery lists $25 general admission or a four-seat VIP table at $50 per person.",
     });
+    show("zacrichh-rnb", "2027-01-22", 20 * 60, 23 * 60, {
+      place, atBar: true, title: "Dance to DJ Zacrichh’s R&B set",
+      kinds: ["nightlife"], admission: "reservation", selfPaced: true, price: { free: true },
+      url: base + "r-b-night-ii-with-dj-zacrichh",
+      tip: "Doors at 7, DJ at 8. RSVP for free entry. Seating is booked separately. Call 914-226-8327 to check age rules.",
+      evidence: "Dec 29 check. The venue posts free attendance with RSVP Jan 22, 8–11 pm, and doors at 7. " +
+        "RSVPs do not hold seats; tables have a separate booking link. Age rules, seats and late admission are unconfirmed.",
+    });
     for (const [date, day, bands, close] of [
       ["2027-01-23", "saturday", 5, 17], ["2027-01-24", "sunday", 7, 16],
     ] as const) {
