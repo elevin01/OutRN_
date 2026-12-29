@@ -63,6 +63,20 @@ export const FOOD_GUIDE: GuideVenue[] = [
     through: "2026-12-30", admission: "reservation_available",
     tipBudget: { perPerson: 10 },
     tip: "Try six Scarpariello wings ($10 before tax). Call about last orders if going late. Sunday brunch runs until 3 pm.",
+    // Dec 28 recheck. The restaurant links its branded ordering site, which lists earlier
+    // carryout cutoffs and different prices. Dine-in hours, table waits and last orders remain unconfirmed.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-28", through: "2027-01-10",
+      hours: "2027 Jan 02-10 Su-Th 12:00-21:15; 2027 Jan 02-10 Fr-Sa 12:00-22:15", admission: "unknown",
+      url: "https://www.tuckdawaygrill.com/",
+      menu: { url: "https://www.tuckdawaygrill.com/", items: [
+        { name: "Bone-in jumbo wings (6), pickup", cents: 1100 }, { name: "Tomato soup, pickup", cents: 900 },
+      ] },
+      tipBudget: { perPerson: 11, alternatives: [{
+        perPerson: 9, text: "Warm up with tomato soup ($9 on the pickup menu before tax and fees). Call for a table, dine-in prices and last orders.",
+      }] },
+      tip: "Try six Scarpariello wings ($11 on the pickup menu before tax and fees). Call for a table, dine-in prices and last orders.",
+    },
   },
   {
     key: "rosies_bistro", area: "bronxville", name: "Rosie's Bistro Italiano", category: "restaurant",
