@@ -19,12 +19,27 @@ describe("dated local programs", () => {
       expect(e.evidence).toBeTruthy();
       expect(e.kinds?.every(isInterest)).toBe(true);
       expect(e.tip!.length).toBeLessThanOrEqual(125);
-      if (!/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday):/.test(e.id)) {
+      if (!/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday|tash-winter-market):/.test(e.id)) {
         expect(e.admission).not.toBe("walk_in");
       }
       const expiry = new Date(e.end ?? e.start);
       expect(localShows(new Date(+expiry - 1)).some((r) => r.id === e.id)).toBe(true);
       expect(localShows(expiry).some((r) => r.id === e.id)).toBe(false);
+    }
+  });
+
+  it("lists the January TaSH market as an indoor drop-in with no published price", () => {
+    const market = localShows(now, "white_plains").filter(e => e.id.startsWith("show:tash-winter-market:"));
+    expect(market).toMatchObject(["09", "16", "23", "30"].map(day => ({
+      start: `2027-01-${day}T14:00:00.000Z`, end: `2027-01-${day}T17:30:00.000Z`,
+      place: { name: "John Paulding School", lat: 41.08198, lon: -73.8575 },
+      admission: "walk_in", lateEntry: true, selfPaced: true, kinds: ["markets", "food"],
+      url: "https://tashfarmersmarket.org/hours-directions-parking-winter-2",
+    })));
+    for (const event of market) {
+      expect(event.price).toBeUndefined();
+      expect(event.outdoors).toBeUndefined();
+      expect(eventInputSchema.safeParse(event).success).toBe(true);
     }
   });
 
