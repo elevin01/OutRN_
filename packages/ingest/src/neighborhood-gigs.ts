@@ -459,6 +459,23 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
         evidence: "Dated calendar lists start and end. Walk-ins welcome, seats unconfirmed. Per-set minimum at https://arthurstavern.nyc/ and cash-only policy at https://resy.com/cities/new-york-ny/venues/arthurs-tavern",
       });
     }
+    for (const [date, close, title, listing] of [
+      ["2026-12-30", 24 * 60 + 30, "Hear Rich Townsend’s NighTrain play horn-driven blues",
+        "rich-townsend-the-magnificent-nightrain/?begin=22%3A00%3A00&date=2026-12-30&endtime=00%3A30%3A00&id=9348"],
+      ["2027-01-07", 24 * 60 + 30, "Hear Linda EPO blend jazz, funk and Caribbean soul",
+        "linda-epo/?begin=22%3A00%3A00&date=2027-01-07&endtime=00%3A30%3A00&id=9360"],
+      ["2027-01-08", 26 * 60, "Hear Bobby Harden and Off Da Hook play live soul",
+        "bobby-harden-with-off-da-hook/?begin=22%3A00%3A00&date=2027-01-08&endtime=02%3A00%3A00&id=6929"],
+    ] as const) {
+      gig("arthurs", date, 22 * 60, close, {
+        place, title, url: "https://arthurstavern.nyc/events/" + listing,
+        price: { min: 15, max: null, currency: "USD" }, selfPaced: true, lateEntry: false,
+        tip: "No cover. $15 minimum per person per set. Cash only. Call 212-414-4314 to check space, total and age rules.",
+        evidence: "Dec 29 check. The venue gives each set's start and overnight end. The venue and its booking page confirm walk-ins, " +
+          "a $15 minimum per person per set and cash only. Seats, age rules and admission after the start are unconfirmed. " +
+          "https://arthurstavern.nyc/ https://resy.com/cities/new-york-ny/venues/arthurs-tavern",
+      });
+    }
   }
   return events.sort((a, b) => a.start.localeCompare(b.start));
 }
