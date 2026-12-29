@@ -947,6 +947,15 @@ export function localShows(now: Date, area?: string): EventInput[] {
         evidence: "Dec 27 check. The club lists these dates 4–6 pm without a cover. The FAQ lists the one-drink minimum and parental rule. Drink prices, seats and late admission unconfirmed. https://www.oneflightupjazz.com/faq",
       });
     }
+    show("one-flight-up-late-jam", "2027-01-09", 22 * 60, 23 * 60 + 30, {
+      place: oneFlightUp, title: "Hear saxophonist Jacob Chung host a late-night jazz jam",
+      kinds: ["live_music"], selfPaced: true, lateEntry: true, admission: "walk_in",
+      atBar: true, minAge: 0, requiresAdultCompanion: { underAge: 18 },
+      url: "https://www.oneflightupjazz.com/live-music-calendar/jam-session-guest-host-l6332-fygsb-4nzzr-jsxfb-aszcm-n638z-mgkea-fyz82-we675-s666r-rww5g-p76wb-9bmft-mcl75-22jsb",
+      tip: "Walk in. No cover. One drink minimum (nonalcoholic OK). Minors need a parent and can’t sit at the bar. Check space and cost.",
+      evidence: "Dec 29 check. Use the dated calendar window of 10–11:30 pm. The listing describes a jam from 10 pm to close with no cover and a one-drink minimum. " +
+        "The venue FAQ confirms jam walk-ins without reservations from 10 pm, nonalcoholic drinks and the parental rule. Drink total and space are unconfirmed. https://www.oneflightupjazz.com/faq",
+    });
 
     addEastVillageShows(show);
 
