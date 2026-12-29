@@ -113,6 +113,16 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
         "Robertson posts Jan 4, 8:30–11:30 pm at https://trevorrobertsonmusic.com/. Capacity and admission after the start are unconfirmed.",
     });
 
+    gig("sour-mouse-brass", "2027-01-16", 22 * 60, 24 * 60, {
+      place: sourMouse,
+      title: "Hear Brass Meets World play throwback hits on horns at Sour Mouse",
+      selfPaced: true, minAge: 21, price: { free: true },
+      url: "https://www.sourmousenyc.com/events",
+      tip: "Free show at 110 Delancey. Bring ID (21+). Check space, door entry and any drink minimum.",
+      evidence: "Dec 29 check. The venue’s dated calendar lists Brass Meets World on Sat Jan 16 from 10 pm to midnight and marks it free. " +
+        "Sour Mouse publishes a 21+ rule on Saturdays after 8 pm. Capacity, minimum purchases and late entry are unconfirmed.",
+    });
+
     // Club Cumming, 505 E 6th St. LES capture, OpenStreetMap node 9147146733.
     const place = { name: "Club Cumming", lat: 40.7253473, lon: -73.9834179 };
     const calendar = "https://clubcummingnyc.com/schedule/";
