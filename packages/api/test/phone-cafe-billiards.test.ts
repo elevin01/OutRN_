@@ -6,11 +6,12 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 const policies = new Map(readPolicies());
 const club = "Cafe Billiards Club";
 
-function games(slot: string, company = "friends", youngestAge = 23, free = false) {
-  const now = new Date(`2026-12-${slot}:00-05:00`);
+function games(slot: string, company = "friends", youngestAge = 23, free = false, month = "2026-12") {
+  const now = new Date(`${month}-${slot}:00-05:00`);
   return RecommendationResponse.parse(search({
     areaId: "yonkers", origin: { lat: 40.953, lon: -73.844 }, travelMode: "walk", windowMinutes: 120,
-    company, youngestAge, taste: [{ interest: "games", weight: 1 }],
+    company, youngestAge, backBy: new Date(+now + 120 * 60_000).toISOString(),
+    taste: [{ interest: "games", weight: 1 }],
     budget: free ? { kind: "free" } : { kind: "max", maxCents: 2500, currency: "USD" },
   }, now, [], policies, false)).items;
 }
@@ -49,3 +50,25 @@ it.each(["20T22:25", "24T22:25", "25T22:25", "26T00:15", "27T01:55", "27T02:05",
     expect(games(slot).some(i => i.name === club)).toBe(false);
   },
 );
+
+it.each([
+  ["02T20:08", "date", "bank shot"],
+  ["02T22:25", "friends", "doubles"],
+  ["03T00:15", "alone", "five balls"],
+] as const)("offers a pool idea for %s without promising a table or price", (slot, company, tip) => {
+  const item = games(slot, company, 24, false, "2027-01")[0];
+  expect(item).toMatchObject({ name: club, status: "check_first", price: { kind: "unknown" }, actions: { phone: "+1 914-779-6718" } });
+  expect(item?.copy.sentence).toContain(tip);
+  expect(item?.reasons.some(r => r.code === "FITS_BUDGET")).toBe(false);
+  if (slot === "03T00:15") expect(item?.timing).toMatchObject({ closesAt: null, finishBy: "2027-01-03T07:00:00.000Z" });
+});
+
+it.each(["01T22:25", "02T00:15", "03T01:38", "04T16:50", "11T20:25"])(
+  "keeps the pool hall out of holiday, disputed, too-late and expired searches on Jan %s", slot => {
+    expect(games(slot, "friends", 24, false, "2027-01").some(i => i.name === club)).toBe(false);
+  },
+);
+
+it("does not treat unknown table prices as free admission", () => {
+  expect(games("02T22:25", "friends", 24, true, "2027-01").some(i => i.name === club)).toBe(false);
+});
