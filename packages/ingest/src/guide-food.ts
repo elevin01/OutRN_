@@ -95,6 +95,31 @@ export const FOOD_GUIDE: GuideVenue[] = [
     tip: "Ask about the pasta specials and prices. Mon–Sat lunch runs noon to 3 pm, then dinner. Sunday is dinner all day.",
   },
   {
+    key: "rory_dolans", area: "yonkers", name: "Rory Dolan’s", category: "restaurant",
+    lat: 40.904811, lon: -73.868736, pin: "Roadtrippers address pin for 890 McLean Avenue",
+    address: "890 McLean Ave, Yonkers, NY 10704", phone: "+1 914-776-2946",
+    url: "https://www.rorydolans.com/contact", sources: ["https://www.rorydolans.com/events",
+      "https://maps.roadtrippers.com/us/yonkers-ny/food-drink/rory-dolans-restaurant-bar-yonkers-ny",
+      "https://www.tax.ny.gov/pdf/publications/sales/pub718.pdf",
+      "https://www.yonkersny.gov/DocumentCenter/View/16862/FY27-Adopted-Budget#page=8"],
+    menu: { url: "https://www.rorydolans.com/menus/late-night-menu", items: [
+      { name: "Fried pickles", cents: 1595 }, { name: "Chipotle black bean burger", cents: 1795 },
+      { name: "Shepherd’s pie", cents: 1995 },
+    ] },
+    // Dec 29 check. Contact lists the venue until 4 am and late food until 3 am. Events gives 1 am for the kitchen.
+    // Use the earlier planning bound for late food and skip unconfirmed New Year holiday service and carryover.
+    hours: "Mo-Su 11:00-04:00, 2026 Dec 31 unknown, 2027 Jan 01 unknown, 2027 Jan 02 00:00-04:00 unknown",
+    kitchenHours: "2026 Dec 29 22:00-01:00, 2026 Dec 30 22:00-24:00, 2027 Jan 02-09 22:00-01:00, 2027 Jan 10 22:00-24:00",
+    reviewed: "2026-12-29", through: "2027-01-10", admission: "unknown", suggestedMinimum: 45, typical: 60,
+    // One least-priced whole late-menu dish is $15.95, or $17.37 with Yonkers sales tax.
+    price: { unknown: true, min: 17.37 },
+    tipBudget: { perPerson: 26, alternatives: [
+      { perPerson: 23, text: "Try the chipotle black bean burger ($17.95 before tax and tip). Call to check kitchen hours and entry." },
+      { perPerson: 18, text: "For takeout, try fried pickles ($15.95 before tax). Call to confirm last orders, pickup price and entry." },
+    ] },
+    tip: "Try shepherd’s pie ($19.95 before tax and tip). Plan to order before 1am. Call to check last orders, tables and age rules.",
+  },
+  {
     key: "lost_borough_yonkers", area: "yonkers", name: "Lost Borough Ice Cream", category: "dessert",
     lat: 40.93572, lon: -73.900784, pin: "Restaurant.voyage and Atly storefront pins at One Larkin Plaza",
     address: "One Larkin Plaza, Yonkers, NY 10701", phone: "+1 914-810-4604",
