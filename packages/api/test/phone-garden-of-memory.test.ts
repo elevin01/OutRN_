@@ -1,12 +1,14 @@
 import { expect, it } from "vitest";
 import { RecommendationResponse, type RecommendationRequest } from "@outrn/contracts";
 import { handler } from "../../../deploy/beta/api.mjs";
+import { combine } from "../../../deploy/beta/catalog.mjs";
 import { readPolicies } from "../../../deploy/beta/policies.mjs";
+import { localShows } from "../../ingest/src/local-shows.js";
 
 const policies = new Map(readPolicies());
 const venue = "Garden of Memory at 21 Spring Street";
 
-async function choices(at: string, options: Partial<RecommendationRequest> = {}) {
+async function choices(at: string, options: Partial<RecommendationRequest> = {}, cached = false) {
   const now = new Date(at + ":00-05:00");
   const windowMinutes = options.windowMinutes ?? 90;
   const request: RecommendationRequest = {
@@ -15,7 +17,16 @@ async function choices(at: string, options: Partial<RecommendationRequest> = {})
     company: "date", youngestAge: 27, eventsOnly: true, categories: ["gallery"],
     budget: { kind: "free" }, taste: [{ interest: "art", weight: 1 }], ...options,
   };
-  const response = await handler(policies, async () => [], () => now)(new Request("https://example.test/v1/recommendations", {
+  const listing = {
+    id: "calendar-opening", title: "Garden of Memory Opening Reception",
+    place: { name: venue, lat: 40.721563, lon: -73.994947 },
+    start: "2026-12-31T00:00:00.000Z", end: "2026-12-31T02:00:00.000Z",
+    url: "https://luma.com/pzvw4pqv", kinds: ["art"], programCategory: "gallery",
+    admission: "reservation", price: { free: true }, status: "scheduled",
+  };
+  const feeds = cached ? [{ id: "opening-calendar", source: "calendars", time: +now - 60_000, events: [listing] }] : [];
+  if (cached) expect(combine([], feeds, now)).toHaveLength(1);
+  const response = await handler(policies, async () => feeds, () => now)(new Request("https://example.test/v1/recommendations", {
     method: "POST", body: JSON.stringify(request),
   }));
   expect(response.status).toBe(200);
@@ -25,21 +36,21 @@ async function choices(at: string, options: Partial<RecommendationRequest> = {})
 it.each([
   ["18:34", { company: "date" }],
   ["18:41", { company: "alone", origin: { lat: 40.7233, lon: -74.0005 }, windowMinutes: 100 }],
-] satisfies [string, Partial<RecommendationRequest>][])("fits a short, free December 30 gallery reception at %s", async (at, options) => {
-  const { items, request } = await choices(`2026-12-30T${at}`, options);
-  const card = items[0];
-  expect(card).toMatchObject({
-    name: "See the Garden of Memory exhibition open in Nolita", placeName: venue, status: "check_first",
-    price: { kind: "free", evidence: "published" }, ageLimit: null,
-    event: { startsAt: "2026-12-31T00:00:00.000Z", endsAt: "2026-12-31T02:00:00.000Z", lateEntry: null },
-    actions: { websiteUrl: "https://luma.com/pzvw4pqv" },
+] satisfies [string, Partial<RecommendationRequest>][])("omits the waitlisted reception from a nearby search at %s", async (at, options) => {
+  const { items } = await choices(`2026-12-30T${at}`, options);
+  expect(items.some(item => item.placeName === venue)).toBe(false);
+});
+
+it("retains the sold-out occurrence until the reception ends and suppresses a cached scheduled copy", async () => {
+  const id = "show:garden-of-memory-opening:2026-12-30:1140";
+  const occurrence = localShows(new Date("2026-12-30T23:34:00Z"), "les").find(event => event.id === id);
+  expect(occurrence).toMatchObject({
+    status: "sold_out", start: "2026-12-31T00:00:00.000Z", end: "2026-12-31T02:00:00.000Z",
+    url: "https://luma.com/pzvw4pqv",
   });
-  expect(card?.copy.sentence).toContain("photographs and textiles about wartime memory. Free RSVP for the 7pm opening");
-  expect(card?.caveats.map(caveat => caveat.code)).toContain("ADMISSION_UNCONFIRMED");
-  expect(card?.event?.dropIn).toBeUndefined();
-  expect(Date.parse(card!.timing.arriveAt)).toBeLessThanOrEqual(Date.parse(card!.event!.startsAt));
-  expect(Date.parse(card!.timing.finishBy) + card!.timing.travel.minutes * 60_000)
-    .toBeLessThanOrEqual(Date.parse(request.backBy!));
+  expect(localShows(new Date("2026-12-31T02:00:00Z"), "les").some(event => event.id === id)).toBe(false);
+  const { items } = await choices("2026-12-30T18:34", {}, true);
+  expect(items.some(item => item.placeName === venue)).toBe(false);
 });
 
 it("omits the reception when late, too short or outside its advertised night", async () => {
