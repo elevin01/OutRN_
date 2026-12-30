@@ -6,12 +6,13 @@ import { readPolicies } from "../../../deploy/beta/policies.mjs";
 const policies = new Map(readPolicies());
 const station = "Bronxville Pizza Station";
 
-function meal(slot: string, maxCents: number, windowMinutes = 75) {
-  const now = new Date(`2026-12-${slot}:00-05:00`);
+function meal(slot: string, maxCents: number, windowMinutes = 75, month = "2026-12", company = "alone") {
+  const now = new Date(`${month}-${slot}:00-05:00`);
   const page = (request: unknown) => RecommendationResponse.parse(search(request, now, [], policies, false));
   let response = page({
-    areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, company: "alone", youngestAge: 23,
-    windowMinutes, mood: "food", taste: [{ interest: "food", weight: 1 }],
+    areaId: "bronxville", origin: { lat: 40.941, lon: -73.835 }, company, youngestAge: 23,
+    windowMinutes, backBy: new Date(+now + windowMinutes * 60_000).toISOString(),
+    mood: "food", taste: [{ interest: "food", weight: 1 }],
     budget: maxCents ? { kind: "max", maxCents, currency: "USD" } : { kind: "free" },
   });
   const items = [...response.items];
@@ -48,4 +49,24 @@ it("drops the order below its quote", () => {
 
 it.each(["24T12:00", "25T12:00", "29T22:20", "31T12:00"])("omits unverified or too-late pizza stops at %s", slot => {
   expect(meal(slot, 1500).some(i => i.name === station)).toBe(false);
+});
+
+it.each([
+  ["02T20:08", 1800, "date", "Swap bites"],
+  ["03T20:31", 700, "friends", "spinach pinwheel"],
+  ["10T12:00", 175, "alone", "mini pepperoni rolls"],
+] as const)("finds a nearby, price-qualified counter order on Jan %s", (slot, maxCents, company, copy) => {
+  const item = meal(slot, maxCents, 80, "2027-01", company).slice(0, 3).find(i => i.name === station);
+  expect(item).toMatchObject({ status: "check_first", price: { kind: "paid", minCents: null, maxCents: null } });
+  expect(item?.copy.sentence).toContain(copy);
+  expect(item?.copy.sentence).toContain("counter price");
+  expect(item?.reasons.some(reason => reason.code === "FITS_BUDGET")).toBe(false);
+});
+
+it("skips the station when the cap is below its cheapest listed standalone order", () => {
+  expect(meal("03T20:31", 174, 80, "2027-01", "friends").some(i => i.name === station)).toBe(false);
+});
+
+it.each(["01T12:00", "03T22:20", "11T12:00"])("omits the station outside confirmed hours on Jan %s", slot => {
+  expect(meal(slot, 1500, 80, "2027-01").some(i => i.name === station)).toBe(false);
 });
