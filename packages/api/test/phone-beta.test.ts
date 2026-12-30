@@ -125,4 +125,38 @@ describe("unlisted phone pilot",()=>{
     expect(combine([row],[source],at)).toHaveLength(0);
     expect(combine([], [{...source,time:+at-lifetime,events:[row]}],at)).toHaveLength(0);
   });
+  it.each(["[Postponed] Tai Chi", "Tai Chi (Moved online)", "Tai Chi (Sold out)"])(
+    "withdraws the same in-person start when the calendar publishes %s at a separate link", async (title) => {
+      const host = sources.find(feed => feed.id === "tuckahoe-library")!;
+      const programEnds = new Date(+at + 86400000);
+      const listing = {
+        uid: "tai-chi", title: "Tai Chi", start: "2026-12-19T17:00:00.000Z", end: "2026-12-19T17:45:00.000Z",
+        allDay: false, location: [], categories: ["Fitness"], cancelled: false, recurring: false,
+        url: "https://tuckahoelibrary.libcal.com/event/123", cost: "Free", text: "Free and open to the public.",
+      };
+      const session = program(host, listing, at, programEnds)!;
+      const notice = program(host, {
+        ...listing, uid: "notice", title, url: "https://tuckahoelibrary.libcal.com/event/456",
+      }, at, programEnds)!;
+      const nextSession = program(host, {
+        ...listing, uid: "later", start: "2026-12-19T19:00:00.000Z", end: "2026-12-19T19:45:00.000Z",
+      }, at, programEnds)!;
+      expect(notice.status).toMatch(/cancelled|sold_out/);
+      const feed = { id: host.id, source: "calendars", time: +at, events: [session] };
+      const results = async (events: typeof feed.events) => {
+        const run = handler(new Map(readPolicies()), async () => [snapshot(host.id, { ...feed, events }, +at)], () => at);
+        const response = await run(new Request(origin + "recommendations", {
+          method: "POST", body: JSON.stringify({
+            areaId: "bronxville", origin: host.venue.at, travelMode: "walk", windowMinutes: 90, eventsOnly: true,
+            taste: [{ interest: "sports", weight: 1 }], budget: { kind: "free" },
+          }),
+        }));
+        expect(response.status).toBe(200);
+        return RecommendationResponse.parse(await response.json()).items;
+      };
+      expect((await results([session])).some(item => item.name === "Tai Chi")).toBe(true);
+      expect((await results([session, notice])).some(item => item.name === "Tai Chi")).toBe(false);
+      expect(combine([], [{ ...feed, events: [notice, session, nextSession] }], at)).toMatchObject([{ id: nextSession.id }]);
+    },
+  );
 });

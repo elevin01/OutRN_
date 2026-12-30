@@ -1,7 +1,7 @@
 import {photoCredit, photosByVenue} from './venue-photos.mjs';
 import {allowed, excluded} from './controls.mjs';
 import {createHash} from 'node:crypto';
-import {websiteUrl, haversineMetres, matchKey, isInterest} from '../../packages/core/src/index.ts';
+import {websiteUrl, haversineMetres, matchKey, isInterest, withoutStatusLabel} from '../../packages/core/src/index.ts';
 import {GUIDE} from '../../packages/ingest/src/guide-data.ts';
 import {guideFacts} from '../../packages/ingest/src/guide.ts';
 import {guideEvents} from '../../packages/ingest/src/seasonal.ts';
@@ -66,7 +66,7 @@ function sameRoom(a,b) {
 function sameShow(a,b) {
   if (Math.abs(Date.parse(a.start)-Date.parse(b.start))>60000 || !sameRoom(a,b)) return false;
   const url = e => e.url?.split(/[?#]/)[0].replace(/\/$/,'');
-  const short = s => matchKey(s).replace(/^(live music |concert |canceled |cancelled |sold out )+/,'');
+  const short = s => matchKey(withoutStatusLabel(s)).replace(/^(live music |concert |canceled |cancelled |sold out )+/,'');
   const x=short(a.title), y=short(b.title);
   return (url(a) && url(a)===url(b)) || x===y ||
     (Math.min(x.length,y.length)>=8 && (x.includes(y)||y.includes(x)));
