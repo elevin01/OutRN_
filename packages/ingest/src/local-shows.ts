@@ -918,6 +918,18 @@ export function localShows(now: Date, area?: string): EventInput[] {
   }
 
   if (area === undefined || area === "les") {
+    // 21 Spring Street, NYC Planning GeoSearch address point.
+    show("garden-of-memory-opening", "2026-12-30", 19 * 60, 21 * 60, {
+      place: { name: "Garden of Memory at 21 Spring Street", lat: 40.721563, lon: -73.994947 },
+      title: "See the Garden of Memory exhibition open in Nolita",
+      kinds: ["art"], programCategory: "gallery", admission: "reservation", selfPaced: true, price: { free: true },
+      url: "https://luma.com/pzvw4pqv",
+      tip: "See photographs and textiles about wartime memory. Free RSVP for the 7pm opening at 21 Spring St. Check space.",
+      evidence: "Dec 30 check. The organizer’s registration page lists the Dec 30 opening at 21 Spring St, 7–9 pm, and $0 General Admission in its event data. " +
+        "The Asian American Arts Alliance confirms the show’s photographs, textiles and address: https://www.aaartsalliance.org/events/the-war-we-forgot-garden-of-memory. " +
+        "Age policy, space and later admission are unconfirmed.",
+    });
+
     // 99 Gansevoort Street, NYC Planning GeoSearch address point.
     const whitney = { name: "Whitney Museum of American Art", lat: 40.739636, lon: -74.008938 };
     const whitneyFridays = "https://whitney.org/visit/free-admission/free-friday-nights";
