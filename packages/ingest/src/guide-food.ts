@@ -231,6 +231,14 @@ export const FOOD_GUIDE: GuideVenue[] = [
     tip: "Ask for a Buffalo chicken roll at 26 Palmer (Slice list price $9.50 before tax). Check the counter price and wait.",
     family: "Try a spinach and cheese roll (Slice list price $9.50 before tax). Ask what’s hot and check the counter price.",
     date: "Swap bites of Buffalo chicken and spinach-cheese rolls (Slice lists $9.50 each before tax). Check the counter price.",
+    // Dec 30 recheck. The shop publishes regular hours, with no separate New Year’s schedule.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-30", through: "2027-01-10",
+      hours: "Mo-Su 10:00-23:00, Mo-Su 22:30-23:00 unknown",
+      // Slice's lowest regular standalone order is the mini pepperoni roll, before tax.
+      price: { unknown: true, min: 1.75 },
+      tip: "Pick up a Buffalo chicken roll at 26 Palmer ($9.50 on Slice before tax). Check the counter price and wait.",
+    },
   },
   {
     key: "cestras_pizza_new_rochelle", area: "new_rochelle", name: "Cestra’s Pizza 4",
