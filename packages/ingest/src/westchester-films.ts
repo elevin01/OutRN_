@@ -112,6 +112,25 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
       }
     }
 
+    const ridgeHill = "https://www.showcasecinemas.com/theatre-info/x0l42-showcase-cinema-de-lux-ridge-hill/";
+    const pendulum = "https://www.showcasecinemas.com/movies/1000014420-pendulum/";
+    const ridgeHillShowtimes = "https://www.tributemovies.com/cinema/New-York/Yonkers/Showcase-Cinema-de-Lux-Ridge-Hill/9648/";
+    // Date-specific listings agree on the New Year's Eve preview and the two evening starts on Jan 1 and 2.
+    for (const [date, starts] of [
+      ["2026-12-31", [20 * 60 + 45]],
+      ["2027-01-01", [19 * 60 + 20, 22 * 60 + 5]],
+      ["2027-01-02", [19 * 60 + 20, 22 * 60 + 5]],
+    ] as const) {
+      for (const at of starts) {
+        screening("ridge-hill-pendulum", date, at, null, {
+          place, title: "Film: Pendulum", admission: "ticket", contentRating: "R",
+          url: ridgeHill, typicalMinutes: 129,
+          tip: "Retreat-set horror, R, 109 min. Allow time for previews and confirm the showtime, price and seats at Ridge Hill.",
+          evidence: `Checked Dec 30. Tribute and BigScreen agree on the dated standard screenings. Showcase lists R and 109 minutes. ${pendulum} ${ridgeHillShowtimes} https://www.bigscreen.com/Marquee.php?showdate=${date}&theater=27362`,
+        });
+      }
+    }
+
     // White Plains capture, OpenStreetMap way 232194703. 2548 Central Park Avenue.
     const alamo = { name: "Alamo Drafthouse Yonkers", lat: 40.9825843, lon: -73.8244718 };
     for (const [key, title, at, runtime] of [
@@ -124,6 +143,26 @@ export function westchesterFilms(now: Date, area?: string): EventInput[] {
         url: `https://drafthouse.com/yonkers/show/${key}`, typicalMinutes: runtime + 20,
         tip: `PG-13, ${runtime} min. Ages 6+; under 18 with an adult. Arrive before showtime. Check holiday price and reserved seats.`,
         evidence: "Alamo's Yonkers calendar and Tribute agree on the Dec 25 standard screening. Tribute lists the runtime and PG-13 rating. Age, reserved seat and no-late-entry rules: https://drafthouse.com/theater/yonkers. https://tix.drafthouse.com/yonkers?showCalendar=true https://www.tributemovies.com/cinema/New-York/Yonkers/Alamo-Drafthouse-Yonkers/9646/?date=12%2F25%2F2026",
+      });
+    }
+
+    const alamoPolicy = "https://drafthouse.com/theater/yonkers";
+    const alamoCalendar = "https://tix.drafthouse.com/yonkers?showCalendar=true";
+    const alamoShowtimes = "https://showtimes.cc/us/yonkers/";
+    for (const { key, title, date, at, rating, runtime, sessionId, film, detail } of [
+      { key: "warriors", title: "The Warriors", date: "2027-01-01", at: 22 * 60 + 30, rating: "R", runtime: 94,
+        sessionId: 122613, film: "https://drafthouse.com/yonkers/show/the-warriors", detail: "NYC gang thriller" },
+      { key: "streets-of-fire", title: "Streets of Fire", date: "2027-01-02", at: 22 * 60 + 30, rating: "PG", runtime: 93,
+        sessionId: 122615, film: "https://cf.drafthouse.com/show/streets-of-fire", detail: "Rock-and-roll action fable" },
+      { key: "streets-of-fire", title: "Streets of Fire", date: "2027-01-06", at: 19 * 60 + 15, rating: "PG", runtime: 93,
+        sessionId: 122618, film: "https://cf.drafthouse.com/show/streets-of-fire", detail: "Rock-and-roll action fable" },
+    ] as const) {
+      screening(`alamo-${key}`, date, at, null, {
+        place: alamo, title: `Film: ${title}`, admission: "ticket", contentRating: rating,
+        minAge: 6, requiresAdultCompanion: true,
+        url: `https://drafthouse.com/ticketing/0901/${sessionId}`, typicalMinutes: runtime + 20,
+        tip: `${detail}. ${rating}, ${runtime} min. Ages 6+, under 18 with an adult. Arrive early. Check price and seats.`,
+        evidence: `Checked Dec 30. The Alamo Yonkers calendar and dated showtime listings agree on the session. Alamo lists rating, runtime, and separate Yonkers admission rules. ${film} ${alamoCalendar} ${alamoShowtimes} ${alamoPolicy}`,
       });
     }
 
