@@ -6,9 +6,10 @@ import { eventInputSchema } from "./events.js";
 import { guideEvents, seasonalEvents } from "./seasonal.js";
 import { guideReview } from "./guide-review.js";
 
-const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown", "bronx", "new_rochelle"];
+const areas = ["white_plains", "bronxville", "yonkers", "les", "smithtown", "bronx", "new_rochelle", "irvington"];
 const now = new Date("2026-12-15T19:00:00Z");
 const oneFlightUpJam = "show:one-flight-up-late-jam:2027-01-09:1320";
+const irvingtonTabletop = "winter:irvington-tabletop:2027-01-05:1110";
 
 describe("dated local programs", () => {
   it("accepts a gallery classification with an art kind and source evidence", () => {
@@ -28,7 +29,7 @@ describe("dated local programs", () => {
       expect(e.evidence).toBeTruthy();
       expect(e.kinds?.every(isInterest)).toBe(true);
       expect(e.tip!.length).toBeLessThanOrEqual(125);
-      if (e.id !== oneFlightUpJam &&
+      if (e.id !== oneFlightUpJam && e.id !== irvingtonTabletop &&
           !/^show:(will-winter-wonderland|will-hibernation-station|mppl-playdate|mppl-crafterday|tash-winter-market):/.test(e.id)) {
         expect(e.admission).not.toBe("walk_in");
       }
@@ -36,6 +37,16 @@ describe("dated local programs", () => {
       expect(localShows(new Date(+expiry - 1)).some((r) => r.id === e.id)).toBe(true);
       expect(localShows(expiry).some((r) => r.id === e.id)).toBe(false);
     }
+  });
+
+  it("keeps the free adult Irvington game night to its verified date", () => {
+    const games = guideEvents(now, "irvington").filter(event => event.id.startsWith("winter:irvington-tabletop:"));
+    expect(games.map(event => eventInputSchema.parse(event))).toMatchObject([{
+      id: irvingtonTabletop, start: "2027-01-05T23:30:00.000Z", end: "2027-01-06T01:45:00.000Z",
+      kinds: ["games"], forAdults: true, selfPaced: true, admission: "walk_in", price: { free: true },
+      place: { name: "Irvington Public Library", lat: 41.0396, lon: -73.8727 },
+      url: "https://irvingtonlibrary.libcal.com/event/15876532",
+    }]);
   });
 
   it("lists only the January 9 One Flight Up jam as a walk-in with a required drink and no known total", () => {

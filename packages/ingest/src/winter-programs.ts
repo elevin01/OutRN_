@@ -140,6 +140,18 @@ export function winterPrograms(now: Date, area?: string): EventInput[] {
     laser("2026-12-31", 750, "laser-gorillaz", "Gorillaz", 54);
     laser("2026-12-31", 930, "lazirvana-nirvana", "Nirvana", 54);
   }
+  if (!area || area === "irvington") {
+    // The library's calendar pin at 12 South Astor Street.
+    add("irvington-tabletop", "2027-01-05", 18 * 60 + 30, 135, {
+      place: { name: "Irvington Public Library", lat: 41.0396, lon: -73.8727 },
+      title: "Play Codenames or Wingspan at Irvington’s board game night",
+      kinds: ["games"], forAdults: true, selfPaced: true, admission: "walk_in", price: { free: true },
+      url: "https://irvingtonlibrary.libcal.com/event/15876532",
+      tip: "Adults only. No registration. Bring a game or pick one in the Martucci Program Room. Check for room at a table.",
+      evidence: "Dec 30 check. The Jan 5 calendar entry invites adults and seniors to stop by from 6:30 to 8:45 pm and lists both games. " +
+        "The library confirms free entry, adults only, and no registration at https://irvingtonlibrary.org/. Table space is unconfirmed.",
+    });
+  }
   if (!area || area === "white_plains") {
     add("wcec-game-night", "2027-01-15", 18 * 60 + 30, 210, {
       place: { name: "Westchester Community for Ethical Culture", lat: 40.988593, lon: -73.745883 },
