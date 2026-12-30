@@ -7,6 +7,7 @@ export const RIDGE_HILL_EVENING = {
 };
 
 const holidayHours = ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown, 2027 Jan 01 unknown";
+const cafeBilliardsHours = "Su-Th 16:00-01:00, Fr-Sa 16:00-03:00, Mo 16:00-18:00 unknown, Sa-Su 02:00-03:00 unknown";
 
 // Published building hours bound a possible visit. A timed class or climbing
 // pass still needs a slot, so neither is represented as a walk-in or event.
@@ -156,17 +157,23 @@ export const RECREATION_GUIDE: GuideVenue[] = [
     sources: ["https://www.poolhalls.org/pool-hall/cafe-billiards-club-yonkers-ny/",
       "https://findbilliards.com/New-York/Cafe-Billiards-Club-67521706478/",
       "https://maps.roadtrippers.com/us/yonkers-ny/entertainment/cafe-billiards-club",
+      "https://kikshots.com/places/cafe-billiards-club-in-yonkers/",
       "https://www.yonkersny.gov/DocumentCenter/View/16023/2026-Tentative-Assessment-Roll-Section-1-part-2-PDF#page=2648"],
     // Directories differ on Monday opening and weekend closing. Only use their overlap.
     // Skip the overnight stretch after Christmas and leave walk-ins and per-player rates unconfirmed.
-    hours: "Su-Th 16:00-01:00, Fr-Sa 16:00-03:00" +
-      ", Mo 16:00-18:00 unknown, Sa-Su 02:00-03:00 unknown" +
-      ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-03:00 unknown",
+    hours: cafeBilliardsHours + ", 2026 Dec 24-25 unknown, 2026 Dec 26 00:00-03:00 unknown",
     reviewed: "2026-12-21", through: "2026-12-30", admission: "unknown",
     tip: "Play a race to three in eight-ball. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
     friends: "Team up for doubles and rotate partners each rack. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
     date: "Take turns trying the same bank shot. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
     solo: "Try to sink five balls in a row. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    // Dec 30 directory recheck. Use the shared regular hours after New Year’s Day.
+    // The Jan 1 overnight stretch, age rules, rates and table space are unconfirmed.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-30", through: "2027-01-10",
+      hours: cafeBilliardsHours + ", 2027 Jan 02 00:00-03:00 unknown",
+      tip: "Play a race to three in eight-ball. Call 914-779-6718 to check walk-ins, ages, rates and table waits.",
+    },
   },
   {
     key: "francey_bradys", area: "yonkers", name: "Francey Brady’s", category: "bar", subtype: "pub",
