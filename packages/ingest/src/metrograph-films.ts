@@ -23,7 +23,7 @@ type Film = {
 };
 
 /**
- * Checked Dec 22–27, 2026 against each film's own Metrograph page and its
+ * Checked Dec 22–30, 2026 against each film's own Metrograph page and its
  * dated showtimes. Explicit sold-out listings are retained as tombstones;
  * clickable times do not verify seat inventory. The theater's
  * published general admission is $20; special event prices may differ:
@@ -111,6 +111,25 @@ const FILMS: Film[] = [
       { date: "2027-01-02", hour: 18, minute: 15 },
       { date: "2027-01-10", hour: 22, minute: 0 },
     ],
+  },
+  {
+    key: "die-hard-with-a-vengeance", title: "Film: Die Hard with a Vengeance",
+    path: "9999000254-die-hard-with-a-vengeance", runtime: 128,
+    detail: "1995 New York action thriller (R).", contentRating: "R", checked: "Dec 30",
+    extraEvidence: "Distributor lists the R rating: https://www.20thcenturystudios.com/movies/die-hard-with-a-vengeance",
+    screenings: [{ date: "2027-01-02", hour: 20, minute: 15 }],
+  },
+  {
+    key: "the-magnificent-ambersons", title: "Film: The Magnificent Ambersons (35mm)",
+    path: "9999000406-the-magnificent-ambersons", runtime: 88,
+    detail: "1942 Orson Welles family drama.", checked: "Dec 30",
+    screenings: [{ date: "2027-01-09", hour: 20, minute: 15 }],
+  },
+  {
+    key: "the-spiders-stratagem", title: "Film: The Spider's Stratagem",
+    path: "9999005170-the-spiders-stratagem", runtime: 100,
+    detail: "Italian 4K mystery, English subs.", checked: "Dec 30",
+    screenings: [{ date: "2027-01-09", hour: 20, minute: 20 }],
   },
 ];
 
