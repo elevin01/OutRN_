@@ -153,6 +153,7 @@ export const FOOD_GUIDE: GuideVenue[] = [
   {
     key: "t_swirl_white_plains", area: "white_plains", name: "T-swirl Crêpe", category: "dessert",
     lat: 41.0289985, lon: -73.7649754, pin: "North American Association listing for 151 Mamaroneck Avenue",
+    address: "151 Mamaroneck Avenue, White Plains, NY 10601", phone: "+1 914-358-9295",
     url: "https://t-swirlcrepe.com/order/",
     sources: ["https://toast.app/r/tswirlcrepe-whiteplains/order",
       "https://www.northamericanassociation.com/white-plains/biz/t-swirl-crepe-151-mamaroneck-ave/"],
@@ -161,13 +162,32 @@ export const FOOD_GUIDE: GuideVenue[] = [
       ", 2026 Dec 24-25 unknown, 2026 Dec 31 unknown",
     through: "2026-12-30", admission: "walk_in",
     tipBudget: { perPerson: 13.50, alternatives: [{
-      perPerson: 12.50, text: "At 151 Mamaroneck, try Lychee Romantic with raspberries, rose custard and pistachio. $12.50 before tax.",
+      perPerson: 12.50, text: "Try Lychee Romantic with rose custard and raspberries ($12.50 on Toast before tax). Check the counter price.",
     }, {
-      perPerson: 9.50, text: "Try the Mini Banana Chocolate crêpe with chocolate truffles and granola at 151 Mamaroneck. $9.50 before tax.",
+      perPerson: 9.50, text: "Try the Mini Banana Chocolate crêpe ($9.50 on Toast before tax). Check stock and the counter price.",
+    }, {
+      perPerson: 3.25, text: "Ask for gelato ($3.25 on Toast before tax). Check flavors and the counter price.",
+    }, {
+      perPerson: 2.50, text: "Ask about a cookie from the T-swirl Cookie Collection ($2.50 on Toast before tax). Check stock and the counter price.",
     }] },
-    tip: "At 151 Mamaroneck, try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). Prices before tax.",
-    date: "Split a Lychee Romantic and a Matcha Azuki Bean at 151 Mamaroneck. The pair runs $26 before tax.",
-    friends: "Compare Lychee Romantic ($12.50) with Matcha Azuki Bean ($13.50) at 151 Mamaroneck. Prices before tax.",
+    tip: "Try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). Listed on Toast before tax. Check the counter price.",
+    date: "Share Lychee Romantic and Matcha Azuki Bean ($26 together on Toast before tax). Check the counter price.",
+    friends: "Compare Lychee Romantic ($12.50) with Matcha Azuki Bean ($13.50), listed on Toast before tax. Check the counter price.",
+    // Dec 29 recheck. The chain and Toast still differ by 15 minutes at close.
+    // The published regular schedules do not establish New Year's Eve or Day hours.
+    nextSeason: {
+      starts: "2027-01-02", reviewed: "2026-12-29", through: "2027-01-10",
+      hours: "Su-Th 11:30-22:00; Fr-Sa 11:30-22:45, Su-Th 21:45-22:00 unknown, Fr-Sa 22:30-22:45 unknown",
+      // The $2.50 cookie is the lowest standalone dessert on the White Plains menu.
+      // Use it only to rule out lower caps; counter prices and tax are unconfirmed.
+      price: { unknown: true, min: 2.50 },
+      tip: "Try Lychee Romantic ($12.50) or Matcha Azuki Bean ($13.50). Toast prices before tax. Check the counter price.",
+      menu: { url: "https://tswirlcrepe.toast.site/order/tswirlcrepe-whiteplains", items: [
+        { name: "T-swirl Cookie Collection, online menu", cents: 250 },
+        { name: "Mini Banana Chocolate crêpe, online menu", cents: 950 },
+        { name: "Matcha Azuki Bean, online menu", cents: 1350 },
+      ] },
+    },
   },
   {
     key: "bronxville_pizza_station", area: "bronxville", name: "Bronxville Pizza Station", category: "restaurant", subtype: "counter_service",
