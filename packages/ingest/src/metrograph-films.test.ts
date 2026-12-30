@@ -6,7 +6,7 @@ import { metrographFilms } from "./metrograph-films.js";
 it("lists each checked showtime once, only in the LES, with an estimated runtime and no confirmed finish", () => {
   const now = new Date("2026-12-22T19:00:00Z");
   const films = metrographFilms(now, "les");
-  expect(films).toHaveLength(20);
+  expect(films).toHaveLength(23);
   expect(films).toEqual(metrographFilms(now));
   expect(new Set(films.map(f => f.id)).size).toBe(films.length);
   expect(metrographFilms(now, "yonkers")).toEqual([]);
@@ -50,9 +50,16 @@ it("ages out the December program and keeps only published January dates", () =>
     "2027-01-01T22:35:00.000Z",
     "2027-01-02T16:00:00.000Z",
     "2027-01-02T23:15:00.000Z",
+    "2027-01-03T01:15:00.000Z",
     "2027-01-03T18:45:00.000Z",
+    "2027-01-10T01:15:00.000Z",
+    "2027-01-10T01:20:00.000Z",
     "2027-01-10T16:00:00.000Z",
     "2027-01-11T03:00:00.000Z",
   ]);
-  expect(films.every(f => f.evidence.includes("Dec 27 check"))).toBe(true);
+  expect(films.filter(f => f.evidence.includes("Dec 30 check")).map(f => [f.start, f.typicalMinutes])).toEqual([
+    ["2027-01-03T01:15:00.000Z", 148],
+    ["2027-01-10T01:15:00.000Z", 108],
+    ["2027-01-10T01:20:00.000Z", 120],
+  ]);
 });
