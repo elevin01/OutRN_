@@ -32,6 +32,17 @@ export function neighborhoodGigs(now: Date, area?: string): EventInput[] {
         "RSVP stock and later admission are unconfirmed.",
     });
 
+    // 116 Avenue C, NYC Planning Geosearch address point.
+    gig("ding-a-ling-rumor", "2027-01-14", 21 * 60, 26 * 60, {
+      place: { name: "Ding-a-Ling", lat: 40.724287, lon: -73.978412 },
+      title: "Dance to reggaeton and hip-hop at RUMOR on Avenue C",
+      kinds: ["nightlife"], selfPaced: true, minAge: 21, admission: "reservation",
+      price: { free: true }, url: "https://partiful.com/e/0W38x2SAK5Ef9DuRnABR?source=discover",
+      tip: "Two DJs at 116 Avenue C. Free RSVP, 21+. Check space, door rules and any drink minimum before leaving.",
+      evidence: "Dec 29 check. Bradley John’s dated Partiful listing gives Jan 14, 9 pm–2 am at 116 Avenue C, free RSVP and ages 21+. " +
+        "The organizer lists reggaeton, dembow and hip-hop with two DJs. Lineup, RSVP stock, drink minimum and later admission are unconfirmed.",
+    });
+
     // Peck Slip Social, 36 Peck Slip; pin: https://maps.roadtrippers.com/us/new-york-ny/entertainment/peck-slip-social
     const peckSlip = { name: "Peck Slip Social", lat: 40.707562, lon: -74.001804 };
     gig("peck-slip-faustones", "2026-12-29", 19 * 60, 22 * 60, {
